@@ -1,0 +1,9 @@
+node_modules
+dist
+shots
+.DS_Store
+.claude
+.env.local
+# Saved Toolpath API results and the parts folder, both local to one machine
+.toolpath
+/parts

@@ -1,0 +1,38 @@
+{
+  "name": "cad-arcade",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm check && vite build",
+    "check": "tsc --noEmit && tsc --noEmit -p server",
+    "shot": "node scripts/shot.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.8",
+    "@react-three/fiber": "9.7.0",
+    "@react-three/postprocessing": "^3.2.2",
+    "@toolpath/api": "^0.31.1",
+    "@toolpath/viewer": "3.18.0",
+    "occt-import-js": "0.0.23",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "three": "0.185.1",
+    "three-mesh-bvh": "^0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@types/three": "0.185.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.64.1",
+    "prettier": "^3.10.3",
+    "typescript": "6.0.2",
+    "vite": "^8.4.5"
+  },
+  "packageManager": "pnpm@12.18.0"
+}

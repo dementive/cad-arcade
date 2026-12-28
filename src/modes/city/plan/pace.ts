@@ -1,0 +1,48 @@
+/** Long work in small pieces: a step that may stop here, says what comes next, or waits for something. */
+export type Steps<T = void> = Generator<string | Promise<unknown> | undefined, T, void>
+
+/** Runs it to the end without stopping. */
+export const atOnce = <T>(work: Steps<T>): T => {
+  for (;;) {
+    const { done, value } = work.next()
+    if (done) return value
+  }
+}
+
+/** Lets the page answer and comes straight back: a timer would wait four milliseconds each time, a fifth of the whole load. */
+const breath = () =>
+  new Promise<void>((go) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      go()
+    }
+    port2.postMessage(0)
+  })
+
+/** Runs it a few milliseconds at a time, so the page can draw and answer in between. Null when told to stop. */
+export const pace = async <T>(
+  work: Steps<T>,
+  say: (text: string) => void,
+  stopped: () => boolean,
+  slice = 14,
+): Promise<T | null> => {
+  let from = performance.now()
+  let drawn = from
+  for (;;) {
+    const { done, value } = work.next()
+    if (done) return value
+    if (value instanceof Promise) await value
+    else {
+      if (value) say(value)
+      else if (performance.now() - from < slice) continue
+      // Messages alone would crowd out the drawing in Firefox.
+      if (performance.now() - drawn > 40) {
+        await new Promise((go) => requestAnimationFrame(() => setTimeout(go, 0)))
+        drawn = performance.now()
+      } else await breath()
+    }
+    if (stopped()) return null
+    from = performance.now()
+  }
+}

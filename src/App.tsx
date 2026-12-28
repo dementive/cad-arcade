@@ -1,0 +1,306 @@
+// The page around every game: the part list and game menu, dropped files, and the chosen game on the chosen part.
+import { type DragEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  BUILT_IN,
+  DEFAULT_PART,
+  analyzePart,
+  baseId,
+  canAnalyze,
+  canTurn,
+  listLocal,
+  openDropped,
+  openLocal,
+  partLabel,
+  turnPart,
+} from './core/library'
+import type { Part } from './core/part'
+import { isMuted, setMuted } from './core/sound'
+import { Icon } from './core/icons'
+import { Loading } from './core/Loading'
+import { MODES } from './modes'
+import { Preview } from './Preview'
+import { toolpathKeyIsSet } from './core/toolpath'
+
+const param = (name: string) => new URLSearchParams(location.search).get(name)
+
+/** Sets or clears URL parameters, so a link opens the same game on the same part. */
+const go = (changes: Record<string, string | null>) => {
+  const url = new URL(location.href)
+  if ('mode' in changes)
+    for (const key of [...url.searchParams.keys()]) if (key !== 'part') url.searchParams.delete(key)
+  for (const [key, value] of Object.entries(changes))
+    value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+  history.pushState(null, '', url)
+}
+
+export const App = () => {
+  const [part, setPart] = useState<Part | null>(null)
+  const [file, setFile] = useState(() => param('part'))
+  const [library, setLibrary] = useState<{ folder: string; files: Array<string> }>({ folder: '', files: [] })
+  const [busy, setBusy] = useState<string | null>('part')
+  const [error, setError] = useState<string | null>(null)
+  const [modeId, setModeId] = useState(() => param('mode'))
+  const [mute, setMute] = useState(isMuted)
+  const turn = useRef(0)
+  const picker = useRef<HTMLInputElement>(null)
+  const asked = useRef(0)
+  const [leaving, setLeaving] = useState(false)
+  const [hasKey, setHasKey] = useState(false)
+  /** The analysis with Toolpath that is running: what it is doing, and how to stop it. */
+  const [analysis, setAnalysis] = useState<{ id: string; step: string; stop: AbortController } | null>(null)
+
+  const load = useCallback(async (name: string, open: () => Promise<Part>) => {
+    const mine = ++turn.current
+    setBusy(name)
+    setError(null)
+    try {
+      const next = await open()
+      if (mine === turn.current) setPart(next)
+    } catch (cause) {
+      if (mine === turn.current) setError(`${name}: ${cause instanceof Error ? cause.message : cause}`)
+    } finally {
+      if (mine === turn.current) setBusy(null)
+    }
+  }, [])
+
+  const choose = (next: string | null) => {
+    go({ part: next })
+    setFile(next)
+    void load(partLabel(next), () => openLocal(next))
+  }
+
+  const analyze = async (target: Part) => {
+    const stop = new AbortController()
+    const id = baseId(target)
+    setAnalysis({ id, step: 'Starting', stop })
+    try {
+      const next = await analyzePart(target, (step) => setAnalysis({ id, step, stop }), stop.signal)
+      setPart((now) => (now && baseId(now) === id ? next : now))
+    } catch (cause) {
+      if (!stop.signal.aborted) setError(cause instanceof Error ? cause.message : 'The analysis did not finish.')
+    } finally {
+      setAnalysis(null)
+    }
+  }
+
+  const openMode = useCallback((id: string | null) => {
+    go({ mode: id })
+    setModeId(id)
+  }, [])
+
+  const openFiles = (files: Array<File>) => {
+    if (!files.length) return
+    go({ part: null })
+    setFile('')
+    void load(files[0].name, () => openDropped(files))
+  }
+
+  useEffect(() => {
+    void listLocal().then(setLibrary)
+    void toolpathKeyIsSet().then(setHasKey)
+    const first = param('part')
+    void load(partLabel(first), () => openLocal(first))
+    const onPop = () => {
+      setModeId(param('mode'))
+      setFile((now) => {
+        const next = param('part')
+        if (next !== now) void load(partLabel(next), () => openLocal(next))
+        return next
+      })
+    }
+    // One press could be a slip of the finger, and leaving ends the round.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || e.repeat || !param('mode')) return
+      clearTimeout(asked.current)
+      if (asked.current) {
+        asked.current = 0
+        setLeaving(false)
+        return openMode(null)
+      }
+      setLeaving(true)
+      asked.current = window.setTimeout(() => {
+        asked.current = 0
+        setLeaving(false)
+      }, 2500)
+    }
+    window.addEventListener('popstate', onPop)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [load, openMode])
+
+  const mode = MODES.find((m) => m.id === modeId)
+  const folders = Object.entries(
+    Object.groupBy(library.files, (f) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : 'parts')),
+  )
+  return (
+    <div
+      className="app"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e: DragEvent) => {
+        e.preventDefault()
+        openFiles([...e.dataTransfer.files])
+      }}
+    >
+      {error && (
+        <p className="error" onClick={() => setError(null)}>
+          {error}
+        </p>
+      )}
+      {busy &&
+        (!part || mode) &&
+        (mode ? (
+          <Loading title={mode.title} icon={mode.icon} move={mode.move} color={mode.color} line={`Loading ${busy}…`} />
+        ) : (
+          <p className="loading">Loading {busy}…</p>
+        ))}
+      {part && !busy && mode && (
+        <Suspense fallback={<Loading title={mode.title} icon={mode.icon} move={mode.move} color={mode.color} />}>
+          <mode.Component key={part.id} part={part} />
+        </Suspense>
+      )}
+      {mode && (
+        <button
+          className="back"
+          data-leaving={leaving}
+          onClick={() => openMode(null)}
+          title="All games (Esc)"
+          aria-label="All games"
+        >
+          {leaving ? 'Esc again to leave' : <Icon n="squares-four" tone="sky" size={24} />}
+        </button>
+      )}
+      {part && !mode && (
+        <main className="menu">
+          <div className="preview">
+            <Preview part={part} />
+          </div>
+          <h1>CAD ARCADE</h1>
+          <div className="cards">
+            {MODES.filter((m) => !m.soon).map((m) => (
+              <button
+                key={m.id}
+                className="card"
+                disabled={!!busy}
+                style={{ '--c': m.color } as React.CSSProperties}
+                onClick={() => openMode(m.id)}
+              >
+                <img src={`/cards/${m.id}.webp`} alt="" draggable={false} />
+                <i>
+                  <Icon n={m.icon} move={m.move} tone={m.color as `#${string}`} size={26} />
+                </i>
+                <span>
+                  <b>{m.title}</b>
+                  <small>{m.blurb}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          <aside className="parts">
+            <header>
+              <b>Parts</b>
+              <button onClick={() => picker.current!.click()}>
+                <Icon n="folder-open" tone="gold" size={20} />
+                Open file…
+              </button>
+              <input
+                ref={picker}
+                type="file"
+                hidden
+                multiple
+                onChange={(e) => {
+                  openFiles([...e.target.files!])
+                  e.target.value = ''
+                }}
+              />
+            </header>
+            <div className="list">
+              {BUILT_IN.map((p) => (
+                <button key={p.id} aria-pressed={(file ?? DEFAULT_PART) === p.id} onClick={() => choose(p.id)}>
+                  {p.name} <small>built in</small>
+                </button>
+              ))}
+              {folders.map(([folder, files]) => (
+                <section key={folder}>
+                  <h2>{folder}</h2>
+                  {files!.map((f) => (
+                    <button key={f} aria-pressed={file === f} onClick={() => choose(f)}>
+                      {f
+                        .split('/')
+                        .pop()!
+                        .replace(/\.[^.]+$/, '')}
+                    </button>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </aside>
+          <footer className="now">
+            <b>{busy ? `Loading ${busy.split('/').pop()}…` : part.name}</b>
+            <small>
+              {part.size
+                .toArray()
+                .map((v) => +(v / part.scale).toFixed(v / part.scale < 10 ? 1 : 0))
+                .join(' × ')}{' '}
+              mm
+            </small>
+            {part.shop && (
+              <small className="saved" title="This part has a Toolpath API result: its features and machining plan.">
+                <Icon n="cloud-check" tone="steel" size={16} />
+                Toolpath result
+              </small>
+            )}
+            {hasKey && canAnalyze(part) && !busy && (!analysis || analysis.id === baseId(part)) && (
+              <span className="analyze" data-running={!!analysis}>
+                {analysis ? (
+                  <>
+                    <small>{analysis.step}…</small>
+                    <button onClick={() => analysis.stop.abort()}>
+                      <Icon n="x-circle" tone="rose" size={18} />
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => void analyze(part)}>
+                      <Icon n="cloud-arrow-up" tone="sky" size={18} />
+                      Analyze with Toolpath
+                    </button>
+                    <small>Uploads this file to Toolpath.</small>
+                  </>
+                )}
+              </span>
+            )}
+            {canTurn(part) && !busy && (
+              <span>
+                Wrong way up?
+                <button onClick={() => setPart(turnPart(part, 'x'))}>
+                  <Icon n="arrow-clockwise" tone="sky" move="turn" size={18} />
+                  Tip
+                </button>
+                <button onClick={() => setPart(turnPart(part, 'y'))}>
+                  <Icon n="arrow-bend-right-down" tone="sky" size={18} />
+                  Roll
+                </button>
+              </span>
+            )}
+          </footer>
+        </main>
+      )}
+      <button
+        className="mute"
+        onClick={() => {
+          setMuted(!mute)
+          setMute(!mute)
+        }}
+        title={mute ? 'Sound on' : 'Sound off'}
+        aria-label="Sound"
+        aria-pressed={mute}
+      >
+        <Icon n={mute ? 'speaker-slash' : 'speaker-high'} tone={mute ? 'rose' : 'violet'} size={24} />
+      </button>
+    </div>
+  )
+}

@@ -1,0 +1,12 @@
+dist
+shots
+node_modules
+pnpm-lock.yaml
+public
+docs/readme
+src/core/icons/all.json
+src/core/icons/icons.css
+src/modes/line/roads.json
+# CSS is kept as written: Prettier turns var(--hot)e6 (a color with an alpha suffix) into var(--hot) e6
+*.css
+scripts/readme-skate-tape.json

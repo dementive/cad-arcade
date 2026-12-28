@@ -1,0 +1,167 @@
+import type { Keys } from '../../../../core/input'
+
+/*
+ * What the hands do. The plane goes where the pointer is, seen from the middle of the picture; arrows and WASD do the same by themselves. Whichever moved last counts.
+ * On a trackpad nobody has to hold anything down, and a hand that is taken away leaves the plane flying straight.
+ */
+const soft = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.05) ** 1.25 * 1.06
+const clamp = (v: number, a = -1, b = 1) => Math.min(b, Math.max(a, v))
+
+export class Pilot {
+  /** Right and up, -1 to 1: smoothed, as the plane feels it. */
+  x = 0
+  y = 0
+  /** Where the pointer is, in shares of the way to full stick. For the sight on the screen. */
+  px = 0
+  py = 0
+  /** Where the pointer was when the plane was handed over: that counts as the middle, until the hand has moved as far. Nobody is thrown off course by where a card was clicked. */
+  private zx = 0
+  private zy = 0
+  /** What the pointer says, from that middle. */
+  get sx() {
+    return this.px - this.zx
+  }
+  get sy() {
+    return this.py - this.zy
+  }
+  /** How far the hand went since the last picture, in dots: to look round with before a throw. */
+  dx = 0
+  dy = 0
+  /** At the rim of the picture, where a pointer can go no further. */
+  rim = 0
+  /** Keys have it, not the pointer. */
+  typed = true
+  private stray = 0
+  private keyFor = 0
+  /** The button on the picture is down. */
+  held = false
+  private clicked = false
+  /** Pulled out of the hands, by a bot. */
+  bot: { x: number; y: number; /** Wants the help that people get. */ soft?: boolean } | null = null
+  flip = localStorage.getItem('fly.flip') === '1'
+  locked = false
+  private off: Array<() => void> = []
+  constructor(
+    readonly el: HTMLCanvasElement,
+    readonly keys: Keys,
+  ) {
+    const on = <K extends keyof WindowEventMap>(
+      where: Window | Document | HTMLElement,
+      what: K | 'pointerlockchange' | 'pointerleave',
+      f: (e: any) => void,
+    ) => {
+      where.addEventListener(what, f)
+      this.off.push(() => where.removeEventListener(what, f))
+    }
+    on(window, 'pointermove', (e: PointerEvent) => {
+      const h = Math.min(window.innerWidth, window.innerHeight) * 0.4
+      if (this.locked) {
+        this.px = clamp(this.px + e.movementX / h)
+        this.py = clamp(this.py - e.movementY / h)
+        this.dx += e.movementX
+        this.dy += e.movementY
+        this.typed = false
+        return
+      }
+      const [x, y] = [(e.clientX - window.innerWidth / 2) / h, -(e.clientY - window.innerHeight / 2) / h]
+      const by = Math.hypot(x - this.px, y - this.py)
+      this.dx += (x - this.px) * h
+      this.dy += (this.py - y) * h
+      this.rim = e.clientX < 26 ? -1 : e.clientX > window.innerWidth - 26 ? 1 : 0
+      this.px = x
+      this.py = y
+      const z = Math.hypot(this.zx, this.zy)
+      if (z) {
+        const k = Math.max(0, 1 - (by * 0.9) / z)
+        this.zx *= k
+        this.zy *= k
+      }
+      // Whoever flies with keys may touch the trackpad: only a real move takes over, and from where it is.
+      if (this.typed && (this.stray += by) > 0.16) {
+        this.typed = false
+        this.settle()
+      }
+    })
+    on(document.documentElement, 'pointerleave', () => {
+      if (!this.locked) this.px = this.py = this.zx = this.zy = this.rim = 0
+    })
+    on(this.el, 'pointerdown', (e: PointerEvent) => {
+      if (e.button) return
+      this.held = this.clicked = true
+    })
+    on(window, 'pointerup', () => {
+      this.held = false
+    })
+    on(window, 'blur', () => {
+      this.held = false
+    })
+    on(document, 'pointerlockchange', () => {
+      this.locked = document.pointerLockElement === this.el
+      this.px = this.py = 0
+    })
+  }
+  /** From here on the hand is in the middle, wherever that is. */
+  settle() {
+    this.zx = this.px
+    this.zy = this.py
+  }
+  /** The city keeps its pointer; in the air there is only the little ring. */
+  hide(on: boolean) {
+    const c = on ? 'none' : ''
+    if (this.el.style.cursor !== c) this.el.style.cursor = c
+  }
+  /** Once per click on the picture. */
+  click() {
+    const c = this.clicked
+    this.clicked = false
+    return c
+  }
+  lock() {
+    if (this.locked) document.exitPointerLock()
+    else void (this.el.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {})
+  }
+  turnOver() {
+    this.flip = !this.flip
+    localStorage.setItem('fly.flip', this.flip ? '1' : '0')
+  }
+  /** `quick`: how fast keys come up to full stick. */
+  update(dt: number, quick = 7) {
+    const [kx, ky] = [this.keys.x(), this.keys.y()]
+    if (kx || ky) {
+      this.typed = true
+      this.stray = 0
+      this.keyFor += dt
+    } else this.keyFor = 0
+    this.stray = Math.max(0, this.stray - dt * 0.3)
+    let [x, y] = [0, 0]
+    // A tap is a small correction, a key held down is all of it.
+    const far = 0.6 + 0.4 * Math.min(1, this.keyFor / 0.4)
+    if (this.bot) {
+      x = this.bot.x
+      y = this.bot.y
+    } else if (this.typed) {
+      x = kx * far
+      y = ky * far
+    } else {
+      const l = Math.hypot(this.sx, this.sy)
+      const k = l > 1 ? 1 / l : 1
+      x = soft(this.sx * k)
+      y = soft(this.sy * k)
+      // The virtual stick of a locked pointer comes back to the middle by itself.
+      if (this.locked) {
+        const s = Math.exp(-dt * 0.9)
+        this.px *= s
+        this.py *= s
+      }
+    }
+    if (this.flip && !this.bot) y = -y
+    const k = 1 - Math.exp(-dt * (this.typed && !this.bot ? quick : 16))
+    this.x += (clamp(x) - this.x) * k
+    this.y += (clamp(y) - this.y) * k
+  }
+  end() {
+    this.hide(false)
+    for (const f of this.off) f()
+    if (this.locked) document.exitPointerLock()
+  }
+}

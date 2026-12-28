@@ -1,0 +1,351 @@
+import { OrbitControls } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { type PerspectiveCamera } from 'three'
+import { breather } from '../kart/prepare'
+import { freeSpares } from './arms'
+import { Director } from './director'
+import { Hall } from './hall'
+import { drawStrip } from './hud'
+import { V } from './kit'
+import { type Level } from './base'
+import { closeStudio, holdPictures, openStudio, pacePictures } from './pictures'
+import { Look } from './post'
+import { type Ready } from './prepare'
+import { type Arm, type Event } from './sim'
+import { World } from './world'
+
+/* The three.js picture of Last Line: the part, the road, the aliens and the camera that watches them. */
+
+/**
+ * What is on the table: the part, its maps and the world that is shown. It is handed round as one thing that never
+ * changes, not as props: React's development build looks into every prop that does, down to the last number.
+ */
+export interface Table {
+  ready: Ready | null
+  world: World | null
+  flip: () => void
+  home: () => void
+  visit: (s: number) => void
+}
+/** How wide the spec sheet is, with its margin. */
+const SHEET = 452
+/** The sharpest it is drawn: on a very fine screen a little less than there are dots; nobody can tell. */
+export const MOST = 1.5
+
+export const Stage = ({
+  table,
+  level,
+  title,
+  strip,
+  chat,
+  tag,
+  onTell,
+  onShow,
+  onFail,
+  onClick,
+  onVan,
+}: {
+  table: Table
+  level: Level
+  title: boolean
+  strip: React.RefObject<HTMLCanvasElement | null>
+  chat: React.RefObject<{ id: number; el: HTMLDivElement | null }>
+  tag: React.RefObject<HTMLDivElement | null>
+  /** How far it is with everything there is to build. */
+  onTell: (done: number) => void
+  /** This map is on screen now. */
+  onShow: (level: Level) => void
+  onFail: (e: unknown) => void
+  onClick: (arm: Arm | null, again: boolean, drop: boolean) => void
+  onVan: () => void
+}) => {
+  const { gl, camera: cam, size } = useThree()
+  const camera = cam as PerspectiveCamera
+  const look = useMemo(() => new Look(gl), [gl])
+  const hall = useRef<Promise<Hall> | null>(null)
+  const director = useRef<Director | null>(null)
+  const controls = useRef<any>(null)
+  const cost = useRef({ ms: 0, longest: 0, frames: 0, avg: 16, calls: 0, triangles: 0 })
+  const calls = useRef({ onClick, onVan })
+  calls.current = { onClick, onVan }
+  const shift = useRef(0)
+
+  useEffect(() => {
+    const building = Hall.make(gl, table.ready!, (k) => onTell(k * 0.5), breather(10))
+    hall.current = building
+    building.then((h) => hall.current === building && openStudio(gl, h.env), onFail)
+    table.flip = () => director.current?.flip(camera, controls.current.target)
+    table.home = () => director.current?.home(camera, controls.current.target, 0, 1.4)
+    table.visit = (s) => {
+      if (!table.world) return
+      const at = table.world.whereIs(s)
+      director.current?.visit(camera, controls.current.target, at.p, at.n)
+    }
+    return () => {
+      hall.current = null
+      closeStudio()
+      table.world?.dispose()
+      table.world = null
+      look.dispose()
+      freeSpares()
+      void building.then((h) => h.dispose())
+    }
+  }, [table, gl, camera, look, onTell, onFail])
+
+  // The map that was asked for, in place of the one before.
+  useEffect(() => {
+    let gone = false
+    void (async () => {
+      const ready = table.ready!
+      ready.wanted = level
+      const room = await hall.current!
+      if (gone) return
+      const map = ready.maps.find((m) => m.level === level) ?? ready.maps[0]
+      const route = await map.route
+      if (gone) return
+      const world = await World.make(room, route, breather(10))
+      if (gone) return world.dispose()
+      world.prime = (o) => look.ready(o, room.scene, camera, () => table.world !== world)
+      const first = !table.world
+      const d = room.part.size.length()
+      camera.near = route.u * 0.6
+      camera.far = d * 6 + 4200
+      camera.updateProjectionMatrix()
+      controls.current.minDistance = route.u * 5
+      director.current = new Director(route, room)
+      if (first) {
+        director.current.cut(camera, controls.current.target)
+        world.wear()
+        await holdPictures(true)
+        await look
+          .warm(
+            room.scene,
+            camera,
+            (k) => onTell(0.5 + k * 0.5),
+            () => gone,
+          )
+          .finally(() => holdPictures(false))
+        if (gone) return world.dispose()
+      } else {
+        // Its shaders while the one before still hangs there: most of them are the same, and stay.
+        await look.ready(world.scene, room.scene, camera, () => gone)
+        if (gone) return world.dispose()
+        table.world!.dispose()
+        world.wear()
+        director.current.home(camera, controls.current.target, 0, 1.3)
+      }
+      world.kind = map.kind
+      table.world = world
+      ready.up = true
+      onShow(level)
+    })().catch(onFail)
+    return () => void (gone = true)
+  }, [table, level, camera, look, onTell, onShow, onFail])
+
+  useEffect(() => {
+    const el = gl.domElement
+    let down: [number, number, number] | null = null
+    const at = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      return [e.clientX - r.left, e.clientY - r.top, r.width, r.height] as const
+    }
+    const point = (e: PointerEvent) => {
+      const { world } = table
+      if (!world) return null
+      const [x, y, w, h] = at(e)
+      world.pointer.x = (x / w) * 2 - 1
+      world.pointer.y = 1 - (y / h) * 2
+      world.pointer.on = true
+      return world.armAt(x, y, camera, w, h)
+    }
+    const onMove = (e: PointerEvent) => {
+      const { world } = table
+      if (!world) return
+      if (down) {
+        point(e)
+        world.pointer.turning ||= Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6
+        return
+      }
+      world.over = world.hand ? (point(e), null) : point(e)
+      el.style.cursor = world.over ? 'pointer' : world.hand ? 'crosshair' : ''
+    }
+    const onDown = (e: PointerEvent) => {
+      down = [e.clientX, e.clientY, e.button]
+      director.current?.stop()
+    }
+    const onUp = (e: PointerEvent) => {
+      const { world } = table
+      const d = down
+      down = null
+      if (!world) return
+      world.pointer.turning = false
+      const arm = point(e)
+      if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) return
+      if (d[2] === 2) return calls.current.onClick(null, false, true)
+      if (!arm && !world.hand) {
+        const [x, y, w, h] = at(e)
+        const p = world.van.root.position
+          .clone()
+          .addScaledVector(world.route.van.n, world.route.u * 0.8)
+          .project(camera)
+        if (Math.hypot((p.x * 0.5 + 0.5) * w - x, (0.5 - p.y * 0.5) * h - y) < 46) return calls.current.onVan()
+      }
+      calls.current.onClick(arm, e.shiftKey, false)
+    }
+    // Over the cards there is no metal under it.
+    const onOut = () => {
+      if (!table.world) return
+      if (!down) table.world.pointer.on = false
+      table.world.over = null
+    }
+    const quiet = (e: Event | MouseEvent) => (e as MouseEvent).preventDefault()
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointerleave', onOut)
+    el.addEventListener('contextmenu', quiet)
+    return () => {
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointerleave', onOut)
+      el.removeEventListener('contextmenu', quiet)
+    }
+  }, [gl, camera, table])
+
+  useFrame((state, delta) => {
+    const t0 = performance.now()
+    const c = controls.current
+    const { world } = table
+    if (!c || !world) return
+    const { route } = world
+    const dt = Math.min(delta, 0.05)
+    pacePictures(title ? 'title' : world.sim.busy ? 'wave' : 'rest')
+    director.current!.update(dt, camera, c.target)
+    // Behind the title it sways a little, and never loses sight of the road.
+    c.autoRotate = title && !director.current!.moving
+    c.autoRotateSpeed = 0.42 * Math.cos(state.clock.elapsedTime * 0.2)
+    c.update()
+    if (keysDown.size) {
+      const v = camera.position.clone().sub(c.target)
+      const turn =
+        (keysDown.has('KeyD') || keysDown.has('ArrowRight') ? 1 : 0) -
+        (keysDown.has('KeyA') || keysDown.has('ArrowLeft') ? 1 : 0)
+      const lift =
+        (keysDown.has('KeyW') || keysDown.has('ArrowUp') ? 1 : 0) -
+        (keysDown.has('KeyS') || keysDown.has('ArrowDown') ? 1 : 0)
+      if (turn || lift) {
+        director.current!.stop()
+        v.applyAxisAngle(route.up, turn * dt * 1.5)
+        const side = route.up.clone().cross(v).normalize()
+        const e = Math.asin(v.dot(route.up) / v.length())
+        if ((lift > 0 && e < 1.4) || (lift < 0 && e > -1.2)) v.applyAxisAngle(side, -lift * dt * 1.2)
+        camera.position.copy(c.target).add(v)
+        camera.lookAt(c.target)
+      }
+    }
+    // The spec sheet pushes the picture aside, it does not lie on it.
+    const open = world.picked && !title && size.width > 900 ? 1 : 0
+    shift.current += (open - shift.current) * (1 - Math.exp(-dt * 9))
+    if (shift.current > 0.002) {
+      const { width: w, height: h } = size
+      const k = 1 + (Math.min(1.35, (w / (w - SHEET)) * 0.92) - 1) * shift.current
+      camera.setViewOffset(w, h, -((k - 1) * w) / 2 - (SHEET / 2) * k * shift.current, -((k - 1) * h) / 2, w * k, h * k)
+    } else if (camera.view?.enabled) camera.clearViewOffset()
+    camera.updateMatrixWorld()
+    world.update(delta, camera, look.warp)
+    look.alarm = Math.max(0, look.alarm - dt * 1.5)
+    const shake = world.fx.shake
+    const back = camera.position.clone()
+    if (shake > 0.01) {
+      const a = shake * shake * 0.35 * route.u
+      camera.position.add(V((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a))
+      camera.updateMatrixWorld()
+    }
+    if (strip.current) drawStrip(strip.current, world)
+    // Why it does not fit, or what high ground gives, right at the weapon in hand.
+    if (tag.current) {
+      const { ghost } = world
+      const text = !ghost
+        ? ''
+        : (ghost.why ?? (ghost.high > 0.12 ? `high ground +${Math.round(ghost.high * 35)}%` : ''))
+      if (ghost && text) {
+        const p = ghost.p
+          .clone()
+          .addScaledVector(ghost.n, route.u * 1.5)
+          .project(camera)
+        tag.current.style.transform = `translate(${((p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - p.y * 0.5) * size.height).toFixed(1)}px)`
+        tag.current.firstElementChild!.textContent = text
+        tag.current.dataset.bad = String(!!ghost.why)
+      }
+      tag.current.style.opacity = text ? '1' : '0'
+    }
+    // Somebody is saying something: it stays over their head.
+    const { id, el } = chat.current
+    if (el) {
+      const who = world.crowd.at.get(id)
+      if (who) {
+        const p = who.mid
+          .clone()
+          .addScaledVector(who.n, route.u * 0.75)
+          .project(camera)
+        el.style.transform = `translate(${((p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - p.y * 0.5) * size.height).toFixed(1)}px)`
+        el.style.opacity = '1'
+      } else el.style.opacity = '0'
+    }
+    const k = cost.current
+    k.calls = k.triangles = 0
+    gl.info.autoReset = false
+    gl.info.reset()
+    const dpr = gl.getPixelRatio()
+    look.size(size.width * dpr, size.height * dpr)
+    look.render(world.hall.scene, camera)
+    camera.position.copy(back)
+    k.calls = gl.info.render.calls
+    k.triangles = gl.info.render.triangles
+    const ms = performance.now() - t0
+    k.ms += (ms - k.ms) * 0.05
+    k.longest = Math.max(ms, k.longest * 0.995)
+    k.frames++
+    k.avg += (Math.min(60, delta * 1000) - k.avg) * 0.03
+    const { sim } = world
+    window.__arcade = {
+      level: route.level,
+      wave: sim.wave,
+      lives: sim.lives,
+      cash: Math.round(sim.cash),
+      aliens: sim.aliens.length,
+      state: sim.state,
+      ms: +k.ms.toFixed(2),
+      longest: +k.longest.toFixed(1),
+      calls: k.calls,
+      triangles: k.triangles,
+      dpr,
+      u: +route.u.toFixed(1),
+      frame: +k.avg.toFixed(1),
+      kind: +sim.kind.toFixed(3),
+      notes: route.notes,
+      took: table.ready!.notes,
+    }
+    if (import.meta.env.DEV) window.__line = { world, camera, controls: c, director: director.current!, look }
+  }, 1)
+
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      enableDamping
+      dampingFactor={0.1}
+      rotateSpeed={0.6}
+      panSpeed={0.8}
+      zoomSpeed={0.8}
+      zoomToCursor
+      maxDistance={table.ready!.part.size.length() * 3.4}
+    />
+  )
+}
+
+export const keysDown = new Set<string>()
+
+export const route = (w: World) => w.route.count

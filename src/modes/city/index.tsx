@@ -1,0 +1,900 @@
+/** The city mode: builds the town from the part, runs it, and wires up the camera, the controls and the screens. */
+import { useKeys } from '../../core/input'
+import { type Game, type PlayId, PLAYS } from './play/play'
+import { fit } from './plan/fit'
+import { OrbitControls } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Color, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import type { ModeProps } from '..'
+import { Loading } from '../../core/Loading'
+import { sharpness, Steady } from '../../core/Steady'
+import { raycast } from '../../core/surface'
+import './city.css'
+import { Card, DISASTERS, type Kind, LookHud, type Menu, Modes } from './ui/hud'
+import { Director } from './ui/director'
+import { Lens } from './ui/lens'
+import { solidOf } from './play/solid'
+import { layTrack } from './ui/track'
+import { pace } from './plan/pace'
+import { planCity } from './plan/plan'
+import { type Focus, Look } from './render/post'
+import { siteNote } from './ui/gazette'
+import { sunSide } from './render/sky'
+import type { Kind as Sort } from './sky/weather'
+import { type View, viewsOf } from './ui/views'
+import { type Disaster, type Followed, type Picked, type Wheel, World } from './world/world'
+import { raiseTown } from './world/raising'
+
+/** How many things there are to say on the way. */
+const STEPS = 13
+/** Early or late sun, when the shadows are long and the walls are warm. */
+const HOURS = [10.4, 17.2, 9.4, 15.6, 17.6]
+const PLAY = new URLSearchParams(location.search).get('play') as PlayId | null
+const FX = (q: string) => location.search.includes(q)
+/** How many pixels are drawn for one of the page's. The picture itself is always as sharp as the screen: see resolve.ts. */
+const DIAL = { now: FX('pin') ? Math.min(window.devicePixelRatio, 1.25) : sharpness('city', 1.25) }
+;(window as any).__dial = DIAL
+
+/** Which of them want nobody living here. */
+const BARE: Partial<Record<PlayId, boolean>> = { build: true }
+
+const Scene = ({
+  world,
+  director,
+  onPick,
+  onDrag,
+  focus,
+  onReady,
+  play,
+  onGame,
+  leave,
+}: {
+  play: PlayId | null
+  onGame: (g: Game | null) => void
+  leave: () => void
+  world: World
+  director: Director
+  onPick: (c: Picked | null) => void
+  onDrag: () => void
+  focus: Focus
+  onReady: () => void
+}) => {
+  const { camera, gl, scene, size } = useThree()
+  const get = useThree((s) => s.get)
+  useEffect(() => {
+    ;(window as any).__three = get
+    return () => {
+      delete (window as any).__three
+      delete (window as any).__look
+    }
+  }, [get])
+  const controls = useRef<any>(null)
+  const look = useMemo(
+    () =>
+      Object.assign(new Look(gl, world.sky.volume, true), {
+        before: (...q: [PerspectiveCamera, number, number]) => world.sky.paint(gl, ...q),
+        after: (...q: Parameters<typeof world.sea.see>) => {
+          world.sea.see(...q)
+          world.motes.see(q[2].texture)
+        },
+      }),
+    [gl, world],
+  )
+  useEffect(() => {
+    ;(window as any).__look = look
+    return () => look.dispose()
+  }, [look])
+  /** Everything goes to the graphics chip before anybody sees it, a little at a time. */
+  const ready = useRef(false)
+  const shown = useRef(onReady)
+  shown.current = onReady
+  useEffect(() => {
+    let gone = false
+    scene.add(world.root)
+    ready.current = false
+    world.tall = size.height * DIAL.now
+    void pace(
+      world.warm(gl, scene, camera as PerspectiveCamera, look),
+      () => {},
+      () => gone,
+    ).then(() => {
+      if (gone) return
+      ready.current = true
+      // What is solid, for the camera: put together beside the opening shot. A game asks for it itself.
+      if (!world.plan.bare)
+        void solidOf(world, 4).then((solid) => {
+          if (!gone) {
+            director.lens = new Lens(world, solid)
+            void layTrack(solid, world)
+          }
+        })
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!gone) shown.current()
+        }),
+      )
+    })
+    return () => {
+      gone = true
+      scene.remove(world.root)
+    }
+  }, [scene, world, gl, camera, look, director])
+  /** The game that has the camera, if one has. */
+  const game = useRef<Game | null>(null)
+  const keys = useKeys()
+  const told = useRef({ onGame, leave })
+  told.current = { onGame, leave }
+  useEffect(() => {
+    const load = PLAYS.find((p) => p.id === play)?.load
+    if (!load) return
+    let gone = false
+    let made: Game | null = null
+    const fov = (camera as PerspectiveCamera).fov
+    const end = () => {
+      if (!made) return
+      scene.remove(made.group)
+      made.end()
+      made = game.current = null
+      delete (window as any).__game
+      Object.assign(camera, { fov })
+      camera.up.set(0, 0, 1)
+      ;(camera as PerspectiveCamera).updateProjectionMatrix()
+      director.goto(director.start.eye, director.start.target)
+    }
+    void (async () => {
+      const { play: p } = await load()
+      while (!gone && (!ready.current || world.plan.bare !== !!BARE[play!])) await new Promise((f) => setTimeout(f, 50))
+      if (gone) return
+      director.fly = director.follow = null
+      made = await p.start({
+        world,
+        camera: camera as PerspectiveCamera,
+        gl,
+        scene,
+        el: gl.domElement,
+        keys,
+        leave: () => told.current.leave(),
+      })
+      if (gone) return end()
+      keys.clear()
+      scene.add(made.group)
+      game.current = made
+      ;(window as any).__game = made
+      told.current.onGame(made)
+    })().catch((e) => {
+      console.error('The game did not start', e)
+      told.current.leave()
+    })
+    return () => {
+      gone = true
+      end()
+      told.current.onGame(null)
+    }
+  }, [play, world, camera, gl, scene, keys, director])
+  /** What was clicked, and from where: the lens holds it until you go somewhere else. */
+  const nodded = useRef(0)
+  const held = useRef<{ at: Vector3; from: Vector3 } | null>(null)
+  /** In refs, so that a redraw between press and release does not lose the click. */
+  const down = useRef<[number, number, number] | null>(null)
+  const picked = useRef(onPick)
+  picked.current = onPick
+  const drawn = useRef({ calls: 0, triangles: 0 })
+  const cost = useRef({ ms: 0, frames: 0, longest: 0 })
+  useEffect(() => {
+    // A click that was not a drag asks who lives there.
+    const el = gl.domElement
+    const onDown = (e: PointerEvent) => {
+      if (game.current) return
+      down.current = [e.clientX, e.clientY, performance.now()]
+      director.hold(camera as PerspectiveCamera, controls.current.target)
+    }
+    const caster = new Raycaster()
+    const cast = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect()
+      caster.setFromCamera(
+        new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+        camera,
+      )
+      return world.pick(caster.ray)
+    }
+    const onUp = (e: PointerEvent) => {
+      const d = down.current
+      down.current = null
+      if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) return
+      const hit = cast(e)
+      held.current = hit ? { at: hit.at.clone(), from: camera.position.clone() } : null
+      picked.current(hit)
+    }
+    const onDouble = (e: MouseEvent) => {
+      if (game.current) return
+      const hit = cast(e)
+      if (!hit || director.follow) return
+      const back = camera.position.clone().sub(hit.at).normalize()
+      back.z = Math.max(0.35, back.z)
+      director.goto(
+        hit.at.clone().addScaledVector(back.normalize(), Math.max(6, camera.position.distanceTo(hit.at) * 0.3)),
+        hit.at,
+      )
+    }
+    const onMove = (e: PointerEvent) => {
+      const d = down.current
+      if (d && director.follow && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) director.turned = true
+    }
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('dblclick', onDouble)
+    return () => {
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('dblclick', onDouble)
+    }
+  }, [camera, gl, world, director])
+
+  useFrame((_, delta) => {
+    const t0 = performance.now()
+    const dt = Math.min(delta, 0.05)
+    const c = controls.current
+    if (!c || !ready.current) return
+    const target = c.target as Vector3
+    const g = game.current
+    c.enabled = !g
+    if (g) g.frame(dt)
+    if (g?.inside) return
+    // Zooming to where the mouse is would pull away from whoever you follow.
+    c.zoomToCursor = !director.follow
+    if (g) target.copy(g.target)
+    else director.step(dt, camera as PerspectiveCamera, target, holding.current, world.speed)
+    if (g) {
+      director.eye.copy(camera.position)
+      director.target.copy(target)
+    } else {
+      c.update()
+      director.settle(dt, camera as PerspectiveCamera, target)
+    }
+    const distance = camera.position.distanceTo(target)
+    if (camera instanceof PerspectiveCamera) {
+      const near = g ? Math.min(g.clip, Math.max(0.06, distance * 0.02)) : director.near(camera.position, distance)
+      if (Math.abs(camera.near - near) > near * 0.1) {
+        camera.near = near
+        camera.far = 4200
+        camera.updateProjectionMatrix()
+      }
+    }
+    world.tall = size.height * DIAL.now
+    world.u.uTurn.value = look.turn
+    world.update(delta, camera, target, gl, scene)
+    // Only when something really big comes down: one soft nod, no rattling, and back to exactly where it was.
+    const nod = Math.sin(world.shake * 14) * world.shake ** 2 * Math.min(0.12, distance * 0.003)
+    camera.position.z += nod - nodded.current
+    nodded.current = nod
+    const h = held.current
+    if (h && (director.follow || h.from.distanceTo(camera.position) > h.from.distanceTo(h.at) * 0.25))
+      held.current = null
+    look.pin = g ? g.pin : director.follow ? director.follow.position().p : (held.current?.at ?? null)
+    look.reach = g?.reach ?? 1.5
+    look.mode = g && !g.blur ? 'off' : focus
+    look.fallback = distance
+    look.night = world.u.uNight.value
+    look.dazzled = world.u.uFlares.value > 0
+    look.haze.copy(world.sky.haze)
+    look.light(world.sky.sun.color, world.sky.sun.intensity, world.u.uSkyTop.value, world.u.uSunDir.value)
+    const big = world.part.size.length()
+    look.hazeSpan = big * (1.9 + 2.2 * world.sky.low)
+    look.hazeStart = Math.max(0, camera.position.distanceTo(world.part.center) - big * 0.55)
+    look.exposure = world.sky.exposure * (1 - director.dark)
+    look.far = world.sky.far
+    const ms = performance.now() - t0
+    const k = cost.current
+    k.ms += (ms - k.ms) * 0.05
+    k.frames++
+    k.longest = Math.max(ms, k.longest * 0.99)
+    const hh = Math.floor(world.hour)
+    window.__arcade = {
+      ...world.stats,
+      hour: +world.hour.toFixed(2),
+      night: +world.u.uNight.value.toFixed(2),
+      updateMs: +k.ms.toFixed(2),
+      maxMs: +k.longest.toFixed(1),
+      clock: `${hh}:${Math.floor((world.hour - hh) * 60)}`,
+      ...drawn.current,
+      gpu: (window as any).__gpu,
+      eye: camera.position.toArray().map((v) => +v.toFixed(1)),
+      target: target.toArray().map((v) => +v.toFixed(1)),
+      distance: +distance.toFixed(1),
+      size: [size.width, size.height],
+    }
+  }, -1)
+  useFrame((state, delta) => {
+    if (!ready.current) return
+    if (game.current?.inside) return game.current.paint(Math.min(delta, 0.05))
+    look.size(
+      state.size.width * DIAL.now,
+      state.size.height * DIAL.now,
+      state.gl.domElement.width,
+      state.gl.domElement.height,
+    )
+    look.render(state.scene, camera as PerspectiveCamera, Math.min(delta, 0.05))
+    // For scripts that look at single pixels.
+    ;(window as any).__pixels?.(look, state.scene, camera, world)
+  }, 1)
+
+  // Count one whole frame, shadows and passes included.
+  useEffect(() => {
+    gl.info.autoReset = false
+    const id = { stop: false }
+    const tick = () => {
+      if (id.stop) return
+      drawn.current = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
+      gl.info.reset()
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    return () => {
+      id.stop = true
+      gl.info.autoReset = true
+    }
+  }, [gl])
+
+  // How long the GPU really takes, with ?gpu.
+  useEffect(() => {
+    if (!FX('gpu')) return
+    const ctx = gl.getContext() as WebGL2RenderingContext
+    const ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2')
+    if (!ext) return
+    let query: WebGLQuery | null = null
+    let open = false
+    const id = { stop: false }
+    const seen: Array<number> = []
+    const tick = () => {
+      if (id.stop) return
+      if (open) {
+        ctx.endQuery(ext.TIME_ELAPSED_EXT)
+        open = false
+      }
+      if (query && ctx.getQueryParameter(query, ctx.QUERY_RESULT_AVAILABLE)) {
+        seen.push(ctx.getQueryParameter(query, ctx.QUERY_RESULT) / 1e6)
+        if (seen.length > 40) seen.shift()
+        const sorted = [...seen].sort((a, b) => a - b)
+        ;(window as any).__gpu = { median: sorted[sorted.length >> 1], best: sorted[0] }
+        ctx.deleteQuery(query)
+        query = null
+      }
+      if (!query) {
+        query = ctx.createQuery()!
+        ctx.beginQuery(ext.TIME_ELAPSED_EXT, query)
+        open = true
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    return () => void (id.stop = true)
+  }, [gl])
+
+  const holding = useRef(false)
+  return (
+    <>
+      <OrbitControls
+        ref={controls}
+        makeDefault
+        enableDamping
+        dampingFactor={0.09}
+        zoomToCursor
+        minDistance={0.8}
+        maxDistance={620}
+        rotateSpeed={0.6}
+        panSpeed={0.9}
+        zoomSpeed={0.9}
+        target={director.start.target}
+        onStart={() => {
+          holding.current = true
+          onDrag()
+        }}
+        onEnd={() => (holding.current = false)}
+      />
+    </>
+  )
+}
+
+/** Whatever it is, from a good place. Visitors come in from the north-east: nobody wants to stand there. */
+const see = (director: Director, id: Disaster, at: { target: Vector3; distance: number }, world: World) => {
+  const { core, main } = world.top
+  // The water comes up everywhere.
+  const or = id === 'flood' ? [main.spot, ...core].map(([x, y]) => new Vector3(x, y, main.z + 3)) : undefined
+  director.show(
+    at.target,
+    at.distance,
+    id === 'mill' || id === 'rocket' ? 0.45 : 0.72,
+    id === 'ufo' ? 0.57 : undefined,
+    or,
+  )
+}
+export default function City({ part }: ModeProps) {
+  const [world, setWorld] = useState<World | null>(null)
+  /** No flat ground anywhere. */
+  const [refused, setRefused] = useState(false)
+  const [card, setCard] = useState<Picked['card'] | null>(null)
+  const [busy, setBusy] = useState({ line: 'Surveying the part, evicting the burrs…', done: 0 })
+  const [ready, setReady] = useState(false)
+  const [views, setViews] = useState<Array<View>>([])
+  const [found, setFound] = useState(0)
+  const [news, setNews] = useState('')
+  const [hour, setHour] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const [speed, setSpeed] = useState(1)
+  /** What the sky is up to, and what you chose, if you did. */
+  const [weather, setWeather] = useState<{ now: Sort; picked: Sort | null }>({ now: 'fair', picked: null })
+  const [following, setFollowing] = useState<{ kind: Kind; name: string } | null>(null)
+  /** One list open at a time. */
+  const [menu, setMenu] = useState<Menu | null>(null)
+  /** Which place the camera was sent to, until you move it. */
+  const [place, setPlace] = useState<string | null>('part')
+  /** Sent away from the whole part by a button: Escape goes back there first. */
+  const away = useRef(false)
+  const pending = useRef<Picked | null>(null)
+  /** What you are doing here, besides looking: chosen, and under way. */
+  const [play, setPlay] = useState<PlayId | null>(PLAYS.some((p) => p.id === PLAY && p.load) ? PLAY : null)
+  const [game, setGame] = useState<Game | null>(null)
+  const bare = !!play && !!BARE[play]
+  const [focus, setFocus] = useState<Focus>(FX('noblur') ? 'off' : FX('mini') ? 'mini' : 'soft')
+
+  // Built after the first paint, so the loading line shows; and thrown away on leaving.
+  useEffect(() => {
+    let made: World | null = null
+    let gone = false
+    let fitted = part
+    setRefused(false)
+    setReady(false)
+    setWorld(null)
+    const start = async () => {
+      fitted = fit(part)
+      let n = 0
+      const say = (t: string) => setBusy({ line: siteNote(t), done: ++n / STEPS })
+      const plan = await pace(planCity(fitted, bare), say, () => gone)
+      if (!plan) return
+      made = new World(plan, HOURS[Math.abs(plan.seed) % HOURS.length])
+      // Everything that can freeze has, with ?frozen.
+      if (FX('frozen')) made.sea.frost.colder = 1.4
+      await pace(raiseTown(made), say, () => gone)
+      if (gone) return
+      const seen = await pace(viewsOf(made), say, () => gone)
+      if (!seen) return
+      setViews(seen)
+      made.onNews = setNews
+      setNews(made.stories.hello)
+      setHour(made.hour)
+      setWorld(made)
+    }
+    const id = setTimeout(() => {
+      start().catch((error) => {
+        console.warn('No city here', error)
+        if (!gone) setRefused(true)
+      })
+    }, 30)
+    return () => {
+      gone = true
+      clearTimeout(id)
+      made?.dispose()
+      if (fitted !== part) fitted.geometry.dispose()
+      window.__arcade = undefined
+      delete (window as any).__city
+    }
+  }, [part, bare])
+
+  const director = useMemo(() => (views.length ? new Director(views[0]) : null), [views])
+  useEffect(() => {
+    if (!world) return
+    // By the minute: the page is only drawn again when the clock on it changes.
+    const id = setInterval(() => {
+      setHour(Math.floor(world.hour * 60) / 60)
+      const { now, picked } = world.air
+      setWeather((w) => (w.now === now && w.picked === picked ? w : { now, picked }))
+    }, 120)
+    return () => clearInterval(id)
+  }, [world])
+  useEffect(() => {
+    if (world) Object.assign(world, { playing, speed })
+  }, [world, playing, speed])
+  // Something else to notice: a face right up against the windows.
+  useEffect(() => {
+    if (!world || !director) return
+    const id = setInterval(() => {
+      if (director.eye.distanceTo(director.target) < 7 && !director.follow) world.react('close')
+    }, 4000)
+    return () => clearInterval(id)
+  }, [world, director])
+  // Whoever you followed flew off into the distance: back to the city.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (director?.follow?.gone?.()) {
+        director.back()
+        setFollowing(null)
+        setCard(null)
+      }
+    }, 500)
+    return () => clearInterval(id)
+  }, [director])
+
+  // Hooks for scripts/shot.mjs.
+  useEffect(() => {
+    if (!world || !director || !ready) return
+    const go = (id: string, h?: number) => {
+      const v = views.find((q) => q.id === id)
+      if (v) director.goto(v.eye, v.target, 0.05)
+      if (h !== undefined) {
+        world.hour = h
+        setPlaying(false)
+      }
+      world.u.uGrow.value = 9
+      return !!v
+    }
+    const look = (ex: number, ey: number, ez: number, tx: number, ty: number, tz: number, h?: number) => {
+      director.goto(new Vector3(ex, ey, ez), new Vector3(tx, ty, tz), 0.05)
+      if (h !== undefined) go('', h)
+    }
+    const show = (id: Disaster, at: { target: Vector3; distance: number }) => see(director, id, at, world)
+    const cause = (id: Disaster) => {
+      const at = world.cause(id)
+      if (at) show(id, at)
+      return !!at
+    }
+    const event = (id: string) => {
+      world.shows.onReady = (_, q) => {
+        if (q) director.attend(q)
+      }
+      return world.shows.ask(id)
+    } /** Like `go`, with the town running. */
+    const run = (h: number, times = 1) => {
+      world.u.uGrow.value = 9
+      world.hour = h
+      setSpeed(times)
+      setPlaying(true)
+    }
+    ;(window as any).__city = {
+      raycast,
+      hex: (c: Array<number>) => `#${new Color(...(c as [number, number, number])).getHexString()}`,
+      world,
+      director,
+      go,
+      look,
+      cause,
+      event,
+      show,
+      run,
+      troubles: DISASTERS.filter((d) => d.id !== 'rocket' || world.top.islands.some((i) => i.kind === 2)).map(
+        (d) => d.id,
+      ),
+      views: views.map((v) => v.id),
+      places: views,
+      maps: world.plan.levels.map((l) => l.map),
+    }
+  }, [world, director, views, ready])
+
+  const out = useRef<() => boolean>(() => false)
+  /** U hides all that lies over the picture, U or Escape brings it back. */
+  const [told, setTold] = useState(false)
+  const hideAll = useRef<() => void>(() => {})
+  const idle = useRef(0)
+  hideAll.current = () => {
+    const root = document.documentElement
+    const on = root.dataset.bare === undefined
+    if (on && !ready) return
+    clearTimeout(idle.current)
+    if (on) {
+      root.dataset.bare = ''
+      idle.current = window.setTimeout(() => {
+        root.dataset.idle = ''
+      }, 2000)
+      const n = +(localStorage.getItem('city-bare-told') ?? 0)
+      if (n < 2) {
+        localStorage.setItem('city-bare-told', String(n + 1))
+        setTold(true)
+        setTimeout(() => setTold(false), 2000)
+      }
+    } else {
+      delete root.dataset.bare
+      delete root.dataset.idle
+      setTold(false)
+    }
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+  }
+  useEffect(() => {
+    const root = document.documentElement
+    // Escape closes what is open. Only with nothing open does it leave the city.
+    const onKey = (e: KeyboardEvent) => {
+      const typing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))
+      if (e.code === 'Escape' && root.dataset.bare !== undefined) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        hideAll.current()
+      } else if (e.code === 'KeyU' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) hideAll.current()
+      else if (e.code === 'Escape' && out.current()) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+    }
+    // The pointer goes after two seconds of rest.
+    const onMove = () => {
+      if (root.dataset.bare === undefined) return
+      delete root.dataset.idle
+      clearTimeout(idle.current)
+      idle.current = window.setTimeout(() => {
+        root.dataset.idle = ''
+      }, 2000)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('pointermove', onMove)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('pointermove', onMove)
+      clearTimeout(idle.current)
+      delete root.dataset.bare
+      delete root.dataset.idle
+    }
+  }, [])
+
+  if (refused)
+    return <p className="loading">Planning permission refused: there is honestly nothing here to stand on.</p>
+  const loading = !ready && (
+    <Loading title="Tiny City" icon="buildings" color="#c084fc" line={busy.line} done={busy.done} />
+  )
+  if (!world || !director) return loading
+
+  const toggle = (m: Menu) => setMenu(menu === m ? null : m)
+  const fly = (v: View) => {
+    if (v.id === 'under') world.react('under')
+    setCard(null)
+    setFollowing(null)
+    setPlace(v.id)
+    away.current = v.id !== 'part'
+    if (v.id === 'part') setMenu(null)
+    director.goto(v.eye, v.target)
+  }
+  const chase = (kind: Kind, name: string, f: Followed | null | undefined, c: Picked['card'] | null) => {
+    if (!f) return
+    director.chase(f)
+    setFollowing({ kind, name })
+    setPlace(null)
+    setMenu(null)
+    setCard(c)
+    world.react('follow')
+  }
+  const follow = (kind: Kind) => {
+    if (kind === 'person' || kind === 'animal') {
+      // Somebody else than just now, if anybody else is out.
+      const next = () => (kind === 'person' ? world.someone() : world.critter())
+      let p = next()
+      for (let i = 0; i < 5 && p?.card.title === following?.name; i++) p = next()
+      if (p) chase(kind, p.card.title, p.follow, p.card)
+    } else if (kind === 'plane') {
+      const p = world.flying()
+      if (p) chase(kind, p.card.title, p.follow, p.card)
+    } else
+      chase(
+        kind,
+        { car: 'a car', train: 'the Rim Express', other: '' }[kind],
+        kind === 'car' ? world.followCar() : world.followTrain(),
+        null,
+      )
+  }
+  /** A click on somebody in the picture, or on Follow on their card. */
+  const join = (q: Picked) =>
+    chase(q.card.day ? 'person' : q.animal ? 'animal' : q.flies ? 'plane' : 'car', q.card.title, q.follow, q.card)
+  /** The one way out of everything, a step at a time. False when nothing is open. */
+  out.current = () => {
+    if (game) {
+      if (!game.back()) setPlay(null)
+    } else if (play) setPlay(null)
+    else if (menu) setMenu(null)
+    else if (following || card) {
+      if (following || director.before) director.back()
+      setFollowing(null)
+      setCard(null)
+    } else if (away.current) fly(views[0])
+    else return false
+    return true
+  }
+  const pick = (q: Picked | null) => {
+    setFound(world.found.size)
+    pending.current = q
+    // Bare metal is as good as nothing while there is something to close.
+    const nothing = !q || (q.bare && (menu || following || card))
+    if (nothing) {
+      if (menu || following || card) out.current()
+      return
+    }
+    setMenu(null)
+    if (following && q.follow) return join(q)
+    director.follow = null
+    setFollowing(null)
+    setCard(q.card)
+  }
+  const cause = (id: Disaster) => {
+    const at = world.cause(id)
+    setCard(null)
+    setMenu(null)
+    if (id === 'fireworks') {
+      // By day they are pale, and from above one looks at the ground behind them.
+      if (world.hour > 5 && world.hour < 20.5) {
+        world.hour = 21
+        setHour(21)
+      }
+      if (!director.follow) across(0.85, 0.1)
+      return
+    }
+    if (!at) return
+    setFollowing(null)
+    setPlace(null)
+    away.current = true
+    see(director, id, at, world)
+  }
+  /** One of shows/: the clock goes to its hour, and the camera to it as soon as it is there. */
+  const show = (id: string) => {
+    const e = world.shows.able.find((q) => q.id === id)
+    if (!e) return
+    setMenu(null)
+    setCard(null)
+    const [a, b] = e.hours
+    if (a <= b ? world.hour < a || world.hour > b : world.hour < a && world.hour > b) {
+      world.hour = e.at
+      setHour(e.at)
+    }
+    world.shows.onReady = (_, q) => {
+      if (!q) return
+      setFollowing(null)
+      setPlace(null)
+      away.current = true
+      director.attend(q)
+      if (q.along) setFollowing({ kind: 'other', name: `the ${e.label.toLowerCase()}` })
+    }
+    world.shows.ask(id)
+  }
+  const tell = (what: string) => world.react(what)
+  /** From beside the part, across it and up into the sky. */
+  const across = (off: number, up: number) => {
+    const { center, size } = world.part
+    const [far, top] = [size.length() * off, center.z + size.z / 2]
+    const from = director.eye.clone().sub(center).setZ(0).normalize().multiplyScalar(far)
+    away.current = true
+    setPlace(null)
+    director.goto(from.add(center).setZ(top + far * 0.1), center.clone().setZ(top + far * up), 1.8)
+  }
+  /** Some weather is only there to be seen by day or by night: then the clock goes there too. */
+  const sky = (k: Sort | null) => {
+    const h = world.pickWeather(k)
+    if (h !== null) setHour(h)
+    setWeather({ now: world.air.now, picked: k })
+    // Some of it is up in the sky, and from above one looks right past that: down to the edge of the part then, and across it.
+    if (!k || !['rainbow', 'aurora', 'meteors'].includes(k) || director.follow) return
+    // It is there to be seen, not behind a panel.
+    setMenu(null)
+    const { center, size } = world.part
+    const top = center.z + size.z / 2
+    const from = new Vector3()
+    if (k === 'rainbow') {
+      // All of it, over the whole city: from the side of the sun, far enough off for both its legs. See Volume.arch.
+      const wide = Math.hypot(size.x, size.y)
+      from
+        .set(...sunSide(world.hour), 0)
+        .normalize()
+        .applyAxisAngle(new Vector3(0, 0, 1), 0.12)
+        .multiplyScalar(wide * 1.45)
+      away.current = true
+      setPlace(null)
+      return director.goto(from.add(center).setZ(top + wide * 0.3), center.clone().setZ(top + wide * 0.26), 2.4)
+    }
+    across(0.8, 0.15)
+  }
+  const drive = (w?: Wheel | null) => {
+    world.wheel = w ?? null
+    setMenu(null)
+    setCard(null)
+    setFollowing(null)
+    setPlay('drive')
+  }
+  const wheel = following && director.follow?.wheel
+  return (
+    <div className="city">
+      {loading}
+      <div className="city-view">
+        <Canvas
+          flat
+          dpr={Math.min(
+            window.devicePixelRatio,
+            2,
+            Math.max(1, Math.sqrt(5.4e6 / (window.innerWidth * window.innerHeight))),
+          )}
+          gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+          camera={{ fov: 34, near: 2, far: 4200, position: director.start.eye.toArray(), up: [0, 0, 1] }}
+        >
+          {!FX('pin') && ready && <Steady game="city" most={1.25} dial={DIAL} />}
+          <Scene
+            world={world}
+            director={director}
+            focus={focus}
+            onReady={() => setReady(true)}
+            onPick={pick}
+            play={play}
+            onGame={setGame}
+            leave={() => setPlay(null)}
+            onDrag={() => {
+              setPlace(null)
+              setMenu((m) => (m === 'time' || m === 'sky' ? m : null))
+              if (!following) director.before = null
+            }}
+          />
+        </Canvas>
+      </div>
+      {told && <p className="bare-says">U brings it back</p>}
+      {ready && (
+        <Modes
+          now={play}
+          pick={(id) => {
+            setMenu(null)
+            setCard(null)
+            setFollowing(null)
+            setPlay(id)
+          }}
+        />
+      )}
+      {game && <game.Hud />}
+      {!play && ready && (
+        <>
+          <LookHud
+            world={world}
+            views={views}
+            place={place}
+            menu={menu}
+            toggle={toggle}
+            go={fly}
+            following={following}
+            follow={follow}
+            letGo={() => {
+              setMenu(null)
+              director.back()
+              setFollowing(null)
+              setCard(null)
+            }}
+            drive={wheel ? () => drive(wheel()) : undefined}
+            cause={cause}
+            show={show}
+            found={found}
+            news={news}
+            hour={hour}
+            setHour={(h) => {
+              if (Math.abs(world.hour - h) > 4) tell('time')
+              world.hour = h
+              setHour(h)
+            }}
+            hide={() => hideAll.current()}
+            playing={playing}
+            setPlaying={setPlaying}
+            speed={speed}
+            setSpeed={setSpeed}
+            weather={weather}
+            sky={sky}
+            focus={focus}
+            setFocus={setFocus}
+          />
+          {card && (
+            <Card
+              card={card}
+              now={world.sim.now}
+              close={() => setCard(null)}
+              follow={card.follow && !following ? () => pending.current && join(pending.current) : undefined}
+              drive={
+                pending.current?.wheel && pending.current.card === card && !following
+                  ? () => drive(pending.current?.wheel)
+                  : undefined
+              }
+            />
+          )}
+        </>
+      )}
+    </div>
+  )
+}

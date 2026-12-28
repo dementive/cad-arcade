@@ -1,0 +1,52 @@
+/* A white line around a colored shape; on paper (`.on-paper`) the line is ink. Everything here moves by transform and opacity only. */
+.ico { --ico: 1.5em; display: inline-grid; place-items: center; flex: none; width: var(--ico); height: var(--ico); vertical-align: -0.32em; line-height: 0; }
+.ico svg { width: 100%; height: 100%; overflow: visible; fill: var(--line, #fff); transform-origin: 50% 50%; }
+.ico .t { fill: var(--tone); }
+.on-paper .ico, .ico.on-paper { --line: #1d2440; }
+.sky-ico { flex: none; pointer-events: none; }
+
+.ico { --long: 0.7s; --times: infinite; }
+:is(button, a, [data-live]):is(:hover, :focus-visible) .ico:not([data-move='none']) svg, .ico[data-always]:not([data-move='none']) svg { animation: var(--how, ico-bob) var(--long) ease-in-out var(--times); }
+:is(button, [data-live]):is([data-on='true'], [aria-pressed='true'], [aria-expanded='true']) .ico:not([data-move='none'], [data-always]) svg { animation: var(--how, ico-bob) var(--long) ease-in-out 1; }
+[data-move='spin'] { --how: ico-spin; --long: 1.6s; } [data-move='spin'] svg { animation-timing-function: linear !important; }
+[data-move='turn'] { --how: ico-turn; --long: 0.8s; }
+[data-move='swing'] { --how: ico-swing; --long: 0.75s; } [data-move='swing'] svg { transform-origin: 20% 85%; }
+[data-move='ring'] { --how: ico-ring; --long: 0.6s; } [data-move='ring'] svg { transform-origin: 50% 15%; }
+[data-move='beat'] { --how: ico-beat; --long: 0.8s; }
+[data-move='pop'] { --how: ico-pop; --long: 0.9s; }
+[data-move='ride'] { --how: ico-ride; --long: 0.36s; } [data-move='ride'] svg { transform-origin: 50% 90%; }
+[data-move='fly'] { --how: ico-fly; --long: 1.1s; }
+[data-move='launch'] { --how: ico-launch; --long: 1.1s; }
+[data-move='steer'] { --how: ico-steer; --long: 1.3s; }
+[data-move='blink'] { --how: ico-blink; --long: 1.5s; }
+[data-move='flicker'] { --how: ico-flicker; --long: 0.5s; } [data-move='flicker'] svg { transform-origin: 50% 90%; }
+[data-move='drop'] { --how: ico-drop; --long: 0.9s; } [data-move='drop'] svg { transform-origin: 50% 95%; }
+[data-move='look'] { --how: ico-look; --long: 1.5s; }
+[data-move='wave'] { --how: ico-wave; --long: 0.9s; } [data-move='wave'] svg { transform-origin: 60% 90%; }
+[data-move='sway'] { --how: ico-sway; --long: 1.4s; } [data-move='sway'] svg { transform-origin: 50% 95%; }
+[data-move='shake'] { --how: ico-shake; --long: 0.45s; }
+[data-move='flash'] { --how: ico-flash; --long: 0.8s; }
+[data-move='rock'] { --how: ico-rock; --long: 1.4s; }
+[data-move='hop'] { --how: ico-hop; --long: 0.6s; } [data-move='hop'] svg { transform-origin: 50% 95%; }
+@keyframes ico-bob { 50% { transform: translateY(-9%); } }
+@keyframes ico-spin { to { transform: rotate(360deg); } }
+@keyframes ico-turn { 0% { transform: none; } 70%, 100% { transform: rotate(-360deg); } }
+@keyframes ico-swing { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(-26deg); } 62% { transform: rotate(16deg); } 76% { transform: rotate(9deg); } }
+@keyframes ico-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(16deg); } 45% { transform: rotate(-13deg); } 70% { transform: rotate(8deg); } }
+@keyframes ico-beat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.18); } 38% { transform: scale(0.98); } 54% { transform: scale(1.12); } }
+@keyframes ico-pop { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.2) rotate(-7deg); } 60% { transform: scale(0.95) rotate(4deg); } }
+@keyframes ico-ride { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(3%, -4%) rotate(-1.5deg); } 70% { transform: translate(-2%, 1%) rotate(1deg); } }
+@keyframes ico-fly { 0%, 100% { transform: translate(0, 0) rotate(0); } 35% { transform: translate(14%, -14%) rotate(6deg); } 70% { transform: translate(-6%, 5%) rotate(-5deg); } }
+@keyframes ico-launch { 0% { transform: translate(0, 0); } 18% { transform: translate(-6%, 6%); } 55% { transform: translate(70%, -70%); opacity: 0; } 56% { transform: translate(-50%, 50%); opacity: 0; } 100% { transform: translate(0, 0); opacity: 1; } }
+@keyframes ico-steer { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-38deg); } 70% { transform: rotate(38deg); } }
+@keyframes ico-blink { 0%, 34%, 48%, 100% { transform: scaleY(1); } 41% { transform: scaleY(0.1); } 70% { transform: translateX(6%); } 84% { transform: translateX(-6%); } }
+@keyframes ico-flicker { 0%, 100% { transform: scale(1, 1) skewX(0); } 30% { transform: scale(0.94, 1.12) skewX(-4deg); } 65% { transform: scale(1.05, 0.95) skewX(4deg); } }
+@keyframes ico-drop { 0%, 100% { transform: translateY(0) scale(1, 1); } 35% { transform: translateY(-22%) scale(0.96, 1.05); } 60% { transform: translateY(0) scale(1.12, 0.86); } 78% { transform: translateY(-5%) scale(1, 1); } }
+@keyframes ico-look { 0%, 100% { transform: translateX(0) rotate(0); } 30% { transform: translateX(-9%) rotate(-8deg); } 70% { transform: translateX(9%) rotate(8deg); } }
+@keyframes ico-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 50% { transform: rotate(-8deg); } 75% { transform: rotate(14deg); } }
+@keyframes ico-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes ico-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-5%) rotate(-5deg); } 75% { transform: translateX(5%) rotate(5deg); } }
+@keyframes ico-flash { 50% { opacity: 0.35; } }
+@keyframes ico-rock { 0%, 100% { transform: translateY(2%) rotate(-5deg); } 50% { transform: translateY(-5%) rotate(5deg); } }
+@keyframes ico-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: scale(1.06, 0.92); } 45% { transform: translateY(-14%) scale(0.98, 1.04); } 85% { transform: scale(1.05, 0.94); } }
+@media (prefers-reduced-motion: reduce) { .ico svg { animation: none !important; } }

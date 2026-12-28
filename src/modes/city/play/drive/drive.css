@@ -1,0 +1,41 @@
+/* Drive: the dial, what is going on, words over heads. The dock and its tray are the city's (city.css). */
+.drive { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: #f6f7fc; font-size: var(--t2); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.drive :is(button, .dock, .tray) { pointer-events: auto; }
+.drive b { font-weight: 800; } .drive img { display: block; max-width: 100%; object-fit: contain; }
+.drive .tray .tile { min-height: 92px; padding: 6px 4px 9px !important; gap: 4px; } .drive .tray img { transition: transform 0.2s var(--spring); } .drive .tray .tile:hover img { transform: translateY(-2px) scale(1.06); }
+.dock-ride { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 116px; height: 64px; padding: 0 4px 7px !important; border-radius: 20px; transition: background 0.15s; } .dock-ride img, .dock-ride > span { margin: 0; } .dock-ride b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--t1); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.city .dock-ride:hover { background: #ffffff1c; } .city .dock-ride[aria-expanded='true'] { background: var(--hot); }
+.city .step { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 40px; height: 64px; padding: 8px 0 7px; border-radius: 20px; } .city .step:hover { background: #ffffff1c; } .step kbd { min-width: 20px; height: 20px; }
+
+.drive-order { cursor: pointer; overflow: hidden; padding: 0 12px 0 14px !important; background: var(--glass) !important; animation: drive-in 0.3s var(--spring); } .city .drive-order:hover { background: var(--lit) !important; }
+.drive-order small { color: var(--gold); font-size: var(--t2); font-weight: 800; } .drive-order u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--hot); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.1s; }
+/* One matter at a time: who is after you, then the run, then the order. */
+.drive:has(.jobs > :not([style*='none'])) .drive-order, .drive .jobs:has(.chase:not([style*='none'])) .run { display: none !important; }
+.drive-cockpit .status b { font-size: var(--t3); } .drive-cockpit .status .far { color: var(--soft); min-width: 48px; } .drive-cockpit .status { padding: 0 20px 0 14px; overflow: hidden; }
+.drive-cockpit .status div { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #ffffff1c; } .drive-cockpit .status i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; }
+.drive-cockpit .run[data-late='true'] i { background: #ff7a5c; } .run[data-lap='true'] .parcel, .run[data-lap='false'] .lap, .run:not([data-lap]) .lap { display: none; }
+.drive-cockpit .chase { background: #1b2f86f2; animation: drive-blue 0.8s infinite; } .drive-cockpit .chase .far { color: #c6d5ff; } .drive-cockpit .chase i { background: #6fe0a0; transform: scaleX(0); } .drive-cockpit .chase[data-bad='true'] { background: #9c2a22f2; } .drive-cockpit .chase[data-bad='true'] i { background: #ffd257; }
+
+.drive-cockpit .points { position: absolute; top: 12px; right: 68px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 12px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); white-space: nowrap; transition: opacity 0.2s; } .drive-cockpit .points b { font-size: 20px; font-weight: 900; } .drive-cockpit .points small { color: var(--soft); font-size: var(--t1); font-weight: 600; }
+.drive-cockpit .dial { position: absolute; right: 16px; bottom: 16px; width: 136px; height: 136px; border-radius: 50%; background: var(--glass); box-shadow: var(--drop); display: grid; place-content: center; text-align: center; }
+.drive-cockpit .arc { position: absolute; inset: 8px; border-radius: 50%; --v: 0; background: conic-gradient(from 225deg, #ffd257, #ff7a4d calc(var(--v) * 270deg), #ffffff1c calc(var(--v) * 270deg) 270deg, #0000 270deg); -webkit-mask: radial-gradient(closest-side, #0000 84%, #000 85%); mask: radial-gradient(closest-side, #0000 84%, #000 85%); }
+.drive-cockpit .v { font-size: 28px; font-weight: 900; line-height: 1.1; letter-spacing: -0.03em; } .drive-cockpit .dial small { color: var(--soft); font-size: var(--t1); font-weight: 600; }
+.drive-cockpit .fuel { position: absolute; left: 34px; right: 34px; bottom: 20px; height: 9px; border-radius: 5px; background: #ffffff24; overflow: hidden; } .drive-cockpit .fuel i { display: block; height: 100%; background: linear-gradient(90deg, #6fd3ff, #c084fc); transform-origin: 0 0; }
+.drive-cockpit .chain { position: absolute; bottom: 176px; left: 50%; transform: translateX(-50%); padding: 6px 20px 12px; border-radius: 22px; background: #11162ac8; text-align: center; transition: opacity 0.2s; } .drive-cockpit .chain b { font-size: 34px; font-weight: 900; line-height: 1.1; } .drive-cockpit .chain span { margin-left: 8px; font-size: 20px; font-weight: 800; color: var(--gold); }
+.drive-cockpit .chain div { width: 170px; height: 6px; margin: 4px auto 0; border-radius: 3px; background: #ffffff24; overflow: hidden; } .drive-cockpit .chain i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; }
+.drive-cockpit .tricks { position: absolute; bottom: 53%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; } .drive-cockpit .tricks div { font-weight: 800; font-size: 20px; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 2px 12px #000c; animation: drive-trick 1.5s both; } .drive-cockpit .tricks .bad { color: #ff9a86; }
+
+.drive-keys { position: absolute; bottom: 108px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); white-space: nowrap; font-weight: 600; color: #e6eaf6; animation: drive-in 0.3s; } .drive-keys kbd + kbd, .drive-keys kbd:not(:first-child) { margin-left: 10px; }
+.drive-told { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); padding: 11px 24px; border-radius: 99px; background: var(--paper); color: var(--ink); font-size: var(--t3); font-weight: 700; box-shadow: 0 6px 30px #0006; animation: drive-in 0.3s; white-space: nowrap; }
+.drive-big { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); text-align: center; animation: drive-slam 0.45s var(--spring); text-shadow: 0 4px 30px #000c, 0 1px 3px #0008; white-space: nowrap; } .drive-big b { display: block; font-size: 56px; font-weight: 900; line-height: 1.05; letter-spacing: -0.03em; } .drive-big span { display: block; margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--gold); }
+
+/* Words over heads. */
+.drive-says { position: absolute; inset: 0; }
+.drive-bubble { position: absolute; left: 0; top: 0; max-width: 260px; padding: 8px 14px; border-radius: 16px; background: #fffdf6f5; color: var(--ink); font-size: var(--t2); font-weight: 600; line-height: 1.3; text-align: center; box-shadow: 0 3px 14px #0004; will-change: transform; transform-origin: 50% 100%; }
+.drive-bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.drive-bubble.tag { background: #11162aea; color: #fff; } .drive-bubble.want { background: #ffb84d; color: #2a1c08; font-size: 19px; padding: 4px 12px; }
+
+@keyframes drive-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes drive-trick { 0% { opacity: 0; transform: translateY(16px) scale(0.7); } 12% { opacity: 1; transform: scale(1.12); } 20% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+@keyframes drive-slam { from { opacity: 0; transform: translate(-50%, -50%) scale(1.7); } }
+@keyframes drive-blue { 0%, 100% { box-shadow: 0 0 0 2px #7fa4ff55, -18px 0 40px #3a80ff66; } 50% { box-shadow: 0 0 0 2px #ff8a7a55, 18px 0 40px #ff403066; } }

@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+html, body, #root, .app { margin: 0; height: 100%; }
+body { background: #0b1020; color: #e2e8f0; font: 15px/1.4 ui-rounded, system-ui, sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { position: relative; }
+/* `hidden` can still be slid sideways by the browser when something off-screen is wide; `clip` cannot. */
+.app > :is(.kart, .sk, .city, .fit, .wars, .stock, .line) { overflow: clip; }
+.back, .mute { position: absolute; z-index: 50; top: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #11162af0; transition: background 0.15s; }
+.back:hover, .mute:hover { background: #364272; }
+.back { left: 12px; }
+.back[data-leaving='true'] { width: auto; padding: 0 18px; background: #fff; color: #0b1020; font-weight: 700; box-shadow: 0 4px 18px #000a; }
+.mute { right: 12px; }
+.loading, .error { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+.error { z-index: 60; inset: auto 20px 20px; padding: 12px; background: #7f1d1d; border-radius: 12px; }
+.menu { position: relative; height: 100%; padding: 28px 28px 20px 320px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; overflow: hidden; }
+.menu > * { position: relative; }
+/* Nothing on the start page is smaller than this. */
+.menu small { font-size: 13px; }
+.menu .preview { position: absolute; inset: 0 0 0 292px; padding: 76px 0 290px; background: radial-gradient(60% 55% at 50% 55%, #1e2a4d, transparent); }
+.menu h1 { margin: 0; font-size: clamp(38px, 7vw, 92px); font-weight: 900; letter-spacing: -0.04em; line-height: 0.95; background: linear-gradient(90deg, #38bdf8, #c084fc, #f43f5e, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; pointer-events: none; }
+.cards { order: 3; display: flex; gap: 12px; justify-content: center; }
+.card { position: relative; flex: 0 1 190px; height: 236px; padding: 0; display: flex; align-items: flex-end; overflow: hidden; background: #131a30; border: 0; border-radius: 20px; text-align: left; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 50%, transparent), 0 8px 24px #0006; transition: transform 0.2s, box-shadow 0.2s; }
+.card:hover:enabled, .card:focus-visible { transform: translateY(-8px); outline: none; box-shadow: 0 0 0 3px var(--c), 0 16px 44px color-mix(in srgb, var(--c) 40%, transparent); }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.card:hover:enabled img, .card:focus-visible img { transform: scale(1.09); }
+.card > i { position: absolute; left: 9px; top: 9px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: linear-gradient(color-mix(in srgb, var(--c) 34%, #10162c), #10162c); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 60%, transparent), 0 4px 12px #0007; }
+.card:disabled { opacity: 0.5; cursor: wait; }
+.card > span { position: relative; width: 100%; padding: 46px 10px 11px 12px; background: linear-gradient(#0b102000, #0b1020d9 42%, #0b1020f2); }
+.card b { display: block; font-size: 16px; line-height: 1.2; }
+.card small { display: block; margin-top: 3px; min-height: 2.6em; font-size: 13px; line-height: 1.3; color: #b6c2d9; letter-spacing: -0.01em; }
+.now { order: 2; margin-top: auto; display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 99px; background: #0b1020c9; }
+.now small, .now > span { color: #94a3b8; }
+.now > span { display: flex; align-items: center; gap: 8px; }
+.now button, .parts header button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 99px; background: #ffffff1c; color: #e2e8f0; }
+.now button:hover, .parts header button:hover { background: #ffffff33; }
+.now > .saved { display: flex; align-items: center; gap: 4px; opacity: 0.75; }
+.now > .analyze { flex-direction: column; align-items: flex-start; gap: 1px; padding: 4px 0; }
+.now > .analyze[data-running='true'] { flex-direction: row; gap: 10px; }
+.now > .analyze small { line-height: 1.2; }
+.parts { position: absolute !important; left: 0; top: 0; bottom: 0; width: 292px; padding: 18px 10px 0 18px; display: flex; flex-direction: column; text-align: left; background: #0e1529; border-right: 1px solid #ffffff14; }
+.parts header { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 12px 0; font-size: 17px; }
+.parts header button { font-size: 13px; }
+.parts .list { flex: 1; overflow: auto; padding: 0 8px 18px 0; }
+.parts h2 { margin: 14px 0 4px 10px; font-size: 13px; font-weight: 600; color: #7c8aa5; }
+.parts .list button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parts .list button:hover { background: #ffffff12; }
+.parts .list button[aria-pressed='true'] { background: #38bdf8; color: #06121f; font-weight: 700; }
+.parts .list small { opacity: 0.6; }
+.getting { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 40%, #1b2547, #090d1a 70%); }
+.getting > .tile { display: grid; place-items: center; width: 148px; height: 148px; margin-bottom: 8px; border-radius: 42px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 42%, #131a36), #10162e 75%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent), 0 18px 60px color-mix(in srgb, var(--c) 28%, transparent); }
+.getting > b { font-size: 30px; }
+.getting > i { width: 260px; height: 8px; border-radius: 9px; background: #ffffff1f; overflow: hidden; }
+.getting > i > u { display: block; width: 100%; height: 100%; border-radius: 9px; background: var(--c); transform-origin: 0 50%; transition: transform 0.3s; }
+.getting > i[data-known='false'] > u { width: 40%; animation: getting-slide 1.2s ease-in-out infinite alternate; will-change: transform; }
+.getting > small { color: #b8c2dc; font-size: 15px; min-height: 1.4em; }
+@keyframes getting-slide { from { transform: translateX(-20%); } to { transform: translateX(170%); } }

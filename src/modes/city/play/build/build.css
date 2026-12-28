@@ -1,0 +1,73 @@
+.build { position: absolute; inset: 0; pointer-events: none; font-size: var(--t2); line-height: 1.3; color: #f6f7fc; user-select: none; -webkit-user-select: none; }
+.build button { pointer-events: auto; cursor: pointer; color: inherit; }
+.build kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: #ffffff24; font: 700 13px/1 ui-rounded, system-ui, sans-serif; color: #fff; }
+/* What a sign means, at once and in the hand of the game. */
+.build [data-tip] { position: relative; } .build [data-tip]:hover::after { content: attr(data-tip); position: absolute; z-index: 9; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: var(--glass); box-shadow: var(--drop); color: #fff; font-size: var(--t2); font-weight: 700; line-height: 1.3; white-space: nowrap; pointer-events: none; animation: bin 0.12s; }
+.build [data-on='true'][data-tip]:hover::after { display: none; }
+.build .tools [data-tip]:last-child:hover::after { left: auto; right: 0; transform: none; }
+.bmarks { position: fixed; inset: 0; overflow: hidden; }
+.bmarks > i { position: absolute; left: 0; top: 0; will-change: transform; font-style: normal; white-space: nowrap; }
+.bk::after { content: ''; display: block; width: 13px; height: 13px; border-radius: 99px; background: #fff; border: 3px solid var(--hot); box-shadow: 0 1px 6px #0008; transition: transform .12s; }
+.bk.on::after { transform: scale(1.5); background: #ffe3c2; }
+.bk.h::after { border-radius: 4px; }
+.bk.t::after { background: var(--hot); border-color: #fff; }
+.bn { padding: 2px 10px; border-radius: 99px; font-weight: 800; font-size: var(--t2); font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0006; }
+.bn.good { background: #f6fff0; color: #2f7a35; }
+.bn.bad { background: #ffe9e2; color: #c23a22; }
+.bw { padding: 4px 16px; border-radius: 99px; font-weight: 900; font-size: 26px; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; box-shadow: 0 3px 14px #0007; }
+.bw.good { background: linear-gradient(#ffb06b, var(--hot)); color: #fff; }
+.bw.bad { background: #b93a24; color: #fff; }
+.bx { padding: 6px 16px; border-radius: 99px; background: #b93a24ee; color: #fff; font-weight: 700; font-size: var(--t2); }
+
+.bscore { gap: 16px; }
+.bscore em { font-style: normal; font-size: var(--t3); font-weight: 800; color: #ffc48f; animation: brank 1.1s cubic-bezier(.2, 1.4, .4, 1); transform-origin: 50% 0; } @keyframes brank { 0% { transform: scale(2.6) translateY(14px); color: #fff; text-shadow: 0 0 24px var(--hot); } 45% { transform: scale(2.2) translateY(14px); color: #fff; } }
+.bscore b { font-size: var(--t4); font-weight: 900; font-variant-numeric: tabular-nums; } .bscore small { margin-left: 4px; color: var(--soft); font-size: var(--t2); font-weight: 600; }
+.bpass { color: var(--soft); font-size: var(--t2); font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: auto; padding-left: 16px; border-left: 1px solid #fff2; } .bpass[data-ok='true'] { color: #a8eeb0; font-weight: 700; }
+.bbar { width: 190px; height: 12px; border-radius: 99px; background: #fff2; overflow: hidden; }
+.bbar i { display: block; height: 100%; transform-origin: 0 50%; border-radius: 99px; background: linear-gradient(90deg, #ffc48f, var(--hot)); }
+
+.bleft { position: absolute; top: 12px; left: 68px; pointer-events: auto; } .bleft .choice { background: var(--glass); box-shadow: var(--drop); }
+.build .tools .round, .build .tray { pointer-events: auto; }
+.city .bsky { top: 68px; bottom: auto; left: auto; right: 12px; transform: none; width: auto; animation: bin .2s; } .bsun { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .city .bsky .bsun input { margin: 0; }
+
+.bmenu { position: fixed; left: 0; top: 0; display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--glass); box-shadow: 0 4px 24px #0007; }
+.city .bmenu button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; } .city .bmenu button:hover { background: #fff2; } .city .bmenu button:active { background: var(--hot); }
+
+.bfoot { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.bhint { margin: 0; padding: 8px 20px; font-size: var(--t3); border-radius: 99px; background: var(--hot); color: #fff; font-weight: 700; box-shadow: 0 4px 18px #0006; animation: bin .3s ease-out; }
+.bdeck { padding: 8px; border-radius: 28px; background: var(--glass); box-shadow: var(--drop); }
+.btabs { display: flex; gap: 4px; padding: 0 0 8px; }
+.city .btabs button { height: 34px; padding: 0 16px; border-radius: 99px; font-weight: 700; font-size: var(--t2); color: var(--soft); } .city .btabs button:hover { background: #ffffff14; color: #fff; } .city .btabs button[data-on='true'], .city .btabs button[data-on='true']:hover { background: var(--lit); color: #fff; }
+.bcards { display: flex; align-items: center; gap: 6px; min-height: 76px; }
+.bcard { position: relative; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 20px; transition: background .12s, transform .12s; }
+.bcard.small { width: 56px; height: 56px; border-radius: 17px; }
+.city .bcard:hover { background: #fff1; } .city .bcard[data-on='true'] { background: var(--hot); }
+.bcard img { transition: transform .14s cubic-bezier(.3, 1.8, .5, 1); filter: drop-shadow(0 2px 3px #0006); } .bcard:hover img, .bcard[data-on='true'] img { transform: translateY(-3px) scale(1.12); }
+.bcard > i, .bgive i { font-style: normal !important; } .bcard > i { position: absolute; right: 4px; bottom: 4px; min-width: 24px; padding: 2px 6px; border-radius: 99px; background: #fff; color: #11162a; font-weight: 800; font-size: var(--t2); line-height: 20px; text-align: center; }
+.bcard > kbd { position: absolute; left: 4px; top: 4px; z-index: 1; background: #11162acc; } .bcard.small > kbd { left: 2px; top: 2px; min-width: 20px; height: 20px; }
+.bcard > em { position: absolute; bottom: calc(100% + 14px); padding: 6px 14px; border-radius: 99px; background: var(--glass); font-style: normal; font-weight: 700; font-size: var(--t2); white-space: nowrap; pointer-events: none; z-index: 3; }
+.bgap { width: 1px; height: 40px; margin: 0 5px; background: #fff2; }
+.blikes { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px 0 20px; border-radius: 99px; background: var(--glass); box-shadow: 0 4px 24px #0005; white-space: nowrap; }
+.blikes > b { font-size: var(--t3); } .blikes > span { color: var(--soft); } .blikes > div { display: flex; gap: 6px; }
+.blikes i { display: inline-flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; height: 34px; border-radius: 99px; font-weight: 800; font-size: var(--t2); line-height: 1; font-style: normal; pointer-events: auto; }
+.blikes i.good { background: #59c06b2b; color: #a8eeb0; } .blikes i.bad { background: #ff6a4a2b; color: #ffab96; }
+.blikes s { text-decoration: none; font-size: 18px; padding-left: 3px; } .blikes .grp { display: inline-flex; } .blikes .grp span + span { margin-left: -9px; }
+.boffer { position: relative; display: flex; gap: 16px; padding-top: 4px; } .boffer .bhint { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.city .boffer > button { display: grid; gap: 8px; padding: 16px 20px; border-radius: 28px; background: var(--glass); box-shadow: 0 6px 30px #0007, inset 0 0 0 2px #fff1; animation: bup .42s cubic-bezier(.2, 1.5, .4, 1) backwards; transition: transform .14s, box-shadow .14s; }
+.boffer > button:nth-last-child(1) { animation-delay: .08s; }
+.city .boffer > button:hover { transform: translateY(-5px); box-shadow: 0 10px 36px #0009, inset 0 0 0 2px var(--hot); }
+.boffer b { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 19px; } .boffer button > span { display: flex; gap: 12px; justify-content: center; }
+.bgive { position: relative; } .bgive img { filter: drop-shadow(0 2px 3px #0006); } .bgive i { position: absolute; right: -4px; bottom: 0; min-width: 24px; padding: 2px 6px; border-radius: 99px; background: #fff; color: #11162a; font-weight: 800; font-size: var(--t2); line-height: 20px; text-align: center; }
+.bmarks .ba { position: absolute; left: 0; top: 0; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 99px; background: var(--hot); box-shadow: 0 6px 20px #0005; } .bmarks .ba::after { content: ''; width: 11px; height: 11px; margin-left: -4px; border: solid #fff; border-width: 4px 4px 0 0; border-radius: 2px; transform: rotate(45deg); }
+.bend { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; padding: 24px 32px; border-radius: 28px; background: var(--glass); box-shadow: 0 8px 40px #0009; animation: bup2 .5s cubic-bezier(.2, 1.4, .4, 1); }
+.bend em { font-style: normal; font-size: var(--t4); font-weight: 800; color: #ffc48f; } .bend strong { font-size: 72px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .bend p { margin: 0; color: var(--soft); font-size: var(--t3); }
+.bend > div { display: flex; gap: 8px; margin-top: 20px; }
+.city .bend button { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border-radius: 99px; background: var(--lift); font-size: var(--t3); font-weight: 800; transition: background 0.12s; } .city .bend button:hover { background: var(--lit); } .city .bend button.main { background: var(--hot); } .city .bend button.main:hover { background: #ee8a4e; }
+@keyframes bin { from { opacity: 0; transform: translateY(6px); } }
+@keyframes bup { from { opacity: 0; transform: translateY(40px) scale(.8); } }
+@keyframes bup2 { from { opacity: 0; transform: translateX(-50%) translateY(40px) scale(.9); } }
+.bcheer { position: absolute; bottom: calc(100% + 16px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 24px 8px 24px; border-radius: 99px; background: linear-gradient(90deg, #ffb06b, var(--hot)); color: #fff; box-shadow: 0 8px 34px #0008; white-space: nowrap; animation: bup2 .5s cubic-bezier(.2, 1.5, .4, 1); }
+.bcheer strong { font-size: var(--t4); letter-spacing: -.02em; } .bcheer span { font-size: var(--t2); font-weight: 600; } .city .bcheer button { height: 40px; padding: 0 20px; font-size: var(--t2); border-radius: 99px; background: #fff; color: #b9501d; font-weight: 800; }
+.city .round.bsure { width: auto; padding: 0 18px; font-size: var(--t2); background: var(--hot); font-weight: 700; white-space: nowrap; }
+.bback { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); animation: bgone 3.4s forwards; } @keyframes bgone { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.build-photo .mute, .build-photo .back { opacity: 0; transition: opacity .3s; } .build-photo .mute:hover, .build-photo .back:hover { opacity: 1; }

@@ -1,0 +1,132 @@
+.stock { position: absolute; inset: 0; overflow: hidden; background: #0a0d18; user-select: none; font-family: ui-rounded, 'SF Pro Rounded', 'Avenir Next', system-ui, sans-serif; color: #fff; }
+.stock canvas { display: block; }
+.stock .ink { font-weight: 900; font-style: italic; letter-spacing: -0.02em; paint-order: stroke fill; -webkit-text-stroke: 0.16em #11142c; stroke-linejoin: round; }
+.stock kbd { font: 800 13px ui-rounded, system-ui; padding: 3px 8px; border-radius: 7px; background: #fff; color: #11142c; box-shadow: 0 3px 0 #aab4d6; margin-right: 5px; }
+.stock .hud { position: absolute; inset: 0; pointer-events: none; }
+.stock .dro { position: absolute; left: 68px; top: 8px; padding: 5px 14px 6px; border-radius: 10px; background: #0c1016e0; border: 2px solid #2b3340; line-height: 1; }
+.stock .dro b { display: block; font: 700 25px/1 ui-monospace, Menlo, monospace; color: #7dffb0; text-shadow: 0 0 12px #35ff8a66; white-space: pre; min-width: 132px; }
+.stock .dro small { display: block; margin-top: 4px; font-size: 13px; font-weight: 800; color: #b9c6d8; }
+.stock .cash { position: absolute; right: 72px; top: 8px; font-size: 42px; line-height: 1; color: #ffd34d; font-variant-numeric: tabular-nums; }
+.stock .where { position: absolute; border-radius: 16px; border: 3px solid #fff; overflow: hidden; }
+.stock .where > i { display: block; position: relative; }
+.stock .where > i kbd { position: absolute; right: 2px; top: 7px; padding: 2px 6px; opacity: 0.85; }
+.stock .where > div { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; background: #11142c; }
+.stock .where b { font-size: 15px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock .where span { margin-left: auto; display: flex; gap: 4px; }
+.stock .where u { width: 10px; height: 10px; border-radius: 50%; background: #ffffff30; }
+.stock .where u.on { box-shadow: 0 0 0 2px #11142c, 0 0 0 4px #ffd34d; }
+.stock .where em { display: block; padding: 0 10px 6px; background: #11142c; font-style: normal; font-size: 13px; font-weight: 700; color: #ffd34d; }
+.stock .where q { display: block; position: relative; height: 18px; background: #252b49; quotes: none; }
+.stock .where q s { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#8fe3ff, #45a9e8); transition: width 0.25s; }
+.stock .where.done q s { background: linear-gradient(#c6ff6b, #5fd13a); }
+.stock .where q small { position: absolute; inset: 0; text-align: center; font-size: 13px; font-weight: 900; line-height: 18px; text-shadow: 0 1px 3px #000c; }
+.stock .fuel { position: absolute; left: 50%; bottom: 20px; width: 620px; margin-left: -310px; display: flex; align-items: center; gap: 12px; }
+/* Out from under the shop. */
+.stock:has(.shop) .fuel { left: calc(50% - 125px); }
+.stock:has(.shop) .items { display: none; }
+.stock .fuel > .ico { filter: drop-shadow(0 2px 3px #000a); }
+.stock .fuel > span:last-child { width: 130px; line-height: 1; font-size: 54px; font-variant-numeric: tabular-nums; }
+.stock .fuel > span small { font-size: 0.5em; margin-left: 0.1em; }
+.stock .fuel > div { position: relative; flex: 1; height: 38px; border-radius: 12px; background: #11142cd9; border: 4px solid #fff; overflow: hidden; box-shadow: 0 5px 0 #11142c88; }
+.stock .fuel > div i { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(#c6ff6b, #5fd13a); }
+.stock .fuel > div i.half { background: linear-gradient(#ffe07a, #ffab1f); }
+.stock .fuel > div i.low { background: linear-gradient(#ff7a6b, #ff2340); }
+.stock .fuel > div u { position: absolute; top: 0; bottom: 60%; width: 2px; background: #11142c88; }
+.stock .fuel.shout { animation: stock-shake 0.12s infinite alternate; }
+.stock .fuel.shout > div { border-color: #ff2f55; box-shadow: 0 0 40px 8px #ff2f55bb; }
+@keyframes stock-shake { from { transform: translateX(-3px) scale(1.06); } to { transform: translateX(3px) scale(1.06); } }
+.stock .left { position: absolute; left: 24px; bottom: 20px; width: 268px; display: grid; gap: 9px; }
+.stock .thing { flex: none; object-fit: contain; }
+.stock .left small { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 900; text-shadow: 0 1px 4px #000c; margin-bottom: 3px; }
+.stock .left small em { font-style: normal; color: #ff9ad8; }
+.stock .hull > div { height: 13px; border-radius: 9px; background: #11142ccc; border: 2px solid #11142c; overflow: hidden; }
+.stock .hull i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #7fb6ff, #d8ebff); transition: width 0.2s; }
+.stock .hull.low i { background: #ff2f55; }
+.stock .hold > div { display: flex; gap: 3px; }
+.stock .hold i { flex: 1; height: 20px; border-radius: 4px; background: #11142cb8; border: 2px solid #ffffff2e; transition: background 0.15s; }
+.stock .hold.full small { color: #ffd34d; }
+.stock .items { position: absolute; right: 22px; bottom: 18px; display: flex; gap: 14px; }
+.stock .items div { position: relative; width: 74px; height: 74px; border-radius: 20px; border: 4px solid #fff; background: #11142cb8; display: grid; place-items: center; }
+.stock .items .thing { width: 58px; height: 58px; }
+.stock .items kbd { position: absolute; left: -8px; top: -8px; margin: 0; }
+.stock .items b { position: absolute; right: 3px; bottom: -2px; font-size: 25px; color: #ffd34d; }
+.stock .items small { position: absolute; top: -28px; white-space: nowrap; font-size: 13px; font-weight: 800; text-shadow: 0 1px 4px #000c; }
+.stock .radio { position: absolute; left: 24px; top: 78px; width: 340px; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 9px; border-radius: 16px; background: #11142cd0; font-size: 15px; font-weight: 700; line-height: 1.28; animation: stock-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1); border-left: 5px solid #ffd34d; }
+.stock .radio .thing { width: 54px; height: 54px; border-radius: 14px; background: linear-gradient(#ffffff30, #ffffff0a); }
+.stock .radio b { display: block; font-size: 13px; color: #ffd34d; }
+.stock .radio.ron { border-color: #ff8a4d; } .stock .radio.ron b { color: #ff8a4d; }
+.stock .radio.qa { border-color: #8fb4ff; } .stock .radio.qa b { color: #8fb4ff; }
+.stock .radio.sales { border-color: #6fe0a0; } .stock .radio.sales b { color: #6fe0a0; }
+.stock .radio.gary { border-color: #ffb454; background: #3a2412e6; } .stock .radio.gary b { color: #ffb454; }
+.stock .radio.odd { border-color: #c79bff; background: #1a0f2ee6; font-style: italic; } .stock .radio.odd b { color: #c79bff; }
+@keyframes stock-in { from { transform: translateX(-24px); opacity: 0; } }
+.stock .sign { position: absolute; left: 50%; top: 66px; transform: translateX(-50%) rotate(-1.2deg); padding: 6px 22px 7px; background: #ffd21f; color: #14161f; border: 4px solid #14161f; border-radius: 8px; text-align: center; animation: stock-sign 3s both; white-space: nowrap; box-shadow: 0 6px 18px #0007; }
+.stock .sign b { display: block; font-size: 25px; line-height: 1.05; font-weight: 900; }
+.stock .sign small { display: block; font: 700 13px/1.3 ui-monospace, Menlo, monospace; }
+@keyframes stock-sign { 0% { translate: 0 -40px; opacity: 0; } 9%, 84% { translate: 0 0; opacity: 1; } 100% { translate: 0 -20px; opacity: 0; } }
+.stock .banner { position: absolute; left: 0; right: 0; top: 19%; text-align: center; animation: stock-slam 2.8s both; }
+.stock .banner span { font-size: 78px; line-height: 1; color: #ffd34d; }
+.stock .banner.red span { color: #ff3b5c; }
+.stock .banner small { display: block; margin-top: 8px; font-size: 22px; font-weight: 800; text-shadow: 0 2px 8px #000d; }
+@keyframes stock-slam { 0% { transform: scale(1.9); opacity: 0; } 9% { transform: scale(0.95); opacity: 1; } 14%, 86% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.05); opacity: 0; } }
+.stock .pop { position: absolute; font-size: 20px; white-space: nowrap; transform: translate(-50%, -100%); animation: stock-pop 1.15s both; }
+.stock .pop.big { font-size: 34px; }
+@keyframes stock-pop { 0% { margin-top: 0; opacity: 0; scale: 0.6; } 14% { opacity: 1; scale: 1.12; } 70% { opacity: 1; scale: 1; } 100% { margin-top: -64px; opacity: 0; } }
+.stock .hint { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); padding: 8px 14px; border-radius: 13px; background: #11142cd9; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.stock .hint kbd { font-size: 17px; padding: 4px 10px; animation: stock-key 0.8s step-end infinite; display: inline-block; }
+/* In two steps: a smooth one has Firefox paint this corner of the page again in every frame. */
+@keyframes stock-key { 0%, 100% { transform: none; } 50% { transform: translateY(3px); box-shadow: 0 0 0 #aab4d6; } }
+.stock .giving { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); text-align: center; font-size: 34px; color: #ff8a4d; }
+.stock .giving i { display: block; height: 14px; width: 260px; margin: 8px auto 0; border-radius: 9px; background: #11142c; overflow: hidden; }
+.stock .giving u { display: block; height: 100%; background: #ff8a4d; }
+
+.stock .shop { position: absolute; right: 20px; top: 64px; width: 440px; padding: 12px 14px 12px; border-radius: 24px; background: #11142cee; border: 4px solid #fff; pointer-events: auto; animation: stock-shop 0.26s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes stock-shop { from { transform: translateX(60px); opacity: 0; } }
+.stock .slip { margin: -2px 0 8px; padding: 8px 12px; border-radius: 5px; background: #fbf3d9; color: #23283d; font-size: 13px; font-weight: 700; }
+.stock .slip[data-many='true'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.stock .slip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stock .slip div { display: flex; align-items: center; gap: 7px; height: 24px; animation: stock-in 0.24s both; }
+.stock .slip .thing { width: 26px; height: 26px; margin: -1px; }
+.stock .slip .cost { opacity: 0.75; }
+.stock .slip b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.stock .till { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 4px; }
+.stock .till small { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 800; color: #cfe0ff; }
+.stock .till b { font-size: 34px; line-height: 1; color: #ffd34d; font-variant-numeric: tabular-nums; }
+.stock .shop ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stock .shop li { position: relative; display: flex; align-items: center; gap: 9px; height: 45px; padding: 0 10px; border-radius: 13px; background: #ffffff10; border: 3px solid transparent; overflow: hidden; cursor: pointer; }
+.stock .shop li > * { position: relative; z-index: 1; }
+.stock .shop li.gap { margin-top: 5px; }
+.stock .shop li.can { background: #1f6b4a; }
+.stock .shop li.done { opacity: 0.5; }
+.stock .shop li.on { border-color: #ffd34d; }
+.stock .shop li q { position: absolute; z-index: 0; left: 0; bottom: 0; top: 0; background: #ffffff12; quotes: none; }
+.stock .shop li kbd { margin: 0; padding: 2px 6px; }
+.stock .shop li .thing { width: 40px; height: 40px; margin: 0 -2px; transition: transform 0.15s; }
+.stock .shop li:is(.on, :hover) .thing { transform: scale(1.16) rotate(-6deg); }
+.stock .shop li b { display: block; font-size: 15px; line-height: 1.1; }
+.stock .shop li em { display: block; font-style: normal; font-size: 13px; font-weight: 600; opacity: 0.85; line-height: 1.2; }
+.stock .shop li .cost { margin-left: auto; text-align: right; font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stock .shop li .cost u { display: flex; justify-content: flex-end; gap: 3px; text-decoration: none; margin-top: 3px; }
+.stock .shop li .cost s { width: 9px; height: 5px; border-radius: 3px; background: #fff3; }
+.stock .shop li .cost s.got { background: #ffd34d; }
+.stock .shop p { margin: 8px 6px 7px; min-height: 18px; font-size: 13.5px; font-weight: 700; color: #cfe0ff; }
+.stock .shop footer { display: flex; gap: 14px; align-items: center; font-size: 13px; font-weight: 800; padding: 0 4px; }
+.stock .shop footer button { margin-left: auto; padding: 6px 12px; border: 0; border-radius: 99px; background: #ffd34d; color: #11142c; font-weight: 900; }
+
+.stock .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 20px 34px; background: linear-gradient(#0b103000 45%, #0b1030dd); }
+.stock .title h1 { position: absolute; left: 0; right: 0; top: 44px; margin: 0; text-align: center; font-size: clamp(64px, 13vh, 130px); line-height: 0.86; color: #ffd34d; rotate: -3deg; -webkit-text-stroke: 0.13em #11142c; }
+.stock .title p { margin: 0; font-size: 19px; font-weight: 800; text-shadow: 0 1px 6px #000c; text-align: center; }
+.stock .title .so { font-size: 15px; opacity: 0.9; }
+.stock .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.stock .row button { padding: 10px 20px; border-radius: 99px; border: 3px solid #fff4; background: #11142cc4; color: #fff; font-weight: 800; }
+.stock .row button.sure { border-color: #ff2f55; background: #ff2f55; }
+.stock .row button.go { padding: 12px 54px; font-size: 32px; font-style: italic; font-weight: 900; border: 5px solid #fff; background: linear-gradient(#ff5a7a, #ff1f48); box-shadow: 0 7px 0 #8c0a26; }
+.stock .row button.go:hover { transform: translateY(2px); box-shadow: 0 5px 0 #8c0a26; }
+.stock .keys { display: flex; gap: 18px; font-size: 13.5px; font-weight: 700; flex-wrap: wrap; justify-content: center; text-shadow: 0 1px 4px #000c; }
+.stock .slab { position: absolute; left: 50%; top: 50%; width: 560px; max-width: 94vw; transform: translate(-50%, -50%); padding: 22px 26px 24px; border-radius: 30px; background: #11142cee; border: 5px solid #fff; text-align: center; animation: stock-card 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); display: grid; gap: 14px; }
+@keyframes stock-card { from { transform: translate(-50%, -30%) scale(0.7); opacity: 0; } }
+.stock .slab h2 { margin: 0; font-size: 46px; line-height: 1; color: #ffd34d; }
+.stock .slab p { margin: 0; font-weight: 700; font-size: 16px; }
+.stock .slab table { width: 100%; border-collapse: collapse; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stock .slab td { padding: 4px 6px; text-align: left; border-bottom: 1px solid #fff2; }
+.stock .slab td:last-child { text-align: right; color: #ffd34d; }
