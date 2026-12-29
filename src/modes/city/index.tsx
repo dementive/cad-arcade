@@ -14,6 +14,7 @@ import './city.css'
 import { Card, DISASTERS, type Kind, LookHud, type Menu, Modes } from './ui/hud'
 import { Director } from './ui/director'
 import { Pause } from './ui/pause'
+import { PauseButton } from '../../core/Pause'
 import { Talk } from './ui/talk'
 import { Lens } from './ui/lens'
 import { solidOf } from './play/solid'
@@ -891,6 +892,7 @@ export default function City({ part }: ModeProps) {
         />
       )}
       {game && <game.Hud />}
+      <PauseButton on={!!game} paused={paused} toggle={() => setPaused(!paused)} />
       {game && paused && (
         <Pause
           game={game}

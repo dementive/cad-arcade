@@ -490,8 +490,10 @@ const jobs = {
     // Out with Escape, and in again.
     await ev(page, 'g.tool="";g.hands.chosen=null')
     await page.keyboard.press('Escape')
+    await wait(page, 300)
+    await page.getByText('Back to Look').click()
     await wait(page, 900)
-    say(await page.evaluate(() => !document.querySelector('.build')), 'Escape leaves')
+    say(await page.evaluate(() => !document.querySelector('.build')), 'the pause panel leaves')
     await shot(page, 'keep-2')
     // The city with its streets is another one: it is planned anew.
     await page.waitForSelector('.city-play', { timeout: 240_000 })

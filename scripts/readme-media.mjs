@@ -9,17 +9,18 @@ const N = (name, d) => Number(process.env[name] ?? d)
 
 /** What is in the way of a good picture: menus, buttons, banners. Each game keeps what makes it understandable. */
 const CITY = '.back,.mute,.modes,.bleft,.build .tools,.build .bhint'
+const APP = '.back,.mute,.code,.pause-button'
 const HIDE = {
-  build: '.back,.mute',
-  fly: '.back,.mute,.fly .hint,.fly .keys',
-  drive: '.back,.mute',
+  build: `${APP},.hint,.notice`,
+  fly: `${APP},.hint,.notice`,
+  drive: `${APP},.hint,.notice`,
   arcade: '.nothing',
-  skate: '.back,.mute,.sk-clock,.sk-how,.sk-photo,.sk-toasts,.sk-snaps,.sk-keys',
-  fit: '.back,.mute,.fit .far,.fit .hint,.fit .said,.fit .over',
-  wars: '.back,.mute,.wars .front,.wars .note,.wars .hint,.wars .corner',
-  stock: '.back,.mute,.stock .radio,.stock .sign,.stock .hint,.stock .keys',
-  line: '.back,.mute,.line .chat,.line .hud .hint,.line .hud .says',
-  kart: '.kart .slot small,.kart .slot p,.kart .warn,.kart .back,.kart .mute,.kart .radio,.kart .skip,.kart .splat',
+  skate: `${APP},.sk-hint,.sk-notice,.sk-snaps`,
+  fit: `${APP},.fit .hint,.fit .bubble,.fit .over`,
+  wars: `${APP},.wars .front,.wars .note,.wars .hint`,
+  stock: `${APP},.stock .radio,.stock .notice,.stock .hint`,
+  line: `${APP},.line .van,.line .hud .hint,.line .hud .note`,
+  kart: `${APP},.kart .note,.kart .tip,.kart .warn,.kart .splat`,
 }
 
 /** The games draw a little less sharply when frames come late while loading: held frames bring the sharpness back. */

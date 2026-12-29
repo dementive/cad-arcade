@@ -12,7 +12,7 @@ mkdirSync('public/cards', { recursive: true })
 const b = await browser('firefox')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const HIDE =
-  '.back,.mute,.hud,.chat,.kart .title,.sk-hud,.wars .office,.fit .layer,.fit .shares,.fit .bottom,.fit .board,.fit .far,.fit .hint,.fit .where,.fit .title,.fit .said,.fit .news,.line .title,.line .tag,.stock .title,.gone{opacity:0!important}'
+  '.back,.mute,.pause-button,.hud,.chat,.kart .title,.sk-hud,.wars .office,.fit .layer,.fit .shares,.fit .bottom,.fit .board,.fit .far,.fit .hint,.fit .where,.fit .title,.fit .bubble,.fit .news,.line .title,.line .tag,.stock .title,.gone{opacity:0!important}'
 /** What to open, what to wait for, what to do, the window, and the middle and the height of what goes on the card. */
 const SCENES = {
   kart: [
