@@ -16,7 +16,7 @@ const HIDE = {
   drive: `${APP},.hint,.notice`,
   arcade: '.nothing',
   skate: `${APP},.sk-hint,.sk-notice,.sk-snaps`,
-  fit: `${APP},.fit .hint,.fit .bubble,.fit .over`,
+  fit: `${APP},.fit .far,.fit .hint,.fit .bubble,.fit .over`,
   wars: `${APP},.wars .front,.wars .note,.wars .hint`,
   stock: `${APP},.stock .radio,.stock .notice,.stock .hint`,
   line: `${APP},.line .van,.line .hud .hint,.line .hud .note`,

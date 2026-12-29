@@ -278,7 +278,8 @@ export class World {
           float w = mix(max(.34, px * .8), max(.7, px * 1.7), mine);
           vec4 ls = edge * (1. - smoothstep(vec4(w), vec4(w + px * 1.2), vNear));
           float line = max(max(ls.x, ls.y), max(ls.z, ls.w));
-          vec4 bs = edge * exp(-vNear / 2.4);
+          // At the rim of a thin triangle vNear can come out far below zero, and exp of that is infinite: one such pixel blackens the picture.
+          vec4 bs = edge * exp(-max(vNear, 0.) / 2.4);
           float band = max(max(bs.x, bs.y), max(bs.z, bs.w));
           vec3 bare = diffuseColor.rgb;
           diffuseColor.rgb = mix(bare, coat.rgb * (.86 + mk * .05), coat.a * .97);
