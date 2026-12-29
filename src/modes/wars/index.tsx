@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ModeProps } from '..'
 import { useKeys } from '../../core/input'
 import { breathe, Loading } from '../../core/Loading'
+import { useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
 import { factsOf, pickFor, type Talk } from '../../core/shoptalk'
 import { makeOpen } from '../kart/look'
 import { WarAudio } from './audio'
-import { BattleHud, type Bubble, type Note, Paper, type Result } from './Hud'
+import { BattleHud, type Bubble, Paper, type Result } from './Hud'
 import { Office } from './Office'
 import { closeStudio, everybody, faceOf } from './pictures'
 import { Brain, kitOf, rivalAt, TESTERS } from './rivals'
@@ -18,23 +19,7 @@ import { inPieces, type Ready, type Team } from './scene'
 import { type Event, Sim } from './sim'
 import { Link, Stage } from './Stage'
 import { type TurretId, turretsOf } from './turrets'
-import {
-  CLAIMS,
-  DOWN,
-  DOWN_OLD,
-  DOWN_ROBOT,
-  HINTS,
-  HIRED,
-  LATE,
-  LINES,
-  LOADING,
-  LOOKOUT,
-  LOST,
-  say,
-  WHY,
-  QUIT,
-  WON,
-} from './words'
+import { DOWN, DOWN_OLD, DOWN_ROBOT, HIRED, LOADING, say, WHY, QUIT, WON, LOST } from './words'
 import './wars.css'
 
 /* Shop Wars: two shops fight over a part along a road laid on it. */
@@ -133,10 +118,11 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
   const [rung, setRung] = useState(() => Number(url().get('rung') ?? top))
   const rival = useMemo(() => rivalAt(rung), [rung])
   const title = phase === 'title'
-  const [note, setNote] = useState<Note | null>(null)
-  const [hint, setHint] = useState<{ id: string; text: string } | null>(null)
+  const { notice, say: notify, clear } = useNotice()
+  const { hint, ask, learned } = useHint('wars')
+  const hintNow = useRef(hint)
+  hintNow.current = hint
   const [bubbles, setBubbles] = useState<Array<Bubble>>([])
-  const told = useRef(new Set(book.told))
   const ids = useRef(0)
 
   /** Which slot is being filled. */
@@ -179,34 +165,20 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
   link.battle = battle
   const { sim, teams } = battle
 
-  const flash = useCallback((n: Omit<Note, 'id'>) => setNote({ ...n, id: ++ids.current }), [])
-  // Gone once it has been read. What is invisible but still there has to be drawn over the battle all the same.
-  useEffect(() => {
-    const id = note && setTimeout(() => setNote(null), note.long ? 3600 : 2500)
-    return () => {
-      if (id) clearTimeout(id)
-    }
-  }, [note])
-  const tell = useCallback((id: string) => {
-    if (told.current.has(id)) return false
-    told.current.add(id)
-    setHint({ id, text: HINTS[id] })
-    return true
-  }, [])
-
   const start = useCallback(() => {
     link.sound ??= new WarAudio()
     link.sound.hush(false)
     setResult(null)
     setBubbles([])
-    setHint(null)
+    spoke.current = performance.now()
+    clear()
     setSlot(null)
     setPaused(false)
     setRun((n) => n + 1)
     setPhase('battle')
     // A button that keeps the focus would be pressed again by the space bar.
     ;(document.activeElement as HTMLElement | null)?.blur()
-  }, [link])
+  }, [link, clear])
   /** From the paper: on to the next shop after a win, the same one again after a loss. */
   const onward = useCallback(() => {
     if (result?.won) setRung(result.rung + 1)
@@ -216,17 +188,12 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
     link.paused = paused
     link.sound?.hush(paused || phase !== 'battle')
   }, [link, paused, phase])
-  useEffect(() => {
-    if (shown && phase === 'battle') flash({ text: `${teams[1].name}`, sub: rival.hello, tone: 'them', long: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, phase === 'battle', shown])
-
+  // One at a time, and a good while apart: a joke told every second is not one.
+  const spoke = useRef(0)
   const bubble = useCallback((u: Bubble['u'], text: string) => {
-    setBubbles((l) =>
-      l.length > 3 || l.some((b) => b.u === u)
-        ? l
-        : [...l, { id: ++ids.current, u, text, until: performance.now() + 2300 }],
-    )
+    if (performance.now() - spoke.current < 6000) return
+    spoke.current = performance.now()
+    setBubbles([{ id: ++ids.current, u, text, until: performance.now() + 2300 }])
   }, [])
   useEffect(() => {
     if (!bubbles.length) return
@@ -239,16 +206,13 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
       const [me, them] = sim.sides
       const level = LEVELS.find((l) => l.id === book.level)!
       const share = 1 - them.walls / them.wallsMax
-      const rows = (
-        [
-          [say(LINES.hours), Math.round((quit ? 0 : 12) + Math.min(20, sim.time / 24))],
-          [say(LINES.age).replace('{age}', AGES[me.age].name), me.age * 9],
-          [say(LINES.walls), Math.round(share * 32)],
-          ...(won ? [[say(LINES.win), 45] as [string, number]] : []),
-          [say(LINES.rung), Math.min(10, rung) * 5],
-        ] as Array<[string, number]>
-      ).filter(([, n]) => n > 0)
-      const sum = Math.round(rows.reduce((n, [, v]) => n + v, 0) * level.pay)
+      const hours =
+        Math.round((quit ? 0 : 12) + Math.min(20, sim.time / 24)) +
+        me.age * 9 +
+        Math.round(share * 32) +
+        (won ? 45 : 0) +
+        Math.min(10, rung) * 5
+      const sum = Math.round(hours * level.pay)
       // The reason, from what happened.
       const seen: Partial<Record<KindId, number>> = me.work
       const total = Object.values(seen).reduce((a, b) => a + b, 0) || 1
@@ -280,24 +244,18 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
         hours: book.hours + sum,
         battles: book.battles + 1,
         wins: book.wins + (won ? 1 : 0),
-        told: [...told.current],
         rungs: won && rung >= top ? { ...book.rungs, [partId]: rung + 1 } : book.rungs,
       }
       save(next)
       setResult({
         won,
         head: say(won ? WON : LOST),
-        line: quit ? say(QUIT) : won ? rival.lost[0] : rival.won[0],
-        why: won ? null : why,
-        rows,
-        sum,
-        pay: level.pay,
+        line: won ? rival.lost[0] : quit ? say(QUIT) : why,
         time: sim.time,
         kills: me.kills,
         lost: me.lost,
-        best: by ? name(most) : null,
+        sum,
         rung,
-        rival: rival.name,
       })
       setSlot(null)
       setPaused(false)
@@ -320,36 +278,28 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
       else if (e.is === 'again') bubble(e.u, 'I am fine!')
       else if (e.is === 'age') {
         const a = AGES[e.age]
-        flash({
-          text: a.name,
-          sub: e.team ? `${teams[1].name} got there. ${a.line}` : a.line,
-          tone: e.team ? 'them' : 'you',
-          long: true,
-          age: e.age,
-        })
-        if (!e.team) {
+        if (e.team) notify(`${teams[1].name} reached ${a.name}`, { tone: 'bad', rank: 2 })
+        else {
+          notify(a.name, { tone: 'good', rank: 3 })
           link.slowFor = 1.1
           link.visit = 2.5
           link.visitAt = 16
         }
       } else if (e.is === 'special') {
-        const s = AGES.map((a) => a.special).find((x) => x.id === e.id)!
-        flash({ text: s.name, sub: `“${s.shout}”`, tone: e.team ? 'them' : 'you' })
+        if (e.team) notify(`They used ${AGES.map((a) => a.special).find((x) => x.id === e.id)!.name}`, { tone: 'bad' })
       } else if (e.is === 'lookout' && e.team !== -1)
-        flash({ text: '', sub: say(LOOKOUT[e.team]), tone: e.team ? 'them' : 'you', small: true })
-      else if (e.is === 'claim')
-        flash({
-          text: '',
-          sub: say(CLAIMS[e.team]).replace('{money}', `$${e.money}`),
-          tone: e.team ? 'them' : 'you',
-          small: true,
+        notify(e.team ? 'They took Datum A' : 'Datum A is yours: throwers reach further', {
+          tone: e.team ? 'bad' : 'good',
+          rank: 2,
         })
-      else if (e.is === 'late') flash({ text: 'Overtime', sub: say(LATE), tone: 'late' })
+      else if (e.is === 'claim')
+        notify(e.team ? 'They claimed insurance' : `Insurance paid $${e.money}`, { tone: e.team ? 'plain' : 'good' })
+      else if (e.is === 'late') notify('Overtime: walls weaken', { tone: 'bad', rank: 2 })
       else if (e.is === 'over') {
         link.visit = 9
         link.visitAt = e.winner ? 10 : ready.arena.L - 10
         link.slowFor = 2.2
-        setHint(null)
+        clear()
         setSlot(null)
         const won = e.winner === 0
         setTimeout(() => simNow.current === sim && finishRef.current(won), 4200)
@@ -361,39 +311,60 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
   const finishRef = useRef(finish)
   finishRef.current = finish
 
-  // The other boss has opinions.
+  // The other boss has opinions, and a worker of his says them.
   useEffect(() => {
     if (phase !== 'battle' || paused) return
     const id = setInterval(() => {
-      if (sim.over === null && Math.random() < 0.55 && sim.time > 12)
-        flash({ text: '', sub: `${rival.boss}: “${say(rival.shouts)}”`, tone: 'them', small: true })
+      const theirs = sim.of(1)
+      if (sim.over === null && theirs.length && Math.random() < 0.55 && sim.time > 12)
+        bubble(theirs[Math.floor(Math.random() * theirs.length)], say(rival.shouts))
     }, 21000)
     return () => clearInterval(id)
-  }, [phase, paused, rival, sim, flash])
+  }, [phase, paused, rival, sim, bubble])
 
-  // The foreman looks four times a second.
+  // The foreman looks four times a second, and says one thing at a time: what is needed now, and not yet done.
   useEffect(() => {
     if (!shown || phase !== 'battle' || paused) return
     const since = performance.now()
-    let up = ''
+    const offered = new Set<string>()
+    let gap = since
+    let was = { hired: 0, slots: 0, order: '' }
     const id = setInterval(() => {
       if (sim.over !== null) return
       const [me] = sim.sides
       const theirs = sim.of(1)
+      const showing = hintNow.current
+      if (showing) {
+        gap = performance.now()
+        // Done is done: gone at once, and not again.
+        const done: Record<string, boolean> = {
+          hire: me.hired > was.hired,
+          door: me.hired > was.hired,
+          thrower: me.hired > was.hired,
+          crowd: me.hired > was.hired,
+          heavy: me.hired > was.hired,
+          hold: me.order !== was.order,
+          special: me.charge < 1,
+          age: sim.canAge(0) !== 'ok',
+          slot: me.slots.length > was.slots,
+          better: slotNow.current !== null,
+          camera: !link.follow,
+        }
+        if (done[showing]) learned(showing)
+        return
+      }
+      if (performance.now() - gap < 4000) return
       const near = theirs.reduce((m, u) => Math.min(m, u.s), 999)
       const age = performance.now() - since
       const roles = (r: string) => theirs.filter((u) => u.k.role === r).length
       const list: Array<[string, boolean]> = [
         ['hire', me.hired === 0 && age > 1500],
         ['door', near < 26 && sim.of(0).length < 2 && me.hired > 0],
-        ['more', me.hired === 1 && age > 5000],
         ['age', sim.canAge(0) === 'ok'],
-        ['save', sim.canAge(0) === 'money'],
         ['special', me.charge >= 1 && theirs.length > 3],
         ['crowd', roles('cheap') > 4 && me.money > 60],
         ['heavy', roles('heavy') > 0],
         ['thrower', roles('ranged') > 1],
-        ['money', me.kills > 1],
         ['hold', theirs.length > sim.of(0).length + 3],
         ['slot', sim.time > 25 && me.money > 110 && !me.slots.length],
         ['better', me.slots.some((g) => g && g.k.age < me.age) && me.money > 250],
@@ -406,29 +377,15 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
         ],
         ['camera', sim.time > 45],
       ]
-      const next = list.find(([h, on]) => on && !told.current.has(h))
-      if (next && performance.now() - said.current > 6500) {
-        said.current = performance.now()
-        up = next[0]
-        tell(next[0])
-      } else if (up && performance.now() - said.current > (up === 'hire' ? 1e9 : 6300)) {
-        up = ''
-        setHint(null)
-      }
-      // Done is done: no need to go on about it.
-      if (
-        (up === 'hire' && me.hired > 0) ||
-        (up === 'special' && me.charge < 1) ||
-        (up === 'age' && sim.canAge(0) !== 'ok')
-      ) {
-        up = ''
-        said.current = performance.now() - 5000
-        setHint(null)
+      const next = list.find(([h, on]) => on && !offered.has(h))
+      if (next) {
+        offered.add(next[0])
+        was = { hired: me.hired, slots: me.slots.length, order: me.order }
+        ask(next[0])
       }
     }, 250)
     return () => clearInterval(id)
-  }, [shown, phase, paused, sim, tell])
-  const said = useRef(-1e9)
+  }, [shown, phase, paused, sim, link, ask, learned])
 
   const act = useMemo(() => {
     const ok = (yes: boolean) => {
@@ -469,11 +426,14 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
         link.follow = false
         link.goto = s
       },
-      pause: () => setPaused((p) => !p),
+      pause: () => {
+        if (hintNow.current === 'quit') learned('quit')
+        setPaused((p) => !p)
+      },
       quit: () => finishRef.current(false, true),
       music: () => link.sound?.toggle() ?? false,
     }
-  }, [sim, link])
+  }, [sim, link, learned])
 
   const slotNow = useRef(slot)
   slotNow.current = slot
@@ -514,7 +474,7 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
         if (performance.now() - scrap.current < 2200 || paused) start()
         else {
           scrap.current = performance.now()
-          flash({ text: '', sub: 'R again to scrap this one and start over', tone: 'late', small: true })
+          notify('R again to start over', { rank: 2 })
         }
         return
       }
@@ -537,7 +497,7 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, act, start, onward, paused, flash, shown])
+  }, [phase, act, start, onward, paused, notify, shown])
   // Escape closes the turret choices, and only then is it for leaving. It has to come before the arcade's own Escape.
   useEffect(() => {
     if (slot === null) return
@@ -574,7 +534,7 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
           act={act}
           link={link}
           slot={slot}
-          note={note}
+          note={notice}
           hint={hint}
           bubbles={bubbles}
           paused={paused}
@@ -588,16 +548,7 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
         />
       )}
       {shown && title && (
-        <Office
-          book={book}
-          save={save}
-          faces={faces}
-          rung={rung}
-          top={top}
-          setRung={setRung}
-          start={start}
-          talk={ready.talk}
-        />
+        <Office book={book} save={save} faces={faces} rung={rung} top={top} setRung={setRung} start={start} />
       )}
       {phase === 'over' && result && (
         <Paper

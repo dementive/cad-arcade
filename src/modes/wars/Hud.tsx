@@ -1,22 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
+import type { Notice } from '../../core/notice'
 import { AGES, CREWS, type Kind, type Role } from './roster'
 import type { Team } from './scene'
 import { CROWD, LATE, type Sim, type Unit } from './sim'
-import type { Link } from './Stage'
+import { frontOf, type Link } from './Stage'
 import { JOB, SLOTS, type TurretId, turretsOf } from './turrets'
+import { HINTS } from './words'
 
-/* The panels over a battle: the two shops, the lane as one line, the slots to buy turrets for, and the notes. */
+/* The panels over a battle: one strip at the top, one bar at the bottom, and the pause screen. Words come from the notice and the hint. */
 
-export interface Note {
-  id: number
-  text: string
-  sub: string
-  tone: 'you' | 'them' | 'late'
-  long?: boolean
-  small?: boolean
-  age?: number
-}
 export interface Bubble {
   id: number
   u: Unit
@@ -27,16 +20,11 @@ export interface Result {
   won: boolean
   head: string
   line: string
-  why: string | null
-  rows: Array<[string, number]>
-  sum: number
-  pay: number
   time: number
   kills: number
   lost: number
-  best: string | null
+  sum: number
   rung: number
-  rival: string
 }
 export interface Controls {
   hire: (i: number) => boolean
@@ -55,26 +43,27 @@ export interface Controls {
   quit: () => void
   music: () => boolean
 }
-export const ROLE: Record<Role, { icon: IconName; name: string; beats: string }> = {
-  cheap: { icon: 'hand-fist', name: 'Quick', beats: 'beats throwers' },
-  ranged: { icon: 'target', name: 'Thrower', beats: 'beats heavies' },
-  heavy: { icon: 'hammer', name: 'Heavy', beats: 'beats crowds' },
+export const ROLE: Record<Role, { icon: IconName; name: string; beats: string; over: Role }> = {
+  cheap: { icon: 'hand-fist', name: 'Quick', beats: 'beats throwers', over: 'ranged' },
+  ranged: { icon: 'target', name: 'Thrower', beats: 'beats heavies', over: 'heavy' },
+  heavy: { icon: 'hammer', name: 'Heavy', beats: 'beats crowds', over: 'cheap' },
 }
+/** From this many on shift the limit starts to matter. */
+const NEAR = 20
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-const Shop = ({ sim, team, of }: { sim: Sim; team: 0 | 1; of: Team }) => {
+const Side = ({ sim, team, of }: { sim: Sim; team: 0 | 1; of: Team }) => {
   const x = sim.sides[team]
   const f = x.walls / x.wallsMax
   return (
     <div className="shop" data-team={team} data-low={f < 0.3}>
       <b>{of.name}</b>
-      <small>{AGES[x.age].name}</small>
-      <div className="walls" title="Walls">
+      <div className="walls">
         <i style={{ width: `${f * 100}%` }} />
         <u style={{ width: `${f * 100}%` }} />
         <span>{Math.ceil(x.walls).toLocaleString('en')}</span>
       </div>
-      <div className="pips">
+      <div className="pips" title={AGES[x.age].name}>
         {AGES.map((a, i) => (
           <i key={a.name} data-on={i <= x.age} />
         ))}
@@ -146,43 +135,55 @@ const Strip = ({ link, act, them, you }: { link: Link; act: Controls; them: stri
   )
 }
 
-/** The three slots of your shop. Each is bought once; what is in it can be changed. */
+/** The slots of your shop that are bought, and the next one. Each is bought once; what is in it can be changed. */
 const Slots = ({
   sim,
   faces,
   act,
   open,
+  seen,
 }: {
   sim: Sim
   faces: Record<string, string>
   act: Controls
   open: number | null
+  seen: Set<string>
 }) => {
   const x = sim.sides[0]
   return (
     <div className="slots">
       {SLOTS.map((cost, i) => {
+        if (i > x.slots.length) return null
         const gun = x.slots[i]
         const have = i < x.slots.length
         const old = !!gun && gun.k.age < x.age
+        const mark = `${i}:${x.age}`
+        const can = have ? !gun : sim.canSlot(0)
         return (
           <button
             key={i}
+            className="tile"
             data-on={open === i}
-            data-is={gun ? 'gun' : have ? 'empty' : i === x.slots.length ? 'next' : 'later'}
-            data-can={have ? !gun : sim.canSlot(0) && i === x.slots.length}
-            data-old={old}
-            disabled={i > x.slots.length}
-            onClick={() => act.slot(i)}
+            data-is={gun ? 'gun' : have ? 'empty' : 'next'}
+            data-can={can}
+            onPointerEnter={() => old && seen.add(mark)}
+            onClick={() => {
+              seen.add(mark)
+              act.slot(i)
+            }}
           >
             <kbd>{i + 6}</kbd>
             {gun ? (
               <img src={faces[gun.k.id]} alt="" />
             ) : (
-              <Icon n={have ? 'plus-circle' : 'castle-turret'} tone={have ? 'gold' : 'steel'} size={26} />
+              <Icon n={have ? 'plus-circle' : 'castle-turret'} tone={have ? 'gold' : 'steel'} size={36} />
             )}
-            <b>{gun ? gun.k.name : have ? 'Pick a turret' : `Turret slot ${i + 1}`}</b>
-            <em>{gun ? old ? <u>new ones</u> : '' : have ? '' : `$${cost}`}</em>
+            {!have && <em>${cost}</em>}
+            {old && !seen.has(mark) && <u>New</u>}
+            <span className="tip">
+              <b>{gun ? gun.k.name : have ? 'Pick a turret' : `Turret slot ${i + 1}`}</b>
+              {gun ? gun.k.bio : have ? 'An empty slot.' : 'Buy a place for a turret.'}
+            </span>
           </button>
         )
       })}
@@ -262,6 +263,7 @@ const Worker = ({
   face,
   act,
   pulse,
+  named,
 }: {
   k: Kind
   i: number
@@ -269,6 +271,7 @@ const Worker = ({
   face: string
   act: Controls
   pulse: boolean
+  named: boolean
 }) => {
   const x = sim.sides[0]
   const why = sim.why(0, i)
@@ -276,7 +279,7 @@ const Worker = ({
   const cool = x.cool[i] / k.cool
   return (
     <button
-      className="worker"
+      className="tile worker"
       data-why={why}
       data-pulse={pulse && why === 'ok'}
       data-no={no % 2}
@@ -284,21 +287,22 @@ const Worker = ({
       style={{ '--cool': cool } as React.CSSProperties}
     >
       <kbd>{i + 1}</kbd>
+      <Icon n={ROLE[ROLE[k.role].over].icon} tone="gold" size={20} className="beats" />
       <img src={face} alt="" />
       {cool > 0 && <s />}
-      <b>{k.name}</b>
-      <small>
-        <Icon n={ROLE[k.role].icon} tone="gold" size={20} />
-        {ROLE[k.role].beats}
-      </small>
+      {named && <b>{k.name}</b>}
       <em>${k.cost}</em>
       <span className="tip">
         <b>{k.name}</b>
         {k.use}
+        <i data-is="beats">
+          <Icon n={ROLE[ROLE[k.role].over].icon} tone="gold" size={18} />
+          {ROLE[k.role].beats}
+        </i>
         <small>{k.bio}</small>
         {x.up.twists.includes(k.id) && (
           <i>
-            <Icon n="star" size={18} className="on-paper" />
+            <Icon n="star" size={18} />
             {k.twist.what}
           </i>
         )}
@@ -325,8 +329,8 @@ export const BattleHud = ({
   act: Controls
   link: Link
   slot: number | null
-  note: Note | null
-  hint: { id: string; text: string } | null
+  note: Notice | null
+  hint: string | null
   bubbles: Array<Bubble>
   paused: boolean
   over: boolean
@@ -356,11 +360,20 @@ export const BattleHud = ({
     u: b.u,
     el: box.current?.querySelector<HTMLElement>(`[data-b="${b.id}"]`) ?? null,
   }))
+  // The names of the new crew show for a while after each age; the "New" on a turret goes once it has been seen.
+  const born = useRef({ age: -1, at: 0 })
+  if (born.current.age !== me.age) born.current = { age: me.age, at: performance.now() }
+  const named = performance.now() - born.current.at < 9000
+  const seen = useRef(new Set<string>())
   const next = AGES[me.age + 1]
   const can = sim.canAge(0)
   const { special } = AGES[me.age]
   const crew = CREWS[me.age]
   const count = sim.of(0).length
+  // Only when the camera is more than half a screen from the fight (the box on the lane map is a third of the lane).
+  const { L } = sim.lane
+  const far = !link.follow && Math.abs(((window.__arcade?.front as number) ?? 0) - frontOf(sim)) > L * 0.17
+  const hot = hint && !paused && sim.over === null
   return (
     <div
       className="hud"
@@ -392,132 +405,133 @@ export const BattleHud = ({
           <p>{b.text}</p>
         </div>
       ))}
-      <header>
-        <Shop sim={sim} team={0} of={teams[0]} />
+      <header className="top">
+        <Side sim={sim} team={0} of={teams[0]} />
         <div className="middle">
           <Strip link={link} act={act} you={teams[0].color} them={teams[1].color} />
-          <p>
+          <p data-late={sim.time > LATE}>
             <b>{clock(sim.time)}</b>
-            {sim.time > LATE && <em>overtime</em>}
-            <span>{rung < 8 ? `Shop ${rung + 1} of 8` : `Merger ${rung - 7}`}</span>
+            {sim.time > LATE && <em>Overtime</em>}
+            {far && !over && (
+              <button className="front" onClick={act.front} title="Back to the fight" aria-label="Back to the fight">
+                <Icon n="crosshair" tone="none" size={16} />
+                <kbd>F</kbd>
+              </button>
+            )}
           </p>
         </div>
-        <Shop sim={sim} team={1} of={teams[1]} />
+        <Side sim={sim} team={1} of={teams[1]} />
       </header>
       {note && (
-        <div key={note.id} className="note" data-tone={note.tone} data-long={note.long} data-small={note.small}>
-          {note.age !== undefined && <i className="rays" />}
-          {note.text && <h2>{note.text}</h2>}
-          <p>{note.sub}</p>
+        <div key={note.id} className="note" data-tone={note.tone}>
+          {note.text}
         </div>
       )}
-      {hint && !paused && (
-        <div className="hint" key={hint.id} data-id={hint.id} data-live>
-          <Icon n="hard-hat" tone="gold" move="hop" size={40} className="on-paper" />
-          <p>{hint.text}</p>
+      {hot && (
+        <div className="hint" key={hint} data-id={hint} data-live>
+          <Icon n="hard-hat" tone="gold" move="hop" size={30} className="on-paper" />
+          <p>{HINTS[hint]}</p>
         </div>
-      )}
-      {!link.follow && (
-        <button className="front" onClick={act.front}>
-          <kbd>F</kbd> Back to the fight
-        </button>
       )}
       <footer>
-        <div className="orders" role="group" aria-label="Orders">
-          <button data-on={me.order === 'back'} onClick={() => act.order('back')}>
-            <kbd>A</kbd>
-            <Icon n="house-line" tone="sky" size={24} />
-            <b>Fall back</b>
-          </button>
-          <button data-on={me.order === 'hold'} onClick={() => act.order('hold')}>
-            <kbd>S</kbd>
-            <Icon n="hand-palm" tone="green" size={24} />
-            <b>Hold</b>
-          </button>
-          <button data-on={me.order === 'attack'} onClick={() => act.order('attack')}>
-            <kbd>D</kbd>
-            <Icon n="sword" tone="rose" size={24} />
-            <b>Attack</b>
-          </button>
-        </div>
-        <div className="till">
-          <strong key={bump.current}>${Math.floor(me.money).toLocaleString('en')}</strong>
-          <small>+${(AGES[me.age].income * (1 + me.up.income * 0.04)).toFixed(0)} a second</small>
-          <small data-full={count >= CROWD}>
-            {count} / {CROWD} on shift
-          </small>
-        </div>
-        <div className="workers" key={me.age}>
-          {crew.map((k, i) => (
-            <Worker
-              key={k.id}
-              k={k}
-              i={i}
-              sim={sim}
-              face={faces[k.id]}
-              act={act}
-              pulse={hint?.id === 'hire' && i === 0}
-            />
-          ))}
-        </div>
-        <button
-          className="special"
-          data-ready={me.charge >= 1}
-          style={{ '--f': Math.floor(me.charge * 40) / 40 } as React.CSSProperties}
-          onClick={() => act.special()}
-        >
-          <kbd>Space</kbd>
-          <Icon n={special.icon} tone="gold" size={46} />
-          <b>{special.name}</b>
-          <small>{me.charge >= 1 ? 'Ready' : `${Math.floor(me.charge * 100)}%`}</small>
-          <span className="tip">
-            <b>{special.name}</b>
-            {special.what}
-            <small>Fighting charges it faster.</small>
-          </span>
-        </button>
-        <button
-          className="next"
-          data-can={can}
-          style={
-            {
-              '--f': next
-                ? Math.min(1, Math.floor(((me.xp - AGES[me.age].xp) / (next.xp - AGES[me.age].xp)) * 60) / 60)
-                : 1,
-            } as React.CSSProperties
-          }
-          onClick={() => act.age()}
-        >
-          <kbd>5</kbd>
-          <small>{next ? 'Next age' : 'Last age'}</small>
-          <b>{next ? next.name : 'Lights-Out'}</b>
-          <i>
-            <u />
-          </i>
-          <em>
-            {!next ? (
-              'Nobody is left'
-            ) : can === 'xp' ? (
-              `${Math.floor(me.xp)} / ${next.xp} XP`
-            ) : (
-              <>
-                ${sim.toll(0).toLocaleString('en')}
-                {sim.toll(0) < next.cost && <small className="used">second-hand</small>}
-              </>
+        <div className="bar">
+          <div className="orders" role="radiogroup" aria-label="Orders">
+            {(
+              [
+                ['back', 'A', 'house-line', 'sky', 'Fall back'],
+                ['hold', 'S', 'hand-palm', 'green', 'Hold'],
+                ['attack', 'D', 'sword', 'rose', 'Attack'],
+              ] as const
+            ).map(([o, key, icon, tone, name]) => (
+              <button
+                key={o}
+                role="radio"
+                aria-checked={me.order === o}
+                data-on={me.order === o}
+                onClick={() => act.order(o)}
+              >
+                <kbd>{key}</kbd>
+                <Icon n={icon} tone={tone} size={20} />
+                <span className="tip">{name}</span>
+              </button>
+            ))}
+          </div>
+          <div className="till tile">
+            <span>
+              <strong key={bump.current}>${Math.floor(me.money).toLocaleString('en')}</strong>
+              <small>+${(AGES[me.age].income * (1 + me.up.income * 0.04)).toFixed(0)}</small>
+            </span>
+            {count >= NEAR && (
+              <i data-full={count >= CROWD}>
+                <Icon n="users" tone="none" size={16} />
+                {count} / {CROWD}
+              </i>
             )}
-          </em>
-        </button>
-        <div className="right">
-          {slot !== null && slot < me.slots.length && sim.over === null && (
-            <Picker key={slot} sim={sim} slot={slot} faces={faces} act={act} />
+          </div>
+          <div className="workers" key={me.age}>
+            {crew.map((k, i) => (
+              <Worker
+                key={k.id}
+                k={k}
+                i={i}
+                sim={sim}
+                face={faces[k.id]}
+                act={act}
+                pulse={hint === 'hire' && i === 0}
+                named={named}
+              />
+            ))}
+          </div>
+          <button
+            className="tile special"
+            data-ready={me.charge >= 1}
+            style={{ '--f': Math.floor(me.charge * 40) / 40 } as React.CSSProperties}
+            onClick={() => act.special()}
+          >
+            <kbd>Space</kbd>
+            <span className="ring">
+              <Icon n={special.icon} tone="gold" size={30} />
+            </span>
+            <span className="tip">
+              <b>{special.name}</b>
+              {special.what}
+              <small>
+                {me.charge >= 1 ? 'Ready.' : `${Math.floor(me.charge * 100)}%. Fighting charges it faster.`}
+              </small>
+            </span>
+          </button>
+          {next && (
+            <button
+              className="tile next"
+              data-can={can}
+              style={
+                {
+                  '--f': Math.min(1, Math.floor(((me.xp - AGES[me.age].xp) / (next.xp - AGES[me.age].xp)) * 60) / 60),
+                } as React.CSSProperties
+              }
+              onClick={() => act.age()}
+            >
+              <kbd>5</kbd>
+              <span className="ring">
+                <Icon n="arrow-fat-up" tone="gold" size={30} />
+              </span>
+              {can !== 'xp' && <em>${sim.toll(0).toLocaleString('en')}</em>}
+              <span className="tip">
+                <b>{next.name}</b>
+                {can === 'xp' ? `${Math.floor(me.xp)} / ${next.xp} XP` : 'Everything gets better.'}
+                {can !== 'xp' && sim.toll(0) < next.cost && <small>Second-hand: a discount.</small>}
+              </span>
+            </button>
           )}
-          <Slots sim={sim} faces={faces} act={act} open={slot} />
+          <div className="right">
+            {slot !== null && slot < me.slots.length && sim.over === null && (
+              <Picker key={slot} sim={sim} slot={slot} faces={faces} act={act} />
+            )}
+            <Slots sim={sim} faces={faces} act={act} open={slot} seen={seen.current} />
+          </div>
         </div>
       </footer>
       <div className="corner">
-        <button onClick={() => setMusic(act.music())} title="Music (M)" aria-label="Music" data-off={!music}>
-          <Icon n="music-notes" size={24} />
-        </button>
         <button onClick={act.pause} title="Pause (P)" aria-label="Pause">
           <Icon n={paused ? 'play' : 'pause'} tone="sky" size={24} />
         </button>
@@ -526,13 +540,7 @@ export const BattleHud = ({
         <div className="pause">
           <h2>Feed hold</h2>
           <p>
-            Everybody is standing exactly where they were. It is unsettling.
-            {sim.time > 20 && (
-              <>
-                <br />
-                Call it a day and you still get paid for the hours.
-              </>
-            )}
+            {rung < 8 ? `Shop ${rung + 1} of 8` : `Merger ${rung - 7}`}: {teams[1].name}
           </p>
           <div>
             <button className="go" onClick={act.pause}>
@@ -541,8 +549,14 @@ export const BattleHud = ({
             <button onClick={restart}>
               Start over <kbd>R</kbd>
             </button>
+            <button data-off={!music} onClick={() => setMusic(act.music())}>
+              <Icon n="music-notes" size={22} />
+              Music {music ? 'on' : 'off'} <kbd>M</kbd>
+            </button>
             {sim.time > 20 ? (
-              <button onClick={act.quit}>Call it a day</button>
+              <button onClick={act.quit} title="You still get paid for the hours">
+                Call it a day
+              </button>
             ) : (
               <button onClick={leave}>Back to the office</button>
             )}
@@ -564,7 +578,7 @@ export const BattleHud = ({
               <kbd>7</kbd>
               <kbd>8</kbd> turrets, <kbd>Q</kbd>
               <kbd>W</kbd>
-              <kbd>E</kbd> pick one
+              <kbd>E</kbd> pick one, <kbd>X</kbd> sell
             </li>
             <li>
               <kbd>A</kbd> fall back <kbd>S</kbd> hold <kbd>D</kbd> attack
@@ -605,36 +619,26 @@ export const Paper = ({
           className="on-paper stamp"
         />
       </header>
-      {r.why && (
-        <p className="why">
-          <b>Root cause</b>
-          {r.why}
-        </p>
-      )}
-      <table>
-        <tbody>
-          {r.rows.map(([what, n]) => (
-            <tr key={what}>
-              <td>{what}</td>
-              <td>{n}</td>
-            </tr>
-          ))}
-          {r.pay !== 1 && (
-            <tr>
-              <td>Rate</td>
-              <td>× {r.pay}</td>
-            </tr>
-          )}
-          <tr className="sum">
-            <td>Overtime earned</td>
-            <td>{r.sum}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="facts">
-        {clock(r.time)} against {r.rival}. {r.kills} of theirs sent home, {r.lost} of yours.
-        {r.best ? ` Best worker: ${r.best}.` : ''}
-      </p>
+      <dl>
+        <div>
+          <dd>{clock(r.time)}</dd>
+          <dt>Time</dt>
+        </div>
+        <div>
+          <dd>{r.kills}</dd>
+          <dt>Sent home</dt>
+        </div>
+        <div>
+          <dd>{r.lost}</dd>
+          <dt>Yours lost</dt>
+        </div>
+        <div className="sum">
+          <dd>
+            <Icon n="clock" tone="gold" size={26} className="on-paper" />+{r.sum}
+          </dd>
+          <dt>Overtime earned</dt>
+        </div>
+      </dl>
       <footer>
         <button className="go" onClick={next}>
           <Icon n={r.won ? 'handshake' : 'arrow-clockwise'} tone="glass" size={30} />

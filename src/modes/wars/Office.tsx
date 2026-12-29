@@ -1,21 +1,12 @@
-import { useMemo, useState } from 'react'
-import { Icon, type IconName } from '../../core/icons'
-import { pickFor, type Talk } from '../../core/shoptalk'
+import { useState } from 'react'
+import { Icon } from '../../core/icons'
 import { ROLE } from './Hud'
 import { faceOf } from './pictures'
-import { kitOf, rivalAt } from './rivals'
-import { AGES, CREWS, kind, LEVELS, PERKS } from './roster'
+import { rivalAt } from './rivals'
+import { AGES, CREWS, LEVELS, PERKS } from './roster'
 import { buyPerk, buyTwist, perkPrice, type Saved, wipe } from './save'
 
 /* The office between battles, where a player picks the next rival and spends overtime. */
-
-const LINES = [
-  'Two shops. One part. No refunds.',
-  'The job is {name}. Somebody else also has the job.',
-  '{holes} holes in it, and two shops who both say they made them.',
-  '{size} mm. Room for one good shop.',
-  'They want it by Friday. It is always Friday.',
-]
 
 /** Between battles: who is next, how hard, and what to spend the overtime on. */
 export const Office = ({
@@ -26,7 +17,6 @@ export const Office = ({
   top,
   setRung,
   start,
-  talk,
 }: {
   book: Saved
   save: (s: Saved) => void
@@ -35,52 +25,24 @@ export const Office = ({
   top: number
   setRung: (n: number) => void
   start: () => void
-  talk: Talk
 }) => {
   const rival = rivalAt(rung)
-  const line = useMemo(() => pickFor(LINES, talk), [talk])
   const [age, setAge] = useState(0)
   const [sure, setSure] = useState(false)
   const first = book.battles === 0
-  const kit = kitOf(rival, book.level)
-  const bought: Array<[IconName, string]> = [
-    ...PERKS.filter((p) => kit[p.id]).map((p): [IconName, string] => [p.icon, p.what(kit[p.id])]),
-    ...kit.twists.slice(0, 3).map((id): [IconName, string] => ['star', kind[id].twist.name]),
-    ...(kit.twists.length > 3 ? [['star', `and ${kit.twists.length - 3} more like that`] as [IconName, string]] : []),
-  ]
   return (
     <div className="office" data-first={first}>
       <h1>
         <i>SHOP</i> WARS
       </h1>
-      <p className="line">{line}</p>
+      <p className="line">They want it by Friday. It is always Friday.</p>
       <div className="desk">
         <section className="rival" style={{ '--c': rival.color } as React.CSSProperties}>
           <img src={faceOf(rival)} alt="" />
           <small>{rung < 8 ? `Shop ${rung + 1} of 8` : `Merger ${rung - 7}`}</small>
           <h2>{rival.name}</h2>
           <p className="motto">{rival.motto}</p>
-          <p>
-            <b>What they do</b>
-            {rival.habit}
-          </p>
-          <p>
-            <b>What the foreman says</b>
-            {rival.tip}
-          </p>
-          {!first && (
-            <p className="kit">
-              <b>What they have bought</b>
-              {bought.length
-                ? bought.map(([n, t]) => (
-                    <span key={t}>
-                      <Icon n={n} size={20} />
-                      {t}
-                    </span>
-                  ))
-                : 'Nothing. It shows.'}
-            </p>
-          )}
+          <p>{rival.tip}</p>
           <nav>
             {Array.from({ length: Math.max(8, top + 1) }, (_, i) => i)
               .slice(Math.max(0, Math.max(8, top + 1) - 12))
@@ -183,12 +145,15 @@ export const Office = ({
       </div>
       <div className="levels">
         {LEVELS.map((l) => (
-          <button key={l.id} data-on={book.level === l.id} onClick={() => save({ ...book, level: l.id })}>
-            {l.name}{' '}
-            <small>
-              {l.what}
-              {l.pay !== 1 ? `, pays × ${l.pay}` : ''}
-            </small>
+          <button
+            key={l.id}
+            data-on={book.level === l.id}
+            title={l.what}
+            onClick={() => save({ ...book, level: l.id })}
+          >
+            <b>{l.id[0].toUpperCase() + l.id.slice(1)}</b>
+            <i>{l.name}</i>
+            {l.pay !== 1 && <small>× {l.pay}</small>}
           </button>
         ))}
       </div>
@@ -204,7 +169,7 @@ export const Office = ({
         <span>
           <kbd>A</kbd>
           <kbd>S</kbd>
-          <kbd>D</kbd> back, hold, attack
+          <kbd>D</kbd> orders
         </span>
         <span>
           <kbd>6</kbd>
@@ -214,25 +179,22 @@ export const Office = ({
         <span>
           <kbd>Space</kbd> special
         </span>
-        <span>
-          <kbd>P</kbd> pause
-        </span>
-        {!first && (
-          <button
-            className="wipe"
-            onClick={() => {
-              if (sure) {
-                save(wipe())
-                setRung(0)
-              }
-              setSure(!sure)
-            }}
-            onBlur={() => setSure(false)}
-          >
-            {sure ? 'Really? Everything goes' : 'Start again from nothing'}
-          </button>
-        )}
       </p>
+      {!first && (
+        <button
+          className="wipe"
+          onClick={() => {
+            if (sure) {
+              save(wipe())
+              setRung(0)
+            }
+            setSure(!sure)
+          }}
+          onBlur={() => setSure(false)}
+        >
+          {sure ? 'Really? Everything goes' : 'Start again from nothing'}
+        </button>
+      )}
     </div>
   )
 }
