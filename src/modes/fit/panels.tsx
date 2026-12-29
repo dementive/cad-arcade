@@ -1,5 +1,5 @@
-// The panels over a round: the share bar, the leaderboard, the orders, the lesson and the end report.
-import { type CSSProperties, useMemo, useState } from 'react'
+// The panels over a round: the share bar, the standings, the orders, the hints, the pause screen and the end report.
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 import { Icon } from '../../core/icons'
 import type { Part } from '../../core/part'
 import { sayName } from '../../core/shoptalk'
@@ -29,7 +29,7 @@ export const Shares = () => {
     const from = at
     const share = game.share(s)
     at += Math.round(share * 500) / 5
-    if (share > (s === YOU ? 0.11 : 0.13)) words.push({ s, x: (from + at) / 2, share })
+    if (s !== YOU && share > 0.13) words.push({ s, x: (from + at) / 2, share })
     return `${cast[s].color} ${from.toFixed(1)}% ${(at - 0.15).toFixed(1)}%, #0b1020 ${(at - 0.15).toFixed(1)}% ${at.toFixed(1)}%`
   })
   return (
@@ -40,24 +40,23 @@ export const Shares = () => {
       >
         {words.map(({ s, x, share }) => (
           <em key={s} style={{ left: `${x.toFixed(1)}%`, color: cast[s].ink }}>
-            {s === YOU ? 'You ' : ''}
             {Math.round(share * 100)}%
           </em>
         ))}
         <u style={{ left: `${game.need * 100}%` }} />
       </div>
+      <small className="mine">You {pc(game.share(YOU))}</small>
       <small style={{ left: `${game.need * 100}%` }}>{Math.round(game.need * 100)}% wins</small>
     </div>
   )
 }
 
-/** The biggest five, and you wherever you are. */
+/** The leader, whoever is just above you, and you: the bar says the rest. */
 export const Board = () => {
   const { game, cast } = live.play!
   const order = game.ranking()
   const me = order.indexOf(YOU)
-  const rows = order.slice(0, 5).map((s, i) => [s, i + 1])
-  if (me > 4) rows.push([YOU, me + 1])
+  const rows = [...new Set([0, me - 1, me].filter((i) => i >= 0 && i < order.length))].map((i) => [order[i], i + 1])
   return (
     <ol className="board">
       {rows.map(([s, place]) => (
@@ -67,85 +66,78 @@ export const Board = () => {
           <span>{pc(game.share(s))}</span>
         </li>
       ))}
-      <li className="left">
-        {game.left} of {game.sides} still in business
-      </li>
     </ol>
   )
 }
 
-/** How many go with the next order, and how many there are. */
+/** What the player acts with: how many people there are and how many fit, how many go, and who is on the way out. */
 export const Send = () => {
   const play = live.play!
-  const { game } = play
+  const { game, cast } = play
   const people = game.people[YOU]
   const cap = game.cap(YOU)
   const full = Math.min(1, people / cap)
+  const out = game.pushes.filter((p) => p.who === YOU)
+  const free = out.filter((p) => p.target === NOBODY)
+  const hits = out.filter((p) => p.target !== NOBODY)
+  const against = new Set(hits.map((p) => p.target))
+  const chips: Array<{ key: string; n: number; text: string; of: typeof out; color?: string }> = []
+  if (free.length) chips.push({ key: 'free', n: free.reduce((n, p) => n + p.n, 0), text: 'on free land', of: free })
+  if (hits.length) {
+    const only = against.size === 1 ? [...against][0] : -1
+    chips.push({
+      key: 'hit',
+      n: hits.reduce((n, p) => n + p.n, 0),
+      text: only >= 0 ? `at ${cast[only].name}` : 'attacking',
+      of: hits,
+      color: only >= 0 ? cast[only].color : undefined,
+    })
+  }
   return (
-    <div className="send">
-      <div className="pool" data-full={people > cap * 0.9}>
+    <div className="send" data-alert={game.pushes.some((p) => p.target === YOU)}>
+      {chips.length > 0 && (
+        <div className="out">
+          {chips.map((c) => (
+            <button
+              key={c.key}
+              style={{ '--c': c.color ?? '#aeb6c6' } as CSSProperties}
+              onClick={() => {
+                for (const p of c.of) game.recall(p)
+                play.onSound('cancel')
+              }}
+            >
+              <i />
+              <b>{count(c.n)}</b> {c.text}
+              <Icon n="arrow-u-up-left" tone="glass" size={18} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="pool" data-full={people > cap * 0.9} title="People now, and room for">
         <u style={{ transform: `scaleX(${full.toFixed(3)})` }} />
         <span style={{ transform: `scaleX(${(full * (1 - SHARES[play.share])).toFixed(3)})` }} />
         <b>
           <Icon n="users-three" tone="glass" size={22} />
-          {count(people)} people
+          {count(people)}
         </b>
-        <small>{people > cap * 0.9 ? 'No room for more. Send some.' : `room for ${count(cap)}`}</small>
+        <small>{count(cap)}</small>
       </div>
-      <div className="shares-of">
+      <div className="seg">
         <em>Send</em>
-        {SHARES.map((s, i) => (
-          <button key={s} data-on={i === play.share} onClick={() => play.setShare(i)}>
-            <kbd>{i + 1}</kbd>
-            {Math.round(s * 100)}%
-          </button>
-        ))}
+        <div role="radiogroup">
+          {SHARES.map((s, i) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={i === play.share}
+              data-on={i === play.share}
+              onClick={() => play.setShare(i)}
+            >
+              {Math.round(s * 100)}%
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
-  )
-}
-
-/** Who is on the way, yours and theirs. A click calls yours back, or shows you where theirs is. */
-export const Fronts = () => {
-  const play = live.play!
-  const { game, cast } = play
-  const mine = game.pushes.filter((p) => p.who === YOU).slice(-4)
-  const theirs = game.pushes
-    .filter((p) => p.target === YOU)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 4)
-  if (!mine.length && !theirs.length) return null
-  return (
-    <div className="fronts">
-      {theirs.map((p) => (
-        <button
-          key={p.id}
-          className="in"
-          style={paint(cast[p.who])}
-          onClick={() => {
-            const c = play.front(p.who)
-            if (c >= 0) play.goTo(c)
-          }}
-        >
-          <i />
-          <Icon n="sword" tone="gold" size={20} />
-          <b>{cast[p.who].name}</b> attacks with {count(p.n)}
-        </button>
-      ))}
-      {mine.map((p) => (
-        <button
-          key={p.id}
-          style={p.target === NOBODY ? undefined : paint(cast[p.target])}
-          onClick={() => {
-            game.recall(p)
-            play.onSound('cancel')
-          }}
-        >
-          <i />
-          <b>{count(p.n)}</b> {p.target === NOBODY ? 'on free land' : `at ${cast[p.target].name}`}
-          <Icon n="arrow-u-up-left" tone="glass" size={18} />
-        </button>
-      ))}
     </div>
   )
 }
@@ -188,54 +180,109 @@ export const Where = () => {
   )
 }
 
-/** The first minutes: shows the next thing to do by doing it, and goes away once it has been done. */
-export const Lesson = ({ step }: { step: number }) => {
-  const play = live.play!
-  const { game, labels } = play
-  if (step === 0)
-    return (
-      <p className="hint">
-        <b>Click free land</b> to start there, or press <kbd>Space</kbd> to start at your flag.
-      </p>
-    )
-  if (step === 1 || step === 3) {
-    const near = neighbors(game, YOU)
-      .filter((t) => (t.side === NOBODY) === (step === 1) && labels.place(t.aim))
-      .sort((a, b) => a.density - b.density)[0]
-    const at = near && labels.place(near.aim)
-    return (
-      <>
-        {at && (
-          <div className="tap" style={{ transform: `translate(${at[0]}px, ${at[1]}px)` }}>
-            <i />
-          </div>
-        )}
-        <p className="hint">
-          {step === 1 ? (
-            <>
-              <b>Click the empty land</b> next to yours. More land brings more people.
-            </>
-          ) : (
-            <>
-              <b>Click a neighbor</b> to take their land. The fewer people they have, the cheaper it is.
-            </>
-          )}
-        </p>
-      </>
-    )
-  }
+/** A ring on the land that a hint is about. */
+const Pointer = ({ free }: { free: boolean }) => {
+  const { game, labels } = live.play!
+  const near = neighbors(game, YOU)
+    .filter((t) => (t.side === NOBODY) === free && labels.place(t.aim))
+    .sort((a, b) => a.density - b.density)[0]
+  const at = near && labels.place(near.aim)
   return (
+    at && (
+      <div className="tap" style={{ transform: `translate(${at[0]}px, ${at[1]}px)` }}>
+        <i />
+      </div>
+    )
+  )
+}
+
+/** One action to learn, near the bottom, above what you act with. */
+export const Hint = ({ id }: { id: string }) => (
+  <>
+    {(id === 'land' || id === 'attack') && <Pointer free={id === 'land'} />}
     <p className="hint">
-      {step === 2 ? (
+      {id === 'start' && (
         <>
-          <kbd>1</kbd> to <kbd>5</kbd> <b>choose how many go.</b> Whoever stays home defends.
+          <b>Click free land</b> to start there, or press <kbd>Space</kbd> to start at your flag
         </>
-      ) : (
+      )}
+      {id === 'land' && (
         <>
-          <b>Drag beside your land</b> to turn the part. <kbd>F</kbd> shows the other side.
+          <b>Click the empty land</b> next to yours
+        </>
+      )}
+      {id === 'send' && (
+        <>
+          <kbd>1</kbd> to <kbd>5</kbd> <b>choose how many go</b>
+        </>
+      )}
+      {id === 'attack' && (
+        <>
+          <b>Click a neighbor</b> to take their land
+        </>
+      )}
+      {id === 'turn' && (
+        <>
+          <b>Drag beside your land</b> to turn the part
+        </>
+      )}
+      {id === 'flip' && (
+        <>
+          <kbd>F</kbd> <b>shows the other side</b>
         </>
       )}
     </p>
+  </>
+)
+
+const KEYS: Array<[ReactNode, string]> = [
+  [<kbd>Click</kbd>, 'Take land'],
+  [<kbd>Drag</kbd>, 'Turn the part'],
+  [
+    <>
+      <kbd>1</kbd> to <kbd>5</kbd>
+    </>,
+    'How many go',
+  ],
+  [<kbd>F</kbd>, 'Other side'],
+  [<kbd>H</kbd>, 'Back to your land'],
+  [
+    <>
+      <kbd>Space</kbd> or <kbd>P</kbd>
+    </>,
+    'Pause',
+  ],
+  [<kbd>R</kbd>, 'New round'],
+]
+
+/** The pause screen: the keys, the round so far, the way out. Beside the part, because orders can still be given. */
+export const Pause = ({ title, onGo, onNew }: { title: string; onGo: () => void; onNew: () => void }) => {
+  const { game } = live.play!
+  return (
+    <div className="hold">
+      <h2>{title}</h2>
+      <p>
+        {game.left} of {game.sides} still in business
+        <span>{clock(game.time)}</span>
+      </p>
+      <dl>
+        {KEYS.map(([keys, what]) => (
+          <div key={what}>
+            <dt>{keys}</dt>
+            <dd>{what}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="row">
+        <button className="go" onClick={onGo}>
+          <Icon n="play" tone="glass" size={24} />
+          Go on
+        </button>
+        <button className="plain" onClick={onNew}>
+          New round
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -293,21 +340,16 @@ export const Report = ({
         summary: game.out[YOU]
           ? `Closed after ${clock(game.time)}. ${winner.name} was the biggest.`
           : summaryOf(winner.style, part),
-        rows: rowsOf(
-          {
-            best: t.best,
-            need: game.need,
-            place: wins ? 1 : game.out[YOU] ? game.place[YOU] : game.ranking().indexOf(YOU) + 1,
-            sides: game.sides,
-            beat: t.beat,
-            lost: t.lost,
-            taken: t.taken,
-            fell: t.fell,
-            time: game.time,
-            wins,
-          },
-          part,
-        ),
+        left: `${game.left} of ${game.sides} still in business`,
+        rows: rowsOf({
+          best: t.best,
+          need: game.need,
+          place: wins ? 1 : game.out[YOU] ? game.place[YOU] : game.ranking().indexOf(YOU) + 1,
+          sides: game.sides,
+          beat: t.beat,
+          time: game.time,
+          wins,
+        }),
       },
     }
   }, [part])
@@ -326,6 +368,7 @@ export const Report = ({
         {text.summary}
         {!wins && winner.grade < 2 && ' Nobody had heard of them.'}
       </p>
+      <p className="still">{text.left}</p>
       {chart}
       <div className="paper">
         <b>Report · {sayName(part.name)}</b>

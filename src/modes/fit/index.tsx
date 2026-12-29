@@ -6,6 +6,7 @@ import { type PerspectiveCamera, Vector3 } from 'three'
 import type { ModeProps } from '..'
 import { Icon } from '../../core/icons'
 import { breathe, Loading } from '../../core/Loading'
+import { useHint, useNotice } from '../../core/notice'
 import type { Part } from '../../core/part'
 import { factsOf, sayName } from '../../core/shoptalk'
 import { sharpness, Steady } from '../../core/Steady'
@@ -13,10 +14,10 @@ import { Sounds } from './audio'
 import { LEVELS, neighbors, rivalsFor } from './bots'
 import './fit.css'
 import { live } from './live'
-import { Board, clock, Forget, Fronts, Lesson, Report, Send, Shares, Where } from './panels'
+import { Board, clock, Forget, Hint, Pause, Report, Send, Shares, Where } from './panels'
 import { Play } from './play'
 import { prepare } from './prepare'
-import { finished, forget, recordOf, saved, setCrowd, setLevel, setTaught } from './save'
+import { finished, forget, recordOf, saved, setCrowd, setLevel } from './save'
 import { World } from './scene'
 import { type Side, YOUR_BLUE } from './sides'
 import { type Happening, NOBODY, YOU } from './sim'
@@ -110,63 +111,50 @@ const Stage = ({ layer, onStep, onPlay }: StageProps) => {
   )
 }
 
-interface Said {
-  side: Side
-  text: string
-  key: number
-  until: number
-}
-interface News {
-  text: string
-  color: string
-  key: number
-  until: number
-}
+type Say = (text: string, tone?: 'plain' | 'good' | 'bad', rank?: number) => void
 
-/** Lets the rivals talk, one at a time, never for long, and only about what they have to do with you. */
+/** At least this long between two speech bubbles. */
+const QUIET = 15000
+/** A line that has to fit a notice: six words or fewer, else the short one. */
+const six = (text: string, short: string) => (text.split(/\s+/).length > 6 ? short : text)
+const upper = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
+
+/** Lets the rivals talk, one bubble at a time, never for long, and only about what they have to do with you. */
 class Talk {
-  said: Said | null = null
-  news: News | null = null
+  /** Tells the player something in a notice. */
+  tell: Say = () => {}
+  /** Is a notice up? Nobody talks over it. */
+  noticed = () => false
   private any = 0
   private by = new Map<number, number>()
-  private key = 0
   private led = -1
   /** Lost to somebody lately, by side: the first one is news, the next twenty are not. */
   private lost = new Map<number, number>()
   constructor(private part: Part) {}
   start() {
-    this.said = this.news = null
     this.any = performance.now()
     this.by.clear()
     this.lost.clear()
     this.led = -1
   }
   private put(play: Play, who: number, text: string) {
-    this.any = performance.now()
-    this.by.set(who, this.any)
-    this.said = { side: play.cast[who], text, key: ++this.key, until: this.any + 2400 + text.length * 55 }
-  }
-  private say(play: Play, who: number, when: When, place?: string, urgent = false) {
     const now = performance.now()
+    if (this.noticed() || now - this.any < QUIET || play.paused) return
+    if (!play.labels.bubble(who, text, 2400 + text.length * 55)) return
+    this.any = now
+    this.by.set(who, now)
+  }
+  private say(play: Play, who: number, when: When, place?: string) {
     const { style } = play.cast[who]
-    if (
-      style === 'you' ||
-      play.game.out[who] ||
-      now - this.any < (urgent ? 2500 : 8000) ||
-      now - (this.by.get(who) ?? -1e9) < 20000
-    )
-      return
+    if (style === 'you' || play.game.out[who] || performance.now() - (this.by.get(who) ?? -1e9) < 20000) return
     const text = lineOf(style, when, this.part, { place })
     if (text) this.put(play, who, text)
-  }
-  private tell(text: string, color = YOUR_BLUE) {
-    this.news = { text, color, key: ++this.key, until: performance.now() + 3600 }
   }
   hear(e: Happening, play: Play) {
     const { game, cast } = play
     const place = (c: number) => live.groups[live.board!.cells[c].group]?.name
     if (e.type === 'push' && e.push.target === YOU && e.push.age === 0)
-      this.say(play, e.push.who, 'hit', place(Math.max(0, play.front(e.push.who))), true)
+      this.say(play, e.push.who, 'hit', place(Math.max(0, play.front(e.push.who))))
     if (e.type === 'done' && e.push.target === YOU && e.push.sent > 20 && !e.push.taken)
       this.say(play, e.push.who, 'held')
     if (e.type === 'take' && e.before === YOU) {
@@ -176,16 +164,16 @@ class Talk {
     }
     if (e.type === 'take' && e.who === YOU && e.before > YOU) this.say(play, e.before, 'lose', place(e.cell))
     if (e.type === 'group' && e.who === YOU)
-      this.tell(`All of ${live.groups[e.group].name} is yours. More people, and harder to take.`)
+      this.tell(six(`All yours: ${live.groups[e.group].name}`, 'Feature all yours'), 'good')
     if (e.type === 'broken' && e.who === YOU)
-      this.tell(`${live.groups[e.group].name.replace(/^./, (c) => c.toUpperCase())} is no longer all yours.`)
+      this.tell(six(`${upper(live.groups[e.group].name)} not all yours`, 'Feature no longer all yours'), 'bad')
     if (e.type === 'broken' && e.who > YOU && !game.out[e.who] && game.touches(YOU, e.who))
       this.say(play, e.who, 'broken', live.groups[e.group].name)
     if (e.type === 'out' && e.who !== YOU) {
       if (e.by === YOU) this.put(play, e.who, cast[e.who].last)
-      else if (cast[e.who].grade === 2) this.tell(`${cast[e.who].name} is out of business.`, cast[e.who].color)
+      else if (cast[e.who].grade === 2) this.tell(six(`${cast[e.who].name} is out`, 'A rival is out'), 'plain', 2)
     }
-    if (e.type === 'due') this.tell(`Ship date. ${Math.round(e.need * 100)}% of the part will do now.`)
+    if (e.type === 'due') this.tell(`Ship date: ${Math.round(e.need * 100)}% wins now`, 'plain', 3)
   }
   /** Somebody next door, now and then, when nothing else is going on. */
   idle(play: Play) {
@@ -193,7 +181,7 @@ class Talk {
     const lead = game.lead()
     if (lead !== YOU && game.share(lead) > 0.35 && this.led !== lead) {
       this.led = lead
-      this.say(play, lead, 'lead', undefined, true)
+      this.say(play, lead, 'lead')
     }
     if (performance.now() - this.any < 26000) return
     const near = neighbors(game, YOU).filter((t) => t.side > YOU)
@@ -220,8 +208,12 @@ export default function Fit({ part }: ModeProps) {
   const sounds = useMemo(() => new Sounds(), [])
   const talk = useMemo(() => new Talk(part), [part])
   const [hold, setHold] = useState(PAUSED[0])
-  /** Which step of the lesson, -1 when it is not needed. */
-  const [lesson, setLesson] = useState(-1)
+  const { notice, say, clear } = useNotice()
+  const { hint, ask, learned } = useHint('fit')
+  const noticed = useRef(false)
+  noticed.current = notice !== null
+  talk.noticed = () => noticed.current
+  talk.tell = (text, tone, rank) => say(text, { tone, rank })
   const turned = useRef({ flipped: false, spun: 0, since: 0, given: 0, share: 0, ended: 0 })
   const on = useMemo(
     () => ({
@@ -270,8 +262,8 @@ export default function Fit({ part }: ModeProps) {
     sounds.ui('start')
     play.begin(setup.level, setup.crowd, url.has('seed') ? Number(url.get('seed')) : undefined)
     talk.start()
+    clear()
     turned.current = { flipped: false, spun: play.spun, since: now, given: 0, share: play.share, ended: 0 }
-    setLesson(saved().taught ? -1 : 0)
     again()
   }
   const pick = (more: Partial<typeof setup>) => {
@@ -318,43 +310,41 @@ export default function Fit({ part }: ModeProps) {
         else if (phase === 'pick') play.start()
         else if (phase === 'play' && e.code === 'Space') play.toggle()
       }
+      if (e.code === 'KeyP' && phase === 'play') play.toggle()
       if (e.code === 'KeyR' && phase !== 'title') begin()
       if (e.code === 'KeyH' && phase !== 'title') play.home()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
-  // One step on as soon as it has been done, or seen for long enough.
+  // Each hint when it is first needed, and gone for good once it has been done.
   useEffect(() => {
     if (!play || (phase !== 'play' && phase !== 'pick')) return
     if (phase === 'play' && !play.paused) talk.idle(play)
-    if (lesson < 0) return
+    if (phase === 'pick') return ask('start')
+    learned('start')
+    if (play.paused) return
     const t = turned.current
-    const seen = now - t.since
-    const fights = play.game.pushes.some((p) => p.who === YOU && p.target !== NOBODY)
-    const able = play.game.time > 25 && neighbors(play.game, YOU).some((n) => n.side > YOU)
-    const done =
-      lesson === 0
-        ? phase === 'play'
-        : lesson === 1
-          ? play.given > 0
-          : lesson === 2
-            ? play.share !== t.share || seen > 9000
-            : lesson === 3
-              ? fights || seen > 40000
-              : t.flipped || play.spun > t.spun + 1 || seen > 14000
-    if (!done || (lesson === 2 && !able && seen < 60000)) return
-    t.since = now
-    if (lesson === 4) setTaught()
-    setLesson(lesson === 4 ? -1 : lesson + 1)
+    const { game } = play
+    const fights = game.pushes.some((p) => p.who === YOU && p.target !== NOBODY)
+    if (play.given > 0) learned('land')
+    else ask('land')
+    if (play.share !== t.share) learned('send')
+    else if (play.given > 1 && game.time > 20) ask('send')
+    if (fights) learned('attack')
+    else if (play.given > 2 && game.time > 25 && neighbors(game, YOU).some((n) => n.side > YOU)) ask('attack')
+    if (play.spun > t.spun) learned('turn')
+    else if (game.time > 45) ask('turn')
+    if (t.flipped) learned('flip')
+    else if (game.time > 70 || play.labels.behind(YOU)) ask('flip')
   })
 
   const name = sayName(part.name)
   const best = recordOf(part.id)
   const busy = phase === 'play' || phase === 'pick'
-  const waiting = lesson === 2 && now - turned.current.since > 9000
+  const attacked = !!play && busy && play.game.pushes.some((p) => p.target === YOU)
   return (
-    <div className="fit" data-phase={phase} data-paused={!!play?.paused}>
+    <div className="fit" data-phase={phase} data-paused={!!play?.paused} data-alert={attacked}>
       {cut > 0 && layer && (
         <Canvas
           key={cut}
@@ -372,62 +362,42 @@ export default function Fit({ part }: ModeProps) {
         <>
           <Shares />
           <Board />
-          {busy && talk.said && talk.said.until > now && (
-            <div
-              className="said"
-              key={talk.said.key}
-              style={{ '--c': talk.said.side.color, '--k': talk.said.side.ink } as React.CSSProperties}
-            >
-              <b>{talk.said.side.name}</b>
-              <q>{talk.said.text}</q>
-            </div>
-          )}
-          {talk.news && talk.news.until > now && busy && !play.paused && (
-            <p className="news" key={`n${talk.news.key}`} style={{ '--c': talk.news.color } as React.CSSProperties}>
-              {talk.news.text}
+          {notice && busy && (
+            <p className="news" data-tone={notice.tone} key={notice.id}>
+              {notice.text}
             </p>
           )}
-          {play.paused && phase === 'play' && (
-            <div className="hold">
-              <b>{hold}</b>
-              <small>Look around, give orders. They set off when you go on.</small>
-            </div>
-          )}
-          {lesson >= 0 && busy && !play.paused && !waiting && <Lesson step={lesson} />}
-          {lesson < 0 && phase === 'pick' && (
-            <p className="hint">
-              <b>Click free land</b> to start there, or press <kbd>Space</kbd> to start at your flag.
-            </p>
-          )}
+          {play.paused && phase === 'play' && <Pause title={hold} onGo={() => play.toggle()} onNew={() => begin()} />}
+          {hint && busy && !play.paused && <Hint id={hint} />}
           {busy && (
             <>
               <Where />
               {phase === 'play' && (
-                <footer className="bottom">
-                  <Fronts />
-                  <Send />
-                  <div className="acts">
-                    <button onClick={() => play.toggle()}>
-                      <Icon n={play.paused ? 'play' : 'pause'} tone="sky" size={20} />
-                      {play.paused ? 'Go on' : 'Pause'}
-                      <kbd>Space</kbd>
-                    </button>
-                    <button onClick={() => begin()}>
-                      <Icon n="arrow-clockwise" tone="green" move="turn" size={20} />
-                      New round<kbd>R</kbd>
-                    </button>
-                    <span>{clock(play.game.time)}</span>
-                  </div>
-                </footer>
+                <>
+                  <button
+                    className="pausebtn"
+                    aria-label={play.paused ? 'Go on' : 'Pause'}
+                    title={play.paused ? 'Go on (Space)' : 'Pause (Space)'}
+                    data-on={play.paused}
+                    onClick={() => play.toggle()}
+                  >
+                    <Icon n={play.paused ? 'play' : 'pause'} tone="sky" size={22} />
+                  </button>
+                  <footer className="bottom">
+                    <Send />
+                  </footer>
+                </>
               )}
               <button
                 className="far"
+                aria-label="Other side"
+                title="Other side (F)"
                 style={{ width: FAR.w, height: FAR.h, right: FAR.edge, bottom: FAR.edge }}
                 onClick={() => play.flip()}
               >
                 <span>
                   <Icon n="arrows-clockwise" tone="sky" size={20} />
-                  Other side<kbd>F</kbd>
+                  <kbd>F</kbd>
                 </span>
               </button>
             </>
@@ -440,7 +410,7 @@ export default function Fit({ part }: ModeProps) {
             Interference <i>Fit</i>
           </h1>
           <p className="part">
-            {name}
+            {name} · Own {Math.round(play.game.need * 100)}% to win
             {best.rounds > 0 && (
               <>
                 {' '}
@@ -449,40 +419,42 @@ export default function Fit({ part }: ModeProps) {
               </>
             )}
           </p>
-          <div className="cast">
+          <ul className="cast">
             {play.cast
               .filter((s) => s.grade === 2 && s.style !== 'you')
               .map((s) => (
-                <div key={s.name} style={{ '--c': s.color } as React.CSSProperties}>
-                  <b>{s.name}</b>
-                  <small>{s.motto}</small>
-                </div>
+                <li key={s.name} title={s.motto} style={{ '--c': s.color } as React.CSSProperties}>
+                  {s.name}
+                </li>
               ))}
-          </div>
-          <p className="small">
-            And {rivalsFor(live.board!, setup.crowd) - 5} smaller companies. Most of them will not see lunch.
-          </p>
-          <div className="levels">
-            {CROWD_NAMES.map((c, i) => (
-              <button key={c} data-on={i === setup.crowd} onClick={() => pick({ crowd: i })}>
-                <b>{c}</b>
-                <small>{rivalsFor(live.board!, i)} rivals</small>
-              </button>
-            ))}
-          </div>
-          <div className="levels">
-            {LEVEL_NAMES.map((l, i) => (
-              <button key={l.name} data-on={i === setup.level} onClick={() => pick({ level: i })}>
-                <b>{l.name}</b>
-                <small>{l.note}</small>
-              </button>
-            ))}
-          </div>
+          </ul>
+          <section>
+            <h2>Rivals</h2>
+            <div className="levels">
+              {CROWD_NAMES.map((c, i) => (
+                <button key={c} data-on={i === setup.crowd} onClick={() => pick({ crowd: i })}>
+                  <b>{c}</b>
+                  <small>{rivalsFor(live.board!, i)}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section>
+            <h2>Difficulty</h2>
+            <div className="levels">
+              {LEVEL_NAMES.map((l, i) => (
+                <button key={l.name} title={l.note} data-on={i === setup.level} onClick={() => pick({ level: i })}>
+                  <b>{l.plain}</b>
+                  <small>{l.name}</small>
+                </button>
+              ))}
+            </div>
+          </section>
           <button className="go" onClick={begin}>
             Press it in
           </button>
           <p className="how">
-            <b>Click</b> the land next to yours and your people take it. Own 60% of the part.
+            <b>Click</b> land to take it · <b>Drag</b> to turn · <b>1</b> to <b>5</b> how many go · <b>Space</b> pause
           </p>
           {Object.keys(saved().parts).length > 0 && (
             <Forget
