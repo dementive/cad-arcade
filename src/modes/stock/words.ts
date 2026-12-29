@@ -88,26 +88,32 @@ export const ARRIVE: Array<Line> = [
   ['Deb', 'Titanium. The drawing ends here. I do not know what you are digging in.'],
 ]
 
-/** The first time one of these comes into the light, before it can hurt. */
-export const HINTS: Record<'coolant' | 'hot' | 'rubble' | 'tap', Line> = {
-  coolant: ['Ron', 'See the green? Trapped coolant, under pressure. Drill into it and it drills back.'],
-  hot: ['Ron', 'That glow is red-hot metal. You can go through. The paint will not.'],
-  rubble: ['Ron', 'Cracks mean loose metal. Dig under it and it comes down, about a second later.'],
-  tap: ['Ron', 'Broken taps. Nothing drills a tap. Go round, or light a charge and look away.'],
+/** The first time one of these comes into the light, before it can hurt: a notice, a few words. */
+export const HAZARDS: Record<'coolant' | 'hot' | 'rubble' | 'tap', string> = {
+  coolant: 'Coolant: drilling it hurts',
+  hot: 'Red-hot metal damages the hull',
+  rubble: 'Cracked metal falls when undercut',
+  tap: 'Broken taps: go around',
 }
-export const FIRSTS = {
-  part: ['Deb', 'That is the {name}. Harder than you, and finished. The stock on it is not. Take that off.'] as Line,
-  bare: ['QA', 'That is a bit of {name} showing. Get the rest of the stock off and it goes on the shelf.'] as Line,
-  carried: [
-    'Deb',
-    'New bar came in: five of the {name}, one per metal. Your till, your machine and your tunnels are as you left them.',
-  ] as Line,
-  tough: ['Ron', 'It is only polishing. You need a better drill for this.'] as Line,
-  full: ['Deb', 'That is your hold full. Bring it up, I will get the till.'] as Line,
-  box: ['Deb', 'A toolbox! Finders keepers. Unless it is Ron’s.'] as Line,
-  find: ['Deb', 'Odds and ends go in the door pocket, they take no room. I pay for those too.'] as Line,
-  cave: ['QA', 'That is a pocket of the part. Whatever fell in during machining is still there.'] as Line,
+/** Said once, as a notice, the first time it matters. */
+export const NOTES = {
+  part: 'Drill the stock off the part',
+  bare: 'Clear the rest of its stock',
+  carried: 'Your gear came with you',
+  tough: 'Needs a better drill',
+  full: 'Hold full: head home',
+  find: 'Odd finds take no room',
 }
+/** The first minute, one action each: keys and words, shown once and gone when it is done. */
+export const TIPS: Record<string, { keys: Array<string>; text: string }> = {
+  drive: { keys: ['←', '→'], text: 'Drive off the pad' },
+  drill: { keys: ['↓'], text: 'Hold to drill down' },
+  fly: { keys: ['↑'], text: 'Hold to fly up' },
+  shop: { keys: ['Enter'], text: 'Sell and refuel' },
+  home: { keys: [], text: 'Go home' },
+}
+/** Said on the radio when the box comes up. */
+export const BOX: Line = ['Deb', 'A toolbox! Finders keepers. Unless it is Ron’s.']
 
 /** One for each part that comes clean, from the top down. */
 export const CLEANED: Array<Array<Line>> = [
