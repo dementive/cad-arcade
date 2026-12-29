@@ -33,12 +33,12 @@
 .line .side > button:hover { background: #28336fe6; }
 
 .line .shop { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
-.line .shop button { position: relative; width: 104px; height: 118px; padding: 0 6px 8px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--c) 50%, #0c1130); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, #10163a), #0c1130f2 70%); display: flex; flex-direction: column; align-items: center; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s, opacity 0.15s; }
+.line .shop button { position: relative; width: 104px; height: 124px; padding: 0 6px 8px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--c) 50%, #0c1130); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, #10163a), #0c1130f2 70%); display: flex; flex-direction: column; align-items: center; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s, opacity 0.15s; }
 .line .shop button:hover { transform: translateY(-6px); border-color: var(--c); }
 .line .shop button[data-on='true'] { transform: translateY(-10px); border-color: #fff; box-shadow: 0 0 0 3px var(--c), 0 10px 30px color-mix(in srgb, var(--c) 45%, transparent); }
 .line .shop button[data-poor='true'] { opacity: 0.5; }
 .line .shop button[data-poor='true'] img { filter: grayscale(0.8) brightness(0.7); }
-.line .shop img { width: 72px; height: 56px; margin: 20px 0 2px; object-fit: contain; }
+.line .shop img { width: 72px; height: 56px; margin: 18px 0 2px; object-fit: contain; }
 .line .shop kbd { position: absolute; left: 7px; top: 7px; }
 .line .shop .job { flex: 1; font-size: 13px; font-weight: 800; color: color-mix(in srgb, var(--c) 55%, #fff); }
 .line .shop strong { display: flex; align-items: center; gap: 4px; font-size: 17px; font-weight: 900; color: #ffe14d; line-height: 1.2; }
@@ -92,6 +92,7 @@
 .line .arm .sell { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px 9px; border-radius: 10px; background: #ffffff1a; font-size: 14px; font-weight: 700; } .line .arm .sell:hover { background: #ffffff33; }
 
 .line .van { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.line:has(.paused) .van { visibility: hidden; }
 .line .says { position: absolute; left: 0; bottom: 18px; transform: translateX(-50%); width: 250px; box-sizing: border-box; padding: 10px 14px 12px; border-radius: 18px; background: #fff6e0; color: #2a1c10; font-size: 14.5px; font-weight: 650; line-height: 1.3; box-shadow: 0 8px 26px #0007; animation: line-say 0.2s both; }
 .line .says::after { content: ''; position: absolute; left: calc(50% - 8px); bottom: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: #fff6e0; }
 .line .says[data-mood='sulk'] { background: #ffe0d6; } .line .says[data-mood='sulk']::after { border-top-color: #ffe0d6; }
