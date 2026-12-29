@@ -1,188 +1,155 @@
 # CAD Arcade
 
-**Seven games, played on machined parts.** Open a CAD file and it becomes the level: a race track, a skate park, a
+**Open a CAD file and play on it.** Seven games turn any machined part into the level: a race track, a skate park, a
 battlefield, or a city with people living in its pockets.
 
-<img src="docs/readme/city.webp" width="100%" alt="From the whole part down into a street of Tiny City, as evening falls">
+### [Play it in your browser](https://dementive.github.io/cad-arcade/)
 
-That is one aluminum housing, from the outside down to street level (the housing itself is not in this repo). Nothing in
-it was placed by hand. The city was built from the part's own holes, pockets and edges, and a different part gives a
-different city.
+Free, nothing to install, no account. Two parts are built in, or drop in your own.
 
-## Play
+<picture>
+  <source srcset="docs/readme/city.avif" type="image/avif">
+  <img src="docs/readme/city.webp" width="100%" alt="Flying down into Tiny City on a Lego brick as evening falls">
+</picture>
 
-**[Play it in your browser](https://dementive.github.io/cad-arcade/)**, with nothing to install. Or run it yourself, which
-needs Node 22.12 or newer and pnpm:
+That is a Lego brick, as a CAD model. It lies upside down, with lakes on the three tubes inside and a town between them. Nobody placed any
+of it by hand: the game read the part and built the city to fit.
 
-    pnpm install
-    pnpm dev        # http://127.0.0.1:5330
+## One brick, seven games
 
-<img src="docs/readme/arcade.webp" width="100%" alt="The start page: parts on the left, seven games below">
-
-Pick a part, pick a game. Lego and Simple Cube are built in, each with a saved Toolpath API result, so they play with no
-setup and no key. You can also drop in a STEP, IGES, BREP, STL or GLB file, or list a folder of your own files (below).
-Files are read in the page. Nothing is uploaded unless you press "Analyze with Toolpath".
-
-## Play while Toolpath works on your part
-
-With a small script, every part in [Toolpath Quoting](https://quoting.toolpath.com) gets a Play button in the bottom right
-corner. It opens the arcade on that part, right over the page.
-
-1. Install [Violentmonkey](https://violentmonkey.github.io) in Firefox.
-2. Open [cad-arcade.user.js](https://dementive.github.io/cad-arcade/cad-arcade.user.js) and confirm.
-
-While the part is still being analyzed you play on its shape. When the analysis or the plan is done, the game says so, and
-the next level has the part's real features, tools and operations. The script reads only what Quoting already has: it
-uploads nothing, starts no analysis, and the part stays in your browser. It also runs on `localhost`, for a Quoting app of
-your own. For any other address, add it to the script's matches in Violentmonkey.
-
-## Your own parts, with real results
-
-A part without a Toolpath API result still plays: the games guess its holes and pockets from the shape. With a result
-they know what each surface is. To get results for your own STEP files:
-
-1. Create an API key at https://portal.toolpath.com/keys.
-2. `cp .env.example .env.local` and put the key in `TOOLPATH_API_KEY`. Put the folder of your CAD files in `PARTS_DIR`,
-   or leave it empty to use `parts/` in this folder (git-ignored; an empty one is fine).
-3. `pnpm dev`. A STEP file with no result now has an "Analyze with Toolpath" button by its name, for files from the
-   folder and for dropped ones.
-
-The button uploads that one file to the Toolpath API, waits for the analysis and a machining plan (the part still plays
-if the plan fails), and saves the result in `.toolpath/<hash of the file>/` (git-ignored). The same file again opens from
-there with no new request. Each analysis counts against your allowance. Without a key there is no button, and a static
-build (`pnpm build`) has none of this.
-
-The key stays in the dev server (`server/toolpath.ts`): the page never sees it, and the server answers only this page on
-this machine. API docs: https://developers.toolpath.com
-
-## Tiny City
-
-Somebody lives on your part. People go to work, buses run, trains cross on viaducts, weather rolls in and the lights
-come on at night. Click anyone to follow them through their day.
-
-### Every part is its own place
-
-| Lego brick                                                             | Plain cube                                                       | Toolpath icon                                                               |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| <img src="docs/readme/city-lego.webp" alt="Tiny City on a Lego brick"> | <img src="docs/readme/city-cube.webp" alt="Tiny City on a cube"> | <img src="docs/readme/city-icon.webp" alt="Tiny City on the Toolpath icon"> |
-| The studs hold lakes                                                   | Six flat faces, five climates                                    | The groove is a canal                                                       |
-
-The Lego brick and the cube are built in. The icon is a file you would bring yourself.
-
-### Something is always going on
-
-|                                                                                     |                                                                                                  |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| <img src="docs/readme/city-parade.webp" alt="Balloon parade"><br>The balloon parade | <img src="docs/readme/city-jellies.webp" alt="Sky jellyfish"><br>Jellyfish over the rim at night |
-| <img src="docs/readme/city-concert.webp" alt="Concert"><br>A concert on the lawn    | <img src="docs/readme/city-whale.webp" alt="Sky whale"><br>The sky whale and her calf            |
-
-There are 13 events in all. They start by themselves, or you start one from the Events menu.
-
-### Play in it
-
-| Build                                                  | Fly                                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------- |
-| <img src="docs/readme/build.webp" alt="Build">         | <img src="docs/readme/fly.webp" alt="Fly">                    |
-| Put up your own town. What stands next to what scores. | A paper plane that improves with every throw, or air pirates. |
-
-There is also **Drive**: 14 vehicles, from a bicycle to the Rim Express, with parcels, laps, and Inspection behind you.
-
-## The other six
+Every game below is played on that same brick, and you can play all of them in the browser. A different part gives you different levels.
 
 ### Part Kart
 
-<img src="docs/readme/kart.webp" width="640" alt="Part Kart">
+<picture>
+  <source srcset="docs/readme/kart.avif" type="image/avif">
+  <img src="docs/readme/kart.webp" width="100%" alt="Karts racing up the wall and around the underside of the brick">
+</picture>
 
-Race around, over and under the part, up its walls and through the air, with pickups and rivals.
-
-**Your part decides:** where the road goes. Signs name the operation that cut each stretch.
+Race seven rivals over the part, up its walls and across the underside, with pickups to throw. The road follows the part's
+shape, and the yellow signs name the machining operation that cut the surface you are driving on.
 
 ### Skate the Part
 
-<img src="docs/readme/skate.webp" width="640" alt="Skate the Part">
+<picture>
+  <source srcset="docs/readme/skate.avif" type="image/avif">
+  <img src="docs/readme/skate.webp" width="100%" alt="A skater doing tricks inside the brick">
+</picture>
 
-Grinds, wall rides and long combos on a part the size of a skate park.
+Flips, grabs, grinds and long combos. Fillets are ramps, edges are rails, and the gaps are real gaps between features.
 
-**Your part decides:** fillets are ramps and edges are rails.
+### Tiny City
+
+The one at the top of the page. People go to work, buses run, trains cross on viaducts, weather rolls in and the lights
+come on at night. Click anyone to follow them through their day, or wait for something strange to turn up:
+
+| Jellyfish at night                                                                                                                                                   | A concert on the lawn                                                                                                                                                       | The sky whale and her calf                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <picture><source srcset="docs/readme/city-jellies.avif" type="image/avif"><img src="docs/readme/city-jellies.webp" alt="Glowing jellyfish over the lakes"></picture> | <picture><source srcset="docs/readme/city-concert.avif" type="image/avif"><img src="docs/readme/city-concert.webp" alt="A concert with a crowd and stage lights"></picture> | <picture><source srcset="docs/readme/city-whale.avif" type="image/avif"><img src="docs/readme/city-whale.webp" alt="A whale swimming past the brick"></picture> |
+
+You can also stop watching and join in:
+
+| Build                                                                                                                                               | Fly                                                                                                                                                    | Drive                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| <picture><source srcset="docs/readme/build.avif" type="image/avif"><img src="docs/readme/build.webp" alt="Houses being placed on a lawn"></picture> | <picture><source srcset="docs/readme/fly.avif" type="image/avif"><img src="docs/readme/fly.webp" alt="A plane chasing targets over the rim"></picture> | <picture><source srcset="docs/readme/drive.avif" type="image/avif"><img src="docs/readme/drive.webp" alt="A car delivering a parcel"></picture> |
+| Put up your own town. What stands next to what scores.                                                                                              | A paper plane that gets better with every throw, or air pirates.                                                                                       | 14 vehicles, with parcels to deliver and laps to race.                                                                                          |
+
+Here is the other built-in part, a plain cube. Build and Drive above are on it too. Same game, completely
+different place:
+
+<img src="docs/readme/city-cube.webp" width="100%" alt="Tiny City on a cube, with snow, forest, meadow and desert on its top face">
 
 ### Interference Fit
 
-<img src="docs/readme/fit.webp" width="640" alt="Interference Fit">
+<picture>
+  <source srcset="docs/readme/fit.avif" type="image/avif">
+  <img src="docs/readme/fit.webp" width="100%" alt="Colored territories spreading over the faces of the brick">
+</picture>
 
-Take over the part one face at a time, in real time, with pause.
-
-**Your part decides:** every face is territory. Bosses, bores and pockets are worth holding.
+Rival shops fight over the surface of the part in real time. Every face is territory, and whole features (a boss, a bore, a
+pocket) are worth holding.
 
 ### Shop Wars
 
-<img src="docs/readme/wars.webp" width="640" alt="Shop Wars">
+<picture>
+  <source srcset="docs/readme/wars.avif" type="image/avif">
+  <img src="docs/readme/wars.webp" width="100%" alt="Two crowds of machinists fighting on a bridge over the brick">
+</picture>
 
-Two shops, one part, no refunds. Earn, build an army, push the other shop off.
-
-**Your part decides:** the ground the armies fight over.
+Two shops, one part, no refunds. Earn money, hire a crew, move up from hand tools to a lights-out factory, and push the other shop off the
+part.
 
 ### Bar Stock
 
-<img src="docs/readme/stock.webp" width="640" alt="Bar Stock">
+<picture>
+  <source srcset="docs/readme/stock.avif" type="image/avif">
+  <img src="docs/readme/stock.webp" width="100%" alt="A small digging machine drilling down through brass and steel to the buried brick">
+</picture>
 
-Dig down into solid metal, sell what you find, and get home before the fuel is out.
-
-**Your part decides:** what is buried. You dig past its real holes and pockets.
+The part is still buried in its block of metal. Dig down to it, sell what you find on the way, and get home before the
+fuel runs out.
 
 ### Last Line
 
-<img src="docs/readme/line.webp" width="640" alt="Last Line">
+<picture>
+  <source srcset="docs/readme/line.avif" type="image/avif">
+  <img src="docs/readme/line.webp" width="100%" alt="Aliens walking a road over the brick while weapons fire at them">
+</picture>
 
-Aliens want your part. Place weapons wherever you like and hold for 30 waves.
+Aliens want your part. Their road winds around its shape. Place your weapons and hold for 30 waves.
 
-**Your part decides:** the roads they come along follow its shape.
+## Play your own part
 
-## Why the levels fit the part
+<img src="docs/readme/arcade.webp" width="100%" alt="The start page: the parts on the left, the seven games below">
 
-A STEP file only says where the surfaces are. The Toolpath API says what they are (a hole, a pocket, a fillet), how big
-they are, and how a shop would cut them. The games turn that into places, names and stories. Parts without saved API
-results still work: the games then find holes, pockets and edges from the geometry.
+Drop a STEP, IGES, BREP, STL or GLB file on the page. It is read in your browser and is not uploaded. The games find the
+holes, pockets and edges from the shape.
 
-<details>
-<summary><b>What each game takes from the API</b></summary>
+They get better when they know what those shapes really are. That comes from [Toolpath](https://toolpath.com), which
+analyzes a part and plans how to machine it:
 
-A STEP file only says where the surfaces are. The Toolpath API says what they are and how a shop would cut them, and
-the games are built on that. The parts that come with the repo carry saved results, so playing needs no key.
+| Toolpath says                                                | So the games can                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| **What each surface is:** a hole, a boss, a pocket, a fillet | Turn bosses into lakes, fillets into ramps and bores into territory                 |
+| **Its real size:** diameter, depth, radius, tightest gap     | Put true numbers on signs, goals and gap names                                      |
+| **How to cut it:** setups, operations, tools, starting stock | Name the operation under your wheels, and mill the billet away during the countdown |
 
-| From the API                               | What it says                                                                                       | What the games do with it                                                                                                   |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Features (`GET /v1/parts/{id}`)            | Which faces are a hole, pocket, boss, fillet, chamfer or undercut, and from which side each is cut | Decides what is what. In Interference Fit, bosses, bores and pockets become regions to hold, with names like "the Ø12 bore" |
-| Datasheets (`GET /v1/parts/{id}/features`) | Real diameters, depths, radii, angles, tightest gaps, how far a tool must reach, sharp corners     | Signs, names and goals with true numbers, and the tight spots worth squeezing through                                       |
-| Plan (`POST /v1/parts/{id}/plans`)         | Setups, operations in order, cutters, speeds and feeds, the billet                                 | A story for the part: what was cut first, with what, and how much became chips                                              |
+For the Lego brick that is 79 faces, 64 features and 19 operations in 2 setups. The built-in parts come with this already.
+There are two ways to get it for yours.
 
-What that adds, game by game:
+### From Toolpath Quoting
 
-- **Tiny City:** holes, pockets and fillets get their real kind and size, and that steers what is built there. The
-  tightest gap becomes Pinch Alley. Chamfers grow allotments, fillets grow gardens, and faces only a ball nose can
-  finish are the artists' quarter. The plan is the town's history: plaques say which operation founded a district, the
-  museum shows the tools, and Founders' Walk has a stone for every operation.
-- **Part Kart:** the start lights count down while the billet is milled away to the part. Signs along the road name the
-  operation that cut that stretch, and the plan's cutters stand on the bench at the part's scale.
-- **Skate the Part:** the plan becomes a list of stops to skate in order, and gaps are named after the feature they
-  cross.
-- **Bar Stock:** the holes and pockets you dig past carry their real names and sizes.
-- **Shop Wars**, like the others, uses it for its jokes: a line about the part is only said if it is true of that part.
-- **Last Line** does not use it yet; its roads come from the shape alone.
+A small script adds a Play button to every part in [Toolpath Quoting](https://quoting.toolpath.com), so you can play while
+your part is being analyzed.
 
-Lego, for example, has 79 faces. The API lists 64 features on them and plans 19 operations in 2 setups, from a
-15.88 mm end mill down to a 0.79 mm one.
+1. Install [Violentmonkey](https://violentmonkey.github.io) in Firefox.
+2. Open [cad-arcade.user.js](https://dementive.github.io/cad-arcade/cad-arcade.user.js) and click Install.
+3. Open a part in Quoting and press the gamepad button in the bottom right corner.
 
-Every other part still works: the games then find holes, pockets and edges from the geometry themselves. That is a good
-guess, but without exact feature types, a plan or tools. The built-in Lego and Simple Cube have features, datasheets and a
-plan.
+You start on the part's shape. When the analysis or the plan lands, the game tells you and you can restart with it. The
+script only reads what Quoting already has: it uploads nothing, starts no analysis, and the part stays in your browser.
 
-A mode finds all of it in `part.shop` (`src/core/shop.ts`), which is undefined for a part without a saved result.
+### With a Toolpath API key
 
-</details>
+Run the arcade yourself. You need Node 22.12 or newer and pnpm.
+
+1. Create a key at https://portal.toolpath.com/keys.
+2. Set up and start:
+
+       pnpm install
+       cp .env.example .env.local    # put the key in TOOLPATH_API_KEY
+       pnpm dev                      # http://127.0.0.1:5330
+
+3. Drop in a STEP file and press "Analyze with Toolpath" next to its name.
+
+That button uploads the file to the Toolpath API and counts against your allowance. The result is saved in `.toolpath/`, so
+the same file never needs a second analysis. The key stays in the local server and never reaches the page. To list a whole
+folder of your parts, set `PARTS_DIR` in `.env.local`. API docs: https://developers.toolpath.com
 
 ## For developers
 
-Built with React, three.js and the published `@toolpath/viewer`. Not a serious project.
+Built with React, three.js and the published `@toolpath/viewer`. It is a just-for-fun project. `pnpm install`, then
+`pnpm dev`; no key needed.
 
 <details>
 <summary><b>Add a game</b></summary>
@@ -249,10 +216,11 @@ player stuck. Open one directly with `?mode=skate&part=lego`, or `part=<path in 
 <details>
 <summary><b>Film the clips on this page</b></summary>
 
-They are animated WebP: smaller than GIF, in full color.
+The scripts play each game and film it frame by frame, so the clips are smooth on any computer. They are animated AVIF, with
+a WebP still for browsers that cannot show it. Needs `ffmpeg` with SVT-AV1, and `cwebp`.
 
-    PORT=5330 node scripts/readme-city.mjs city,parade
     PORT=5330 node scripts/readme-media.mjs kart,skate
+    PORT=5330 node scripts/readme-city.mjs city,concert
 
 </details>
 

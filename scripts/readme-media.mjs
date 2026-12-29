@@ -1,7 +1,6 @@
 // Films the clips for the README: docs/readme/<name>.webp (and <name>-still.webp where a still is better than a frame).
 //   PORT=5330 node scripts/readme-media.mjs [kart,skate,fit,wars,stock,line]     KEEP=1 keeps the frames, OUT=… another folder
 process.env.OUT ??= 'docs/readme'
-import { readFileSync } from 'node:fs'
 const { studio } = await import('./film.mjs')
 
 const which = (process.argv[2] ?? 'kart,skate,fit,wars,stock,line').split(',')
@@ -11,16 +10,16 @@ const N = (name, d) => Number(process.env[name] ?? d)
 /** What is in the way of a good picture: menus, buttons, banners. Each game keeps what makes it understandable. */
 const CITY = '.back,.mute,.modes,.bleft,.build .tools,.build .bhint'
 const HIDE = {
-  build: CITY,
-  fly: CITY + ',.fly .hint,.fly .keys',
-  drive: CITY,
+  build: '.back,.mute',
+  fly: '.back,.mute,.fly .hint,.fly .keys',
+  drive: '.back,.mute',
   arcade: '.nothing',
-  skate: '.back,.mute,.sk-order,.sk-goals,.sk-clock,.sk-how,.sk-photo,.sk-toasts,.sk-snaps,.sk-keys',
-  fit: '.back,.mute,.fit .bottom,.fit .far,.fit .where,.fit .hint,.fit .said,.fit .news,.fit .hold,.fit .over',
-  wars: '.back,.mute,.wars .note,.wars .hint,.wars .bubble,.wars .corner,.wars .front,.wars footer .orders,.wars footer .workers,.wars footer .next,.wars footer .right',
-  stock: '.back,.mute,.stock .radio,.stock .sign,.stock .hint,.stock .keys,.stock .where',
-  line: '.back,.mute,.line .chat,.line .tag,.line .hud .hint,.line .hud .side,.line .hud .says,.line .hud .shop,.line .hud .go,.line .hud .strip',
-  kart: '.kart .back,.kart .mute,.kart .big,.kart .radio,.kart .sign,.kart .board,.kart .skip,.kart .splat,.kart .warn,.kart .slot small',
+  skate: '.back,.mute,.sk-clock,.sk-how,.sk-photo,.sk-toasts,.sk-snaps,.sk-keys',
+  fit: '.back,.mute,.fit .far,.fit .hint,.fit .said,.fit .over',
+  wars: '.back,.mute,.wars .front,.wars .note,.wars .hint,.wars .corner',
+  stock: '.back,.mute,.stock .radio,.stock .sign,.stock .hint,.stock .keys',
+  line: '.back,.mute,.line .chat,.line .hud .hint,.line .hud .says',
+  kart: '.kart .slot small,.kart .slot p,.kart .warn,.kart .back,.kart .mute,.kart .radio,.kart .skip,.kart .splat',
 }
 
 /** The games draw a little less sharply when frames come late while loading: held frames bring the sharpness back. */
@@ -52,6 +51,9 @@ const loaded = async (p) => {
   console.log('  still loading')
 }
 
+/** Large enough for the games' own text to stay readable in the clip. */
+const SIZE = { width: 1280, height: 720, scale: 1.5 }
+
 const scenes = {
   // The front page: a still, the whole grid of game cards in view.
   arcade: {
@@ -61,10 +63,10 @@ const scenes = {
     async setup(p) {
       await p.wait(6)
     },
-    still: { out: 1600, q: 82 },
+    still: { out: 1600 },
   },
   line: {
-    size: { width: 1100, height: 620, scale: 1.6 },
+    size: SIZE,
     open: 'mode=line&go',
     ready: () => window.__line && document.querySelector('.line .hud'),
     async setup(p) {
@@ -139,7 +141,7 @@ const scenes = {
           mid.addScaledVector(away, shift * u)
           window.__look = { mid, v: L.camera.position.clone().sub(L.controls.target), up: L.world.route.up.clone() }
         },
-        [N('LERP', 0.1), N('NEAR', 5), N('SHIFT', 2)],
+        [N('LERP', 0.1), N('NEAR', 5), N('SHIFT', 0)],
       )
       await p.skip(N('FROM', 5))
       await sharp(p)
@@ -161,12 +163,12 @@ const scenes = {
           L.camera.position.copy(o.mid).add(v)
           L.camera.lookAt(o.mid)
         },
-        [u, N('TURN', 0.4), N('ZOOM', 0.24), N('LOW', 0.75)],
+        [u, N('TURN', 0.4), N('ZOOM', 0.55), N('LOW', 0.9)],
       ),
     film: { seconds: N('SECS', 6) },
   },
   stock: {
-    size: { width: 1100, height: 620, scale: 1.6 },
+    size: SIZE,
     open: 'mode=stock&play',
     ready: () => window.__stock && window.__arcade,
     async setup(p) {
@@ -195,7 +197,6 @@ const scenes = {
           }
           g.auto = true
           g.view.reach = () => reach
-          g.view.live.draw = () => {}
         },
         [N('X', 9), N('Y', 120), N('REACH', 9)],
       )
@@ -205,7 +206,7 @@ const scenes = {
     film: { seconds: N('SECS', 6) },
   },
   fit: {
-    size: { width: 1100, height: 620, scale: 1.6 },
+    size: SIZE,
     open: 'mode=fit&go&auto',
     ready: () => window.__fit && window.__arcade?.phase === 'play',
     async setup(p) {
@@ -241,10 +242,10 @@ const scenes = {
         },
         [u, N('TURN', 0.55)],
       ),
-    film: { seconds: N('SECS', 6), speed: N('SPEED', 6), q: 48 },
+    film: { seconds: N('SECS', 6), speed: N('SPEED', 6) },
   },
   wars: {
-    size: { width: 1100, height: 620, scale: 1.6 },
+    size: SIZE,
     open: 'mode=wars&go&auto=2',
     ready: () => window.__wars?.view && window.__arcade?.time > 0.5,
     async setup(p) {
@@ -260,6 +261,8 @@ const scenes = {
           for (const x of __wars.sim.sides) {
             x.age = age
             x.money = 900 * age
+            // `muster` is for measuring, with walls that never fall.
+            x.walls = x.wallsMax = 8500
           }
         },
         [N('AGE', 2)],
@@ -295,56 +298,24 @@ const scenes = {
           w.camera.position.set(q.x + dx * dist, q.y + dy * dist, q.z + up)
           w.camera.lookAt(q.x - dx * aim, q.y - dy * aim, q.z)
         },
-        [u, N('DIST', 125), N('UP', 100), N('TURN', 0.5), N('AIM', 14)],
+        [u, N('DIST', 95), N('UP', 72), N('TURN', 0.5), N('AIM', 14)],
       )
     },
-    film: { seconds: N('SECS', 5), speed: 1, q: 42 },
+    film: { seconds: N('SECS', 5), speed: 1 },
   },
   skate: {
-    size: { width: 960, height: 540, scale: 1.6 },
+    size: SIZE,
     open: 'mode=skate&auto=1',
     ready: () => window.__skate,
     async setup(p) {
-      await p.wait(N('WAIT', 3))
-      // A line played by thumbs (scripts/readme-skate-tape.json): flip, grind, manuals. The tape is run-length packed.
-      const tape = JSON.parse(readFileSync(new URL('./readme-skate-tape.json', import.meta.url), 'utf8'))
-      await p.evaluate(() => __hold(true))
-      await p.evaluate((tape) => {
-        const { sim, script, rig } = window.__skate
-        const V = sim.p.constructor
-        const dir = new V(Math.cos(tape.way), Math.sin(tape.way), 0)
-        sim.reset(5)
-        sim.place(new V(...tape.from), dir)
-        sim.v.copy(dir).multiplyScalar(tape.speed * 2.5)
-        rig.started = false
-        const none = {
-          x: 0,
-          y: 0,
-          spin: 0,
-          jump: false,
-          flip: false,
-          grab: false,
-          grind: false,
-          manual: false,
-          revert: false,
-          nollie: false,
-        }
-        const steps = tape.runs.flatMap(([n, held]) => Array.from({ length: n }, () => ({ ...none, ...held })))
-        let n = 0
-        script.play = () => {
-          window.__tape = n
-          return steps[n++] ?? none
-        }
-      }, tape)
-      // However the page was loading, the line starts from the same step: wait until the tape has been played to where the film begins.
-      for (let i = 0; i < 200 && (await p.evaluate(() => window.__tape ?? 0)) < N('FROM', 2.3) * 240; i++)
-        await p.skip(0.1)
-      return (await p.evaluate(() => document.body.innerText)).includes('7.7 mm Air')
+      await p.wait(3)
+      await p.skip(N('FROM', 7))
+      await sharp(p, 1.2)
     },
-    film: { seconds: N('SECS', 5.6) },
+    film: { seconds: N('SECS', 7) },
   },
   kart: {
-    size: { width: 1100, height: 620, scale: 1.6 },
+    size: SIZE,
     open: 'mode=kart&auto&skip',
     ready: () => window.__kart,
     async setup(p) {
@@ -358,7 +329,7 @@ const scenes = {
         },
         N('SK', 1.12),
       )
-      await p.evaluate((at) => window.__kart.sim(at, true), N('AT', 44))
+      await p.evaluate((at) => window.__kart.sim(at, true), N('AT', 8))
       // Something in the slot for the first picture; the autopilot uses it a moment later.
       await p.evaluate((item) => {
         const me = window.__kart.game.player
@@ -414,25 +385,24 @@ const HOMES = [
 Object.assign(scenes, {
   // Houses going up one after another, on a green level place, with the camera turning slowly round them.
   build: {
-    size: { width: 960, height: 540, scale: 1.5 },
-    open: 'mode=city&play=build',
+    size: SIZE,
+    open: 'mode=city&play=build&part=simple-cube',
     ready: () => window.__game && window.__city,
     async setup(p) {
       await p.wait(4)
       await p.evaluate(() => __hold(true))
       await inGame(p, 'g.mode(false)')
       await p.skip(1)
-      // A wide green lawn with a bright sky over it, found by looking at the level places of the part.
-      const b = [N('PX', 109), N('PY', 20), N('YAW', 0.4)]
+      const b = [N('PX', 0), N('PY', 0), N('YAW', 0.4)]
       console.log('  place', b.map((v) => v.toFixed(1)).join(' '))
       await inGame(
         p,
         'g.eye.set(a[0],a[1],a[2],a[3],a[4],true)',
         b[0],
         b[1],
-        N('FAR', 28),
+        N('FAR', 32),
         N('YAW', b[2]),
-        N('TILT', 0.92),
+        N('TILT', 0.7),
       )
       await p.skip(1.5)
       // A village is there already.
@@ -460,19 +430,19 @@ Object.assign(scenes, {
         'g.eye.set(a[0],a[1],a[2],a[3],a[4],true)',
         b[0],
         b[1],
-        N('FAR', 28),
+        N('FAR', 32),
         yaw + N('TURN', 0.5) * (u - 0.3),
-        N('TILT', 0.92),
+        N('TILT', 0.7),
       )
     },
-    film: { seconds: N('SECS', 5.5), out: 640, q: 74 },
+    film: { seconds: N('SECS', 5.5), out: 960 },
   },
 })
 
 Object.assign(scenes, {
   // The air pirates game, flown by a test pilot that steers with the stick only: chase camera, rings, targets, tracers.
   fly: {
-    size: { width: 960, height: 540, scale: 1.5 },
+    size: SIZE,
     open: 'mode=city&play=fly&fly=pirates',
     ready: () => window.__game?.sub?.ready,
     async setup(p) {
@@ -497,15 +467,15 @@ Object.assign(scenes, {
       await p.skip(N('FROM', 3))
       await sharp(p, N('WANT', 1.0))
     },
-    film: { seconds: N('SECS', 5), out: 640, q: 68 },
+    film: { seconds: N('SECS', 5), out: 960 },
   },
 })
 
 Object.assign(scenes, {
   // The car through town: a parcel run, steered by a driver that follows the way the game shows (pushes W, A, D, Space and Shift like a person would).
   drive: {
-    size: { width: 960, height: 540, scale: 1.5 },
-    open: 'mode=city&play=drive',
+    size: SIZE,
+    open: 'mode=city&play=drive&part=simple-cube',
     ready: () => window.__game?.drive?.rig,
     async setup(p) {
       await p.wait(3)
@@ -549,6 +519,8 @@ Object.assign(scenes, {
             }
             step(dt, go)
           }
+          window.__city.world.pickWeather('fair')
+          window.__city.world.air.skip()
           g.parcels()
         },
         [N('GAIN', 1.8), N('AHEAD', 0.6), N('SLIDE', 0.55), N('BOOST', 0.12)],
@@ -556,7 +528,7 @@ Object.assign(scenes, {
       await p.skip(N('FROM', 3))
       await sharp(p, N('WANT', 1.0))
     },
-    film: { seconds: N('SECS', 5.5), out: 640, q: 68 },
+    film: { seconds: N('SECS', 5.5), out: 960 },
   },
 })
 
@@ -568,7 +540,7 @@ for (const name of which) {
   let p
   for (let take = 1; ; take++) {
     s = await studio({ ...sc.size, ...(process.env.VW && { width: N('VW'), height: N('VH') }) })
-    p = await s.open(sc.open)
+    p = await s.open(sc.open, process.env.PART ?? '')
     await p.waitForFunction(sc.ready, null, { timeout: 120_000 })
     await p.addStyleTag({ content: `${HIDE[name]}{display:none!important}` })
     await loaded(p)
@@ -594,7 +566,7 @@ for (const name of which) {
   await p.film(name, {
     ...sc.film,
     each: sc.each?.(p),
-    q: N('Q', sc.film.q ?? 62),
+    q: N('Q', 33),
     ...(process.env.FPS && { fps: N('FPS') }),
     ...(process.env.SPEED && { speed: N('SPEED') }),
     ...(process.env.OUTW && { out: N('OUTW') }),

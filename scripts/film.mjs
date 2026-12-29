@@ -8,6 +8,40 @@ import { base, chrome } from './lib/page.mjs'
 
 export const folder = process.env.OUT ?? 'public/readme'
 
+/** Pictures to an animated AVIF. */
+export const encode = (input, fps, filter, file, q = 33) =>
+  execFileSync(
+    process.env.FFMPEG ?? 'ffmpeg',
+    [
+      '-y',
+      '-v',
+      'error',
+      '-framerate',
+      String(fps),
+      '-i',
+      input,
+      '-vf',
+      filter,
+      '-c:v',
+      'libsvtav1',
+      '-preset',
+      process.env.PRESET ?? '5',
+    ].concat([
+      '-crf',
+      String(q),
+      '-g',
+      '60',
+      '-colorspace',
+      'bt709',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      file,
+    ]),
+    { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, SVT_LOG: '1' } },
+  )
+
 /** Takes over the clock and the frames of a page. Everything runs as usual until `__hold`. */
 const clock = () => {
   const real = {
@@ -105,14 +139,32 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
       rmSync(dir, { recursive: true })
       console.log(name, `${Math.round(statSync(`${folder}/${name}.webp`).size / 1024)} KB`)
     }
-    /** `seconds` of film, `out` pixels wide. `each` is called before every picture with the time so far; `speed` 2 is twice as fast as life. `back`: runs to the end and back again, so that it has no seam. */
-    p.film = async (name, { seconds = 5, fps = 15, out = 880, q = 62, speed = 1, each, back = false } = {}) => {
-      const dir = mkdtempSync(join(tmpdir(), 'film-'))
+    /**
+     * `seconds` of film, `out` pixels wide, as an animated AVIF, and one frame of it as a still for browsers without AVIF.
+     * `each` is called before every picture with the time so far; `speed` 2 is twice as fast as life. The last half second
+     * fades into the first, so the film has no seam. KEEP=<folder> keeps the frames there. Needs ffmpeg with libsvtav1 (FFMPEG=<path>).
+     */
+    p.film = async (
+      name,
+      {
+        seconds = 6,
+        fps = Number(process.env.FPS ?? 30),
+        out = 1440,
+        q = 33,
+        speed = 1,
+        each,
+        fade = 0.5,
+        at = 0.5,
+      } = {},
+    ) => {
+      const dir = process.env.KEEP ? join(process.env.KEEP, name) : mkdtempSync(join(tmpdir(), 'film-'))
+      rmSync(dir, { recursive: true, force: true })
+      mkdirSync(dir, { recursive: true })
       await p.evaluate(() => __hold(true))
-      const files = []
+      const count = Math.round((seconds + fade) * fps)
       const steps = Math.max(1, Math.round((60 * speed) / fps))
-      for (let i = 0; i < Math.round(seconds * fps); i++) {
-        await each?.(i / fps, i / (seconds * fps))
+      for (let i = 0; i < count; i++) {
+        await each?.(i / fps, i / count)
         await p.evaluate(
           async ([n, ms]) => {
             for (let k = 0; k < n; k++) {
@@ -122,37 +174,18 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
           },
           [steps, (1000 * speed) / fps / steps],
         )
-        const f = join(dir, `${String(i).padStart(4, '0')}.png`)
-        await p.screenshot({ path: f })
-        files.push(f)
+        await p.screenshot({ path: join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 97 })
       }
-      for (let i = 0; i < files.length; i += 20)
-        execFileSync('sips', ['-Z', String(out), ...files.slice(i, i + 20)], { stdio: 'ignore' })
       mkdirSync(folder, { recursive: true })
-      const all = back ? [...files, ...files.slice(1, -1).reverse()] : files
-      execFileSync(
-        'img2webp',
-        [
-          '-loop',
-          '0',
-          '-kmax',
-          '30',
-          '-lossy',
-          '-q',
-          String(q),
-          '-m',
-          '5',
-          '-d',
-          String(Math.round(1000 / fps)),
-          ...all,
-          '-o',
-          `${folder}/${name}.webp`,
-        ],
-        { stdio: 'ignore' },
-      )
-      if (process.env.KEEP) console.log(dir)
-      else rmSync(dir, { recursive: true })
-      console.log(name, `${files.length} frames, ${(statSync(`${folder}/${name}.webp`).size / 1048576).toFixed(1)} MB`)
+      const size = `scale=${out}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`
+      const loop = fade
+        ? `split[a][b];[a]trim=start=${fade},setpts=PTS-STARTPTS[a];[b]trim=end=${fade},setpts=PTS-STARTPTS[b];[a][b]xfade=duration=${fade}:offset=${seconds - fade}`
+        : 'null'
+      encode(join(dir, '%04d.jpg'), fps, `${size},${loop}`, `${folder}/${name}.avif`, q)
+      const still = join(dir, `${String(Math.floor(count * at)).padStart(4, '0')}.jpg`)
+      execFileSync('cwebp', ['-quiet', '-q', '82', '-resize', String(out), '0', still, '-o', `${folder}/${name}.webp`])
+      if (!process.env.KEEP) rmSync(dir, { recursive: true })
+      console.log(name, `${count} frames, ${(statSync(`${folder}/${name}.avif`).size / 1048576).toFixed(1)} MB`)
     }
     return p
   }

@@ -6,7 +6,7 @@ const ease = (k) => k * k * (3 - 2 * k)
 const mix = (a, b, k) => a + (b - a) * k
 /** Opens the city without its panels, at an hour, with a weather. */
 const city = async (s, part, hour, sky = 'fair') => {
-  const p = await s.open('mode=city', part)
+  const p = await s.open(`mode=city${part ? `&part=${part}` : ''}`)
   await p.waitForFunction(() => window.__city, null, { timeout: 180000 })
   await p.wait(4)
   await p.keyboard.press('u')
@@ -29,100 +29,49 @@ const event = (id, hour, after, film, sky) => async (s, name) => {
   await p.evaluate((id) => window.__city.event(id), id)
   await p.waitForFunction(() => window.__city.world.shows.seen, null, { timeout: 60000 })
   await p.wait(after)
-  await p.film(name, { seconds: 5, out: 560, q: 58, ...film })
+  await p.film(name, { seconds: 5, out: 960, ...film })
 }
 const SCENES = {
-  // From the whole part down into one of its streets, while it gets dark.
+  // From over the whole brick down between its studs, while it gets dark.
   city: async (s, name) => {
     const p = await city(s, undefined, 17)
-    const eye = [
-      [88, 205, 225],
-      [80, 122, 158],
-      [69, 58, 92],
-      [66.5, 24, 42],
-      [65.8, 6, 17],
-      [65.6, -4, 11.2],
-      [65.6, -10, 10.5],
-      [65.6, -15, 10.3],
+    // Eye and target in lengths of the part, from its middle.
+    const [from, to] = [
+      [-0.5, -0.85, 0.62, 0.0, 0.03, 0.06],
+      [-0.27, -0.27, 0.27, 0.05, 0.1, 0.02],
     ]
-    const at = [
-      [97, -1, 11],
-      [90, -1, 11],
-      [74, -6, 11],
-      [67, -12, 10],
-      [66, -17, 9.9],
-      [66, -22, 10.2],
-      [66, -28, 10.4],
-      [66, -33, 10.4],
-    ]
-    const on = (all, k) => {
-      const x = Math.min(0.99999, k) * (all.length - 1),
-        i = Math.floor(x),
-        u = x - i
-      const [a, b, c, d] = [all[Math.max(0, i - 1)], all[i], all[i + 1], all[Math.min(all.length - 1, i + 2)]]
-      return b.map(
-        (_, n) =>
-          0.5 *
-          (2 * b[n] +
-            (c[n] - a[n]) * u +
-            (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * u * u +
-            (3 * b[n] - a[n] - 3 * c[n] + d[n]) * u ** 3),
-      )
-    }
     await p.film(name, {
       seconds: 9,
-      out: 960,
-      q: 60,
       each: async (_, k) => {
         await p.evaluate(
-          (h) => {
-            window.__city.world.hour = h
+          ([h, a]) => {
+            const c = window.__city
+            c.world.hour = h
+            const { center: o, size } = c.world.part
+            const d = size.length()
+            c.look(o.x + a[0] * d, o.y + a[1] * d, o.z + a[2] * d, o.x + a[3] * d, o.y + a[4] * d, o.z + a[5] * d)
           },
-          mix(17.2, 19.7, ease(Math.min(1, k * 1.2))),
+          [mix(16.8, 19.6, ease(k)), from.map((v, i) => mix(v, to[i], ease(k)))],
         )
-        const m = 1 - (1 - Math.min(1, Math.max(0, k * 1.04 - 0.04))) ** 1.5
-        await p.evaluate(([e, t]) => window.__city.look(...e, ...t), [on(eye, m), on(at, m)])
       },
     })
   },
-  // The front page. Only the simple parts are in the list.
-  arcade: async (s) => {
-    const p = await s.open('')
-    await p.route('**/parts', async (r) => {
-      const q = await (await r.fetch()).json()
-      await r.fulfill({ json: { ...q, files: q.files.filter((f) => f.startsWith('easy/')) } })
+  // The other built-in part, from outside.
+  cube: async (s, name) => {
+    const p = await city(s, 'simple-cube', 11)
+    await p.evaluate(() => {
+      const { center: o, size } = window.__city.world.part
+      const d = size.length()
+      window.__city.look(o.x - 0.62 * d, o.y - 0.8 * d, o.z + 0.72 * d, o.x, o.y, o.z + 0.22 * d)
     })
-    await p.reload()
-    await p.wait(6)
-    await p.still('arcade', { out: 1600, q: 84 })
+    await p.wait(4)
+    await p.still(name, { out: 1440 })
   },
-  // The same city on simple parts.
-  parts: async (s) => {
-    for (const [part, name, hour] of [
-      ['easy/Lego.step', 'lego', 10],
-      ['Simple Cube', 'cube', 17.6],
-      ['Toolpath Icon', 'icon', 12],
-    ]) {
-      const p = await city(s, part, hour)
-      await p.evaluate(() => {
-        const { center: c, size } = window.__city.world.part
-        const d = Math.max(size.length(), 60) * 1.45,
-          z = c.z - Math.max(0, size.z - 30) * 0.12
-        window.__city.look(c.x - d * 0.42, c.y - d * 0.66, z + d * 0.62, c.x, c.y, z)
-      })
-      await p.wait(4)
-      await p.still(`city-${name}`, { out: 1000, q: 86 })
-      await p.context().close()
-    }
-  },
-  parade: event('parade', 11, 62),
   jellies: event('jellies', 22, 34),
   concert: event('concert', 21.5, 60),
   whale: event('whale', 8.2, 36),
-  market: event('nightmarket', 20.6, 25),
-  drones: event('drones', 21.6, 34),
 }
-const s = await studio()
+const s = await studio({ width: 1280, height: 720, scale: 1.5 })
 for (const [name, go] of Object.entries(SCENES))
-  if (!which || which.includes(name)) await go(s, ['city', 'arcade'].includes(name) ? name : `city-${name}`)
+  if (!which || which.includes(name)) await go(s, name === 'city' ? name : `city-${name}`)
 await s.close()
