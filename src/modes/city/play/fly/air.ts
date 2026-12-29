@@ -27,7 +27,6 @@ import { Tones } from './tones'
 export interface Sub {
   frame(dt: number): void
   Hud: FC
-  back(): boolean
   end(): void
 }
 
@@ -83,7 +82,7 @@ export class Air {
   readonly tones = new Tones()
   readonly pilot: Pilot
   readonly chase: Chase
-  readonly board = new Board()
+  readonly board: Board
   readonly chart: Chart
   crowd!: Crowd
   private work: Iterator<unknown> | null
@@ -102,6 +101,7 @@ export class Air {
     readonly solid: Solid,
   ) {
     this.world = stage.world
+    this.board = new Board(game.talk)
     this.material = moverMaterial(stage.world.u)
     this.fx = new Fx(stage.world.u, stage.world.motes)
     this.pilot = new Pilot(stage.el, stage.keys)
@@ -133,7 +133,6 @@ export class Air {
   }
   /** The city hears of it. */
   news(text: string) {
-    this.board.news(text)
     this.world.onNews(text)
   }
   mesh(geo: BufferGeometry) {

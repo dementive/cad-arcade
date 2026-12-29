@@ -16,6 +16,11 @@
 .modes button { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; color: var(--soft); font-size: var(--t2); white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .modes b { font-weight: 700; }
 .city .modes button:hover { background: #ffffff1c; color: #fff; } .city .modes button[data-on='true'] { background: var(--hot); color: #fff; }
+/* In a game: only the pictures, their names on hover. Flying and driving, they step aside while nobody moves the mouse. */
+.modes { transition: opacity 0.25s; } .modes[data-away='true'] { opacity: 0; pointer-events: none; }
+.modes[data-compact='true'] button { padding: 0 10px; } .modes[data-compact='true'] b { display: none; }
+.modes button[data-tip] { position: relative; }
+.modes button[data-tip]:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 12px); left: 50%; translate: -50% 0; padding: 6px 14px; border-radius: 99px; background: var(--glass); box-shadow: var(--drop); color: #fff; font-size: var(--t2); font-weight: 700; line-height: 1.3; white-space: nowrap; pointer-events: none; }
 
 /* How a game stands. */
 .status { position: absolute; z-index: 5; top: 68px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); font-size: var(--t2); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -62,16 +67,14 @@ button.tile[data-on='true'] { background: var(--hot) !important; } button.tile[d
 .city .time input[data-night='true']::-moz-range-thumb { background: #eef3ff; border-color: #9db4e8; box-shadow: 0 0 22px #9db4e8; } .city .time input[data-night='true']::-webkit-slider-thumb { background: #eef3ff; border-color: #9db4e8; box-shadow: 0 0 22px #9db4e8; }
 .suns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .city .suns button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding-right: 8px; border-radius: 22px; background: var(--lift); font-size: var(--t2); font-weight: 700; } .city .suns button:hover { background: var(--lit); }
 
-/* Word from the city: comes, and goes by itself. */
-.news { position: absolute; top: 68px; left: 50%; display: flex; align-items: center; gap: 10px; max-width: min(720px, calc(100vw - 48px)); margin: 0; padding: 9px 20px 9px 14px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); font-size: var(--t2); line-height: 1.35; pointer-events: none; animation: city-news 9s both; }
-@keyframes city-news { 0% { opacity: 0; transform: translate(-50%, -14px); } 4%, 93% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); visibility: hidden; } }
-
 /* Who or what that is, on paper. */
 .card-of { position: absolute; z-index: 21; right: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow-y: auto; padding: 20px; border-radius: 26px; background: var(--paper); color: var(--ink); font-size: var(--t2); line-height: 1.4; box-shadow: 0 16px 56px #0009; animation: city-side 0.35s var(--spring); }
 .card-of > header { display: flex; align-items: center; gap: 14px; padding-right: 32px; } .card-of .face { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 18px; background: #efe5cb; }
 .card-of > header b { display: block; font-size: 19px; font-weight: 800; line-height: 1.2; } .card-of small { display: block; margin-top: 2px; color: #6f6852; font-size: var(--t2); line-height: 1.3; }
 .card-of p { margin: 12px 0 0; } .card-of .live { color: #2f7d5a; font-weight: 700; } .card-of .aside { margin-top: 4px; font-style: italic; color: #6f6852; }
-.card-of .fact { display: flex; gap: 8px; margin-top: 8px; color: #5d5744; } .card-of .says { font-size: var(--t3); } .card-of .why { padding-top: 12px; border-top: 1.5px dashed #ddd2b3; }
+.card-of .next { display: flex; gap: 8px; margin-top: 4px; color: #5d5744; } .card-of .next span { color: #6f6852; } .card-of .next time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.card-of details { margin-top: 12px; border-top: 1.5px dashed #ddd2b3; } .card-of summary { padding: 10px 0 2px; color: #6f6852; font-weight: 700; cursor: pointer; list-style: none; } .card-of summary::-webkit-details-marker { display: none; } .card-of summary::after { content: ' +'; } .card-of details[open] summary::after { content: ' −'; }
+.card-of .fact { display: flex; gap: 8px; margin-top: 8px; color: #5d5744; } .card-of .says { font-size: var(--t3); } .card-of .why { padding-top: 0; }
 .card-of .x { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; } .city .card-of .x:hover { background: #e9dfc6; }
 .card-of footer { display: flex; gap: 8px; margin-top: 16px; } .city .card-of footer button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; border-radius: 22px; background: #e9dfc6; font-weight: 800; } .city .card-of footer button:hover { background: #dfd2b0; }
 .city .card-of footer .main { background: var(--hot); color: #fff; --line: #fff; } .card-of footer .main .ico { --line: #fff; } .city .card-of footer .main:hover { background: #f38a52; }
@@ -93,3 +96,20 @@ html[data-bare] .city > :not(.city-view, .bare-says), html[data-bare] :is(.back,
 html[data-bare][data-idle], html[data-bare][data-idle] * { cursor: none !important; }
 .bare-says { position: absolute; z-index: 60; bottom: 32px; left: 50%; margin: 0; padding: 10px 20px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); font-size: var(--t2); font-weight: 600; pointer-events: none; animation: bare-says 2s both; }
 @keyframes bare-says { 0% { opacity: 0; transform: translate(-50%, 8px); } 10%, 70% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
+
+/* The two places for words: one notice under the bars, one hint above whatever one acts with. Nothing stacks. */
+.notice { position: absolute; z-index: 30; top: 68px; left: 50%; translate: -50% 0; display: block; max-width: min(640px, calc(100vw - 48px)); margin: 0; padding: 10px 20px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); color: #fff; font-size: var(--t2); font-weight: 600; line-height: 1.3; text-align: center; pointer-events: none; animation: city-fade 0.18s; }
+.notice[data-tone='good'] { color: var(--gold); } .notice[data-tone='bad'] { color: #ffab96; }
+.city button.notice { pointer-events: auto; cursor: pointer; box-shadow: var(--drop), inset 0 0 0 2px var(--hot); } .city button.notice:hover { background: var(--lit); }
+.city:has(.status:not([style*='none']), .fly-corner.top:not(:empty)) .notice { top: 120px; }
+.hint { position: absolute; z-index: 30; bottom: var(--hint-at, 32px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 6px; margin: 0; padding: 9px 20px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); font-size: var(--t2); font-weight: 600; white-space: nowrap; pointer-events: none; animation: city-fade 0.18s; }
+@keyframes city-fade { from { opacity: 0; translate: -50% 8px; } }
+
+/* Esc in a game. */
+.pause { position: absolute; z-index: 45; inset: 0; display: grid; place-items: center; background: #0a0e1c66; animation: city-fade-in 0.15s; }
+.pause > section { width: min(420px, calc(100vw - 32px)); padding: 24px; border-radius: 28px; background: var(--glass); box-shadow: var(--drop); font-size: var(--t2); }
+.pause h2 { margin: 0 0 16px; font-size: var(--t4); font-weight: 800; }
+.pause dl { display: grid; gap: 10px; margin: 0 0 20px; } .pause dl > div { display: flex; align-items: center; gap: 12px; } .pause dt { display: flex; flex: none; gap: 4px; min-width: 112px; } .pause dd { margin: 0; color: var(--soft); }
+.pause footer { display: flex; flex-wrap: wrap; gap: 8px; } .city .pause footer button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--lift); font-weight: 700; } .city .pause footer button:hover { background: var(--lit); } .city .pause footer .main { background: var(--hot); } .city .pause footer .main:hover { background: #f38a52; }
+@keyframes city-fade-in { from { opacity: 0; } }
+.pause .note { margin: 0 0 16px; color: var(--gold); font-weight: 700; }

@@ -2,6 +2,7 @@ import type { FC } from 'react'
 import { Game, type Play, type Stage } from '../play'
 import { type Solid, solidOf } from '../solid'
 import { Air, type Sub } from './air'
+import { Messages } from '../../ui/talk'
 import { portraits } from './art'
 import { Paperplane } from './paper'
 import { Pirates } from './pirates'
@@ -61,9 +62,47 @@ class Fly extends Game {
     // While somebody chooses, the air is measured.
     air.after(dt, 10)
   }
+  get help(): Array<[string, string]> {
+    if (!this.sub)
+      return [
+        ['1', 'Paper plane'],
+        ['2', 'Air pirates'],
+      ]
+    if (this.sub instanceof Paperplane)
+      return [
+        ['Space', 'Hold, then let go to throw'],
+        ['← ↑ ↓ →', 'Steer, or use the mouse'],
+        ['Q E', 'Another place to throw from'],
+        ['R', 'Throw again'],
+      ]
+    return [
+      ['← ↑ ↓ →', 'Steer, or use the mouse'],
+      ['Space', 'Guns, or click'],
+      ['Shift', 'Boost'],
+      ['X', 'Brake'],
+      ['Q', 'Stunt, or turn round'],
+      ['E', 'Special'],
+      ['H', 'Home, to the hangar'],
+      ['R', 'Try the job again'],
+    ]
+  }
+  get pause() {
+    const sub = this.sub
+    return {
+      restart: sub ? () => this.choose(sub instanceof Paperplane ? 'paper' : 'pirates') : undefined,
+      other: sub ? { label: 'Other game', run: () => this.desk() } : undefined,
+    }
+  }
   readonly Hud: FC = () => {
     this.use()
-    if (this.sub) return <this.sub.Hud />
+    return (
+      <>
+        <Messages talk={this.talk} game="city-fly" />
+        {this.sub ? <this.sub.Hud /> : this.desk_()}
+      </>
+    )
+  }
+  private desk_() {
     if (!this.art) return null
     return (
       <div className="fly-desk">
@@ -79,12 +118,6 @@ class Fly extends Game {
         </button>
       </div>
     )
-  }
-  back() {
-    if (!this.sub) return false
-    if (this.sub.back()) return true
-    this.desk()
-    return true
   }
   end() {
     this.sub?.end()

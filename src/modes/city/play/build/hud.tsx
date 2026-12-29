@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import { Icon, Sky } from '../../../../core/icons'
 import { Choice, Tile } from '../../ui/dock'
+import { Messages } from '../../ui/talk'
 import { FORECAST } from '../../sky/forecast'
 import type { Kind } from '../../sky/weather'
 import type { Build } from './index'
@@ -52,6 +53,8 @@ export const Display = ({ g }: { g: Build }) => {
   const menu = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const sum = useRef<HTMLSpanElement>(null)
+  const foot = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState(0)
   const [hover, setHover] = useState<string | null>(null)
   const [sky, setSky] = useState(false)
@@ -217,7 +220,7 @@ export const Display = ({ g }: { g: Build }) => {
     ? !knows('free') && (!tool || tool === 'house')
       ? 'Press and pull: a house grows'
       : !knows('floors')
-        ? 'Floors: ↑ ↓ or the wheel, while you pull'
+        ? 'Floors: [↑] [↓] or the wheel, while you pull'
         : !knows('knob') && n > 1
           ? 'Point at a house: the dots change it, the middle carries it'
           : !knows('path') && n > 2
@@ -231,49 +234,46 @@ export const Display = ({ g }: { g: Build }) => {
           ? 'The numbers say what a place is worth'
           : !knows('turn')
             ? n > 2
-              ? 'Turn: Q and E, or the right button'
+              ? 'Turn: [Q] and [E], or the right button'
               : null
             : !knows('floors') && tool === 'house'
-              ? 'Pull for a longer house, ↑ ↓ for floors'
+              ? 'Pull for a longer house, [↑] [↓] for floors'
               : !knows('path') && round.packs > 1 && n > 6
                 ? 'Draw a path to a door: +1'
                 : null
+  // One hint at a time, above the cards: asked for while it is the thing to learn, gone when it is not.
+  const asked = useRef<string | null>(null)
+  useEffect(() => {
+    if (asked.current && asked.current !== hint) g.talk.done(asked.current)
+    asked.current = hint
+    if (hint) g.talk.ask(hint)
+  })
+  // The cards are as high as they are: the hint stands right above them.
+  useEffect(() => {
+    const f = foot.current
+    const r = root.current
+    if (!f || !r) return
+    const set = () => r.style.setProperty('--hint-at', `${Math.round(f.getBoundingClientRect().height) + 28}px`)
+    set()
+    const o = new ResizeObserver(set)
+    o.observe(f)
+    return () => o.disconnect()
+  }, [g.ended, g.bare])
   if (g.bare)
     return (
       <div className="build">
         <div className="bmarks" ref={marks} />
-        <p className="bhint bback">H brings everything back</p>
+        <p className="notice bback">H brings everything back</p>
       </div>
     )
   return (
-    <div className="build">
+    <div className="build" ref={root}>
+      <Messages talk={g.talk} game="city-build" />
       <div className="bmarks" ref={marks}>
         {Array.from({ length: 64 }, (_, i) => (
           <i key={i} />
         ))}
       </div>
-
-      {scored && round.packs > 0 && (
-        <div className="status bscore">
-          <em key={rankOf(round.packs)}>{RANKS[rankOf(round.packs)]}</em>
-          <div className="bbar" ref={bar}>
-            <i />
-          </div>
-          <b>
-            <span ref={sum}>{Math.round(shown.current)}</span>
-            <small>of {round.goal}</small>
-          </b>
-          <span
-            className="bpass"
-            data-ok={round.passed}
-            title={
-              round.passed ? 'Passed. From here on it is for the record' : 'Packs until this part passes inspection'
-            }
-          >
-            {round.passed ? 'Passed' : `Pack ${filled} of ${PASS}`}
-          </span>
-        </div>
-      )}
 
       <div className="bleft">
         <Choice
@@ -285,6 +285,26 @@ export const Display = ({ g }: { g: Build }) => {
           now={scored ? 'round' : 'free'}
           pick={(m) => g.mode(m === 'round')}
         />
+        {scored && round.packs > 0 && (
+          <div className="bscore">
+            <div className="bbar" ref={bar}>
+              <i />
+            </div>
+            <b title={`Goal ${round.goal}`}>
+              <span ref={sum}>{Math.round(shown.current)}</span>
+              <small>/{round.goal}</small>
+            </b>
+            <span
+              className="bpass"
+              data-ok={round.passed}
+              title={
+                round.passed ? 'Passed. From here on it is for the record' : 'Packs until this part passes inspection'
+              }
+            >
+              {round.passed ? 'Passed' : `Pack ${filled}/${PASS}`}
+            </span>
+          </div>
+        )}
       </div>
       <div className="tools">
         <button
@@ -296,12 +316,11 @@ export const Display = ({ g }: { g: Build }) => {
         >
           <Icon n="arrow-counter-clockwise" tone="white" size={24} />
         </button>
-        {!scored && (
+        {!scored && g.canRedo && (
           <button
             className="round"
             aria-label="Redo (Shift+Cmd+Z)"
             data-tip="Redo (Shift+Cmd+Z)"
-            disabled={!g.canRedo}
             onClick={() => g.redo()}
           >
             <Icon n="arrow-clockwise" tone="white" size={24} />
@@ -412,16 +431,10 @@ export const Display = ({ g }: { g: Build }) => {
       )}
 
       {!g.ended && (
-        <div className="bfoot">
-          {hint && !round.offer && (
-            <p className="bhint" key={hint}>
-              {hint}
-            </p>
-          )}
+        <div className="bfoot" ref={foot}>
           {scored && about && !round.offer && <Likes id={about} pic={pic} />}
           {round.offer && scored ? (
             <div className="boffer">
-              {hint && !round.packs && <p className="bhint">{hint}</p>}
               {g.cheer && (
                 <div className="bcheer">
                   <strong>Passed inspection</strong>

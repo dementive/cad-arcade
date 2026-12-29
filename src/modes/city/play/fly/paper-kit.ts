@@ -13,10 +13,11 @@ export const Z = new Vector3(0, 0, 1)
 export const DOWN = new Vector3(0, 0, -1)
 export const X = new Vector3(1, 0, 0)
 export const STAND = { x: 0, y: 0, z: 0 }
-export const [RULER, COIN, ORDER] = [
+export const [RULER, COIN, ORDER, HEIGHT] = [
   iconHtml('ruler', 'sky', 24),
   iconHtml('coins', 'gold', 24),
   iconHtml('clipboard-text', 'orange', 20),
+  iconHtml('arrow-line-up', 'sky', 24),
 ]
 export const NEAR: Record<string, string> = {
   grass: 'grass',

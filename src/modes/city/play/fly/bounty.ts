@@ -228,7 +228,7 @@ function* gauge(p: Pirates, b: Bounty): Script {
   const v = asked(p, b)
   const say = `${Math.round((v * 9) / 5) * 5} km/h`
   p.clock = 75
-  p.hint('<kbd>Shift</kbd> boost', 4)
+  p.hint('[Shift] boost', 4)
   p.say('Dot', `${z.size}, at ${say}. Go gauge or no-go.`)
   let through = false
   p.through = (q) => {

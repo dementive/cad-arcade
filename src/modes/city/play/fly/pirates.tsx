@@ -406,6 +406,7 @@ export class Pirates implements Sub, Skies {
     this.clean()
     this.job = this.tried = job
     this.hang = false
+    this.lastLine = null
     this.run = job.run(this)
     if (this.beams) this.beams.mesh.visible = false
     air.board.hint('')
@@ -450,6 +451,9 @@ export class Pirates implements Sub, Skies {
     const job = this.job!
     const first = !kept.done[job.id]
     this.clean()
+    const line = this.lastLine
+    this.lastLine = null
+    if (line && this.air.time - line.at < 2) this.air.board.say(line.who, line.text)
     if (job.bounty) {
       this.settleUp(job, won)
       return
@@ -469,7 +473,7 @@ export class Pirates implements Sub, Skies {
     } else {
       this.losses.set(job.id, (this.losses.get(job.id) ?? 0) + 1)
       air.board.pop(this.why || 'Scrapped', '', 'big bad')
-      air.board.hint('<kbd>R</kbd> tries again')
+      air.board.hint('[R] tries again')
       this.hintFor = 9
       air.tones.sad()
     }
@@ -507,7 +511,7 @@ export class Pirates implements Sub, Skies {
     } else {
       kept.heat = Math.max(0, kept.heat - 1)
       air.board.pop(this.why || 'Scrapped', '', 'big bad')
-      air.board.hint('<kbd>R</kbd> tries again')
+      air.board.hint('[R] tries again')
       this.hintFor = 9
       air.tones.sad()
     }
@@ -531,8 +535,14 @@ export class Pirates implements Sub, Skies {
   save() {
     store('pirates', this.air.world.part.name, this.kept)
   }
+  /** The radio talks between jobs only. What was said as one ended is kept for just after it. */
+  private lastLine: { who: string; text: string; at: number } | null = null
+  /** What the money was when it was last shown, and since when. */
+  cashShown = -1
+  cashAt = -1e9
   say(who: string, text: string) {
-    this.air.board.say(who, text)
+    if (this.job) this.lastLine = { who, text, at: this.air.time }
+    else this.air.board.say(who, text)
   }
   hint(html: string, secs = 5) {
     this.air.board.hint(html)
@@ -1106,8 +1116,7 @@ export class Pirates implements Sub, Skies {
       this.gas = Math.min(1, this.gas + 0.25)
       // The pilot is fine. The pilot is always fine.
       this.bail(w)
-      if (!w.ace && Math.random() < 0.4 && !air.board.talking)
-        this.say(...LAST[Math.floor(Math.random() * LAST.length)])
+      if (!w.ace && Math.random() < 0.4) this.say(...LAST[Math.floor(Math.random() * LAST.length)])
       if (by === 'wall' && w.p.distanceTo(this.me.p) < 60)
         air.board.pop('Into the wall', 'It was on the drawing', 'good')
     }
@@ -1678,7 +1687,7 @@ export class Pirates implements Sub, Skies {
     if (this.blind > 2.5 && this.kept.turned < 3 && this.hintFor <= 0 && this.told < 3 && this.air.time > this.toldAt) {
       this.told++
       this.toldAt = this.air.time + 25
-      this.hint('<kbd>Q</kbd> turns round', 4)
+      this.hint('[Q] turns round', 4)
     }
   }
   private against = 0
@@ -2448,29 +2457,10 @@ export class Pirates implements Sub, Skies {
                 Take off<kbd>Space</kbd>
               </button>
             </footer>
-            {kept.secs < 30 && (
-              <p className="fly-keys">
-                <kbd>Mouse</kbd> or <kbd>←↑↓→</kbd> steer <kbd>Space</kbd> guns <kbd>Shift</kbd> boost <kbd>X</kbd>{' '}
-                brake <kbd>Q</kbd> stunt <kbd>E</kbd> special <kbd>H</kbd> home
-              </p>
-            )}
           </div>
         )}
       </>
     )
-  }
-  back() {
-    // Straight home, whatever was going on.
-    if (this.job) {
-      this.clean()
-      this.offer()
-      this.air.board.pop('Job dropped')
-    }
-    if (!this.hang && this.ready) {
-      this.dock()
-      return true
-    }
-    return false
   }
   end() {
     this.save()

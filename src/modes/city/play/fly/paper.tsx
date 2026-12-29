@@ -91,6 +91,9 @@ export class Paperplane implements Sub {
   chain = 0
   chainFor = 0
   bursts = 0
+  /** How high above the ground, looked up every tenth of a second. */
+  alt = 0
+  altFor = 0
   over = 0
   private crush = 0
   lifting: Lift | null = null
@@ -394,7 +397,7 @@ export class Paperplane implements Sub {
     if (kept.done || kept.sheets.length < SHEETS || !this.window) this.aimYaw = this.aimYaw || p.yaw
     this.pity()
     air.chase.cut(plane, LENS)
-    air.board.hint(kept.throws < 3 ? '<kbd>Space</kbd> hold, let go to throw' : '')
+    air.board.hint(kept.throws < 3 ? '[Space] hold, let go to throw' : '')
     this.hintAt = 0
     air.game.tell()
   }
@@ -414,10 +417,12 @@ export class Paperplane implements Sub {
     if (sweet) air.board.pop('Clean throw')
     air.board.hint(
       kept.throws === 1
-        ? '<kbd>Mouse</kbd> or <kbd>←↑↓→</kbd> steer. Down is speed'
+        ? 'Mouse or [←↑↓→] steer. Down is speed'
         : kept.throws === 2 && kept.band === 0
-          ? '<kbd>R</kbd> throws again'
-          : '',
+          ? '[R] throws again'
+          : kept.band > 0
+            ? '[Space] a burst of speed'
+            : '',
     )
     this.hintAt = kept.throws < 3 ? 5 : 0
     air.game.tell()
@@ -1055,13 +1060,6 @@ export class Paperplane implements Sub {
         )}
       </>
     )
-  }
-  back() {
-    if (this.state === 'fly') {
-      this.finish()
-      return true
-    }
-    return false
   }
   end() {
     this.save()

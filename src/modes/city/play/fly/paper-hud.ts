@@ -1,6 +1,6 @@
 /** What the paper-plane game writes on the board and draws in front of the throw. */
 
-import { COIN, ORDER, RULER, STAND } from './paper-kit'
+import { COIN, HEIGHT, ORDER, RULER, STAND } from './paper-kit'
 import type { Paperplane } from './paper'
 import { money } from './board'
 import { clamp, mix } from './wings'
@@ -16,27 +16,23 @@ export const drawHud = (game: Paperplane, dt: number) => {
     stage: { camera },
   } = air
   const flying = game.state === 'fly'
+  // In the air: how far, and how high. Nothing else.
+  if (flying && (game.altFor -= dt) <= 0) {
+    game.altFor = 0.1
+    const g = air.solid.ground(plane.p.x, plane.p.y, plane.p.z, 400)
+    game.alt = g ? Math.max(0, plane.p.z - g.z) : 0
+  }
   board.set(
     'tl',
-    flying ? `${RULER}<b>${Math.round(f.far)}<small> m</small></b>${f.mult > 1 ? `<em>×${f.mult}</em>` : ''}` : '',
-  )
-  board.set(
-    'tr',
-    game.state === 'done' || game.state === 'won'
-      ? ''
-      : `${COIN}<b>${money(flying ? f.pay * f.mult + f.bonus : kept.cash)}</b>`,
-  )
-  board.set(
-    'br',
-    flying && kept.band
-      ? `<span class="fly-pips">${Array.from({ length: kept.band }, (_, i) => `<i data-on="${i < game.bursts}"></i>`).join('')}</span><kbd>Space</kbd>`
+    flying
+      ? `${RULER}<b>${Math.round(f.far)}<small> m</small></b>${f.mult > 1 ? `<em>×${f.mult}</em>` : ''}${HEIGHT}<b>${Math.round(game.alt)}<small> m</small></b>`
       : '',
   )
+  board.set('tr', flying || game.state === 'done' || game.state === 'won' ? '' : `${COIN}<b>${money(kept.cash)}</b>`)
+  board.set('br', '')
   board.set(
     'bl',
-    game.state === 'aim' || (flying && f.time < 4)
-      ? kept.orders.map((o) => `<p>${ORDER}${o.text}<u>${money(o.pay)}</u></p>`).join('')
-      : '',
+    game.state === 'aim' ? kept.orders.map((o) => `<p>${ORDER}${o.text}<u>${money(o.pay)}</u></p>`).join('') : '',
   )
   board.set(
     'top',

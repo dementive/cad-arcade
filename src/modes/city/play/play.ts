@@ -1,6 +1,7 @@
 import { type FC, useSyncExternalStore } from 'react'
 import { Group, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three'
 import type { Keys } from '../../../core/input'
+import { Talk } from '../ui/talk'
 import type { World } from '../world/world'
 
 /*
@@ -43,9 +44,21 @@ export abstract class Game {
   abstract frame(dt: number): void
   /** The display over the picture. It is redrawn after `tell()`, not every frame. Things with `className="play-…"` can take the pointer. */
   abstract readonly Hud: FC
-  /** Escape. True when that closed something; false leaves the game. */
+  /** Escape. True when that closed something; false opens the pause panel. */
   back(): boolean {
     return false
+  }
+  /** Escape has opened the pause panel: the game stands still, and keys are not for it. */
+  paused = false
+  /** What the notice and the hint of this game say. */
+  readonly talk = new Talk()
+  /** The keys, for the pause panel. */
+  get help(): Array<[string, string]> {
+    return []
+  }
+  /** What the pause panel offers besides keys: a restart, if that makes sense here, and one more thing of the game's own. */
+  get pause(): { note?: string; restart?: () => void; other?: { label: string; run: () => void } } {
+    return {}
   }
   /** Everything it made is thrown away. */
   end() {}

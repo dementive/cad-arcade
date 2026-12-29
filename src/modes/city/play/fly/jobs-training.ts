@@ -39,18 +39,18 @@ const easy = (p: Pirates) => {
 }
 export function* shake(p: Pirates): Script {
   p.say('Shim', 'Rings first. Mind the paint.')
-  p.hint('<kbd>Mouse</kbd> or <kbd>←↑↓→</kbd> steer', 6)
+  p.hint('Mouse or [←↑↓→] steer', 6)
   p.hoops = easy(p)
   p.next = 0
   if (
     !(yield* rings(p, 'Rings', (n) => {
-      if (n === 2) p.hint('<kbd>Shift</kbd> boost', 5)
+      if (n === 2) p.hint('[Shift] boost', 5)
       if (n === 5) p.say('Shim', 'It flies! I had money on that.')
     }))
   )
     return false
   p.say('Shim', 'Burrs ahead. The rubber kind.')
-  p.hint('<kbd>Space</kbd> guns, or click', 7)
+  p.hint('[Space] guns, or click', 7)
   const { me } = p
   // Always right ahead: whoever flies past one finds it in front again.
   const front = (i: number) => p.ahead(27 + (i % 3) * 5, Math.sin(i * 2.1) * 3.5, Math.cos(i * 1.7) * 3 + 1)
@@ -87,7 +87,7 @@ export function* shake(p: Pirates): Script {
   p.aim = null
   p.title = 'One stunt'
   p.say('Shim', 'Now something they did not teach us.')
-  p.hint('<kbd>Q</kbd> stunt: left, right, up or down', 12)
+  p.hint('[Q] stunt: left, right, up or down', 12)
   const n = p.tricks
   yield* until(p, () => p.tricks > n && !p.me.body.stunt)
   p.say('Cap’n Ream', 'Good enough. You are hired.')

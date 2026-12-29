@@ -42,7 +42,7 @@ export function* gunner(p: Pirates): Script {
   p.man(home, new Vector3(8.9, 0, 1.2))
   p.air.board.hint('')
   p.say('Cap’n Ream', 'You take the gun. I take the tea.')
-  p.hint('Point and hold <kbd>Space</kbd>', 5)
+  p.hint('Point and hold [Space]', 5)
   p.clock = 72
   let next = 1.2
   let n = 0
@@ -536,7 +536,7 @@ export function* stack(p: Pirates): Script {
   p.gas = 1
   p.air.tones.boost()
   p.air.board.pop('G00', fresh ? 'It was idling' : 'Rapid', 'big good')
-  p.hint('<kbd>Shift</kbd> rapid', 5)
+  p.hint('[Shift] rapid', 5)
   yield* blow(p, s)
   p.say('Admiral Plus-Minus', 'My stack! My beautiful stack! You will never catch me!')
   const from = p.air.chart.freeAt(_v.copy(p.me.p).addScaledVector(p.me.body.fwd, 34), 3, new Vector3())
