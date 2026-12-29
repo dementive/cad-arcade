@@ -48,34 +48,21 @@ export const DOWN = [
 export const DOWN_ROBOT = ['E-STOP', 'AXIS LOST', 'LOW BATTERY', 'PLEASE HOME ALL AXES', '404']
 export const DOWN_OLD = ['Three days from retirement...', 'I told them...', 'Mind my hammer.']
 
-/** The foreman, who only speaks when there is something to do. Said once each. */
+/** What the foreman says, one action each. Shown once it is needed, gone when it is done. */
 export const HINTS: Record<string, string> = {
-  hire: 'Somebody is coming. Hire an Apprentice: press 1, or the button.',
-  more: 'Good. They walk and fight by themselves. Keep them coming.',
-  money: 'Money comes in by itself. More of it when they lose somebody.',
-  thrower: 'Throwers? Send quick cheap people. They hate company.',
-  crowd: 'A crowd of them! 3 is the big hammer. That is what it is for.',
-  heavy: 'Something big is coming. Throw things at it from far away: press 2.',
-  hold: 'Too many to charge at? S holds the line, A brings them home, D sends them all.',
-  special: 'The special is ready. Wait for a crowd, then press Space.',
-  age: 'You can afford the next age! Press 5. Everything gets better, and the roof stops leaking.',
-  save: 'Enough experience for the next age. Now save up for it, if they let you.',
-  camera: 'Drag to look about. F brings you back to the fight.',
-  door: 'They are on our doorstep! Anybody! Press 1!',
-  slot: 'Spare money? Press 6 for a place on the roof, then pick a turret for it.',
-  better: 'New age, new turrets. Click an old one on the roof to swap it. You get half back.',
-  quit: 'This one is going badly. P, then Call it a day. You still get paid.',
+  hire: 'Hire an Apprentice: press 1.',
+  door: 'They are at the door. Hire anybody: press 1.',
+  thrower: 'Throwers hate company. Hire quick ones: press 1.',
+  crowd: 'A crowd. Hire the big hammer: press 3.',
+  heavy: 'Something big is coming. Hire a thrower: press 2.',
+  hold: 'A pulls back, S holds the line, D attacks.',
+  special: 'Special is ready. Press Space on a crowd.',
+  age: 'You can afford the next age. Press 5.',
+  slot: 'Spare money? Press 6 for a turret.',
+  better: 'New age, new turrets. Click an old one to swap it.',
+  quit: 'Going badly? Pause with P, then call it a day.',
+  camera: 'Drag to look about. F brings you back.',
 }
-
-export const LATE = [
-  'Overtime. The walls are getting tired.',
-  'Second shift. Nobody ordered walls this thin.',
-  'It is late. Things break faster now.',
-]
-export const LOOKOUT = [
-  ['Datum A is yours. Throwers reach further.', 'You hold the datum. Everything is measured from you now.'],
-  ['They have taken Datum A.', 'Datum A is theirs. Everything is out of position.'],
-] as const
 
 export const WON = [
   'Contract signed',
@@ -100,27 +87,5 @@ export const WHY: Array<[string, string]> = [
   ['close', 'Theirs had {left}% of a wall left. That was one more person.'],
   ['plain', 'They sent {them}. You sent {you}. That is most of it.'],
 ]
-export const LINES: Record<'hours' | 'age' | 'walls' | 'win' | 'rung', Array<string>> = {
-  hours: ['Hours on site', 'Attendance'],
-  age: ['Reached {age}', 'Training: {age}'],
-  walls: ['Damage to their premises', 'Demolition, at cost'],
-  win: ['Contract bonus', 'Winning, which is extra'],
-  rung: ['Difficult customer', 'Danger money'],
-}
-
 export const say = (lines: ReadonlyArray<string>, words: Words = {}) =>
   Object.keys(words).length ? pickFor(lines, words) : pick(lines)
-
-/** When a third of the shop is gone the vent goes off and the insurance pays. */
-export const CLAIMS = [
-  [
-    'The insurance paid {money}. They asked about the smoke detector.',
-    '{money} from the insurance. Form 1 of 40 is in the post.',
-    'That was the load-bearing toolbox. {money} from the insurance.',
-  ],
-  [
-    'Their insurance paid. They look almost pleased.',
-    'They got a check and a new wall. Keep going.',
-    'They claimed for a wall that was never there.',
-  ],
-] as const

@@ -10,8 +10,6 @@ export interface Saved {
   level: LevelId
   battles: number
   wins: number
-  /** Hints that have been seen. */
-  told: Array<string>
 }
 const KEY = 'arcade.wars.book'
 const fresh = (): Saved => ({
@@ -21,7 +19,6 @@ const fresh = (): Saved => ({
   level: 'normal',
   battles: 0,
   wins: 0,
-  told: [],
 })
 const num = (v: unknown, most = 1e7) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0
@@ -46,7 +43,6 @@ export const load = (): Saved => {
       level: ['easy', 'normal', 'hard'].includes(raw.level) ? raw.level : 'normal',
       battles: num(raw.battles),
       wins: num(raw.wins),
-      told: Array.isArray(raw.told) ? raw.told.filter((t: unknown) => typeof t === 'string').slice(0, 60) : [],
     }
   } catch {
     return fresh()

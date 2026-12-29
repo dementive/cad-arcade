@@ -7,151 +7,139 @@
 .wars .go:hover { transform: translateY(2px); box-shadow: 0 5px 0 #8f3e00; }
 .wars .go kbd { font-style: normal; margin-left: 8px; vertical-align: 3px; }
 
+
 .wars .hud { position: absolute; inset: 0; pointer-events: none; }
 .wars .hud button { pointer-events: auto; }
-.wars .hud[data-over='true'] footer, .wars .hud[data-over='true'] .front, .wars .hud[data-over='true'] .corner { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+.wars .hud[data-over='true'] footer, .wars .hud[data-over='true'] .corner { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .wars .hud[data-over='true'] footer * { pointer-events: none; }
-.wars .hud header { position: absolute; top: 10px; left: 68px; right: 68px; display: flex; justify-content: center; align-items: flex-start; gap: 16px; }
-.wars .shop { flex: 0 1 340px; padding: 7px 14px 9px; border-radius: 18px; background: var(--glass); border: 3px solid var(--you); }
-.wars .shop[data-team='1'] { border-color: var(--them); text-align: right; }
-.wars .shop b { font-size: 16px; font-weight: 900; margin-right: 8px; }
-.wars .shop[data-team='1'] b { float: right; margin: 0 0 0 8px; }
-.wars .shop > small { font-size: 13px; font-weight: 700; opacity: 0.8; line-height: 22px; }
-.wars .walls { clear: both; position: relative; height: 18px; border-radius: 9px; background: #0007; overflow: hidden; margin-top: 2px; }
-.wars .walls i, .wars .walls u { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 9px; background: #fff; transition: width 0.7s 0.15s; }
+
+/* The strip at the top: your walls, the lane with the clock, their walls. */
+.wars .top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; width: min(880px, calc(100% - 150px)); border-radius: 20px; background: var(--glass); border: 3px solid #ffffff2b; pointer-events: auto; }
+.wars .shop { flex: 1 1 0; min-width: 0; padding: 7px 14px 8px; }
+.wars .shop[data-team='1'] { text-align: right; }
+.wars .shop b { display: block; font-size: 14px; font-weight: 900; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wars .walls { position: relative; height: 16px; margin-top: 3px; border-radius: 8px; background: #0007; overflow: hidden; }
+.wars .walls i, .wars .walls u { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 8px; background: #fff; transition: width 0.7s 0.15s; }
 .wars .walls u { background: linear-gradient(color-mix(in srgb, var(--you) 65%, #fff), var(--you)); transition: width 0.12s; }
 .wars .shop[data-team='1'] .walls i, .wars .shop[data-team='1'] .walls u { left: auto; right: 0; }
 .wars .shop[data-team='1'] .walls u { background: linear-gradient(color-mix(in srgb, var(--them) 65%, #fff), var(--them)); }
 .wars .walls::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, transparent calc(33.33% - 1px), #0b0d18 0 calc(33.33% + 1px), transparent 0 calc(66.66% - 1px), #0b0d18 0 calc(66.66% + 1px), transparent 0); }
-.wars .walls span { z-index: 2; position: absolute; inset: 0; text-align: center; font-size: 13px; font-weight: 900; line-height: 18px; text-shadow: 0 1px 0 #000a; font-variant-numeric: tabular-nums; }
-.wars .shop[data-low='true'] .walls { outline: 3px solid #ff3b3b; }
+.wars .walls span { z-index: 2; position: absolute; inset: 0; text-align: center; font-size: 13px; font-weight: 900; line-height: 16px; text-shadow: 0 1px 0 #000a; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.15s; }
+.wars .shop:hover .walls span, .wars .shop[data-low='true'] .walls span { opacity: 1; }
+.wars .shop[data-low='true'] .walls { outline: 2px solid #ff3b3b; }
 .wars .pips { display: flex; gap: 4px; margin-top: 5px; }
 .wars .shop[data-team='1'] .pips { flex-direction: row-reverse; }
-.wars .pips i { flex: 1; height: 5px; border-radius: 3px; background: #fff3; }
+.wars .pips i { flex: 1; height: 4px; border-radius: 2px; background: #fff3; }
 .wars .pips i[data-on='true'] { background: #ffd34d; }
-.wars .middle { flex: 0 1 330px; text-align: center; }
-.wars .middle p { margin: 4px 0 0; font-size: 13px; font-weight: 700; text-shadow: 0 1px 0 #000a; font-variant-numeric: tabular-nums; }
-.wars .middle p b { font-size: 18px; font-weight: 900; margin-right: 9px; }
-.wars .middle p em { margin-right: 9px; color: #ffb35c; font-weight: 900; }
-.wars .middle p span { opacity: 0.85; }
-.wars .strip { position: relative; display: block; width: 100%; height: 40px; border-radius: 14px; border: 3px solid #ffffff38 !important; background: linear-gradient(90deg, color-mix(in srgb, var(--you) 60%, #11142c), #2a3148 22% 78%, color-mix(in srgb, var(--them) 60%, #11142c)) !important; overflow: hidden; }
+.wars .middle { flex: 0 0 290px; padding: 7px 10px 6px; text-align: center; border: solid #ffffff22; border-width: 0 2px; }
+.wars .middle p { position: relative; margin: 3px 0 0; height: 22px; line-height: 22px; font-size: 13px; font-weight: 700; text-shadow: 0 1px 0 #000a; font-variant-numeric: tabular-nums; }
+.wars .middle p b { font-size: 18px; font-weight: 900; }
+.wars .middle p[data-late='true'] b, .wars .middle p em { color: #ffb35c; }
+.wars .middle p em { margin-left: 8px; font-style: normal; font-weight: 900; }
+.wars .strip { position: relative; display: block; width: 100%; height: 30px; border-radius: 10px; background: linear-gradient(90deg, color-mix(in srgb, var(--you) 60%, #11142c), #2a3148 22% 78%, color-mix(in srgb, var(--them) 60%, #11142c)); overflow: hidden; }
 .wars .strip canvas { width: 100%; height: 100%; }
+.wars .front { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px 0 5px; border-radius: 99px; background: #ffd34d; color: var(--ink); animation: wars-in 0.18s; }
+.wars .front kbd { padding: 0 5px; box-shadow: none; background: #fff8; }
+@keyframes wars-in { from { opacity: 0; } }
 
 .wars .bubble { position: absolute; left: 0; top: 0; transition: opacity 0.15s; z-index: 2; }
-.wars .bubble p { position: relative; margin: 0 0 8px; padding: 4px 11px 5px; border-radius: 13px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 3px 10px #0006; animation: wars-pop 0.22s cubic-bezier(0.2, 1.8, 0.4, 1); }
-.wars .bubble p::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.wars .bubble p { position: relative; margin: 0 0 6px; padding: 2px 9px 3px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px #0006; animation: wars-pop 0.2s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.wars .bubble p::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .wars .bubble[data-team='1'] p { background: color-mix(in srgb, var(--them) 22%, #fff); }
-@keyframes wars-pop { from { transform: scale(0.4); opacity: 0; } }
+.wars .bubble[data-team='1'] p::after { border-top-color: color-mix(in srgb, var(--them) 22%, #fff); }
+@keyframes wars-pop { from { transform: scale(0.5); opacity: 0; } }
 
-.wars .note { position: absolute; left: 50%; top: 17%; width: max-content; max-width: 90%; transform: translateX(-50%); text-align: center; animation: wars-note 0.3s, wars-gone 0.35s 2.15s both; }
-.wars .note[data-long='true'] { animation-delay: 0s, 3.25s; }
-.wars .note h2 { font-size: 72px; color: #7db8ff; }
-.wars .note[data-tone='them'] h2 { color: color-mix(in srgb, var(--them) 70%, #fff); }
-.wars .note[data-tone='late'] h2 { color: #ffb35c; }
-.wars .note[data-tone='you'] h2 { color: #ffd34d; }
-.wars .note p { display: inline-block; margin: 8px 0 0; padding: 5px 18px 6px; border-radius: 99px; background: var(--glass); font-size: 17px; font-weight: 700; }
-.wars .note[data-small='true'] { top: 92px; }
-.wars .note[data-small='true'] p { font-size: 14px; }
-.wars .note .rays { position: absolute; left: 50%; top: 32px; width: 760px; height: 300px; margin: -150px -380px; background: radial-gradient(closest-side, #ffd34d55, transparent); z-index: -1; }
-@keyframes wars-note { 0% { transform: translateX(-50%) scale(1.7); opacity: 0; } 65% { transform: translateX(-50%) scale(0.96); opacity: 1; } }
-@keyframes wars-gone { to { transform: translate(-50%, -14px); opacity: 0; } }
-
-.wars .hint { position: absolute; left: 50%; bottom: 196px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: 560px; padding: 8px 20px 8px 10px; border-radius: 22px; background: #fff7df; color: #2a2f45; box-shadow: 0 8px 30px #0007; animation: wars-hint 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
-/* Out of the way of the card of the button under the mouse. */
-.wars .hud:has(footer button:hover) .hint, .wars .hud:has(.picker) .hint { bottom: 300px; }
-.wars .hud:has(.picker) .hint { left: 27%; }
-.wars .hint p { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
-@keyframes wars-hint { from { transform: translate(-50%, 26px) scale(0.9); opacity: 0; } }
-.wars .front { position: absolute; left: 50%; bottom: 158px; transform: translateX(-50%); padding: 7px 16px !important; border-radius: 99px; background: #ffd34d !important; color: var(--ink) !important; font-weight: 800; }
+/* The notice: one line under the strip, and the hint: one line over the bar. */
+.wars .note { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 5px 16px 6px; border-radius: 99px; background: var(--glass); border: 2px solid #ffffff2b; font-size: 16px; font-weight: 800; text-align: center; animation: wars-note 0.18s, wars-gone 0.2s 2.3s both; }
+.wars .note[data-tone='good'] { color: #8df2a0; border-color: #8df2a066; }
+.wars .note[data-tone='bad'] { color: #ff9c8a; border-color: #ff9c8a66; }
+@keyframes wars-note { from { transform: translate(-50%, -8px); opacity: 0; } }
+@keyframes wars-gone { to { opacity: 0; } }
+.wars .hint { position: absolute; left: 50%; bottom: 136px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 520px; padding: 6px 16px 6px 8px; border-radius: 20px; background: #fff7df; color: #2a2f45; box-shadow: 0 6px 24px #0007; transition: opacity 0.15s; animation: wars-hint 0.2s; }
+.wars .hint p { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.3; }
+@keyframes wars-hint { from { transform: translate(-50%, 12px); opacity: 0; } }
+/* Out of the way of the card under the pointer, and of the turret choices. */
+.wars .hud:has(.bar button:hover) .hint { opacity: 0; }
+.wars .hud:has(.picker) .hint { left: 24px; transform: none; max-width: 340px; animation: none; }
 .wars .corner { position: absolute; right: 12px; top: 64px; display: grid; gap: 8px; }
 .wars .corner button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: #11162af0; }
 .wars .corner button:hover { background: #364272; }
-.wars .corner button[data-off='true'] .ico { opacity: 0.4; }
 
-.wars .hud footer { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; align-items: stretch; gap: 12px; transition: opacity 0.3s; }
-.wars .hud footer > * { flex: none; }
-.wars .hud footer button { position: relative; transition: transform 0.1s; }
-.wars .hud footer button:active { transform: translateY(3px) scale(0.98); }
-.wars .hud footer kbd { position: absolute; left: 7px; top: 6px; z-index: 2; }
-.wars .orders { display: grid; gap: 6px; width: 148px; white-space: nowrap; }
-.wars .orders button { display: flex; align-items: center; gap: 7px; padding: 0 10px 0 36px; border-radius: 13px; background: var(--glass); border: 3px solid #ffffff2b; font-size: 14px; }
-.wars .orders button kbd { top: 50%; transform: translateY(-50%); }
-.wars .orders button:hover { border-color: #fff8; }
-.wars .orders button[data-on='true'] { background: #ffd34d; border-color: #ffd34d; color: var(--ink); }
+/* The bar at the bottom: one row of cards, all the same height. */
+.wars .hud footer { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; transition: opacity 0.3s; }
+.wars .bar { display: flex; align-items: stretch; gap: 8px; padding: 8px; border-radius: 24px; background: var(--glass); border: 3px solid #ffffff2b; }
+.wars .bar > * { flex: none; }
+.wars .workers, .wars .slots { display: flex; gap: 8px; }
+.wars .workers { animation: wars-hint2 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes wars-hint2 { from { transform: translateY(40px); opacity: 0; } }
+.wars .tile, .wars .orders { position: relative; height: 92px; border-radius: 16px; border: 3px solid #ffffff40; background: linear-gradient(color-mix(in srgb, var(--you) 55%, #11142c), color-mix(in srgb, var(--you) 30%, #0d1126)); box-shadow: 0 3px 0 #0006; }
+.wars .tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; transition: transform 0.1s, border-color 0.15s; }
+.wars .tile:hover { transform: translateY(-3px); border-color: #fff; z-index: 5; }
+.wars .tile:active { transform: translateY(2px) scale(0.98); }
+.wars .tile kbd { position: absolute; left: 6px; top: 6px; z-index: 2; }
+.wars .tile em { position: relative; z-index: 1; margin-bottom: 6px; padding: 1px 9px 2px; border-radius: 99px; background: #8df2a0; color: #0c2a14; font-style: normal; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
+.wars .tile > img, .wars .tile > .ico { pointer-events: none; }
+.wars .orders { display: grid; grid-template-rows: repeat(3, 1fr); gap: 2px; width: 76px; padding: 3px; }
+.wars .orders button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; }
+.wars .orders button:hover { background: #ffffff1f; }
+.wars .orders button[data-on='true'] { background: #ffd34d; color: var(--ink); }
 .wars .orders button[data-on='true'] .ico { --line: var(--ink); }
 .wars .orders button[data-on='true'] .ico[data-move] { --tone: #e4572e !important; }
-.wars .till { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; min-width: 112px; padding: 0 4px; text-shadow: 0 1px 0 #000a; }
-.wars .till strong { font-size: 38px; font-weight: 900; font-style: italic; line-height: 1; color: #8df2a0; paint-order: stroke fill; -webkit-text-stroke: 0.15em var(--ink); font-variant-numeric: tabular-nums; animation: wars-cash 0.25s; }
+.wars .till { width: 192px; justify-content: center; align-items: flex-start; gap: 5px; padding: 0 12px; text-shadow: 0 1px 0 #000a; }
+.wars .till > span { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.wars .till strong { font-size: 32px; font-weight: 900; font-style: italic; line-height: 1; color: #8df2a0; paint-order: stroke fill; -webkit-text-stroke: 0.15em var(--ink); font-variant-numeric: tabular-nums; animation: wars-cash 0.25s; }
 @keyframes wars-cash { 40% { transform: scale(1.16); } }
-.wars .till small { font-size: 13px; font-weight: 700; margin-top: 3px; }
-.wars .till small[data-full='true'] { color: #ffb35c; }
-.wars .workers { display: flex; gap: 8px; animation: wars-hint2 0.5s cubic-bezier(0.2, 1.6, 0.4, 1); }
-@keyframes wars-hint2 { from { transform: translateY(60px); opacity: 0; } }
-.wars .worker { width: 136px; height: 136px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 6px 8px; border-radius: 20px; border: 4px solid #ffffffb0; background: linear-gradient(color-mix(in srgb, var(--you) 78%, #fff), color-mix(in srgb, var(--you) 60%, #11142c)); box-shadow: 0 5px 0 #0006; overflow: visible; }
-.wars .worker:hover { transform: translateY(-4px); border-color: #fff; z-index: 5; }
-.wars .worker img { position: absolute; top: -22px; width: 112px; height: 112px; pointer-events: none; }
-.wars .worker b { font-size: 13px; letter-spacing: -0.02em; line-height: 1.1; font-weight: 900; text-shadow: 0 1px 0 #000a; white-space: nowrap; }
-.wars .worker small { display: flex; align-items: center; gap: 3px; letter-spacing: -0.02em; font-size: 13px; font-weight: 700; opacity: 0.95; white-space: nowrap; text-shadow: 0 1px 0 #000a; }
-.wars .worker em { font-style: normal; }
-.wars .worker > b, .wars .worker > small, .wars .worker > em { z-index: 1; }
-.wars .worker > b, .wars .worker > small { position: relative; }
-.wars .worker em { position: absolute; right: -4px; top: 58px; padding: 1px 9px 2px; border-radius: 99px 0 0 99px; background: #8df2a0; color: #0c2a14; font-weight: 900; font-size: 16px; }
-.wars .worker s { position: absolute; inset: 0; border-radius: 15px; background: conic-gradient(#0b1030c4 calc(var(--cool) * 360deg), transparent 0); }
+.wars .till small { font-size: 14px; font-weight: 800; color: #b6f5c3; }
+.wars .till i { display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 14px; font-weight: 800; color: #ffb35c; font-variant-numeric: tabular-nums; }
+.wars .till i[data-full='true'] { color: #ff7a6a; }
+.wars .till:has(i) { gap: 3px; }
+.wars .worker { width: 114px; }
+.wars .worker img { position: absolute; top: -22px; left: 15px; width: 84px; height: 84px; }
+.wars .worker > b { position: relative; z-index: 1; margin-bottom: 1px; font-size: 13px; line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 1px 0 #000, 0 0 4px #000a; white-space: nowrap; }
+.wars .worker .beats { position: absolute; right: 5px; top: 5px; z-index: 2; box-sizing: content-box; padding: 2px; border-radius: 50%; background: #0b1030c0; }
+.wars .worker s { position: absolute; inset: 0; border-radius: 13px; background: conic-gradient(#0b1030c4 calc(var(--cool) * 360deg), transparent 0); }
 .wars .worker[data-why='money'], .wars .worker[data-why='full'] { background: linear-gradient(#66718a, #333b52); border-color: #ffffff66; }
 .wars .worker[data-why='money'] img, .wars .worker[data-why='full'] img { opacity: 0.6; }
 .wars .worker[data-why='full'] em { background: #97a3b8; color: #1d2338; }
 .wars .worker[data-why='money'] em { background: #ff9c8a; color: #3a0c05; }
-.wars .worker[data-pulse='true'] { border-color: #ffd34d; box-shadow: 0 5px 0 #0006, 0 0 0 6px #ffd34d; animation: wars-pulse 0.5s 10 alternate; }
+.wars .worker[data-pulse='true'] { border-color: #ffd34d; box-shadow: 0 3px 0 #0006, 0 0 0 5px #ffd34d; animation: wars-pulse 0.5s 10 alternate; }
 @keyframes wars-pulse { to { transform: translateY(-9px); } }
-.wars .tip { display: none; position: absolute; bottom: calc(100% + 34px); left: 50%; transform: translateX(-50%); width: 236px; padding: 10px 14px 11px; border-radius: 16px; background: #fff7df; color: #2a2f45; font-size: 13.5px !important; font-weight: 700; line-height: 1.3; text-align: left; box-shadow: 0 8px 30px #0008; pointer-events: none; z-index: 9; }
-.wars .tip b { display: block; font-size: 16px !important; color: #2a2f45; text-shadow: none !important; }
-.wars .tip small { display: block; margin-top: 4px; color: #7a7460; white-space: normal !important; font-size: 13px !important; text-shadow: none !important; }
-.wars .tip i { display: block; margin-top: 5px; font-style: normal; color: #a05f00; font-size: 13px; }
-.wars .hud footer button:hover > .tip { display: block; }
-.wars .hud footer:has(.picker) button:hover > .tip { display: none; }
-.wars .special { width: 118px; border-radius: 20px; border: 4px solid #ffffff55 !important; background: conic-gradient(from 0deg, #7a3ff0d0 calc(var(--f) * 360deg), #11142cd9 0) !important; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 6px 8px !important; }
-.wars .special > .ico { margin: 26px 0 4px; opacity: 0.6; }
-.wars .special b { font-size: 13px; line-height: 1.1; font-weight: 900; text-align: center; text-shadow: 0 1px 0 #000a; }
-.wars .special small { font-size: 13px; font-weight: 800; }
-/* Things that move for as long as they are ready make Firefox put the whole footer together again for every frame: they hop a few times and then just glow. */
-.wars .special[data-ready='true'] { border-color: #fff !important; background: linear-gradient(#b27bff, #6a26e8) !important; box-shadow: 0 5px 0 #0006, 0 0 0 4px #9a5bffaa; animation: wars-ready 0.3s 6 alternate; }
-.wars .special[data-ready='true'] > .ico { opacity: 1; }
+.wars .tip { display: none; position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; padding: 8px 12px 9px; border-radius: 14px; background: #0f1330f5; border: 2px solid #ffffff3d; color: #fff; font-size: 13.5px; font-weight: 700; font-style: normal; line-height: 1.3; text-align: left; box-shadow: 0 8px 30px #0008; pointer-events: none; z-index: 9; text-shadow: none; }
+.wars .worker .tip { bottom: calc(100% + 26px); }
+.wars .tip b { display: block; font-size: 15px; }
+.wars .tip small { display: block; margin-top: 4px; color: #aab4d6; font-size: 13px; font-weight: 700; }
+.wars .tip i { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-style: normal; color: #ffd34d; font-size: 13px; }
+.wars .bar button:hover > .tip { display: block; animation: wars-in 0.15s; }
+.wars .hud:has(.picker) .bar button:hover > .tip { display: none; }
+.wars .ring { --c: #ffd34d; display: grid; place-items: center; flex: none; width: 54px; height: 54px; margin: auto 0; border-radius: 50%; background: radial-gradient(farthest-side, #121735 calc(100% - 7px), #0000 calc(100% - 6px)), conic-gradient(var(--c) calc(var(--f) * 360deg), #ffffff26 0); }
+.wars .special, .wars .next { width: 84px; }
+.wars .special .ring { --c: #b27bff; }
+.wars .special[data-ready='true'] { border-color: #fff; box-shadow: 0 3px 0 #0006, 0 0 0 4px #9a5bffaa; animation: wars-ready 0.3s 6 alternate; }
+.wars .special[data-ready='true'] .ring { background: radial-gradient(farthest-side, #6a26e8 calc(100% - 7px), #0000 calc(100% - 6px)), var(--c); }
+/* Things that move for as long as they are ready make Firefox put the whole bar together again for every frame: they hop a few times and then just glow. */
 @keyframes wars-ready { to { transform: translateY(-5px); } }
-.wars .next { width: 158px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; padding: 0 12px 10px !important; border-radius: 20px; border: 4px solid #ffffff55 !important; background: #11142cd9 !important; }
-.wars .next small { position: absolute; left: 38px; top: 7px; font-size: 13px; font-weight: 700; opacity: 0.85; }
-.wars .next .used { position: static; margin-left: 6px; color: #8df2a0; }
-.wars .next[data-can='ok'] .used { color: #1f6b34; }
-.wars .next b { font-size: 21px; font-weight: 900; font-style: italic; line-height: 1.1; }
-.wars .next i { display: block; height: 10px; margin: 7px 0 5px; border-radius: 6px; background: #fff2; overflow: hidden; }
-.wars .next u { display: block; height: 100%; width: calc(var(--f) * 100%); border-radius: 6px; background: linear-gradient(90deg, #ffb35c, #ffd34d); }
-.wars .next em { font-style: normal; font-size: 13px; font-weight: 800; white-space: nowrap; }
-.wars .next[data-can='money'] em { color: #ff9c8a; font-size: 16px; }
-.wars .next[data-can='ok'] { background: linear-gradient(#ffe27a, #ffb52e) !important; color: var(--ink) !important; border-color: #fff !important; box-shadow: 0 5px 0 #0006, 0 0 0 4px #ffc94daa; animation: wars-age 0.35s 6 alternate; }
-.wars .next[data-can='ok'] em { font-size: 18px; }
-.wars .next[data-can='ok'] i { background: #0002; }
+.wars .next[data-can='money'] em { background: #ff9c8a; color: #3a0c05; }
+.wars .next[data-can='ok'] { border-color: #fff; box-shadow: 0 3px 0 #0006, 0 0 0 4px #ffc94daa; animation: wars-age 0.35s 6 alternate; }
+.wars .next[data-can='ok'] .ring { background: radial-gradient(farthest-side, #8a5a00 calc(100% - 7px), #0000 calc(100% - 6px)), var(--c); }
 @keyframes wars-age { to { transform: translateY(-6px); } }
-.wars .right { position: relative; width: 200px; }
-.wars .slots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; height: 100%; }
-.wars .slots button { display: flex; align-items: center; gap: 6px; padding: 0 9px 0 34px !important; border-radius: 13px; background: var(--glass); border: 3px solid #ffffff2b; font-size: 13px; white-space: nowrap; overflow: visible; }
-.wars .slots button > kbd { top: 50%; transform: translateY(-50%); }
-.wars .slots button:hover { border-color: #fff8; }
-.wars .slots button[data-is='later'] { opacity: 0.55; }
-.wars .slots button[data-is='next'][data-can='true'] { border-color: #8df2a0; }
-.wars .slots button[data-is='empty'] { border-color: #ffd34d; color: #ffe9a6; }
-.wars .slots button[data-is='gun'] { background: color-mix(in srgb, var(--you) 45%, #11142c); }
-.wars .slots button[data-on='true'] { border-color: #fff; }
-.wars .slots img { width: 36px; height: 36px; margin: -5px -3px -5px -5px; }
-.wars .slots b { letter-spacing: -0.03em; }
-.wars .slots em { margin-left: auto; font-style: normal; font-weight: 900; color: #ff9c8a; }
-.wars .slots button[data-can='true'] em { color: #8df2a0; }
-.wars .slots em u { position: absolute; right: -8px; top: -9px; padding: 1px 7px 2px; border-radius: 99px; background: #ffd34d; color: var(--ink); font-size: 13px; text-decoration: none; }
-.wars .picker { position: absolute; right: 0; bottom: calc(100% + 14px); width: 640px; padding: 10px 12px 12px; border-radius: 22px; background: #0f1330e8; border: 3px solid #ffffff3d; box-shadow: 0 14px 40px #0009; animation: wars-open 0.18s cubic-bezier(0.2, 1.5, 0.4, 1); z-index: 8; pointer-events: auto; }
+.wars .right { position: relative; }
+.wars .slots .tile { width: 72px; }
+.wars .slots img { width: 52px; height: 52px; margin: auto 0; }
+.wars .slots .ico { margin: auto 0; }
+.wars .slots .tile[data-is='empty'] { border-color: #ffd34d; }
+.wars .slots .tile[data-is='next'][data-can='true'] { border-color: #8df2a0; }
+.wars .slots .tile[data-is='next'][data-can='false'] { opacity: 0.8; }
+.wars .slots .tile[data-is='next'][data-can='false'] em { background: #ff9c8a; color: #3a0c05; }
+.wars .slots .tile[data-on='true'] { border-color: #fff; }
+.wars .slots u { position: absolute; right: -6px; top: -9px; padding: 0 7px 1px; border-radius: 99px; background: #ffd34d; color: var(--ink); font-size: 13px; font-weight: 900; text-decoration: none; }
+.wars .picker { position: absolute; right: 0; bottom: calc(100% + 22px); width: 640px; padding: 10px 12px 12px; border-radius: 22px; background: #0f1330e8; border: 3px solid #ffffff3d; box-shadow: 0 14px 40px #0009; animation: wars-open 0.18s cubic-bezier(0.2, 1.5, 0.4, 1); z-index: 8; pointer-events: auto; }
 @keyframes wars-open { from { transform: translateY(14px) scale(0.95); opacity: 0; } }
-.wars .picker header { position: static !important; display: flex; align-items: baseline; justify-content: flex-start; gap: 9px; margin: 0 4px 8px; }
+.wars .picker header { display: flex; align-items: baseline; justify-content: flex-start; gap: 9px; margin: 0 4px 8px; }
 .wars .picker header b { font-size: 16px; font-weight: 900; white-space: nowrap; }
 .wars .picker header small { font-size: 13px; font-weight: 700; color: #c4cbe6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wars .picker > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.wars .picker > div button { height: 158px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 5px 8px !important; border-radius: 17px; border: 3px solid #ffffff70; background: linear-gradient(color-mix(in srgb, var(--you) 70%, #fff), color-mix(in srgb, var(--you) 55%, #11142c)); }
+.wars .picker > div button { position: relative; height: 158px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 5px 8px; border-radius: 17px; border: 3px solid #ffffff70; background: linear-gradient(color-mix(in srgb, var(--you) 70%, #fff), color-mix(in srgb, var(--you) 55%, #11142c)); }
+.wars .picker > div button kbd { position: absolute; left: 7px; top: 6px; z-index: 2; }
 .wars .picker > div button:hover { border-color: #fff; transform: translateY(-2px); }
 .wars .picker > div img { position: absolute; top: -4px; width: 88px; height: 88px; pointer-events: none; }
 .wars .picker > div b, .wars .picker > div small, .wars .picker > div em { position: relative; }
@@ -163,20 +151,21 @@
 .wars .picker > div button[data-can='false'] em { background: #ff9c8a; color: #3a0c05; }
 .wars .picker > div button[data-have='true'] { border-color: #ffd34d; }
 .wars .picker > div button[data-have='true'] em { background: #ffd34d; color: var(--ink); }
-.wars .picker .sell { display: block; width: 100%; margin-top: 9px; padding: 7px 0 7px !important; border-radius: 12px; background: #ffffff1c; font-size: 13px; font-weight: 800; }
+.wars .picker .sell { display: block; width: 100%; margin-top: 9px; padding: 7px 0; border-radius: 12px; background: #ffffff1c; font-size: 13px; font-weight: 800; }
 .wars .picker .sell:hover { background: #ffffff33; }
-.wars .picker .sell kbd { position: static !important; }
 .wars .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px 0 7px; border-radius: 99px; background: #8df2a0; color: #0c2a14; box-shadow: 0 2px 8px #0007; pointer-events: none; }
 .wars .tag small { font-size: 13px; font-weight: 900; }
 .wars .tag[data-empty='true'] { background: #ffd34d; color: var(--ink); }
 
+
 .wars .pause { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b1030a8; pointer-events: auto; text-align: center; }
 .wars .pause h2 { font-size: 74px; color: #ffd34d; }
-.wars .pause p { margin: 0 0 8px; font-weight: 700; }
+.wars .pause p { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
 .wars .pause > div { display: flex; gap: 12px; align-items: center; }
-.wars .pause button:not(.go), .wars .paper footer button:not(.go) { padding: 12px 22px; border-radius: 99px; border: 3px solid #fff5; background: #11142cc4; font-weight: 800; }
+.wars .pause button:not(.go), .wars .paper footer button:not(.go) { display: flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 99px; border: 3px solid #fff5; background: #11142cc4; font-weight: 800; }
 .wars .pause ul { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 26px; justify-content: center; max-width: 720px; font-size: 14px; font-weight: 700; }
 .wars .pause li kbd { margin-right: 4px; }
+.wars .pause button[data-off='true'] .ico { opacity: 0.45; }
 
 .wars .paper { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: #0b103066; }
 .wars .paper > div { width: 560px; max-width: 94vw; padding: 24px 30px 24px; border-radius: 8px; background: #fbf5e4; color: #23283d; box-shadow: 0 24px 80px #000a; transform: rotate(-0.7deg); animation: wars-paper 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -187,16 +176,14 @@
 .wars .paper header p { max-width: 390px; }
 .wars .paper header { border-bottom: 3px solid #23283d; padding-bottom: 12px; }
 .wars .paper header small { font-size: 13px; font-weight: 800; color: #7a7460; }
-.wars .paper h2 { font-size: 44px; color: #1f8f4a; -webkit-text-stroke: 0; margin: 2px 0 6px; }
+.wars .paper h2 { max-width: 400px; font-size: 44px; color: #1f8f4a; -webkit-text-stroke: 0; margin: 2px 0 6px; }
 .wars .paper[data-won='false'] h2 { color: #c8362a; }
 .wars .paper p { margin: 0; font-weight: 600; line-height: 1.35; }
-.wars .paper .why { margin-top: 12px; padding: 9px 12px; background: #f6dfd0; border-left: 5px solid #c8362a; }
-.wars .paper .why b { display: block; font-size: 13px; }
-.wars .paper table { width: 100%; margin: 12px 0 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.wars .paper td { padding: 4px 0; border-bottom: 1px solid #0002; font-weight: 600; }
-.wars .paper td:last-child { text-align: right; }
-.wars .paper .sum td { border: 0; font-size: 21px; font-weight: 900; padding-top: 8px; }
-.wars .paper .facts { font-size: 13px; color: #7a7460; }
+.wars .paper dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 0; }
+.wars .paper dl div { padding: 8px 4px 7px; border-radius: 10px; background: #0000000d; text-align: center; }
+.wars .paper dd { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0; font-size: 26px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.wars .paper dt { font-size: 13px; font-weight: 700; color: #7a7460; }
+.wars .paper .sum dd { color: #8a5a00; }
 .wars .paper footer .go { padding: 10px 26px; font-size: 24px; }
 .wars .paper footer button { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .wars .paper footer b { display: inline-flex; align-items: center; gap: 4px; }
@@ -211,14 +198,12 @@
 .wars .desk { display: flex; gap: 16px; align-items: stretch; justify-content: center; max-width: 100%; }
 .wars .desk section { border-radius: 24px; padding: 16px 20px 16px; background: var(--glass); border: 4px solid #fff3; }
 .wars .rival { width: 340px; border-color: var(--c) !important; background: linear-gradient(color-mix(in srgb, var(--c) 55%, #11142c), #11142cde 70%) !important; display: flex; flex-direction: column; }
-.wars .rival { position: relative; }
+.wars .rival { position: relative; align-self: flex-start; }
 .wars .rival img { position: absolute; right: -26px; top: -30px; width: 150px; pointer-events: none; filter: drop-shadow(0 6px 8px #0007); }
-.wars .rival .kit > span { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 13px; line-height: 1.3; }
 .wars .rival h2, .wars .rival .motto { max-width: 196px; }
 .wars .rival small { font-weight: 800; opacity: 0.9; }
 .wars .rival h2 { font-size: 34px; -webkit-text-stroke-width: 0.1em; margin: 3px 0 4px; }
 .wars .rival p { margin: 0 0 9px; font-weight: 600; line-height: 1.3; }
-.wars .rival p b { display: block; font-size: 13px; font-weight: 800; opacity: 0.75; }
 .wars .rival .motto { font-style: italic; opacity: 0.92; }
 .wars .rival nav { display: flex; flex-wrap: wrap; gap: 6px 4px; margin-top: auto; padding-top: 6px; }
 .wars .rival nav button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #0005; font-weight: 800; font-size: 13px; border: 2px solid #fff4; }
@@ -252,13 +237,16 @@
 .wars .twists b { display: block; font-size: 14.5px; }
 .wars .twists small { display: flex; align-items: center; gap: 5px; font-size: 13px; opacity: 0.9; }
 .wars .levels { display: flex; gap: 10px; }
-.wars .levels button { padding: 8px 18px; border-radius: 99px; border: 3px solid #fff4; background: #11142cc4; font-weight: 800; }
+.wars .levels button { display: flex; align-items: baseline; gap: 7px; padding: 8px 18px; border-radius: 99px; border: 3px solid #fff4; background: #11142cc4; font-weight: 800; }
+.wars .levels b { font-size: 17px; font-weight: 900; }
+.wars .levels i { font-style: normal; font-size: 13px; opacity: 0.5; }
 .wars .levels button[data-on='true'] { border-color: #ffd34d; background: #ffd34d; color: var(--ink); }
-.wars .levels small { font-weight: 600; opacity: 0.8; margin-left: 4px; }
+.wars .levels small { font-size: 13px; font-weight: 700; opacity: 0.8; }
+.wars .levels button[data-on='true'] i { opacity: 0.6; }
 .wars .office .go { padding: 12px 54px; font-size: 32px; }
 .wars .keys { display: flex; gap: 20px; margin: 4px 0 0; font-size: 13px; font-weight: 700; flex-wrap: wrap; justify-content: center; text-shadow: 0 1px 4px #000c; }
 .wars .keys kbd { margin-right: 4px; }
-.wars .keys .wipe { opacity: 0.7; text-decoration: underline; font-weight: 600; }
-@media (max-width: 1260px) { .wars .hud footer { transform: scale(0.82); transform-origin: 50% 100%; left: -120px; right: -120px; } }
+.wars .office .wipe { opacity: 0.7; text-decoration: underline; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px #000c; }
+@media (max-width: 1100px) { .wars .hud footer { transform: scale(0.82); transform-origin: 50% 100%; } }
 @media (max-height: 800px) { .wars .office { zoom: 0.86; } .wars .office h1 { font-size: 60px; } }
 @media (max-height: 690px) { .wars .office { zoom: 0.74; } }

@@ -51,7 +51,7 @@ export class Link {
 }
 
 /** Where the fighting is: between the two front lines, or wherever ours have got to. */
-const frontOf = (sim: Sim) => {
+export const frontOf = (sim: Sim) => {
   const { L } = sim.lane
   const [a, b] = [sim.front(0), sim.front(1)]
   if (!a && !b) return L * 0.3
@@ -312,8 +312,10 @@ export const Stage = ({ link, keys, title, run }: { link: Link; keys: Keys; titl
     for (const b of link.bubbles)
       if (b.el) {
         const p = view.over(b.u, b.u.k.fly ? 6 : b.u.k.role === 'heavy' ? 14 : 11.5, _p).project(camera)
-        b.el.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px) translate(-50%, -100%)`
-        b.el.style.opacity = p.z > 1 || Math.abs(p.x) > 1.05 ? '0' : '1'
+        const [x, y] = [((p.x + 1) / 2) * w, ((1 - p.y) / 2) * h]
+        b.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
+        // Not over the bars at the top and the bottom, nor cut off at the sides.
+        b.el.style.opacity = p.z > 1 || x < 90 || x > w - 90 || y < 150 || y > h - 140 ? '0' : '1'
       }
     link.tags.forEach((el, i) => {
       if (!el) return
