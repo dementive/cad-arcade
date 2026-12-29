@@ -10,7 +10,7 @@ import { factsOf, fill, fits, pick, type Talk } from '../../core/shoptalk'
 import { StockAudio } from './audio'
 import { Bot } from './bot'
 import { FINDS } from './finds'
-import { HudState, LIVE, money, offers } from './hud'
+import { HudState, LIVE, money, offers, type Sold, shopOrder } from './hud'
 import { nameOfPart } from './parts'
 import { COOLANT, GOODS, HOT, type ItemKey, LAYERS, layerAt, RUBBLE, TAP, UPGRADES, type UpKey, W } from './rules'
 import { forgetGame, readGame, writeGame } from './save'
@@ -23,11 +23,12 @@ import {
   AFTER,
   ALL_CLEAN,
   ARRIVE,
+  BOX,
   CLEANED,
-  FIRSTS,
   GARY,
-  HINTS,
+  HAZARDS,
   type Line,
+  NOTES,
   POOR,
   RADIO,
   SHOP,
@@ -77,7 +78,15 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
   const view = useMemo(() => new StockScene(gl, sim, part, game.lines), [gl, sim, part])
   const bot = useMemo(() => new Bot(sim), [sim])
   const sound = useRef<StockAudio | null>(null)
-  const radio = useRef({ queue: [] as Array<{ line: Line; own: boolean }>, left: 0, idle: 14, said: new Set<string>() })
+  /** `queue` is the voice that speaks over the screen, only for Gary. `later` waits for the surface or a quiet minute. */
+  const radio = useRef({
+    queue: [] as Array<Line>,
+    left: 0,
+    later: [] as Array<{ who?: Line[0]; text: string }>,
+    gap: 6,
+    calm: 20,
+    said: new Set<string>(),
+  })
   const m = useRef({
     freeze: 0,
     frames: 0,
@@ -87,8 +96,7 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     give: 0,
     cpu: 0,
     padWas: {} as Record<string, boolean>,
-    signs: [] as Array<{ name: string; note: string }>,
-    signLeft: 0,
+    did: { drove: false, dug: false, flew: false },
     ending: 0,
     rode: -1,
     floor: 0,
@@ -122,7 +130,7 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     const a = new StockAudio()
     sound.current = a
     if (view.intro < 1) a.saw()
-    if (sim.world.carried) once('carried', FIRSTS.carried)
+    if (sim.world.carried) once('carried', NOTES.carried)
     return () => {
       a.dispose()
       sound.current = null
@@ -148,19 +156,25 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     }
   }, [playing, sim, part, hud])
 
-  const say = (lines: Line | Array<Line>, now = false, words: Record<string, string> = {}) => {
+  /** Gary and the people at the end: a voice over the screen, one line after the other. */
+  const tell = (lines: Line | Array<Line>, now = false, words: Record<string, string> = {}) => {
     const r = radio.current
     const all = (Array.isArray(lines[0]) ? lines : [lines]) as Array<Line>
-    // What matters pushes the small talk out.
-    r.queue = r.queue.filter((q) => q.own)
     if (now) r.left = Math.min(r.left, 0.2)
-    for (const [who, text] of all) r.queue.push({ line: [who, fill(text, { ...talk, ...words })], own: true })
+    for (const [who, text] of all) r.queue.push([who, fill(text, { ...talk, ...words })])
   }
-  const once = (key: string, lines: Line | Array<Line>) => {
+  /** A notice, the first time only. */
+  const once = (key: string, text: string, tone: 'plain' | 'good' | 'bad' = 'plain') => {
     if (sim.told.includes(key)) return false
     sim.told.push(key)
-    say(lines)
+    hud.say(text, { tone, rank: 2 })
     return true
+  }
+  /** A joke for the radio: it waits for the surface, or for 20 quiet seconds. */
+  const later = (lines: Line | Array<Line> | string) => {
+    if (typeof lines === 'string') return void radio.current.later.push({ text: lines })
+    const all = (Array.isArray(lines[0]) ? lines : [lines]) as Array<Line>
+    for (const [who, text] of all) radio.current.later.push({ who, text: fill(text, talk) })
   }
   const pop = (x: number, y: number, text: string, color: string, big = false) => {
     const at = view.toScreen(camera as PerspectiveCamera, x, y, size)
@@ -178,23 +192,21 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
       hud.changed()
     }, 1150)
   }
-  const sign = (name: string, note: string) => {
-    m.current.signs.push({ name, note })
-  }
-  const banner = (text: string, sub: string, tone: 'red' | 'gold') => {
-    hud.banner = { id: hud.id++, text, sub, tone, until: performance.now() + 2800 }
-  }
-  const bestPick = () => {
+  /** The shop's list, fixed for the visit, with the best thing to buy under the cursor. */
+  const openShop = (sold: Sold | null) => {
     const rows = offers(sim.levels, sim.items)
-    const up = rows.map((o, i) => ({ o, i })).filter(({ o }) => o.price !== null && !o.item)
-    const can = up.filter(({ o }) => o.price! <= sim.cash).sort((a, b) => b.o.price! - a.o.price!)[0]
-    return (can ?? up.sort((a, b) => a.o.price! - b.o.price!)[0])?.i ?? 0
+    const order = shopOrder(rows, sim.cash)
+    const up = order.filter((i) => rows[i].price !== null && !rows[i].item)
+    const can = up.filter((i) => rows[i].price! <= sim.cash).sort((a, b) => rows[b].price! - rows[a].price!)[0]
+    const best = can ?? [...up].sort((a, b) => rows[a].price! - rows[b].price!)[0] ?? order[0]
+    hud.shop = { pick: order.indexOf(best), order, sold, note: '' }
+    hud.learned('shop')
   }
 
   const buy = (i: number) => {
     if (!hud.shop) return
     hud.shop.pick = i
-    const o = offers(sim.levels, sim.items)[i]
+    const o = offers(sim.levels, sim.items)[hud.shop.order[i]]
     const ok = o.item ? sim.buyItem(o.key as ItemKey) : sim.buy(o.key as UpKey)
     if (!ok) {
       sound.current?.no()
@@ -223,6 +235,8 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
 
   const hear = (e: SimEvent) => {
     sound.current?.handle(e)
+    // Anything that happens is not a quiet moment.
+    if (e.type !== 'bite' && e.type !== 'tile' && e.type !== 'through') radio.current.calm = 20
     switch (e.type) {
       case 'through':
         m.current.freeze = 0.03
@@ -233,109 +247,118 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
       case 'got':
         if (e.code >= FIND) {
           const f = FINDS[e.code - FIND]
-          sign(f.name, f.line)
-          once('find', FIRSTS.find)
-        } else
-          pop(e.x, e.y - 0.4, `${GOODS[e.code - 1].name} ${money(GOODS[e.code - 1].value)}`, GOODS[e.code - 1].color)
+          pop(e.x, e.y - 0.4, `${f.name} +${money(f.value)}`, '#ff9ad8')
+          later(`${f.name}: ${f.line}`)
+          once('find', NOTES.find)
+        } else pop(e.x, e.y - 0.4, `+${money(GOODS[e.code - 1].value)}`, GOODS[e.code - 1].color)
         break
       case 'full':
-        if (!once('full', FIRSTS.full)) pop(e.x, e.y - 1.1, 'Hold full', '#ffd34d', true)
+        once('full', NOTES.full, 'bad')
         break
       case 'box':
         pop(e.x, e.y - 0.5, `+${money(e.cash)}`, '#ffd34d', true)
-        once('box', FIRSTS.box)
+        if (!sim.told.includes('box')) {
+          sim.told.push('box')
+          later(BOX)
+        }
         break
       case 'clank':
-        if (e.what === 'part') once('part', FIRSTS.part)
+        if (e.what === 'part') once('part', NOTES.part)
         else if (e.what === 'tough') {
-          if (!once('tough', FIRSTS.tough)) pop(e.x, e.y - 0.4, 'Too hard for this drill', '#ffb457')
+          if (!once('tough', NOTES.tough)) pop(e.x, e.y - 0.4, 'Too hard for this drill', '#ffb457')
         }
         break
       case 'hurt':
         if (e.amount > 7) pop(sim.x, sim.y - 0.6, `−${Math.round(e.amount)}`, '#ff5a6e')
         break
       case 'warn':
-        banner('Just enough to get home', 'By the way you came. From here on it is your own fault.', 'red')
-        hud.redUntil = performance.now() + 2600
+        // The fuel gauge does the warning; this is only for the first time.
+        hud.ask('home')
         break
       case 'place': {
         const p = sim.world.places[e.index]
-        sign(p.name, p.fact)
-        if (p.inPart) once('cave', FIRSTS.cave)
+        const top = Math.min(...p.tiles.map((t) => Math.floor(t / W)))
+        hud.tag = {
+          id: hud.id++,
+          name: p.name,
+          fact: p.fact,
+          x: p.x,
+          y: top - 0.5,
+          sx: -999,
+          sy: -999,
+          until: performance.now() + 3500,
+        }
         break
       }
       case 'layer':
-        banner(LAYERS[e.index].name, `${(LAYERS[e.index].top * game.mm).toFixed(1)} mm down`, 'gold')
-        say(ARRIVE[e.index])
-        radio.current.idle = 24
+        hud.say(`${LAYERS[e.index].name}, ${(LAYERS[e.index].top * game.mm).toFixed(1)} mm down`, { life: 2000 })
+        later(ARRIVE[e.index])
         break
       case 'bare':
-        once('bare', FIRSTS.bare)
+        once('bare', NOTES.bare)
         break
       case 'clean':
-        banner(
-          `${nameOfPart(part)}: clean`,
-          `No. ${e.copy + 1} of ${sim.world.copies.length}, ${LAYERS[e.copy].name.toLowerCase()}. Deb pays ${money(e.cash)}.`,
-          'gold',
-        )
-        say(CLEANED[e.copy], true)
-        if (sim.clean.length === sim.world.copies.length) say(ALL_CLEAN)
+        hud.say(`Part ${sim.clean.length} of ${sim.world.copies.length} clean, +${money(e.cash)}`, {
+          tone: 'good',
+          rank: 3,
+        })
+        later(CLEANED[e.copy])
+        if (sim.clean.length === sim.world.copies.length) later(ALL_CLEAN)
         m.current.show = 5.2
         view.tour = e.copy
         view.whole = true
         view.shine()
         writeGame(part.id, sim.save())
         break
-      case 'dock':
+      case 'dock': {
         view.parts.stock(sim.clean, true)
-        hud.shop = {
-          pick: bestPick(),
-          sold: { rows: e.sold, cash: e.cash, fuel: e.fuel, repair: e.repair, fee: 0, lost: 0, towed: false },
-          note: '',
+        openShop({ rows: e.sold, cash: e.cash, fuel: e.fuel, repair: e.repair, fee: 0, lost: 0, towed: false })
+        hud.learned('home')
+        if (sim.gary !== 'home' || m.current.ending === 0) {
+          const [who, text] = pick(e.cash ? (sim.gary === 'home' && Math.random() < 0.6 ? AFTER : SHOP) : POOR)
+          hud.shop!.note = `${who}: ${fill(text, talk)}`
         }
-        if (sim.gary !== 'home' || m.current.ending === 0)
-          say(e.cash ? pick(sim.gary === 'home' && Math.random() < 0.6 ? AFTER : SHOP) : pick(POOR), true)
         writeGame(part.id, sim.save())
         break
+      }
       case 'undock':
         hud.shop = null
         writeGame(part.id, sim.save())
         break
       case 'dead':
-        banner(
-          e.why === 'fuel' ? 'Out of fuel' : 'Wrecked',
-          e.why === 'fuel' ? 'Ron is on his way with the winch.' : 'Ron is on his way with a bucket.',
-          'red',
-        )
+        hud.say(e.why === 'fuel' ? 'Out of fuel. Ron is on his way.' : 'Wrecked. Ron is on his way.', {
+          tone: 'bad',
+          rank: 4,
+          life: 3000,
+        })
         break
-      case 'towed':
-        hud.shop = {
-          pick: bestPick(),
-          sold: { rows: [], cash: 0, fuel: 0, repair: 0, fee: e.fee, lost: e.lost, towed: true },
-          note: '',
-        }
-        hud.banner = null
-        say(e.gary ? GARY.lost : pick(TOWED[e.why]), true)
+      case 'towed': {
+        openShop({ rows: [], cash: 0, fuel: 0, repair: 0, fee: e.fee, lost: e.lost, towed: true })
+        hud.clear()
+        const [who, text] = e.gary ? GARY.lost[0] : pick(TOWED[e.why])
+        hud.shop!.note = `${who}: ${fill(text, talk)}`
         writeGame(part.id, sim.save())
         break
+      }
       case 'used':
         if (e.key === 'can') pop(e.x, e.y - 0.6, 'Half a tank', '#c6ff6b', true)
         break
       case 'gary':
         if (e.what === 'meet' && !sim.told.includes('gary')) {
           sim.told.push('gary')
-          say(GARY.meet, true)
-        } else if (e.what === 'heavy') say(GARY.heavy)
+          tell(GARY.meet, true)
+        } else if (e.what === 'heavy') tell(GARY.heavy)
         else if (e.what === 'far')
-          Number.isFinite(e.need) && say(GARY.far, false, { need: (e.need ?? 0).toFixed(0), have: sim.fuel.toFixed(0) })
+          Number.isFinite(e.need) &&
+            tell(GARY.far, false, { need: (e.need ?? 0).toFixed(0), have: sim.fuel.toFixed(0) })
         else if (e.what === 'aboard') {
-          say(GARY.aboard, true)
+          tell(GARY.aboard, true)
           m.current.rode = 5
-          banner('Heaviest load there is', 'Gary, and every 10 mm socket ever lost. One tank.', 'gold')
+          hud.say('Gary aboard: heavy, one tank', { tone: 'good', rank: 3 })
         } else if (e.what === 'home') {
           hud.shop = null
           radio.current.queue = []
-          say(GARY.home, true)
+          tell(GARY.home, true)
           m.current.ending = 1
           hud.quiet = true
         }
@@ -343,30 +366,30 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     }
   }
 
-  /** The first minute, by doing. */
-  const hint = () => {
-    const has = (k: string) => sim.told.includes(k)
-    // Parked with nothing to sell: the shop does not open by itself then.
-    if (sim.docked && sim.stats.trips > 0 && !hud.shop && !sim.dead) return { keys: ['Enter'], text: 'Shop' }
-    if (sim.stats.trips > 0 || sim.dead || hud.shop) return null
-    if (!has('drove')) {
-      if (Math.abs(sim.x - PAD - 0.5) > PAD_HALF + 0.75 && sim.grounded) sim.told.push('drove')
-      return { keys: ['←', '→'], text: 'Drive off the pad' }
+  /** The first minute, by doing: one hint at a time, each until it is done. */
+  const tips = () => {
+    const { did } = m.current
+    if (sim.dead || hud.shop) return
+    if (sim.stats.trips > 0) return sim.docked ? hud.ask('shop') : undefined
+    if (!did.drove) {
+      if (Math.abs(sim.x - PAD - 0.5) > PAD_HALF + 0.75 && sim.grounded) {
+        did.drove = true
+        hud.learned('drive')
+      } else return hud.ask('drive')
     }
-    if (!has('dug')) {
-      if (sim.trip.dug >= 2) sim.told.push('dug')
-      return { keys: ['↓'], text: 'Hold to drill' }
+    if (!did.dug) {
+      if (sim.trip.dug >= 2) {
+        did.dug = true
+        hud.learned('drill')
+      } else return hud.ask('drill')
     }
-    if (!has('sideways')) {
-      if (sim.dig?.dx) sim.told.push('sideways')
-      return sim.trip.dug > 2 && !sim.dig ? { keys: ['←', '→'], text: 'Drill sideways, for the shiny bits' } : null
-    }
-    if (!has('flew')) {
+    if (!did.flew) {
       if (sim.thrust > 0.6) m.current.floor += 1 / 60
-      if (m.current.floor > 0.7) sim.told.push('flew')
-      return sim.trip.dug >= 7 || sim.stowed >= 3 ? { keys: ['↑'], text: 'Hold to fly' } : null
+      if (m.current.floor > 0.7) {
+        did.flew = true
+        hud.learned('fly')
+      } else if (sim.trip.dug >= 7 || sim.stowed >= 3) hud.ask('fly')
     }
-    return sim.stowed >= sim.room ? { keys: ['↑'], text: 'Home, sell, upgrade' } : null
   }
   const lookAround = () => {
     // Say what a hazard is when the lamp first finds one, not when it bites.
@@ -377,8 +400,22 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
         const k = world.at(x, y)
         if (k < TAP || Math.hypot(x + 0.5 - sim.x, y + 0.5 - sim.y) > r) continue
         const key = k === COOLANT ? 'coolant' : k === HOT ? 'hot' : k === RUBBLE ? 'rubble' : 'tap'
-        once(key, HINTS[key])
+        once(key, HAZARDS[key], 'bad')
       }
+  }
+
+  /** A line for the radio from this layer's pool, one that has not been said yet. */
+  const joke = (up: boolean) => {
+    const r = radio.current
+    const from = sim.gary === 'home' && Math.random() < 0.3 ? AFTER : RADIO[up ? 0 : layerAt(sim.y)]
+    const free = from.filter((l) => fits(l[1], talk) && !r.said.has(l[1]))
+    if (!free.length) {
+      from.forEach((l) => r.said.delete(l[1]))
+      return null
+    }
+    const [who, text] = free[Math.floor(Math.random() * free.length)]
+    r.said.add(text)
+    return { who, text: fill(text, talk) }
   }
 
   useFrame((_, delta) => {
@@ -457,7 +494,7 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
           }
         } else if (sim.docked) {
           if (confirm && sim.stats.trips) {
-            hud.shop = { pick: bestPick(), sold: null, note: '' }
+            openShop(null)
             hud.changed()
           }
           input.down = false
@@ -506,15 +543,27 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
             ? { x: PAD - 3.2, y: -0.4, dist: 18.5 }
             : null
     view.update(camera as PerspectiveCamera, hud.paused || hud.end ? 0.0001 : dt)
-    const away = view.intro < 1 || view.tour !== null
-    if (away !== hud.away) {
+    const looking = view.tour !== null
+    const away = view.intro < 1 || looking
+    if (away !== hud.away || looking !== hud.look) {
       hud.away = away
+      hud.look = looking
       hud.changed()
+    }
+    // A name over a place follows the world until it has been there long enough.
+    if (hud.tag) {
+      const at = view.toScreen(camera as PerspectiveCamera, hud.tag.x, hud.tag.y, size)
+      hud.tag.sx = Math.max(90, Math.min(size.width - 90, at.x))
+      hud.tag.sy = Math.max(120, Math.min(size.height - 60, at.y))
+      if (performance.now() > hud.tag.until) {
+        hud.tag = null
+        hud.changed()
+      }
     }
     sound.current?.update(sim, !run)
 
     if (playing && !hud.paused) {
-      // The radio: one voice at a time.
+      // Gary and the end: one voice at a time, over the screen.
       const r = radio.current
       r.left -= dt
       if (r.left <= 0 && hud.radio) {
@@ -522,43 +571,35 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
         hud.changed()
       }
       if (r.left <= -0.15 && r.queue.length) {
-        const [who, text] = r.queue.shift()!.line
+        const [who, text] = r.queue.shift()!
         hud.radio = { id: hud.id++, who, text }
         r.left = (text.length < 6 ? 1.3 : 1.5) + text.length * 0.046
-        r.idle = Math.max(r.idle, 22)
         sound.current?.talk()
         hud.changed()
       }
-      if (run && !sim.docked && !sim.warned && !sim.dead && sim.y > 5 && (r.idle -= dt) < 0) {
-        r.idle = 30 + Math.random() * 22
-        const from = sim.gary === 'home' && Math.random() < 0.3 ? AFTER : RADIO[layerAt(sim.y)]
-        const free = from.filter((l) => fits(l[1], talk) && !r.said.has(l[1]))
-        if (!free.length) from.forEach((l) => r.said.delete(l[1]))
-        else {
-          const line = free[Math.floor(Math.random() * free.length)]
-          r.said.add(line[1])
-          r.queue.push({ line: [line[0], fill(line[1], talk)], own: false })
+      // The jokes: at the surface, or when nothing has happened for 20 seconds, and never over anything else.
+      if (run && !hud.shop && !hud.radio && !r.queue.length && !sim.dead && !sim.warned && !sim.docked) {
+        r.gap -= dt
+        r.calm -= dt
+        const up = sim.y < 0.5
+        if (r.gap <= 0 && (up || r.calm <= 0)) {
+          const next = r.later.shift() ?? joke(up)
+          if (next) {
+            const text = next.who ? `${next.who}: ${next.text}` : next.text
+            hud.say(text, { rank: 0, life: Math.min(6500, 2500 + text.length * 55) })
+            sound.current?.talk()
+            r.gap = 16 + Math.random() * 14
+            r.calm = 20
+          }
         }
       }
       if (sim.gary === 'aboard') {
         const l = layerAt(Math.max(0, sim.y))
         if (l < s.rode) {
-          if (s.rode < 5) say(GARY.ride[l])
+          if (s.rode < 5) tell(GARY.ride[l])
           s.rode = l
         }
       }
-      if ((s.signLeft -= dt) <= 0) {
-        const nextSign = s.signs.shift()
-        if (nextSign) {
-          hud.sign = { id: hud.id++, ...nextSign }
-          s.signLeft = 3
-          hud.changed()
-        } else if (hud.sign) {
-          hud.sign = null
-          hud.changed()
-        }
-      }
-      if (hud.banner && performance.now() > hud.banner.until) hud.banner = null
       if (s.ending && !r.queue.length && r.left < -0.5) {
         s.ending = 0
         hud.end = true
@@ -571,8 +612,7 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
       }
       if (++s.tick % 6 === 0) {
         if (run && !sim.docked) lookAround()
-        const h = run ? hint() : null
-        if (h?.text !== hud.hint?.text) hud.hint = h
+        if (run) tips()
         hud.changed()
       }
     }
@@ -684,7 +724,6 @@ export default ({ part }: ModeProps) => {
   )
   const hud = useMemo(() => new HudState(), [game])
   const [playing, setPlaying] = useState(() => new URLSearchParams(location.search).has('play'))
-  const [sure, setSure] = useState(false)
   const act = useRef<StageProps['act']['current']>({ buy: () => {}, go: () => {}, music: () => {} })
   const line = useMemo(() => pick(TITLE_LINES), [game])
   const name = nameOfPart(part)
@@ -764,6 +803,10 @@ export default ({ part }: ModeProps) => {
             hud.paused = false
             setPlaying(false)
           }}
+          onRestart={() => {
+            forgetGame(part.id)
+            setFresh((n) => n + 1)
+          }}
         />
       )}
       {shown && !playing && (
@@ -779,19 +822,6 @@ export default ({ part }: ModeProps) => {
             <button className="go" onClick={start}>
               {old ? 'Carry on' : 'Dig'}
             </button>
-            {old && (
-              <button
-                className={sure ? 'sure' : ''}
-                onClick={() => {
-                  if (!sure) return setSure(true)
-                  forgetGame(part.id)
-                  setSure(false)
-                  setFresh((n) => n + 1)
-                }}
-              >
-                {sure ? 'Really? Everything goes back in the hole' : 'Start again'}
-              </button>
-            )}
           </div>
           <Keys />
         </div>

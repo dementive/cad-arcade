@@ -1,8 +1,11 @@
 // The screens laid over the stock scene: the title, pause and end-of-run panels, the key list and the pause on a slow start.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Icon } from '../../core/icons'
+import { useHint, useNotice } from '../../core/notice'
 import { Steady } from '../../core/Steady'
 import { FINDS } from './finds'
-import { Gauges, HudState, money, Overlay, Shop, useHud, Where } from './hud'
+import { Gauges, HudState, Look, money, Overlay, Shop, Tip, Toast, useHud, Where } from './hud'
+import { LAYERS } from './rules'
 import { Sim } from './sim'
 
 /** What the screens can ask the scene to do. */
@@ -25,6 +28,7 @@ export const Screen = ({
   act,
   onEnd,
   onLeave,
+  onRestart,
 }: {
   hud: HudState
   game: Game
@@ -33,24 +37,27 @@ export const Screen = ({
   act: Act
   onEnd: () => void
   onLeave: () => void
+  onRestart: () => void
 }) => {
   useHud(hud)
+  const { notice, say, clear } = useNotice()
+  const { hint, ask, learned } = useHint('stock')
+  useEffect(() => {
+    Object.assign(hud, { say, clear, ask, learned })
+  }, [hud, say, clear, ask, learned])
+  const [sure, setSure] = useState(false)
   const { sim, mm } = game
   if (!playing) return null
   const { stats } = sim
+  const calm = !hud.paused && !hud.end
   return (
     <div className="hud">
       {!hud.quiet && !hud.end && !hud.away && <Gauges hud={hud} sim={sim} mm={mm} />}
-      {!hud.quiet && !hud.end && !hud.away && !hud.shop && <Where sim={sim} name={name} />}
+      {!hud.quiet && !hud.end && !hud.away && !hud.shop && <Where sim={sim} />}
+      {hud.look && !hud.quiet && !hud.end && <Look sim={sim} name={name} />}
       <Overlay hud={hud} />
-      {hud.hint && !hud.away && (
-        <div className="hint">
-          {hud.hint.keys.map((k) => (
-            <kbd key={k}>{k}</kbd>
-          ))}
-          {hud.hint.text}
-        </div>
-      )}
+      {calm && !hud.quiet && <Toast notice={notice} />}
+      {calm && !hud.quiet && !hud.away && !hud.shop && !hud.giving && <Tip id={hint} />}
       {!hud.end && (
         <Shop
           hud={hud}
@@ -69,10 +76,25 @@ export const Screen = ({
       {hud.paused && (
         <div className="slab" style={{ pointerEvents: 'auto' }}>
           <h2 className="ink">Feed hold</h2>
+          <div className="found">
+            {sim.world.copies.map((_, i) => {
+              const done = sim.clean.includes(i)
+              return (
+                <div key={i} className={done ? 'got' : ''}>
+                  <u style={{ background: done ? LAYERS[i].color : undefined }}>
+                    {done ? (
+                      <Icon n="check" size={22} className="on-paper" />
+                    ) : (
+                      `${Math.floor(sim.world.share(i) * 100)}%`
+                    )}
+                  </u>
+                  <small>{LAYERS[i].say[0] + LAYERS[i].say.slice(1).toLowerCase()}</small>
+                </div>
+              )
+            })}
+          </div>
           <p>
-            {money(stats.earned)} earned in {stats.trips} trip{stats.trips === 1 ? '' : 's'}. Deepest{' '}
-            {(stats.deepest * mm).toFixed(1)} mm. {sim.clean.length} of {sim.world.copies.length} parts clean.{' '}
-            {sim.finds.length} of {FINDS.length} odd things found.
+            {sim.clean.length} of {sim.world.copies.length} parts clean, {sim.finds.length} of {FINDS.length} odd things
           </p>
           <div className="row">
             <button
@@ -87,10 +109,13 @@ export const Screen = ({
           </div>
           <div className="row">
             <button onClick={() => act.current.music()}>Music on or off</button>
+            <button className={sure ? 'sure' : ''} onClick={() => (sure ? onRestart() : setSure(true))}>
+              {sure ? 'Really? Everything goes back in the hole' : 'Start again'}
+            </button>
             <button onClick={onLeave}>Back to the title</button>
           </div>
-          <Keys />
-          <p style={{ opacity: 0.7, fontSize: 13 }}>Everything is saved. Closing the page is fine.</p>
+          <Keys full />
+          <p className="saved">Everything is saved. Closing the page is fine.</p>
         </div>
       )}
       {hud.end && (
@@ -100,18 +125,8 @@ export const Screen = ({
           <table>
             <tbody>
               <tr>
-                <td>10 mm sockets recovered</td>
-                <td>all of them</td>
-              </tr>
-              <tr>
                 <td>Time underground</td>
                 <td>{hours(stats.time)}</td>
-              </tr>
-              <tr>
-                <td>Trips, and trips on Ron’s winch</td>
-                <td>
-                  {stats.trips}, {stats.towed}
-                </td>
               </tr>
               <tr>
                 <td>Earned</td>
@@ -129,12 +144,9 @@ export const Screen = ({
                   {sim.finds.length} of {FINDS.length}
                 </td>
               </tr>
-              <tr>
-                <td>8 mm sockets recovered</td>
-                <td>0</td>
-              </tr>
             </tbody>
           </table>
+          <p className="saved">8 mm sockets recovered: 0</p>
           <div className="row">
             <button className="go" onClick={onEnd}>
               Keep digging
@@ -145,7 +157,8 @@ export const Screen = ({
     </div>
   )
 }
-export const Keys = () => (
+/** The start screen has the four keys the first minute needs; the pause screen has all of them. */
+export const Keys = ({ full = false }: { full?: boolean }) => (
   <div className="keys">
     <span>
       <kbd>←</kbd>
@@ -158,15 +171,28 @@ export const Keys = () => (
     <span>
       <kbd>V</kbd>hold: see the whole part
     </span>
-    <span>
-      <kbd>P</kbd>pause
-    </span>
-    <span>
-      <kbd>R</kbd>hold: call the winch
-    </span>
-    <span>
-      <kbd>M</kbd>music
-    </span>
+    {full && (
+      <>
+        <span>
+          <kbd>F</kbd>spare fuel
+        </span>
+        <span>
+          <kbd>C</kbd>charge
+        </span>
+        <span>
+          <kbd>G</kbd>send it home
+        </span>
+        <span>
+          <kbd>R</kbd>hold: call the winch
+        </span>
+        <span>
+          <kbd>M</kbd>music
+        </span>
+        <span>
+          <kbd>P</kbd>pause
+        </span>
+      </>
+    )}
   </div>
 )
 

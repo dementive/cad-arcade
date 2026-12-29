@@ -1,13 +1,14 @@
 // The overlay of Bar Stock: gauges, pop-ups, the shop and the state the game loop shares with them.
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon } from '../../core/icons'
+import type { Notice, useNotice } from '../../core/notice'
 import { useThumbs } from '../../core/thumbs'
 import { FINDS } from './finds'
 import { GOODS, ITEMS, type ItemKey, LAYERS, layerAt, type Levels, UPGRADES, type UpKey } from './rules'
 import { type Picture, PICTURES } from './pictures'
 import type { Sim } from './sim'
 import { FIND } from './world'
-import type { Who } from './words'
+import { TIPS, type Who } from './words'
 
 /** What the screen shows besides the block. Changed by the game loop, read by the pieces below; the canvas never renders for it. */
 export interface Said {
@@ -24,6 +25,18 @@ export interface Pop {
   big?: boolean
   n: number
 }
+/** A name painted over a place in the metal, following the camera. */
+export interface Tag {
+  id: number
+  name: string
+  fact: string
+  /** Where it hangs, in the world, and where that is on the screen right now. */
+  x: number
+  y: number
+  sx: number
+  sy: number
+  until: number
+}
 export interface Sold {
   rows: Array<{ code: number; n: number; cash: number }>
   cash: number
@@ -34,12 +47,17 @@ export interface Sold {
   towed: boolean
 }
 export class HudState {
+  /** Only Gary and the people at the end speak here. Everything else goes through the notice. */
   radio: Said | null = null
-  sign: { id: number; name: string; note: string } | null = null
-  banner: { id: number; text: string; sub: string; tone: 'red' | 'gold'; until: number } | null = null
+  tag: Tag | null = null
   pops: Array<Pop> = []
-  shop: { pick: number; sold: Sold | null; note: string } | null = null
-  hint: { keys: Array<string>; text: string } | null = null
+  /** `order` is what the list shows, top down: what can be bought now first, fixed while the shop is open. */
+  shop: { pick: number; order: Array<number>; sold: Sold | null; note: string } | null = null
+  /** The screen hands these over: one notice, one hint. */
+  say: ReturnType<typeof useNotice>['say'] = () => {}
+  clear: () => void = () => {}
+  ask: (id: string) => void = () => {}
+  learned: (id: string) => void = () => {}
   /** Share of the time R has to be held. */
   giving = 0
   paused = false
@@ -48,7 +66,8 @@ export class HudState {
   quiet = false
   /** Stepped back to look at the whole part. */
   away = false
-  redUntil = 0
+  /** Holding V, or a part that has just come clean. */
+  look = false
   id = 1
   private listeners = new Set<() => void>()
   changed = () => this.listeners.forEach((l) => l())
@@ -103,6 +122,15 @@ export const offers = (levels: Levels, items: Record<ItemKey, number>): Array<Of
   })),
 ]
 
+/** What the list shows, top down: what can be bought now first, then the rest by price, what is done last. */
+export const shopOrder = (rows: Array<Offer>, cash: number) => {
+  const rank = (o: Offer) => (o.price === null ? 2 : o.price <= cash ? 0 : 1)
+  return rows
+    .map((o, i) => ({ o, i }))
+    .sort((a, b) => rank(a.o) - rank(b.o) || (rank(a.o) === 1 ? a.o.price! - b.o.price! : a.i - b.i))
+    .map(({ i }) => i)
+}
+
 export const Shop = ({
   hud,
   sim,
@@ -119,74 +147,81 @@ export const Shop = ({
   const { shop } = hud
   if (!shop) return null
   const { sold } = shop
-  const rows = offers(sim.levels, sim.items)
+  const all = offers(sim.levels, sim.items)
+  const rows = shop.order.map((i) => all[i])
+  const best = [...(sold?.rows ?? [])].sort((a, b) => b.cash - a.cash)
+  const more = best.slice(4).reduce((a, r) => a + r.cash, 0)
   return (
     <div className="shop">
-      {sold && (
-        <div className="slip" data-many={sold.rows.length > 3} key={`${sold.cash}/${sold.fee}/${sim.stats.trips}`}>
-          {sold.rows
-            .slice(-6)
-            .reverse()
-            .map((r, i) => (
-              <div key={r.code} style={{ animationDelay: `${i * 0.07}s` }}>
-                {r.code >= FIND ? (
-                  <Icon n="gift" tone="#ff9ad8" size={24} className="on-paper" />
-                ) : (
-                  <Thing of={`good${r.code - 1}`} />
-                )}
-                <span>
-                  {r.n > 1 ? `${r.n} × ` : ''}
-                  {nameOf(r.code)}
-                </span>
-                <b>{money(r.cash)}</b>
-              </div>
-            ))}
-          {sold.rows.length > 6 && (
-            <div>
-              <Icon n="dots-three" size={24} className="on-paper" />
-              and more<b>{money(sold.rows.slice(0, -6).reduce((a, r) => a + r.cash, 0))}</b>
-            </div>
-          )}
-          {sold.fuel > 0 && (
-            <div className="cost">
-              <Icon n="gas-pump" tone="rose" size={24} className="on-paper" />
-              Fuel<b>−{money(sold.fuel)}</b>
-            </div>
-          )}
-          {sold.repair > 0 && (
-            <div className="cost">
-              <Icon n="wrench" size={24} className="on-paper" />
-              Dents<b>−{money(sold.repair)}</b>
-            </div>
-          )}
-          {sold.towed && (
-            <div className="cost">
-              <Icon n="anchor" size={24} className="on-paper" />
-              Ron and a winch<b>−{money(sold.fee)}</b>
-            </div>
-          )}
-          {sold.towed && sold.lost > 0 && (
-            <div className="cost">
-              <Icon n="trash" size={24} className="on-paper" />
-              Left down there<b>{money(sold.lost)}</b>
-            </div>
-          )}
-        </div>
-      )}
       <div className="till">
         <small>
-          <Icon n="cash-register" tone="gold" size={28} />
+          <Icon n="cash-register" tone="gold" size={26} />
           Till
         </small>
         <b className="ink">{money(sim.cash)}</b>
       </div>
+      {sold && (sold.rows.length > 0 || sold.fuel > 0 || sold.repair > 0 || sold.towed) && (
+        <div className="slip" key={`${sold.cash}/${sold.fee}/${sim.stats.trips}`}>
+          {best.length > 0 && (
+            <div className="lines">
+              {best.slice(0, 4).map((r, i) => (
+                <div key={r.code} style={{ animationDelay: `${i * 0.07}s` }}>
+                  {r.code >= FIND ? (
+                    <Icon n="gift" tone="#ff9ad8" size={22} className="on-paper" />
+                  ) : (
+                    <Thing of={`good${r.code - 1}`} />
+                  )}
+                  <span>
+                    {r.n > 1 ? `${r.n} × ` : ''}
+                    {nameOf(r.code)}
+                  </span>
+                  <b>{money(r.cash)}</b>
+                </div>
+              ))}
+              {more > 0 && (
+                <div style={{ animationDelay: '0.28s' }}>
+                  <Icon n="dots-three" size={22} className="on-paper" />
+                  <span>and more</span>
+                  <b>{money(more)}</b>
+                </div>
+              )}
+            </div>
+          )}
+          {(sold.fuel > 0 || sold.repair > 0 || sold.towed) && (
+            <div className="costs">
+              {sold.fuel > 0 && (
+                <span>
+                  <Icon n="gas-pump" tone="rose" size={22} className="on-paper" />−{money(sold.fuel)}
+                </span>
+              )}
+              {sold.repair > 0 && (
+                <span>
+                  <Icon n="wrench" size={22} className="on-paper" />−{money(sold.repair)}
+                </span>
+              )}
+              {sold.towed && (
+                <span>
+                  <Icon n="anchor" size={22} className="on-paper" />
+                  Winch −{money(sold.fee)}
+                </span>
+              )}
+              {sold.towed && sold.lost > 0 && (
+                <span>
+                  <Icon n="trash" size={22} className="on-paper" />
+                  Left down there {money(sold.lost)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <ol>
         {rows.map((o, i) => {
           const can = o.price !== null && o.price <= sim.cash
           return (
             <li
               key={o.key}
-              className={`${i === shop.pick ? 'on' : ''} ${can ? 'can' : ''} ${o.price === null ? 'done' : ''} ${i === 6 ? 'gap' : ''}`}
+              className={`${i === shop.pick ? 'on' : ''} ${can ? 'can' : ''} ${o.price === null ? 'done' : ''}`}
               onPointerEnter={() => onPick(i)}
               onClick={() => onBuy(i)}
             >
@@ -197,7 +232,7 @@ export const Shop = ({
                 <em>{o.now}</em>
               </div>
               <div className="cost">
-                {o.price === null ? o.item ? 'Full' : <Icon n="check-circle" size={24} /> : money(o.price)}
+                {o.price === null ? o.item ? 'Full' : <Icon n="check-circle" size={22} /> : money(o.price)}
                 <u>
                   {Array.from({ length: o.steps }, (_, k) => (
                     <s key={k} className={k < o.level ? 'got' : ''} />
@@ -227,42 +262,58 @@ export const Shop = ({
 }
 
 /** Where the small live picture of the part goes: the scene draws into this hole. */
-export const LIVE = { right: 22, top: 62, w: 246, h: 168 }
-export const Where = ({ sim, name }: { sim: Sim; name: string }) => {
+export const LIVE = { right: 16, top: 58, w: 190, h: 128 }
+/** How far the machine is from the nearest part, in tiles, and which way it lies: the arrow shows when it is far. */
+const toward = (sim: Sim, copy: number) => {
+  const c = sim.world.copies[copy]
+  const gap = Math.max(c.y - sim.y, sim.y - c.y - c.slice.h, c.x - sim.x, sim.x - c.x - c.slice.w, 0)
+  return { gap, angle: Math.atan2(c.y + c.slice.h / 2 - sim.y, c.x + c.slice.w / 2 - sim.x) }
+}
+export const Where = ({ sim }: { sim: Sim }) => {
   const { world } = sim
-  const { copy, text } = world.whereIs(sim.x, sim.y)
+  const { copy } = world.whereIs(sim.x, sim.y)
   const done = sim.clean.includes(copy)
   const share = done ? 1 : world.share(copy)
+  const { gap, angle } = toward(sim, copy)
   return (
     <div className={`where ${done ? 'done' : ''}`} style={{ right: LIVE.right, top: LIVE.top, width: LIVE.w }}>
       <i style={{ height: LIVE.h }}>
         <kbd>V</kbd>
       </i>
-      <div>
-        <b>{name}</b>
-        <span>
-          {world.copies.map((_, i) => (
-            <u
-              key={i}
-              className={`${sim.clean.includes(i) ? 'got' : ''} ${i === copy ? 'on' : ''}`}
-              style={{ background: sim.clean.includes(i) ? LAYERS[i].color : undefined }}
-            />
-          ))}
-        </span>
-      </div>
-      <em>{text}</em>
       <q>
         <s style={{ width: `${share * 100}%` }} />
         <small>{done ? 'Clean' : `${Math.floor(share * 100)}% clean`}</small>
+        {gap > 6 && !done && <Icon n="arrow-right" size={22} className="way" style={{ rotate: `${angle}rad` }} />}
       </q>
     </div>
   )
 }
 
-const HOLD_SHOWN = 31
+/** Holding V: the whole part, with its name, which of the five are clean and where the machine is. */
+export const Look = ({ sim, name }: { sim: Sim; name: string }) => {
+  const { copy, text } = sim.world.whereIs(sim.x, sim.y)
+  return (
+    <div className="look">
+      <b>{name}</b>
+      <span>
+        {sim.world.copies.map((_, i) => (
+          <u
+            key={i}
+            className={`${sim.clean.includes(i) ? 'got' : ''} ${i === copy ? 'on' : ''}`}
+            style={{ background: sim.clean.includes(i) ? LAYERS[i].color : undefined }}
+          />
+        ))}
+      </span>
+      <em>{text}</em>
+    </div>
+  )
+}
+
+const HOLD_SHOWN = 16
 /** The gauges. Drawn ten times a second, except the fuel, which moves with every frame. */
 export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }) => {
   const fuel = useRef<HTMLElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
   const litres = useRef<HTMLElement>(null)
   const depth = useRef<HTMLElement>(null)
   const till = useRef<HTMLElement>(null)
@@ -276,6 +327,8 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
         fuel.current.style.transform = `scaleX(${k})`
         fuel.current.className = k < 0.2 ? 'low' : k < 0.45 ? 'half' : ''
       }
+      // Enough for the way home and no more, or, when the way is not known, nearly empty.
+      if (bar.current) bar.current.dataset.alert = String(!sim.dead && (sim.warned || k < 0.12))
       if (litres.current) litres.current.textContent = sim.fuel.toFixed(1)
       if (depth.current)
         depth.current.textContent = `Z ${sim.y < 0.5 ? ' 0.00' : `−${((sim.y - 0.66 + 0.34) * mm).toFixed(2)}`}`
@@ -292,63 +345,114 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
   const cells = Math.min(room, HOLD_SHOWN)
   const hull = Math.max(0, sim.hull / sim.armour)
   const layer = LAYERS[layerAt(Math.max(0, sim.y))]
+  const full = goods.length >= room
   return (
     <>
-      <div className="dro">
-        <b ref={depth as never} />
-        <small>{sim.y < 0.5 ? 'Top of stock' : layer.name}</small>
-      </div>
-      <b className="cash ink" style={{ opacity: hud.shop ? 0 : 1 }} ref={till as never} />
-      <div className={`fuel ${performance.now() < hud.redUntil ? 'shout' : ''}`}>
-        <Icon n="gas-pump" tone="gold" size={44} />
-        <div>
-          <i ref={fuel as never} />
-          {Array.from({ length: 9 }, (_, i) => (
-            <u key={i} style={{ left: `${(i + 1) * 10}%` }} />
-          ))}
+      <div className="top pan">
+        <div className="dro">
+          <b ref={depth as never} />
+          <small>{sim.y < 0.5 ? 'Top of stock' : layer.name}</small>
         </div>
-        <span className="ink">
-          <b ref={litres as never} />
-          <small>L</small>
-        </span>
+        <b className="cash ink" style={{ opacity: hud.shop ? 0 : 1 }} ref={till as never} />
       </div>
-      <div className="left">
-        <div className={`hull ${hull < 0.3 ? 'low' : ''}`}>
-          <small>
-            <Icon n="shield" tone="sky" size={22} />
-            Hull
-          </small>
+      <div className="machine pan">
+        <div className="fuel" ref={bar} data-alert="false">
+          <Icon n="gas-pump" tone="gold" size={32} />
+          <div>
+            <i ref={fuel as never} />
+            {Array.from({ length: 9 }, (_, i) => (
+              <u key={i} style={{ left: `${(i + 1) * 10}%` }} />
+            ))}
+          </div>
+          <span className="ink">
+            <b ref={litres as never} />
+            <small>L</small>
+          </span>
+        </div>
+        <div className={`hull ${hull < 0.3 ? 'low' : hull > 0.97 ? 'full' : ''}`}>
+          <Icon n="shield" tone="sky" size={22} />
           <div>
             <i style={{ width: `${hull * 100}%` }} />
           </div>
         </div>
-        <div className={`hold ${goods.length >= room ? 'full' : ''}`}>
-          <small>
-            <Icon n="package" tone="gold" size={22} />
-            {goods.length >= room ? 'Hold full' : `Hold ${goods.length}/${room}`}
-            {odd ? <em> +{odd} in the door</em> : null}
-          </small>
+        <div className={`hold ${full ? 'full' : ''}`}>
+          <Icon n="package" tone="gold" size={22} />
           <div>
             {Array.from({ length: cells }, (_, i) => {
               const c = goods[Math.floor((i * room) / cells)]
               return <i key={i} style={c ? { background: GOODS[c - 1].color, borderColor: '#fff8' } : undefined} />
             })}
           </div>
+          <b>
+            {goods.length}/{room}
+            {odd > 0 && <em>+{odd}</em>}
+          </b>
         </div>
       </div>
       <div className="items">
         {ITEMS.map((i) =>
           sim.items[i.key] ? (
-            <div key={i.key}>
+            <div key={i.key} title={i.name}>
               <Thing of={i.key} />
               <kbd>{i.cap}</kbd>
               <b className="ink">{sim.items[i.key]}</b>
-              <small>{i.name}</small>
             </div>
           ) : null,
         )}
       </div>
     </>
+  )
+}
+
+/** One line at the top: it comes in, stays, and goes out by itself. */
+export const Toast = ({ notice }: { notice: Notice | null }) => {
+  const [kept, setKept] = useState<Notice | null>(null)
+  if (notice && notice !== kept) setKept(notice)
+  useEffect(() => {
+    if (notice || !kept) return
+    const t = window.setTimeout(() => setKept(null), 200)
+    return () => window.clearTimeout(t)
+  }, [notice, kept])
+  if (!kept) return null
+  return (
+    <div className={`notice ${kept.tone} ${notice ? '' : 'out'}`} key={kept.id}>
+      {kept.text}
+    </div>
+  )
+}
+
+/** One action, once, just above the bottom edge. */
+export const Tip = ({ id }: { id: string | null }) => {
+  const tip = id ? TIPS[id] : null
+  if (!tip) return null
+  return (
+    <div className="hint" key={id}>
+      {tip.keys.map((k) => (
+        <kbd key={k}>{k}</kbd>
+      ))}
+      {tip.text}
+    </div>
+  )
+}
+
+/** A name over a place in the metal. It follows the world, not the screen. */
+const Label = ({ hud, tag }: { hud: HudState; tag: Tag }) => {
+  const el = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let id = 0
+    const move = () => {
+      id = requestAnimationFrame(move)
+      const t = hud.tag
+      if (el.current && t) el.current.style.transform = `translate(${t.sx}px, ${t.sy}px) translate(-50%, -100%)`
+    }
+    move()
+    return () => cancelAnimationFrame(id)
+  }, [hud])
+  return (
+    <div className="tag" ref={el} key={`t${tag.id}`}>
+      <b>{tag.name}</b>
+      <small>{tag.fact}</small>
+    </div>
   )
 }
 
@@ -360,7 +464,7 @@ export const Overlay = ({ hud }: { hud: HudState }) => (
         key={`r${hud.radio.id}`}
       >
         {hud.radio.who === '???' ? (
-          <Icon n="broadcast" tone="violet" move="flash" size={48} always />
+          <Icon n="broadcast" tone="violet" move="flash" size={40} always />
         ) : (
           <Thing of={hud.radio.who} />
         )}
@@ -370,18 +474,7 @@ export const Overlay = ({ hud }: { hud: HudState }) => (
         </span>
       </div>
     )}
-    {hud.sign && !hud.away && (
-      <div className="sign" key={`s${hud.sign.id}`}>
-        <b>{hud.sign.name}</b>
-        <small>{hud.sign.note}</small>
-      </div>
-    )}
-    {hud.banner && (
-      <div className={`banner ${hud.banner.tone}`} key={`b${hud.banner.id}`}>
-        <span className="ink">{hud.banner.text}</span>
-        <small>{hud.banner.sub}</small>
-      </div>
-    )}
+    {hud.tag && !hud.away && !hud.shop && <Label hud={hud} tag={hud.tag} />}
     {hud.pops.map((p) => (
       <span key={p.id} className={`pop ink ${p.big ? 'big' : ''}`} style={{ left: p.x, top: p.y, color: p.color }}>
         {p.text}
@@ -390,7 +483,7 @@ export const Overlay = ({ hud }: { hud: HudState }) => (
     ))}
     {hud.giving > 0 && (
       <div className="giving">
-        <span className="ink">Calling Ron…</span>
+        <span>Calling Ron</span>
         <i>
           <u style={{ width: `${hud.giving * 100}%` }} />
         </i>
