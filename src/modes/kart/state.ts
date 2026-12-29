@@ -3,15 +3,15 @@ import type { Vector3 } from 'three'
 import type { Spot, Hazard } from './track'
 
 export type ItemId = 'banana' | 'nut' | 'coolant' | 'feed' | 'feed3' | 'chips' | 'coating' | 'estop'
-export const ITEMS: Record<ItemId, { name: string; note: string }> = {
-  banana: { name: 'Banana', note: 'For scale. And for spinning people out.' },
-  nut: { name: 'Homing Nut', note: 'M5, self-locking, holds a grudge.' },
-  coolant: { name: 'Coolant Slick', note: 'Flood coolant: ON.' },
-  feed: { name: 'Rapid Feed', note: 'G0. Do not look at the feed rate.' },
-  feed3: { name: 'Triple Rapid', note: 'G0 G0 G0' },
-  chips: { name: 'Chip Storm', note: 'Everybody ahead forgot their safety glasses.' },
-  coating: { name: 'TiN Coating', note: 'Gold, hard, unstoppable.' },
-  estop: { name: 'E-Stop', note: 'Somebody hit the big red button.' },
+export const ITEMS: Record<ItemId, { name: string }> = {
+  banana: { name: 'Banana' },
+  nut: { name: 'Homing Nut' },
+  coolant: { name: 'Coolant Slick' },
+  feed: { name: 'Rapid Feed' },
+  feed3: { name: 'Triple Rapid' },
+  chips: { name: 'Chip Storm' },
+  coating: { name: 'TiN Coating' },
+  estop: { name: 'E-Stop' },
 }
 
 export interface Racer {
@@ -33,9 +33,9 @@ export const RACERS: Array<Racer> = [
 ]
 
 export const CLASSES = [
-  { name: '1 000 RPM', note: 'Finishing pass', speed: 40, skill: 0.865, assist: 0.62, band: 0.2 },
-  { name: '8 000 RPM', note: 'Roughing', speed: 47, skill: 0.95, assist: 0.45, band: 0.16 },
-  { name: '24 000 RPM', note: 'Chatter guaranteed', speed: 54, skill: 0.995, assist: 0.3, band: 0.11 },
+  { name: '1 000 RPM', note: 'Easy', speed: 40, skill: 0.865, assist: 0.62, band: 0.2 },
+  { name: '8 000 RPM', note: 'Medium', speed: 47, skill: 0.95, assist: 0.45, band: 0.16 },
+  { name: '24 000 RPM', note: 'Hard', speed: 54, skill: 0.995, assist: 0.3, band: 0.11 },
 ]
 
 export interface Controls {
