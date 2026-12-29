@@ -1,5 +1,5 @@
 /* What lies over the picture while one just looks. */
-import type { CSSProperties, FC } from 'react'
+import { type CSSProperties, type FC, useEffect, useState } from 'react'
 import { Icon, type IconName, Sky, type Tone } from '../../../core/icons'
 import { DAYS } from './asking'
 import { Choice, Dock, DockButton, Gap, Tile, Tray } from './dock'
@@ -8,6 +8,7 @@ import type { Focus } from '../render/post'
 import { FORECAST } from '../sky/forecast'
 import { type Kind as Sort, KINDS } from '../sky/weather'
 import { FINDS } from './stories'
+import { Messages, type Talk } from './talk'
 import type { View } from './views'
 import type { Disaster, Picked, World } from '../world/world'
 export type Menu = 'places' | 'follow' | 'trouble' | 'events' | 'time' | 'sky' | 'finds'
@@ -58,35 +59,62 @@ const columns = (n: number) => (n > 7 ? Math.ceil(n / 2) : n)
 const clock = (h: number) =>
   `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
 
-/** Always there, in every game as well, and always at the same place. A press here is not a shot or a house, and takes no keys away from the game. */
-export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void }> = ({ now, pick }) => (
-  <nav
-    className="modes"
-    aria-label="What to do here"
-    onPointerDown={(e) => e.stopPropagation()}
-    onMouseDown={(e) => {
-      e.stopPropagation()
-      e.preventDefault()
-    }}
-  >
-    {DO.map((d) => (
-      <button
-        key={d.label}
-        data-on={now === d.id}
-        aria-pressed={now === d.id}
-        title={d.title}
-        onClick={() => {
-          if (now !== d.id) pick(d.id)
-        }}
-      >
-        <Icon n={d.icon} tone={now === d.id ? '#ffe3a8' : d.tone} size={24} />
-        <b>{d.label}</b>
-      </button>
-    ))}
-  </nav>
-)
+/** The four of them stay on top. Looking has words; in a game they shrink to the pictures, and while one flies or drives they step aside after a few seconds and come back with the mouse. */
+export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void; paused?: boolean }> = ({
+  now,
+  pick,
+  paused,
+}) => {
+  const [still, setStill] = useState(false)
+  const quiet = now === 'fly' || now === 'drive'
+  useEffect(() => {
+    setStill(false)
+    if (!quiet) return
+    let id = window.setTimeout(() => setStill(true), 4000)
+    const move = () => {
+      setStill(false)
+      window.clearTimeout(id)
+      id = window.setTimeout(() => setStill(true), 4000)
+    }
+    window.addEventListener('pointermove', move)
+    return () => {
+      window.clearTimeout(id)
+      window.removeEventListener('pointermove', move)
+    }
+  }, [quiet, now])
+  return (
+    <nav
+      className="modes"
+      aria-label="What to do here"
+      data-compact={now !== null}
+      data-away={quiet && still && !paused}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        e.stopPropagation()
+        e.preventDefault()
+      }}
+    >
+      {DO.map((d) => (
+        <button
+          key={d.label}
+          data-on={now === d.id}
+          data-tip={now === null ? undefined : d.label}
+          aria-label={d.label}
+          aria-pressed={now === d.id}
+          title={now === null ? d.title : undefined}
+          onClick={() => {
+            if (now !== d.id) pick(d.id)
+          }}
+        >
+          <Icon n={d.icon} tone={now === d.id ? '#ffe3a8' : d.tone} size={24} />
+          <b>{d.label}</b>
+        </button>
+      ))}
+    </nav>
+  )
+}
 
-/** The day of somebody at a glance: a bar of it, what they are at, and what is next. */
+/** The rest of somebody's day: a bar of it, and what comes after. */
 const Day: FC<{ plan: ReturnType<NonNullable<Picked['card']['day']>>; now: number }> = ({ plan, now }) => {
   const start = plan[0]?.from ?? 0
   const on = Math.max(
@@ -108,7 +136,7 @@ const Day: FC<{ plan: ReturnType<NonNullable<Picked['card']['day']>>; now: numbe
         <u style={{ left: x(now) }} />
       </div>
       <ol>
-        {plan.slice(on, on + 2).map((q, i) => (
+        {plan.slice(on + 1, on + 4).map((q, i) => (
           <li key={on + i} data-state={q.state}>
             <time>{q.at}</time>
             <span>{q.text}</span>
@@ -127,67 +155,91 @@ const KIND: Record<string, string> = {
   study: 'work',
 }
 
-/** Who or what that is. */
+/** Who or what that is: the name, what they are at, what is next. The rest is folded under it. */
 export const Card: FC<{
   card: Picked['card']
   now: number
   close: () => void
   follow?: () => void
   drive?: () => void
-}> = ({ card, now, close, follow, drive }) => (
-  <aside className="card-of on-paper" key={card.title + card.text}>
-    <button className="x" aria-label="Close" title="Close" onClick={close}>
-      <Icon n="x" tone="#6f6852" move="none" size={20} />
-    </button>
-    <header>
-      <span className="face" data-live>
-        <Icon n={card.icon} tone={card.tone} size={34} always />
-      </span>
-      <div>
-        <b>{card.title}</b>
-        <small>{card.sub}</small>
-      </div>
-    </header>
-    {card.live && <p className="live">{card.live()}</p>}
-    {card.aside?.() && <p className="aside">{card.aside()}</p>}
-    {card.day && <Day plan={card.day()} now={now} />}
-    {card.lives && (
-      <p className="fact">
-        <Icon n="house-line" size={20} />
-        {card.lives}
-      </p>
-    )}
-    {card.works && (
-      <p className="fact">
-        <Icon n="briefcase" tone="gold" size={20} />
-        {card.works}
-      </p>
-    )}
-    <p className="says">{card.text.replace(/^“|”$/g, '')}</p>
-    {card.why && (
-      <p className="fact why">
-        <Icon n="ruler" tone="sky" size={20} />
-        {card.why}
-      </p>
-    )}
-    {(follow || drive) && (
-      <footer>
-        {drive && (
-          <button className="main" onClick={drive}>
-            <Icon n="steering-wheel" tone="#ffd9b8" size={22} />
-            Drive
-          </button>
-        )}
-        {follow && (
-          <button onClick={follow}>
-            <Icon n="binoculars" size={22} />
-            Follow
-          </button>
-        )}
-      </footer>
-    )}
-  </aside>
-)
+}> = ({ card, now, close, follow, drive }) => {
+  const plan = card.day?.()
+  const on = plan ? plan.findIndex((q) => q.state === 'now' || q.state === 'going') : -1
+  const next = plan?.[on + 1]
+  const live = card.live?.() || (plan && on >= 0 ? plan[on].text : '')
+  const aside = card.aside?.()
+  const says = card.text.replace(/^“|”$/g, '')
+  // A person is read by what they do. A thing, by what it says.
+  const person = !!plan
+  const more = person || card.lives || card.works || card.why || aside
+  return (
+    <aside className="card-of on-paper" key={card.title + card.text}>
+      <button className="x" aria-label="Close" title="Close" onClick={close}>
+        <Icon n="x" tone="#6f6852" move="none" size={20} />
+      </button>
+      <header>
+        <span className="face" data-live>
+          <Icon n={card.icon} tone={card.tone} size={34} always />
+        </span>
+        <div>
+          <b>{card.title}</b>
+          <small>{card.sub}</small>
+        </div>
+      </header>
+      {live && <p className="live">{live}</p>}
+      {next && (
+        <p className="next">
+          <span>Next</span>
+          <time>{next.at}</time>
+          {next.text}
+        </p>
+      )}
+      {!person && <p className="says">{says}</p>}
+      {more && (
+        <details>
+          <summary>More</summary>
+          {aside && <p className="aside">{aside}</p>}
+          {plan && <Day plan={plan} now={now} />}
+          {card.lives && (
+            <p className="fact">
+              <Icon n="house-line" size={20} />
+              {card.lives}
+            </p>
+          )}
+          {card.works && (
+            <p className="fact">
+              <Icon n="briefcase" tone="gold" size={20} />
+              {card.works}
+            </p>
+          )}
+          {person && <p className="says">{says}</p>}
+          {card.why && (
+            <p className="fact why">
+              <Icon n="ruler" tone="sky" size={20} />
+              {card.why}
+            </p>
+          )}
+        </details>
+      )}
+      {(follow || drive) && (
+        <footer>
+          {drive && (
+            <button className="main" onClick={drive}>
+              <Icon n="steering-wheel" tone="#ffd9b8" size={22} />
+              Drive
+            </button>
+          )}
+          {follow && (
+            <button onClick={follow}>
+              <Icon n="binoculars" size={22} />
+              Follow
+            </button>
+          )}
+        </footer>
+      )}
+    </aside>
+  )
+}
 
 export interface LookProps {
   world: World
@@ -203,7 +255,8 @@ export interface LookProps {
   cause: (id: Disaster) => void
   show: (id: string) => void
   found: number
-  news: string
+  talk: Talk
+  card: boolean
   hour: number
   setHour: (h: number) => void
   playing: boolean
@@ -243,12 +296,7 @@ export const LookHud: FC<LookProps> = (p) => {
           <Icon n="eye-slash" tone="sky" size={24} />
         </button>
       </div>
-      {p.news && (
-        <p className="news" key={p.news}>
-          <Icon n="newspaper" tone="gold" size={22} />
-          {p.news}
-        </p>
-      )}
+      <Messages talk={p.talk} game="city" />
 
       {menu === 'places' && (
         <Tray
@@ -344,13 +392,13 @@ export const LookHud: FC<LookProps> = (p) => {
           {finds.map((f) => {
             const has = world.found.has(f.id)
             return (
-              <div key={f.id} className="tile" data-found={has} title={has ? f.text : undefined}>
+              <div key={f.id} className="tile" data-found={has} title={has ? f.text : (HINTS[f.id] ?? 'Somewhere')}>
                 {has ? (
                   <Icon n={f.icon} tone={f.tone} size={38} always />
                 ) : (
                   <Icon n="question" tone="#3a4675" size={38} />
                 )}
-                <b>{has ? f.title.replace(/^You found /, '') : (HINTS[f.id] ?? 'Somewhere')}</b>
+                <b>{has ? f.title.replace(/^You found /, '') : 'Not found yet'}</b>
               </div>
             )
           })}
@@ -452,13 +500,15 @@ export const LookHud: FC<LookProps> = (p) => {
       <Dock label="The city">
         {following && who ? (
           <>
-            <span className="dock-who">
-              <Icon n={who.icon} tone={who.tone} size={30} always />
-              <span>
-                <small>Following</small>
-                <b>{following.name}</b>
+            {!p.card && (
+              <span className="dock-who">
+                <Icon n={who.icon} tone={who.tone} size={30} always />
+                <span>
+                  <small>Following</small>
+                  <b>{following.name}</b>
+                </span>
               </span>
-            </span>
+            )}
             {p.drive && <DockButton icon={<Icon n="steering-wheel" size={28} />} label="Drive it" onClick={p.drive} />}
             {who.next && (
               <DockButton
@@ -513,7 +563,7 @@ export const LookHud: FC<LookProps> = (p) => {
             <DockButton
               icon={<Icon n="magnifying-glass" tone="violet" size={28} />}
               label="Secrets"
-              badge={`${p.found}/${finds.length}`}
+              badge={p.found ? `${p.found}/${finds.length}` : undefined}
               open={menu === 'finds'}
               onClick={() => toggle('finds')}
             />

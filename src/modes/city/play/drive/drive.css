@@ -7,10 +7,6 @@
 .city .dock-ride:hover { background: #ffffff1c; } .city .dock-ride[aria-expanded='true'] { background: var(--hot); }
 .city .step { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 40px; height: 64px; padding: 8px 0 7px; border-radius: 20px; } .city .step:hover { background: #ffffff1c; } .step kbd { min-width: 20px; height: 20px; }
 
-.drive-order { cursor: pointer; overflow: hidden; padding: 0 12px 0 14px !important; background: var(--glass) !important; animation: drive-in 0.3s var(--spring); } .city .drive-order:hover { background: var(--lit) !important; }
-.drive-order small { color: var(--gold); font-size: var(--t2); font-weight: 800; } .drive-order u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--hot); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.1s; }
-/* One matter at a time: who is after you, then the run, then the order. */
-.drive:has(.jobs > :not([style*='none'])) .drive-order, .drive .jobs:has(.chase:not([style*='none'])) .run { display: none !important; }
 .drive-cockpit .status b { font-size: var(--t3); } .drive-cockpit .status .far { color: var(--soft); min-width: 48px; } .drive-cockpit .status { padding: 0 20px 0 14px; overflow: hidden; }
 .drive-cockpit .status div { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #ffffff1c; } .drive-cockpit .status i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; }
 .drive-cockpit .run[data-late='true'] i { background: #ff7a5c; } .run[data-lap='true'] .parcel, .run[data-lap='false'] .lap, .run:not([data-lap]) .lap { display: none; }
@@ -25,8 +21,6 @@
 .drive-cockpit .chain div { width: 170px; height: 6px; margin: 4px auto 0; border-radius: 3px; background: #ffffff24; overflow: hidden; } .drive-cockpit .chain i { display: block; height: 100%; background: var(--gold); transform-origin: 0 0; }
 .drive-cockpit .tricks { position: absolute; bottom: 53%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; } .drive-cockpit .tricks div { font-weight: 800; font-size: 20px; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 2px 12px #000c; animation: drive-trick 1.5s both; } .drive-cockpit .tricks .bad { color: #ff9a86; }
 
-.drive-keys { position: absolute; bottom: 108px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 14px; border-radius: 22px; background: var(--glass); box-shadow: var(--drop); white-space: nowrap; font-weight: 600; color: #e6eaf6; animation: drive-in 0.3s; } .drive-keys kbd + kbd, .drive-keys kbd:not(:first-child) { margin-left: 10px; }
-.drive-told { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); padding: 11px 24px; border-radius: 99px; background: var(--paper); color: var(--ink); font-size: var(--t3); font-weight: 700; box-shadow: 0 6px 30px #0006; animation: drive-in 0.3s; white-space: nowrap; }
 .drive-big { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); text-align: center; animation: drive-slam 0.45s var(--spring); text-shadow: 0 4px 30px #000c, 0 1px 3px #0008; white-space: nowrap; } .drive-big b { display: block; font-size: 56px; font-weight: 900; line-height: 1.05; letter-spacing: -0.03em; } .drive-big span { display: block; margin-top: 8px; font-size: 20px; font-weight: 800; color: var(--gold); }
 
 /* Words over heads. */
@@ -39,3 +33,11 @@
 @keyframes drive-trick { 0% { opacity: 0; transform: translateY(16px) scale(0.7); } 12% { opacity: 1; transform: scale(1.12); } 20% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 @keyframes drive-slam { from { opacity: 0; transform: translate(-50%, -50%) scale(1.7); } }
 @keyframes drive-blue { 0%, 100% { box-shadow: 0 0 0 2px #7fa4ff55, -18px 0 40px #3a80ff66; } 50% { box-shadow: 0 0 0 2px #ff8a7a55, 18px 0 40px #ff403066; } }
+
+/* The bar of vehicles is a button until the car stands still. */
+.city .ride-pill { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 12px 0 8px; border-radius: 28px; background: var(--glass); box-shadow: var(--drop); animation: drive-in 0.2s; } .city .ride-pill:hover { background: var(--lit); }
+.drive:has(.dock) { --hint-at: 112px; }
+/* During a run: the run on top and the speed, nothing else. */
+.drive:has(.run:not([style*='none'])) .points { display: none; }
+/* One matter at a time: who is after you, then the run. */
+.drive .jobs:has(.chase:not([style*='none'])) .run { display: none !important; }

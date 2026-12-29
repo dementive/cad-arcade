@@ -39,15 +39,6 @@
 .fly-pop.sheet b { color: #a9d4ff; }
 .fly-pop.bad b { color: #ff8d7a; }
 @keyframes fly-pop { 0% { opacity: 0; transform: translateY(16px) scale(0.8); } 12% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
-.fly-hint { position: absolute; left: 50%; bottom: 15%; transform: translate(-50%, 8px); opacity: 0; transition: 0.3s; padding: 11px 20px; border-radius: 99px; background: var(--glass); box-shadow: var(--drop); color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; }
-.fly-hint kbd { margin: 0 6px 0 0; } .fly-hint kbd + kbd { margin-left: -2px; }
-.fly-hint.on { opacity: 1; transform: translate(-50%, 0); }
-.fly-radio { position: absolute; left: 50%; bottom: 26px; transform: translate(-50%, 10px); opacity: 0; transition: 0.22s; display: flex; gap: 12px; align-items: baseline; max-width: 680px; padding: 11px 20px; border-radius: 20px; background: var(--glass); box-shadow: var(--drop); color: #eef2ff; font-size: 16px; line-height: 1.35; }
-.fly-radio.on { opacity: 1; transform: translate(-50%, 0); }
-.fly-radio b { flex: none; color: #ffb04a; font-weight: 800; }
-.fly-radio.foe b { color: #ff7d68; }
-.fly-news { position: absolute; top: 72px; left: 50%; max-width: 500px; padding: 12px 24px 13px; background: #f4eedd; color: #2a2620; font: 700 17px/1.3 Georgia, 'Times New Roman', serif; text-align: center; box-shadow: 0 8px 30px #0006; transform: translate(-50%, -160px) rotate(-3deg); opacity: 0; transition: transform 0.5s cubic-bezier(0.2, 1.2, 0.4, 1), opacity 0.4s; }
-.fly-news.on { transform: translate(-50%, 0) rotate(-1deg); opacity: 1; }
 .fly-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; color: #fff; --c: #fff; }
 .fly-mark i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--c); box-shadow: 0 0 8px #0007; box-sizing: border-box; }
 .fly-mark span { position: absolute; top: 9px; transform: translateX(-50%); padding: 4px 11px; border-radius: 99px; background: #11162ad0; font-size: var(--t1); font-weight: 700; white-space: nowrap; }
@@ -126,13 +117,11 @@
 .fly-book footer { display: flex; align-items: center; gap: 16px; } .fly-book h2 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: -0.03em; color: #ffb04a; } .fly-book footer p { margin: 0; color: var(--soft); font-size: var(--t2); }
 .fly-again { display: flex; gap: 2px; } .city .fly-again button { padding: 4px; font-size: 16px; border-radius: 8px; } .city .fly-again button:hover { background: #ffffff1f; }
 .city .fly-book .fly-go { margin: 0 0 0 auto; padding: 13px 26px; }
-.fly-keys { margin: 0; color: var(--soft); font-size: var(--t1); text-align: center; white-space: nowrap; } .fly-keys kbd { margin: 0 3px 0 14px; }
 .fly-mark span { translate: 0 var(--dy, 0); }
 .fly-desk .play-card kbd { background: #11162acc; color: #fff; }
 .fly-tally.won .fly-shop { display: none; } .fly-tally.won { padding: 16px 20px; min-width: 300px; }
 .fly-mark.goal.out i { scale: 1.9; filter: drop-shadow(0 0 5px #000a); animation: fly-point 0.7s infinite alternate ease-in-out; }
 @keyframes fly-point { to { scale: 2.5; } }
-body:has(.fly-tally.won) .fly-news { left: 20%; top: 88px; max-width: 380px; }
 .fly-mark { transition: opacity 0.15s; }
 /* Hit: the sight jumps. */
 .fly-sight.cross::after { content: ''; position: absolute; inset: -7px; opacity: 0; background: linear-gradient(45deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(-45deg, transparent 47%, #fff 47% 53%, transparent 53%); -webkit-mask: radial-gradient(closest-side, transparent 52%, #000 54%); mask: radial-gradient(closest-side, transparent 52%, #000 54%); }

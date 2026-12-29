@@ -13,6 +13,8 @@ import { raycast } from '../../core/surface'
 import './city.css'
 import { Card, DISASTERS, type Kind, LookHud, type Menu, Modes } from './ui/hud'
 import { Director } from './ui/director'
+import { Pause } from './ui/pause'
+import { Talk } from './ui/talk'
 import { Lens } from './ui/lens'
 import { solidOf } from './play/solid'
 import { layTrack } from './ui/track'
@@ -49,7 +51,9 @@ const Scene = ({
   play,
   onGame,
   leave,
+  paused,
 }: {
+  paused: boolean
   play: PlayId | null
   onGame: (g: Game | null) => void
   leave: () => void
@@ -125,6 +129,8 @@ const Scene = ({
   const keys = useKeys()
   const told = useRef({ onGame, leave })
   told.current = { onGame, leave }
+  const still = useRef(paused)
+  still.current = paused
   useEffect(() => {
     const load = PLAYS.find((p) => p.id === play)?.load
     if (!load) return
@@ -241,7 +247,7 @@ const Scene = ({
     const target = c.target as Vector3
     const g = game.current
     c.enabled = !g
-    if (g) g.frame(dt)
+    if (g && !still.current) g.frame(dt)
     if (g?.inside) return
     // Zooming to where the mouse is would pull away from whoever you follow.
     c.zoomToCursor = !director.follow
@@ -420,7 +426,6 @@ export default function City({ part }: ModeProps) {
   const [ready, setReady] = useState(false)
   const [views, setViews] = useState<Array<View>>([])
   const [found, setFound] = useState(0)
-  const [news, setNews] = useState('')
   const [hour, setHour] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
@@ -437,7 +442,45 @@ export default function City({ part }: ModeProps) {
   /** What you are doing here, besides looking: chosen, and under way. */
   const [play, setPlay] = useState<PlayId | null>(PLAYS.some((p) => p.id === PLAY && p.load) ? PLAY : null)
   const [game, setGame] = useState<Game | null>(null)
+  /** Escape in a game. */
+  const [paused, setPaused] = useState(false)
   const bare = !!play && !!BARE[play]
+  /** The one notice of looking: what the city has to say, now and then. Never over a card or a menu, and not while a game runs. */
+  const talk = useMemo(() => new Talk(), [])
+  const gate = useRef({ play, card, menu })
+  gate.current = { play, card, menu }
+  const lastNews = useRef(-Infinity)
+  const hello = useRef('')
+  const news = useRef((_: string) => {})
+  news.current = (text) => {
+    const g = gate.current
+    const at = performance.now()
+    if (g.play || g.card || g.menu || at - lastNews.current < 30_000) return
+    lastNews.current = at
+    talk.say(text, { life: 4000 })
+  }
+  /** What began by itself outranks the rest, and goes there when clicked. */
+  const showRef = useRef((_: string) => {})
+  const begun = useRef((_: string, __: string) => {})
+  begun.current = (id, label) => {
+    const g = gate.current
+    if (g.play || g.card || g.menu) return
+    talk.say(`Now on: ${label}`, { rank: 2, tone: 'good', life: 4000, act: () => showRef.current(id) })
+  }
+  useEffect(() => {
+    if (!ready || gate.current.play || !hello.current) return
+    lastNews.current = performance.now()
+    talk.say(hello.current, { life: 4000 })
+    hello.current = ''
+  }, [ready, talk])
+  // Nothing is said over a card or a menu.
+  useEffect(() => {
+    if (menu || card) talk.clear()
+  }, [menu, card, talk])
+  useEffect(() => setPaused(false), [play, game])
+  useEffect(() => {
+    if (game) game.paused = paused
+  }, [game, paused])
   const [focus, setFocus] = useState<Focus>(FX('noblur') ? 'off' : FX('mini') ? 'mini' : 'soft')
 
   // Built after the first paint, so the loading line shows; and thrown away on leaving.
@@ -462,8 +505,9 @@ export default function City({ part }: ModeProps) {
       const seen = await pace(viewsOf(made), say, () => gone)
       if (!seen) return
       setViews(seen)
-      made.onNews = setNews
-      setNews(made.stories.hello)
+      made.onNews = (text) => news.current(text)
+      hello.current = made.stories.hello
+      made.shows.onBegin = (e) => begun.current(e.id, e.label)
       setHour(made.hour)
       setWorld(made)
     }
@@ -687,7 +731,8 @@ export default function City({ part }: ModeProps) {
   /** The one way out of everything, a step at a time. False when nothing is open. */
   out.current = () => {
     if (game) {
-      if (!game.back()) setPlay(null)
+      if (paused) setPaused(false)
+      else if (!game.back()) setPaused(true)
     } else if (play) setPlay(null)
     else if (menu) setMenu(null)
     else if (following || card) {
@@ -753,6 +798,7 @@ export default function City({ part }: ModeProps) {
     }
     world.shows.ask(id)
   }
+  showRef.current = show
   const tell = (what: string) => world.react(what)
   /** From beside the part, across it and up into the sky. */
   const across = (off: number, up: number) => {
@@ -819,6 +865,7 @@ export default function City({ part }: ModeProps) {
             onReady={() => setReady(true)}
             onPick={pick}
             play={play}
+            paused={paused}
             onGame={setGame}
             leave={() => setPlay(null)}
             onDrag={() => {
@@ -833,7 +880,9 @@ export default function City({ part }: ModeProps) {
       {ready && (
         <Modes
           now={play}
+          paused={paused}
           pick={(id) => {
+            setPaused(false)
             setMenu(null)
             setCard(null)
             setFollowing(null)
@@ -842,6 +891,16 @@ export default function City({ part }: ModeProps) {
         />
       )}
       {game && <game.Hud />}
+      {game && paused && (
+        <Pause
+          game={game}
+          resume={() => setPaused(false)}
+          leave={() => {
+            setPaused(false)
+            setPlay(null)
+          }}
+        />
+      )}
       {!play && ready && (
         <>
           <LookHud
@@ -863,7 +922,8 @@ export default function City({ part }: ModeProps) {
             cause={cause}
             show={show}
             found={found}
-            news={news}
+            talk={talk}
+            card={!!card}
             hour={hour}
             setHour={(h) => {
               if (Math.abs(world.hour - h) > 4) tell('time')

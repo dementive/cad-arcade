@@ -1,4 +1,5 @@
 import { type FC, useEffect, useRef, useState } from 'react'
+import { Messages } from '../../ui/talk'
 import { Group, InstancedMesh, Matrix4, type Mesh, Vector3 } from 'three'
 import type { Play } from '../play'
 import { Game, type Stage } from '../play'
@@ -107,36 +108,6 @@ export class Nuts {
 }
 const _m = new Matrix4()
 
-const Order: FC<{ d: Dares; next: () => void }> = ({ d, next }) => {
-  const el = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const t = setInterval(() => {
-      const { how, part } = d.text
-      const e = el.current
-      if (!e) return
-      e.querySelector('small')!.textContent = how
-      e.querySelector<HTMLElement>('u')!.style.transform = `scaleX(${part.toFixed(3)})`
-    }, 80)
-    return () => clearInterval(t)
-  }, [d, d.now])
-  return (
-    <button
-      ref={el}
-      key={d.now.id}
-      className="status drive-order"
-      title="Another one (N)"
-      onClick={next}
-      onMouseDown={(e) => e.preventDefault()}
-    >
-      <Icon n="target" size={24} />
-      <b>{d.text.title}</b>
-      <small />
-      <kbd>N</kbd>
-      <u />
-    </button>
-  )
-}
-
 class Free extends Game {
   drive: Drive
   eye: Eye
@@ -148,8 +119,13 @@ class Free extends Game {
   kind: Kind = 'car'
   can: Array<Kind>
   look: Look
-  told1 = ''
-  hint = 9
+  /** Seconds at the wheel, and when the next key has been shown. */
+  private drove = 0
+  private tipAt = 0
+  private stuck = 0
+  /** The full bar of vehicles and runs: open when the car stands still, folded when it goes. */
+  bar = false
+  private still = 0
   done: { text: string; sub: string } | null = null
   private taken: { taken?: boolean } | null = null
   private off: Array<() => void> = []
@@ -200,8 +176,8 @@ class Free extends Game {
     this.drive.onBack = (why) =>
       this.say(
         {
-          wet: 'It floats. Briefly. The fire department says hello',
-          gone: 'Out of travel in Z. Somebody caught it',
+          wet: 'Fell in the water. Back on the road',
+          gone: 'Fell off the edge. Back on the road',
           stuck: 'Back to the last good position',
         }[why],
       )
@@ -268,6 +244,7 @@ class Free extends Game {
       }
     if (!this.drive.rig) this.get('heli', mid)
     this.dares = new Dares(this.drive, this.best.orders)
+    this.talk.say(this.dares.text.title)
     this.drive.onHit = (v) => {
       if (v > 0.6) this.dares.hit()
       if (v > 1.4) this.rude += 0.8
@@ -305,14 +282,7 @@ class Free extends Game {
     return !['heli', 'boat', 'train'].includes(this.kind)
   }
   say(t: string) {
-    this.told1 = t
-    this.tell()
-    setTimeout(() => {
-      if (this.told1 === t) {
-        this.told1 = ''
-        this.tell()
-      }
-    }, 3200)
+    this.talk.say(t)
   }
   save() {
     this.best.score = Math.max(this.best.score, this.drive.score)
@@ -331,7 +301,7 @@ class Free extends Game {
     this.eye.snap(r.p, r.h)
     this.dares?.suit()
     this.eye.pitch = 0.3
-    this.hint = 7
+    this.drove = this.tipAt = 0
     this.tell()
   }
   next(n: number) {
@@ -379,7 +349,7 @@ class Free extends Game {
       stops.push(p)
       far += way
     }
-    if (stops.length < 4) return this.say('No way around here. Try a parcel')
+    if (stops.length < 4) return this.say('No lap possible here')
     d.start(new Run(stops, 4 + (far * 1.5) / (r.spec.top * 0.66), 'lap'))
     sfx.good()
     this.tell()
@@ -394,7 +364,7 @@ class Free extends Game {
     const r = d.rig!
     const n = this.kind === 'train' ? 3 : 5
     const l = d.spots(this.kind, r.p, n, this.kind === 'heli' ? 14 : 9, this.kind === 'heli' ? 34 : 24)
-    if (l.length < 2) return this.say('Nobody ordered anything around here')
+    if (l.length < 2) return this.say('No parcels around here')
     let far = 0
     l.forEach((p, i) => {
       far += d.far(this.kind, i ? l[i - 1] : r.p, p)
@@ -412,6 +382,42 @@ class Free extends Game {
     sfx.good()
     this.tell()
   }
+  /** The words for this ride's keys, one at a time, as it comes to them. */
+  private get slide() {
+    return this.kind === 'heli'
+      ? '[Space] up, [C] down'
+      : this.kind === 'train'
+        ? '[Space] brake'
+        : SPECS[this.kind].hop
+          ? '[Space] jump'
+          : this.kind === 'digger'
+            ? '[Space] dig'
+            : '[Space] slide'
+  }
+  private tips(dt: number, driving: boolean, stuck: boolean) {
+    const { keys } = this.stage
+    const { talk } = this
+    if (driving) talk.done('[W] [A] [S] [D] to drive')
+    if (keys.down('Space')) talk.done(this.slide)
+    if (keys.down('ShiftLeft', 'ShiftRight')) talk.done('[Shift] rapid')
+    if (keys.down('KeyH')) talk.done('[H] horn')
+    if (keys.down('KeyR')) talk.done('[R] if you are stuck')
+    this.stuck = stuck ? this.stuck + dt : 0
+    // Eight seconds is as long as one stays: the next comes after.
+    if (this.drove < this.tipAt) return
+    const list: Array<[number, string]> = [
+      [0, '[W] [A] [S] [D] to drive'],
+      [10, this.slide],
+      [19, '[Shift] rapid'],
+      [28, '[H] horn'],
+    ]
+    const next = list.find(([at]) => at >= this.tipAt && at <= this.drove)
+    if (next) {
+      talk.ask(next[1])
+      this.tipAt = next[0] + 9
+    }
+    if (this.stuck > 2.5) talk.ask('[R] if you are stuck')
+  }
   frame(dt: number) {
     const { keys, camera, el, world } = this.stage
     if (develop(this.stage.gl, world, this.can)) this.tell()
@@ -427,7 +433,20 @@ class Free extends Game {
       up: heli ? (keys.down('Space') ? 1 : 0) - (keys.down('KeyC', 'ControlLeft') ? 1 : 0) : 0,
     }
     if (r.spec.hop) go.hand = keys.down('Space') && r.air < 0.05 && Math.abs(go.x) > 0
-    if (go.y || go.x) this.hint -= dt
+    const driving = !!(go.y || go.x)
+    if (driving) this.drove += dt
+    this.tips(dt, driving, go.y > 0 && r.speed < 0.3)
+    // The bar of vehicles: open while the car stands, gone as soon as it goes.
+    if (driving) {
+      this.still = 0
+      if (this.bar) {
+        this.bar = this.garage = false
+        this.tell()
+      }
+    } else if (r.speed < 0.1 && !this.bar && (this.still += dt) > 3) {
+      this.bar = true
+      this.tell()
+    } else if (r.speed >= 0.1) this.still = 0
     if ((this.freeze -= dt) > 0) {
       go.x = go.y = 0
       go.hand = !heli
@@ -472,7 +491,7 @@ class Free extends Game {
       this.save()
       if (!this.nuts.list.length) {
         sfx.win()
-        this.say('Every nut in town. Somewhere a bolt is lonely')
+        this.say('Every golden nut found')
       }
       this.tell()
     }
@@ -535,7 +554,7 @@ class Free extends Game {
     ) {
       this.chase = new Chase(d)
       this.rude = 0
-      this.say('Somebody called Inspection')
+      this.say('Inspection is after you')
     }
     const c = this.chase
     if (!c) return
@@ -583,7 +602,6 @@ class Free extends Game {
       }
     }, [])
     const s = SPECS[this.kind]
-    const heli = this.kind === 'heli'
     const running = !!this.drive.run
     const got = this.nuts.total - this.nuts.list.length
     const photo = (k: Kind, w: number) => {
@@ -598,15 +616,8 @@ class Free extends Game {
       <div className="drive">
         <div className="drive-says" ref={ref} />
         <Cockpit drive={this.drive} best={this.best.score} />
-        <Order
-          d={this.dares}
-          next={() => {
-            this.dares.next()
-            sfx.click()
-            this.tell()
-          }}
-        />
-        {this.garage && (
+        <Messages talk={this.talk} game="city-drive" />
+        {this.bar && this.garage && (
           <Tray name="Garage" wide={Math.min(7, Math.ceil(this.can.length / 2))}>
             {this.can.map((k) => (
               <Tile
@@ -623,93 +634,84 @@ class Free extends Game {
             ))}
           </Tray>
         )}
-        <Dock label="Vehicles">
+        {!this.bar && !running && (
           <button
-            className="step"
-            aria-label="The one before (Q)"
-            title="The one before (Q)"
-            onClick={() => this.next(-1)}
-          >
-            <Icon n="caret-left" tone="white" size={22} />
-            <kbd>Q</kbd>
-          </button>
-          <button
-            className="dock-ride"
-            aria-expanded={this.garage}
-            title="All vehicles"
+            className="ride-pill"
+            aria-label="Vehicles and runs"
+            title="Vehicles and runs"
             onClick={() => {
-              this.garage = !this.garage
+              this.bar = true
               sfx.click()
               this.tell()
             }}
           >
-            {photo(this.kind, 66)}
-            <b>{this.drive.rig?.name ?? s.name}</b>
-          </button>
-          <button className="step" aria-label="The next one (E)" title="The next one (E)" onClick={() => this.next(1)}>
-            <Icon n="caret-right" tone="white" size={22} />
+            {photo(this.kind, 44)}
+            <kbd>Q</kbd>
             <kbd>E</kbd>
           </button>
-          <Gap />
-          <DockButton
-            icon={
-              <Icon
-                n={running ? 'x-circle' : this.kind === 'train' ? 'clock' : 'package'}
-                tone={running ? 'rose' : 'gold'}
-                size={28}
-              />
-            }
-            label={running ? 'Give up' : this.kind === 'train' ? 'Timetable' : 'Parcels'}
-            hot="P"
-            onClick={() => this.parcels()}
-          />
-          {!running && this.roads && (
-            <DockButton
-              icon={<Icon n="flag-checkered" tone="sky" size={28} />}
-              label="Lap"
-              hot="L"
-              title={this.best.lap[this.part] ? `The record is ${this.best.lap[this.part]} s` : 'Once around'}
-              onClick={() => this.lap()}
-            />
-          )}
-          <span className="dock-b" title="Golden nuts found on this part">
-            <Icon n="nut" tone="gold" size={28} />
-            <b>
-              {got}/{this.nuts.total}
-            </b>
-          </span>
-        </Dock>
-        {this.hint > 0 && !this.garage && (
-          <div className="drive-keys" key={this.kind}>
-            <kbd>WASD</kbd> drive{' '}
-            {heli ? (
-              <>
-                <kbd>Space</kbd> up <kbd>C</kbd> down
-              </>
-            ) : this.kind === 'train' ? (
-              <>
-                <kbd>Space</kbd> brake
-              </>
-            ) : s.hop ? (
-              <>
-                <kbd>Space</kbd> jump
-              </>
-            ) : this.kind === 'digger' ? (
-              <>
-                <kbd>Space</kbd> dig
-              </>
-            ) : (
-              <>
-                <kbd>Space</kbd> slide
-              </>
-            )}{' '}
-            <kbd>Shift</kbd> rapid <kbd>H</kbd> horn <kbd>R</kbd> unstick
-          </div>
         )}
-        {this.told1 && (
-          <div className="drive-told" key={this.told1}>
-            {this.told1}
-          </div>
+        {this.bar && (
+          <Dock label="Vehicles">
+            <button
+              className="step"
+              aria-label="The one before (Q)"
+              title="The one before (Q)"
+              onClick={() => this.next(-1)}
+            >
+              <Icon n="caret-left" tone="white" size={22} />
+              <kbd>Q</kbd>
+            </button>
+            <button
+              className="dock-ride"
+              aria-expanded={this.garage}
+              title="All vehicles"
+              onClick={() => {
+                this.garage = !this.garage
+                sfx.click()
+                this.tell()
+              }}
+            >
+              {photo(this.kind, 66)}
+              <b>{this.drive.rig?.name ?? s.name}</b>
+            </button>
+            <button
+              className="step"
+              aria-label="The next one (E)"
+              title="The next one (E)"
+              onClick={() => this.next(1)}
+            >
+              <Icon n="caret-right" tone="white" size={22} />
+              <kbd>E</kbd>
+            </button>
+            <Gap />
+            <DockButton
+              icon={
+                <Icon
+                  n={running ? 'x-circle' : this.kind === 'train' ? 'clock' : 'package'}
+                  tone={running ? 'rose' : 'gold'}
+                  size={28}
+                />
+              }
+              label={running ? 'Give up' : this.kind === 'train' ? 'Timetable' : 'Parcels'}
+              hot="P"
+              onClick={() => this.parcels()}
+            />
+            {!running && this.roads && (
+              <DockButton
+                icon={<Icon n="flag-checkered" tone="sky" size={28} />}
+                label="Lap"
+                hot="L"
+                title={this.best.lap[this.part] ? `The record is ${this.best.lap[this.part]} s` : 'Once around'}
+                onClick={() => this.lap()}
+              />
+            )}
+            <span className="dock-b" title="Golden nuts found on this part">
+              <Icon n="nut" tone="gold" size={28} />
+              <b>
+                {got}/{this.nuts.total}
+              </b>
+            </span>
+          </Dock>
         )}
         {this.done && (
           <div className="drive-big" key={this.done.sub}>
@@ -725,6 +727,38 @@ class Free extends Game {
     this.garage = false
     this.tell()
     return true
+  }
+  get help(): Array<[string, string]> {
+    const k = this.kind
+    return [
+      ['W A S D', 'Drive'],
+      [
+        'Space',
+        k === 'heli' ? 'Up' : k === 'train' ? 'Brake' : SPECS[k].hop ? 'Jump' : k === 'digger' ? 'Dig' : 'Slide',
+      ],
+      ...(k === 'heli' ? [['C', 'Down'] as [string, string]] : []),
+      ['Shift', 'Rapid'],
+      ['H', 'Horn'],
+      ['R', 'Back to the last good spot'],
+      ['Q E', 'Another vehicle'],
+      ['P', 'Parcels'],
+      ...(this.roads ? [['L', 'Once around the town'] as [string, string]] : []),
+      ['N', 'Another dare'],
+    ]
+  }
+  get pause() {
+    const { title, how } = this.dares.text
+    return {
+      note: `Dare: ${title}${how ? `, ${how}` : ''}`,
+      other: {
+        label: 'Another dare',
+        run: () => {
+          this.dares.next()
+          sfx.click()
+          this.tell()
+        },
+      },
+    }
   }
   end() {
     this.chase?.end()

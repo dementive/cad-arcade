@@ -23,7 +23,12 @@ export const drawHud = (pirates: Pirates) => {
     return
   }
   const wait = clamp(1 - (pirates.specialAt - air.time) / SPECIALS[kept.special].wait)
-  board.set('tr', `${COIN}<b>${money(kept.cash)}</b>`)
+  // Money shows when it changes, and stays a few seconds. The hangar has its own.
+  if (pirates.cashShown !== kept.cash) {
+    if (pirates.cashShown >= 0) pirates.cashAt = air.time
+    pirates.cashShown = kept.cash
+  }
+  board.set('tr', air.time - pirates.cashAt < 4 ? `${COIN}<b>${money(kept.cash)}</b>` : '')
   board.set(
     'bl',
     pirates.seat
@@ -34,7 +39,7 @@ export const drawHud = (pirates: Pirates) => {
     'br',
     pirates.seat
       ? ''
-      : `<span class="fly-special" data-on="${wait >= 1}" style="--k:${wait.toFixed(2)}">${iconHtml(SPECIALS[kept.special].icon, SPECIALS[kept.special].tone, 32)}</span><kbd>E</kbd>`,
+      : `<span class="fly-special" data-on="${wait >= 1}" style="--k:${wait.toFixed(2)}">${iconHtml(SPECIALS[kept.special].icon, SPECIALS[kept.special].tone, 32)}</span>${wait >= 1 ? '<kbd>E</kbd>' : ''}`,
   )
   const time =
     pirates.clock === null ? '' : `<em data-low="${pirates.clock < 10}">${Math.max(0, Math.ceil(pirates.clock))}</em>`

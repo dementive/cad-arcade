@@ -1,9 +1,10 @@
 import { type PerspectiveCamera, Vector3 } from 'three'
 import { iconHtml } from '../../../../core/icons'
+import type { Talk } from '../../ui/talk'
 
 /*
  * What stands on the picture while you fly. It is written straight into the page, so that nothing waits for React in the air:
- * a few numbers in the corners, marks for things in the city, short words for what just happened, and one line of radio.
+ * a few numbers in the corners, marks for things in the city and short words for what just happened. Sentences go to the game's notice and hint.
  */
 const _v = new Vector3()
 const _w = new Vector3()
@@ -35,16 +36,10 @@ export class Board {
   private marks = new Map<string, Mark>()
   private turn = 0
   private pops = make('fly-pops', this.root)
-  private radio = make('fly-radio', this.root)
-  private radioFor = 0
-  private lines: Array<{ who: string; text: string; for: number }> = []
-  private hints = make('fly-hint', this.root)
   private hinted = ''
-  private paper = make('fly-news', this.root)
-  private paperFor = 0
   readonly sight = make('fly-sight', this.root)
   readonly dot = make('fly-dot', this.root)
-  constructor() {
+  constructor(private talk: Talk) {
     this.corners = Object.fromEntries(
       (['tl', 'tr', 'bl', 'br', 'top'] as const).map((k) => [k, make(`fly-corner ${k}`, this.root)]),
     ) as Record<Corner, HTMLDivElement>
@@ -79,31 +74,19 @@ export class Board {
     }
     setTimeout(() => e.remove(), kind.includes('big') ? 2600 : 1500)
   }
-  /** One after the other. */
-  say(who: string, text: string, seconds = 1.6 + text.length * 0.052) {
-    while (this.lines.length > 1) this.lines.shift()
-    this.lines.push({ who, text, for: seconds })
+  /** A line of radio: the notice, a few seconds. */
+  say(who: string, text: string) {
+    this.talk.say(`${who}: ${text}`)
   }
   quiet() {
-    this.lines.length = 0
-    this.radioFor = 0
-    this.radio.classList.remove('on')
+    this.talk.clear()
   }
-  get talking() {
-    return this.radioFor > 0 || this.lines.length > 0
-  }
-  hint(html: string) {
-    if (html === this.hinted) return
-    this.hinted = html
-    this.hints.classList.toggle('on', !!html)
-    if (html) this.hints.innerHTML = html
-  }
-  news(text: string) {
-    this.paper.textContent = text
-    this.paperFor = 6
-    this.paper.classList.remove('on')
-    void this.paper.offsetWidth
-    this.paper.classList.add('on')
+  /** How to do it, once. An empty text takes the last one away. */
+  hint(text: string) {
+    if (text === this.hinted) return
+    if (this.hinted) this.talk.done(this.hinted)
+    this.hinted = text
+    if (text) this.talk.ask(text)
   }
 
   /** `edge`: at the border of the picture when it is somewhere else. */
@@ -201,30 +184,13 @@ export class Board {
         this.marks.delete(id)
       }
     this.turn++
-    if ((this.radioFor -= dt) <= 0) {
-      const l = this.lines.shift()
-      if (l) {
-        this.radioFor = l.for
-        this.radio.innerHTML = ''
-        const b = document.createElement('b')
-        b.textContent = l.who
-        const s = document.createElement('span')
-        s.textContent = l.text
-        this.radio.append(b, s)
-        this.radio.dataset.who = l.who
-        this.radio.classList.add('on')
-      } else this.radio.classList.remove('on')
-    }
-    if (this.paperFor > 0 && (this.paperFor -= dt) <= 0) this.paper.classList.remove('on')
   }
   clear() {
     for (const [, m] of this.marks) m.el.remove()
     this.marks.clear()
     for (const k of Object.keys(this.corners) as Array<Corner>) this.set(k, '')
     this.pops.innerHTML = ''
-    this.quiet()
     this.hint('')
-    this.paper.classList.remove('on')
     this.sight.style.display = this.dot.style.display = 'none'
   }
 }

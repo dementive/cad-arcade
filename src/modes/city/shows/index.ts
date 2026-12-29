@@ -79,6 +79,8 @@ export class Shows {
   /** The middle of the last one that began: for pictures. */
   seen: Vector3 | null = null
   onReady: (e: Event, see: Playing['see']) => void = () => {}
+  /** One began by itself, nobody asked. */
+  onBegin: (e: Event) => void = () => {}
   constructor(
     readonly here: Here,
     private readonly world: World,
@@ -172,6 +174,7 @@ export class Shows {
           this.on.push({ e: c.e, group: c.group, p: r.value })
           this.last.set(c.e.id, time)
           if (c.asked) this.onReady(c.e, r.value.see)
+          else this.onBegin(c.e)
         } else toss(c.group)
       }
     } else if (dt > 0 && (this.wait -= dt) < 0) {

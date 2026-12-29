@@ -785,8 +785,24 @@ export class Build extends Game {
     return this.undone.length > 0
   }
 
+  get help(): Array<[string, string]> {
+    return [
+      ['Drag', 'Pull a house up from the ground'],
+      ['↑ ↓', 'Floors, or the mouse wheel'],
+      ['Q E', 'Turn the house you hold'],
+      ['P', 'Draw a path'],
+      ['X', 'Take away what you point at'],
+      ['Z Y', 'Undo and redo'],
+      ['C', 'The whole town'],
+      ['H', 'Nothing but the town'],
+      ...(this.scored ? [['1–9', 'Pick a card from the bar'] as [string, string]] : []),
+    ]
+  }
+  get pause() {
+    return { restart: this.scored ? () => this.again() : undefined }
+  }
   private key = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === 'INPUT') return
+    if (this.paused || (e.target as HTMLElement).tagName === 'INPUT') return
     const cmd = e.metaKey || e.ctrlKey
     if (cmd && e.code === 'KeyZ') {
       e.preventDefault()
