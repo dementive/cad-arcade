@@ -238,6 +238,18 @@ export const App = () => {
           <button onClick={closeArcade}>Back to Quoting</button>
         </div>
       )}
+      {!mode && (
+        <a
+          className="code"
+          href="https://github.com/dementive/cad-arcade"
+          target="_blank"
+          rel="noreferrer"
+          title="Code on GitHub"
+          aria-label="Code on GitHub"
+        >
+          <Icon n="github-logo" tone="white" size={24} />
+        </a>
+      )}
       {hosted && !mode && (
         <button className="leave" onClick={closeArcade} title="Back to Quoting (Esc)">
           <Icon n="arrow-u-up-left" tone="sky" size={20} />
