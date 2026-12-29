@@ -7,13 +7,14 @@ import type { ModeProps } from '..'
 import { Icon } from '../../core/icons'
 import { Loading } from '../../core/Loading'
 import { useKeys } from '../../core/input'
+import { type Notice, useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
 import { factsOf, pick as any, type Talk } from '../../core/shoptalk'
 import { KartAudio } from './audio'
 import { type CoursePlan, firstSeed, handMade } from './courses'
 import { Game } from './game'
 import { CLASSES, type Controls, type Kart, RACERS } from './state'
-import { type Banner, bannerFor, clock, RaceHud, type Radio, type Sign } from './hud'
+import { type Banner, bannerFor, clock, noticeFor, Pause, RaceHud } from './hud'
 import './kart.css'
 import { portraits, preview } from './pictures'
 import { breather, prepare } from './prepare'
@@ -41,24 +42,49 @@ interface StageProps {
   level: number
   title: boolean
   run: number
+  paused: boolean
+  over: boolean
   onBanner: (b: Omit<Banner, 'id'>) => void
-  onSign: (s: Omit<Sign, 'id'>) => void
-  onPlace: (s: string) => void
-  onRadio: (text: string) => void
+  say: (text: string, how?: { tone?: Notice['tone']; rank?: number; life?: number }) => void
+  learned: (id: string) => void
+  music: React.MutableRefObject<KartAudio | null>
   talk: Talk
   onGame: (g: Game) => void
 }
 
-const Stage = ({ ready, racer, level, title, run, onBanner, onSign, onPlace, onRadio, talk, onGame }: StageProps) => {
+/** Signs beside the road name a place at most this often, in ms. */
+const SIGN_EVERY = 8000
+/** Nothing said for this long: the commentary box speaks. */
+const IDLE = 15
+
+const Stage = ({
+  ready,
+  racer,
+  level,
+  title,
+  run,
+  paused,
+  over,
+  onBanner,
+  say,
+  learned,
+  music,
+  talk,
+  onGame,
+}: StageProps) => {
   const { gl, camera, size, setDpr } = useThree()
   const keys = useKeys()
   const game = useMemo(() => new Game(ready.track, racer, CLASSES[level], run + 1), [ready, racer, level, run])
   const view = useMemo(() => new KartScene(gl, ready, game), [gl, ready, game])
-  const sound = useRef<KartAudio | null>(null)
+  const sound = music
+  const stopped = useRef(paused)
+  stopped.current = paused
+  const ended = useRef(over)
+  ended.current = over
   const padItem = useRef(false)
   const ms = useRef({ cpu: 0, start: 0, frames: 0, slow: 0 })
-  /** The commentary box: when it last spoke, and who was where. */
-  const box = useRef({ quiet: 0, place: 0, held: 0, leading: 0, count: countFor(talk) })
+  /** The commentary box: seconds since anything was said at the top, how long you have led, and when a sign was last named. */
+  const box = useRef({ quiet: 0, leading: 0, sign: -SIGN_EVERY, started: false, count: countFor(talk) })
 
   useEffect(() => () => view.dispose(), [view])
   useEffect(() => {
@@ -115,10 +141,15 @@ const Stage = ({ ready, racer, level, title, run, onBanner, onSign, onPlace, onR
     return () => void delete (window as unknown as Record<string, unknown>).__kart
   }, [game, view, camera, ready])
 
-  const speak = (what: Remark, after: number, other?: Kart) => {
-    if (box.current.quiet < after) return
+  /** Everything at the top goes through here, so the commentary box knows when it has been quiet. */
+  const tell = (text: string, how?: { tone?: Notice['tone']; rank?: number; life?: number }) => {
     box.current.quiet = 0
-    onRadio(remark(what, talk, game.player, other))
+    say(text, how)
+  }
+  /** The box speaks: always the lowest rank, and long enough to read. */
+  const speak = (what: Remark) => {
+    const text = remark(what, talk)
+    tell(text, { rank: 1, life: 2500 + text.length * 45 })
   }
 
   useFrame((_, delta) => {
@@ -144,13 +175,18 @@ const Stage = ({ ready, racer, level, title, run, onBanner, onSign, onPlace, onR
     const space = keys.hit('Space')
     input.item = e || enter || (!!p?.item && !padItem.current)
     padItem.current = !!p?.item
+    if (stopped.current) {
+      // Paused: nothing moves, and the engine is quiet.
+      keys.clear()
+      sound.current?.update(game, true)
+      return
+    }
     if (!title && game.clock < -4 && (enter || space)) game.clock = -4
     if (keys.hit('KeyR') && game.phase === 'race' && !title) game.rescue(game.player)
     if (keys.hit('KeyC') && !title) {
       view.close = !view.close
       localStorage.setItem('kart-close', view.close ? '1' : '0')
     }
-    if (keys.hit('KeyM')) sound.current?.toggleMusic()
     const parts = Math.max(1, Math.ceil(dt / 0.017))
     for (let i = 0; i < parts; i++) {
       game.step(dt / parts, input)
@@ -160,60 +196,38 @@ const Stage = ({ ready, racer, level, title, run, onBanner, onSign, onPlace, onR
       view.handle(event)
       if (title) continue
       sound.current?.handle(event, game)
-      if (event.type === 'sign') onSign({ name: event.name, note: event.note })
-      const banner = bannerFor(event, game)
+      const now = performance.now()
+      if (event.type === 'sign' && now - box.current.sign > SIGN_EVERY) {
+        box.current.sign = now
+        tell(event.name, { rank: 1, life: 2000 })
+      }
+      const banner = bannerFor(event)
       if (banner) onBanner(event.type === 'count' ? { ...banner, sub: box.current.count[3 - event.n] } : banner)
+      const news = noticeFor(event, game)
+      if (news) tell(news.text, { tone: news.tone, rank: news.rank })
       if ('kart' in event && event.kart.human) {
-        const news = (
-          {
-            fall: 'fall',
-            wall: 'wall',
-            hit: 'hit',
-            shortcut: 'shortcut',
-            leap: 'leap',
-            lap: event.kart.lap === game.track.laps - 1 ? 'final' : undefined,
-          } as Record<string, Remark | undefined>
-        )[event.type]
-        // Big moments may interrupt; bumps and scrapes wait their turn, and are often let go.
-        if (news && (news === 'final' || Math.random() < (news === 'wall' ? 0.35 : 0.7)))
-          speak(news, news === 'final' || news === 'fall' ? 2 : 7)
+        if (event.type === 'use') learned(`item-${event.item}`)
+        if (event.type === 'finish' && talk.features)
+          speak(event.kart.place === 1 ? 'first' : event.kart.place === game.karts.length ? 'last' : 'part')
       }
     }
     game.events.length = 0
     if (!title && game.phase === 'race' && !game.player.finished) {
       const b = box.current
-      const { place } = game.player
       b.quiet += dt
-      b.leading = place === 1 ? b.leading + dt : 0
-      b.held = place === b.place ? 0 : b.held + dt
-      if (game.clock < 4) b.place = place
-      else if (b.held > 0.7) {
-        const up = place < b.place
-        const other = game.ranking[up ? place : place - 2]
-        b.place = place
-        b.held = 0
-        speak(
-          place === 1 && Math.random() < 0.6
-            ? 'first'
-            : place === game.karts.length && Math.random() < 0.7
-              ? 'last'
-              : up
-                ? 'up'
-                : 'down',
-          7,
-          other,
-        )
-      } else if (b.leading > 24) {
-        b.leading = 0
-        speak('lead', 10)
-      } else if (talk.features && b.quiet > 17) speak('part', 17)
+      b.leading = game.player.place === 1 ? b.leading + dt : 0
+      // At the start, and then whenever nothing else has been said for a while.
+      if (talk.features && !b.started && game.clock > 1.5) {
+        b.started = true
+        speak('part')
+      } else if (b.quiet > IDLE && game.clock > 4 && (talk.features || b.leading > 20))
+        speak(b.leading > 20 ? 'lead' : 'part')
     }
     view.update(camera as PerspectiveCamera, dt, title)
-    if (!title) onPlace(view.place())
     sound.current?.update(game, title)
   })
   useFrame(() => {
-    if (!title && game.clock > -4) view.drawMini({ x: size.width - 282, y: 10, w: 270, h: 186 })
+    if (!title && !ended.current && game.clock > -4) view.drawMini({ x: size.width - 282, y: 10, w: 270, h: 186 })
     const m = ms.current
     const spent = performance.now() - m.start
     m.cpu += (spent - m.cpu) * 0.03
@@ -340,9 +354,11 @@ export default ({ part }: ModeProps) => {
   const [level, setLevel] = useState(Number(url.get('class') ?? localStorage.getItem('kart-class') ?? 0))
   const [game, setGame] = useState<Game | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
-  const [sign, setSign] = useState<Sign | null>(null)
-  const [place, setPlace] = useState('')
-  const [radio, setRadio] = useState<Radio | null>(null)
+  const { notice, say, clear } = useNotice()
+  const { hint, ask, learned } = useHint('kart')
+  const [paused, setPaused] = useState(false)
+  const [musicOn, setMusicOn] = useState(localStorage.getItem('kart-music') !== '0')
+  const music = useRef<KartAudio | null>(null)
   const talk = useMemo(() => factsOf(part), [part])
   const [beat, setBeat] = useState(0)
   const [faces, setFaces] = useState<Array<string>>([])
@@ -419,32 +435,19 @@ export default ({ part }: ModeProps) => {
     return () => window.clearTimeout(t)
   }, [busy, title, plans, views, part])
 
-  const say = useCallback((b: Omit<Banner, 'id'>) => setBanner({ ...b, id: Math.random() }), [])
-  const speak = useCallback((text: string) => setRadio({ text, id: Math.random() }), [])
-  const show = useCallback((s: Omit<Sign, 'id'>) => setSign({ ...s, id: Math.random() }), [])
+  const show = useCallback((b: Omit<Banner, 'id'>) => setBanner({ ...b, id: Math.random() }), [])
   useEffect(() => {
     if (!banner) return
-    const t = window.setTimeout(() => setBanner(null), banner.small ? 1100 : 900)
+    const t = window.setTimeout(() => setBanner(null), 900)
     return () => window.clearTimeout(t)
   }, [banner])
-  useEffect(() => {
-    if (!sign) return
-    const t = window.setTimeout(() => setSign(null), 2600)
-    return () => window.clearTimeout(t)
-  }, [sign])
-
-  useEffect(() => {
-    if (!radio) return
-    const t = window.setTimeout(() => setRadio(null), 5000)
-    return () => window.clearTimeout(t)
-  }, [radio])
   const doing = useMemo(() => busy && stage(busy, talk), [busy, talk])
   const bio = useMemo(() => any(BIOS[racer] ?? BIOS.hex), [racer])
 
   const start = useCallback(() => {
     setBanner(null)
-    setRadio(null)
-    setSign(null)
+    clear()
+    setPaused(false)
     setTitle(false)
     setRun((r) => r + 1)
   }, [])
@@ -477,6 +480,24 @@ export default ({ part }: ModeProps) => {
   }, [over, game, level, part.id])
   const plan = ready?.track.plan
   const flying = !title && !!game && game.clock < -4
+  const playing = !title && !!game && !busy && !flying && !over
+  const toggleMusic = useCallback(() => setMusicOn(music.current?.toggleMusic() ?? false), [])
+
+  // P and Esc pause. Esc is also the app's way out, which asks twice: the first press pauses, the second leaves.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey) return
+      if (e.code === 'KeyM' && !title && game) toggleMusic()
+      if (e.code === 'KeyP' && playing) setPaused((p) => !p)
+      else if (e.code === 'Escape' && playing) setPaused(true)
+      else if (paused && (e.code === 'Space' || e.code === 'Enter')) setPaused(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [title, game, playing, paused, toggleMusic])
+  useEffect(() => {
+    if (!playing) setPaused(false)
+  }, [playing])
 
   return (
     <div className="kart">
@@ -495,17 +516,27 @@ export default ({ part }: ModeProps) => {
             level={level}
             title={title}
             run={run}
-            onBanner={say}
-            onSign={show}
-            onPlace={setPlace}
-            onRadio={speak}
+            paused={paused}
+            over={!!over}
+            onBanner={show}
+            say={say}
+            learned={learned}
+            music={music}
             talk={talk}
             onGame={setGame}
           />
         </Canvas>
       )}
       {!title && game && !busy && !flying && (
-        <RaceHud game={game} banner={banner} sign={sign} radio={radio} place={place} tick={beat} />
+        <RaceHud game={game} banner={banner} notice={notice} hint={hint} ask={ask} tick={beat} />
+      )}
+      {playing && !paused && (
+        <button className="pausebtn" title="Pause (P)" aria-label="Pause" onClick={() => setPaused(true)}>
+          <Icon n="pause" tone="white" size={24} />
+        </button>
+      )}
+      {playing && paused && game && (
+        <Pause game={game} music={musicOn} onResume={() => setPaused(false)} onRestart={start} onMusic={toggleMusic} />
       )}
       {flying && !busy && plan && (
         <div className="skip">
@@ -533,7 +564,6 @@ export default ({ part }: ModeProps) => {
                 )}
                 <em>{p.laps} laps</em>
                 <b>{p.name}</b>
-                <small>{p.blurb}</small>
               </button>
             ))}
           </div>
@@ -574,19 +604,10 @@ export default ({ part }: ModeProps) => {
               <kbd>W A S D</kbd>drive
             </span>
             <span>
-              <kbd>Space</kbd>hop, hold in a bend to drift
+              <kbd>Space</kbd>drift
             </span>
             <span>
-              <kbd>E</kbd>use item
-            </span>
-            <span>
-              <kbd>C</kbd>closer camera
-            </span>
-            <span>
-              <kbd>R</kbd>rescue
-            </span>
-            <span>
-              <kbd>M</kbd>music
+              <kbd>E</kbd>item
             </span>
           </div>
         </div>

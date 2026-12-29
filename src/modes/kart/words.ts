@@ -1,6 +1,5 @@
 // What drivers and commentators say in a race: biographies, remarks, race reports and the notes on the boards.
 import { fits, pick, pickFor, steady, type Talk, trueOf, truths, type Words } from '../../core/shoptalk'
-import type { ItemId, Kart } from './state'
 
 /** What the programme says about each driver. */
 export const BIOS: Record<string, Array<string>> = {
@@ -53,20 +52,6 @@ export const BIOS: Record<string, Array<string>> = {
     'Drew first blood in the assembly department.',
   ],
 }
-/** Who cannot be parked next to whom. Read out when one of them passes the other. */
-const FEUDS: Array<[string, string, string]> = [
-  ['burr', 'edge', 'Burr lives on the edge. Edgar charges money to find it.'],
-  ['drill', 'mill', 'Twist only goes down. Millie goes sideways. He calls that showing off.'],
-  ['chip', 'mill', 'Chip past Millie, who made him what he is.'],
-  ['bolt', 'sink', 'She was cut for a flat head. He is a cap screw. The families do not speak.'],
-  ['hex', 'bolt', 'Hexter and Sir Bolt: engaged once. It was called off at 90 newton metres.'],
-  ['burr', 'sink', 'The Countess exists to remove people like Burr. It is awkward at dinners.'],
-  ['chip', 'drill', 'Chip once rode up Twist’s flute for three days. They do not discuss it.'],
-  ['edge', 'mill', 'Edgar tells Millie where the wall is. She prefers to find out.'],
-  ['hex', 'drill', 'Hexter needs a hole. Twist makes holes. Neither will say it first.'],
-  ['burr', 'chip', 'Burr and Chip: same metal. One of them let go.'],
-]
-const feud = (a: string, b: string) => FEUDS.find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[2]
 
 /** In the order it really happens. */
 const STAGES: Array<[RegExp, Array<string>]> = [
@@ -201,81 +186,6 @@ export const FALLS = [
 export const STALLS = ['Tool stalled!', 'Spindle load 180%!', 'Wrong gear!', 'Rubbing, not cutting!']
 export const ROCKETS = ['Spindle start!', 'Rapid override 100%!', 'Straight to G0!']
 
-/** What each thing in the slot has to say for itself. */
-const ITEM_NOTES: Record<ItemId, Array<string>> = {
-  banana: [
-    'For scale. And for spinning people out.',
-    'Potassium-based work holding.',
-    'One banana long, give or take a banana.',
-    'From somebody’s lunch, off the surface plate.',
-  ],
-  nut: [
-    'M5, self-locking, holds a grudge.',
-    'It knows who took the 10 mm.',
-    'Finds the one ahead like a dropped nut finds a drain.',
-  ],
-  coolant: [
-    'Flood coolant: ON.',
-    '8% emulsion. 92% other people’s problem.',
-    'The mats are there for a reason. There are no mats.',
-  ],
-  feed: [
-    'G0. Do not look at the feed rate.',
-    'The override goes to 150. Nobody asked why.',
-    'Straight line. Whatever is in it.',
-  ],
-  feed3: ['G0 G0 G0', 'Three rapids and no retract.', 'Somebody deleted the comments and the clearance plane.'],
-  chips: [
-    'Everybody ahead forgot their safety glasses.',
-    'Somebody used the air gun near an open door.',
-    'Bird’s nest, delivered.',
-  ],
-  coating: ['Gold, hard, unstoppable.', 'Four microns of not caring.', 'Costs extra. Looks it.'],
-  estop: ['Somebody hit the big red button.', 'It will home all axes. And all drivers.', 'Reset, power up, home, cry.'],
-}
-export const itemNote = (item: ItemId) => pick(ITEM_NOTES[item])
-
-const UP = [
-  '{me} past {who}. Climb cut, clean finish.',
-  '{who} had the line. {me} had the feed.',
-  '{who} asked for clearance. {me} used it.',
-  '{me} goes by. {who} would like that in writing.',
-  'Past {who}, inside, no contact. Gary has measured the gap: yes, a gap.',
-  '{who} looked over the shoulder. That is called a shoulder mill.',
-  '{me} takes {who} on the finishing pass.',
-  '{who} is now in the “used” drawer.',
-  'That was {who}. {who} was running book speeds.',
-  'Position gained. {who} is filling in a form about it.',
-  '{who} left 0.2 of stock on that corner. {me} cleaned it up.',
-  '{me} past {who} in a {gap} mm gap. The plan sends a Ø{gapcutter} cutter in there. {me} sent a kart.',
-  '{me} goes by like op 10. {who} is still on op {lastop}.',
-  '{who} is running F{slow}. {me} is running F{feed}. It is the same programme.',
-  '{me} past {who} without re-indicating. {setups} setups, and it shows.',
-  '{who} had {tools} tools to choose from and brought the wrong one.',
-  '{me} past {who} by {sidestep} mm. That is one whole stepover, finishing.',
-  '{who} was counting the {undercuts} undercuts. It depends which side you ask from. {who} asked from all of them.',
-  '{who} stopped to look at a Ø{tiny} hole. It happens to everybody once.',
-  '{me} takes {who} at {reachd} diameters of stickout. No chatter.',
-  '{who} leaves with the chips. {binned}% of the billet went the same way.',
-]
-const DOWN = [
-  '{who} comes past. Somebody has turned your override down to 50.',
-  '{who} goes by without indicating. In this building. Full of indicators.',
-  '{who} takes the place. It was not toleranced, so it is allowed.',
-  'Lost one to {who}. Blame the operator before you.',
-  '{who} went through there like a job that is already late.',
-  '{who} is through. You were leaving stock on for the finisher.',
-  'And {who} again. Check your runout.',
-  '{who} passes. Your cycle time just went in the spreadsheet.',
-  'Overtaken by {who}, who is {what}. Think about that.',
-  '{who} comes past at {rpm} rpm. You were still roughing.',
-  '{who} is through. You were looking for the Ø{little} cutter. It is in your shoe.',
-  'Lost one to {who}. The plan has {ops} operations, and this is none of them.',
-  '{who} goes by. You are down to F{slow}. Nothing in the plan goes slower.',
-  '{who} went round a stud on the inside. Ø{studd}, {studs} of them, no waiting.',
-  '{who} takes you on a chamfer. There are {chamfers}, put there so nobody gets hurt.',
-  'Overtaken by {who}. The billet was {billet}. There was room for both of you then.',
-]
 const FIRST = [
   'You lead. Nothing in front but your own runout.',
   'First. Do not touch anything.',
@@ -299,71 +209,6 @@ const LAST = [
   'Last place, beside the Ø{little} cutter. It is small, and it is scared too.',
   'Last. You and {binned}% of the billet are in the same bin.',
   'Behind everybody, like the {reachof}: {reach} mm down, and nobody visits.',
-]
-const FINAL = [
-  'Final lap. That tool should have been changed two laps ago.',
-  'Last lap. Nobody ever broke a tap on the first hole.',
-  'One to go. This is when somebody walks up and starts a conversation.',
-  'Final lap. Everything is going well, which is how it starts.',
-  'Last one, then ship it.',
-  'Final lap. Like op {lastop}: one slip and it is {ops} operations in the bin.',
-  'Last lap. The Ø{little} cutter has not broken yet. Do not say that aloud.',
-  'One to go. Of the {features} features, only the last one is ever scrapped.',
-  'Final lap. This part has {undercuts} undercuts from the wrong side, and one lap left to find it.',
-]
-const FELL = [
-  'Off the part. That counts as a drop test.',
-  'Down among the chips. Somebody will find you at the weekend.',
-  'You have left the work envelope.',
-  'Fell off a {size} mm part. It is on the drawing. There are edges.',
-  'The floor has measured you. It is the only gauge that never needs calibrating.',
-  'Off the edge. It was dimensioned from there, too.',
-  'Rescued by magnet. Aluminium people would still be down there.',
-  'Off the part. Work holding, according to the plan: {unheld}.',
-  'Pocket {pocket} mm deep. Drivers go in. Drivers do not come out.',
-  'Down you go, after {binned}% of the billet. Same bin, same Tuesday.',
-  'Down the wrong side. From there the part has {undercuts} undercuts. You saw most of them.',
-  'Off the edge. {sharps} inside corners are dead sharp, and not one of them caught you.',
-  'Dropped. The deepest hole is {deep}, and you missed even that.',
-]
-const WALLED = [
-  'Kissed the wall. That will not polish out.',
-  'Touched the wall. Of course it is on the cosmetic face.',
-  'Contact. The good news: now you know where it is.',
-  'Into the wall at {speed}. The book says a third of that.',
-  'That wall is {wall} mm thick. Was.',
-  'Witness mark. The witness is Gary.',
-  'Wall. The plan finishes in passes of {sidestep} mm. You took it in one.',
-  'Into the wall at {speed}. The plan has {ops} feeds in it. That is none of them.',
-  'Rubbed the wall. {rpm} rpm does that on purpose. You did not.',
-  'There are {sharps} sharp inside corners. You found one with your face.',
-  'Contact. The gap is {gap} mm. You are not.',
-]
-const STRUCK = [
-  'Hit. Not your fault. Write that down before somebody asks.',
-  'You have been made into rework.',
-  'Spun. For a moment there you were a lathe part.',
-  'That will need a new datum.',
-  'Bang. Everybody in the building looked up. Then down again.',
-  'Hit. You now count as a feature. The list had {features} already.',
-  'Spun. {rpm} rpm, going by your face.',
-  'Struck. That is how the last Ø{little} went.',
-  'Bang. The part needs {setups} setups. That was not one of them.',
-]
-const CUT = [
-  'Shortcut. The inspector saw. The inspector is writing.',
-  'Skipped a bit. In CAM this is called “rest machining”.',
-  'Short way round. Engineering will want to know why it was not on the sheet.',
-  'Shortcut. {ops} operations in the plan, and you have just quoted fewer.',
-  'Short way round. That is how a job with {setups} setups gets quoted with one.',
-]
-const LEAPT = [
-  'Airborne. Air cutting is still cutting, says the invoice.',
-  'Lovely retract. Nobody said to what height.',
-  'Up there with the cobwebs and the other 10 mm socket.',
-  'Airborne. {reach} mm of reach, and none of it touching.',
-  'Air. So is {binned}% of what used to be billet.',
-  'Flying. Held down exactly as well as the part is: by {unheld}.',
 ]
 const LEDLONG = [
   'Still first. You are now “the way we have always done it”.',
@@ -412,39 +257,10 @@ const PART = [
   'The plan says {setups} setups. The quote says one. The machine has not been told.',
   'Biggest hole Ø{bore}, smallest Ø{small}. {sizes} sizes in all. Nobody rounded anything off.',
 ]
-/** Whatever is worth a remark from the box. Null: let it pass. */
-export type Remark =
-  'up' | 'down' | 'first' | 'last' | 'final' | 'fall' | 'wall' | 'hit' | 'shortcut' | 'leap' | 'lead' | 'part'
-const REMARKS: Record<Remark, Array<string>> = {
-  up: UP,
-  down: DOWN,
-  first: FIRST,
-  last: LAST,
-  final: FINAL,
-  fall: FELL,
-  wall: WALLED,
-  hit: STRUCK,
-  shortcut: CUT,
-  leap: LEAPT,
-  lead: LEDLONG,
-  part: PART,
-}
-export const remark = (what: Remark, talk: Talk, me: Kart, other?: Kart): string => {
-  const old = other && Math.random() < 0.5 ? feud(me.racer.id, other.racer.id) : undefined
-  if (old) return old
-  const a = other?.racer.what.toLowerCase() ?? ''
-  return pickFor(REMARKS[what], {
-    ...talk,
-    me: me.racer.name,
-    who: other?.racer.name,
-    what: /^(actual|never)/.test(a)
-      ? a.startsWith('never')
-        ? 'a burr'
-        : 'an actual chip'
-      : `${/^[aeiou]/.test(a) ? 'an' : 'a'} ${a}`,
-    speed: `F${Math.round(Math.max(18, me.speed) * 60).toLocaleString('en-US')}`,
-  })
-}
+/** What the commentary box says: at the start, at the finish, or when nothing else has been said for a while. */
+export type Remark = 'first' | 'last' | 'lead' | 'part'
+const REMARKS: Record<Remark, Array<string>> = { first: FIRST, last: LAST, lead: LEDLONG, part: PART }
+export const remark = (what: Remark, talk: Talk): string => pickFor(REMARKS[what], talk)
 
 const HEADS = {
   won: ['First article approved!', 'To print!', 'Ship it!', 'Accepted, no notes!'],

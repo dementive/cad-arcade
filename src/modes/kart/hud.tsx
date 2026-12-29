@@ -1,12 +1,14 @@
-// The overlay on the race: clock, banners, commentary and the swarf on the lens.
-import { useMemo, useRef } from 'react'
+// The overlay on the race: lap and clock, place and speed, the item, the three karts around you, the notice and the hint.
+import { useEffect, useMemo, useRef } from 'react'
 import { Icon } from '../../core/icons'
+import type { Notice } from '../../core/notice'
 import { pick } from '../../core/shoptalk'
+import { blip } from '../../core/sound'
 import { useThumbs } from '../../core/thumbs'
 import type { Game } from './game'
-import { type GameEvent, type ItemId, ITEMS } from './state'
+import { type GameEvent, type ItemId, ITEMS, type Kart } from './state'
 import { THINGS } from './things'
-import { FALLS, itemNote, ROCKETS, STALLS, TRICKS } from './words'
+import { FALLS, ROCKETS, STALLS, TRICKS } from './words'
 
 export const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`
 const nth = (n: number) => ['st', 'nd', 'rd'][n - 1] ?? 'th'
@@ -81,58 +83,73 @@ const Splat = () => {
 export interface Banner {
   id: number
   text: string
-  small?: boolean
   color?: string
   /** Said quietly underneath. */
   sub?: string
 }
 
-/** Messages for the middle of the screen, made from what just happened. */
-export const bannerFor = (e: GameEvent, game: Game): Omit<Banner, 'id'> | null => {
+/** The big words in the middle of the screen: the countdown and the finish. */
+export const bannerFor = (e: GameEvent): Omit<Banner, 'id'> | null => {
   if (e.type === 'count') return e.n ? { text: String(e.n), color: '#ffd34d' } : { text: 'GO!', color: '#7dff6b' }
-  if (!('kart' in e)) return null
-  if (e.type === 'use' && !e.kart.human && e.item === 'estop' && game.player.stun > 0)
-    return { text: `${e.kart.racer.name} hit the E-stop!`, small: true, color: '#ff3b5c' }
-  if (e.type === 'use' && !e.kart.human && e.item === 'chips' && game.player.chips > 0)
-    return { text: 'Chip storm!', small: true, color: '#8fd0ff' }
-  if (!e.kart.human) return null
-  if (e.type === 'lap')
-    return e.kart.lap === game.track.laps - 1
-      ? { text: 'FINAL LAP!', color: '#ff5fa2' }
-      : { text: `LAP ${e.kart.lap + 1}`, color: '#8fe3ff' }
-  if (e.type === 'finish') return { text: 'FINISH!', color: '#ffd34d' }
-  if (e.type === 'rocket') return { text: pick(ROCKETS), small: true, color: '#7dff6b' }
-  if (e.type === 'stall') return { text: pick(STALLS), small: true, color: '#ff8a3d' }
-  if (e.type === 'trick') return { text: pick(TRICKS), small: true, color: '#ff8af5' }
-  if (e.type === 'fall') return { text: pick(FALLS), small: true, color: '#ff5a7a' }
+  if (e.type === 'finish' && e.kart.human) return { text: 'FINISH!', color: '#ffd34d' }
   return null
 }
 
-export interface Sign {
-  id: number
-  name: string
-  note: string
+export interface Say {
+  text: string
+  tone: Notice['tone']
+  rank: number
 }
 
-/** A remark from the commentary box. */
-export interface Radio {
-  id: number
-  text: string
+/** What just happened, for the notice at the top. Short, and only what the player did or had done to them. */
+export const noticeFor = (e: GameEvent, game: Game): Say | null => {
+  if (!('kart' in e)) return null
+  if (e.type === 'use' && !e.kart.human && e.item === 'estop' && game.player.stun > 0)
+    return { text: `${e.kart.racer.name} hit the E-stop!`, tone: 'bad', rank: 3 }
+  if (e.type === 'use' && !e.kart.human && e.item === 'chips' && game.player.chips > 0)
+    return { text: 'Chip storm!', tone: 'bad', rank: 3 }
+  if (!e.kart.human) return null
+  if (e.type === 'lap' && e.kart.lap === game.track.laps - 1) return { text: 'Final lap', tone: 'good', rank: 3 }
+  if (e.type === 'rocket') return { text: pick(ROCKETS), tone: 'good', rank: 2 }
+  if (e.type === 'stall') return { text: pick(STALLS), tone: 'bad', rank: 2 }
+  if (e.type === 'trick') return { text: pick(TRICKS), tone: 'good', rank: 2 }
+  if (e.type === 'fall') return { text: pick(FALLS), tone: 'bad', rank: 3 }
+  return null
 }
+
+/** The kart ahead of you, you, and the kart behind. A missing one leaves its row empty, so you stay where you are. */
+const around = (game: Game, me: Kart) => {
+  const at = me.place - 1
+  return [game.ranking[at - 1], me, game.ranking[at + 1]]
+}
+
+export const Row = ({ k, pictures }: { k: Kart; pictures: Record<string, string> }) => (
+  <div className={k.human ? 'me' : ''} style={{ '--c': k.racer.color } as React.CSSProperties}>
+    <b>{k.place}</b>
+    <u>{k.racer.name}</u>
+    {k.finished ? (
+      <Icon n="flag-checkered" tone="gold" size={20} className={k.human ? 'on-paper' : ''} />
+    ) : k.roulette > 0 ? (
+      <span>…</span>
+    ) : k.item ? (
+      <img src={pictures[k.item]} alt="" />
+    ) : null}
+  </div>
+)
 
 export const RaceHud = ({
   game,
   banner,
-  sign,
-  radio,
-  place,
+  notice,
+  hint,
+  ask,
   tick,
 }: {
   game: Game
   banner: Banner | null
-  sign: Sign | null
-  radio: Radio | null
-  place: string
+  notice: Notice | null
+  hint: string | null
+  ask: (id: string) => void
   tick: number
 }) => {
   void tick
@@ -142,85 +159,161 @@ export const RaceHud = ({
   const all = Object.keys(ITEMS) as Array<ItemId>
   if (p.roulette > 0) icon.current = all[Math.floor(game.time * 14) % all.length]
   else if (p.item) icon.current = p.item
-  const show = p.roulette > 0 || p.item
-  const note = useMemo(() => (p.item ? itemNote(p.item) : ''), [p.item])
   const chasing = game.things.some(
     (t) => t.kind === 'nut' && t.target === p.index && game.ahead(t, p) > 0 && game.ahead(t, p) < 70,
   )
+  // The first time you hold each item, the hint shows how to use it.
+  useEffect(() => {
+    if (p.item) ask(`item-${p.item}`)
+  }, [p.item, ask])
+  // A nut comes up from behind: a sound as long as it is there.
+  useEffect(() => {
+    if (!chasing) return
+    const beep = () => blip(980, 740, 0.12, 'square', 0.1)
+    beep()
+    const t = window.setInterval(beep, 380)
+    return () => window.clearInterval(t)
+  }, [chasing])
   return (
     <div className="hud">
       {p.chips > 0 && <Splat key={`s${Math.round(game.time - (4.2 - p.chips))}`} />}
       {p.stun > 0 && game.clock > 1.5 && <div className="halt" />}
       {p.gold > 0 && <div className="gold" />}
-      <div className="lap ink">
-        LAP <b>{Math.min(game.track.laps, p.lap + 1)}</b>/{game.track.laps}
+      {chasing && <div className="behind" />}
+      <div className="where">
+        <div className="lap ink">
+          LAP <b>{Math.min(game.track.laps, p.lap + 1)}</b>/{game.track.laps}
+        </div>
+        <div className="clock ink">{clock(Math.max(0, p.finished || game.clock))}</div>
       </div>
-      <div className="clock ink">{clock(Math.max(0, p.finished || game.clock))}</div>
-      {radio && (
-        <div key={radio.id} className="radio" data-live>
-          <Icon n="radio" tone="gold" size={26} />
-          <span>{radio.text}</span>
+      {notice && (
+        <div key={notice.id} className={`note ${notice.tone}`}>
+          {notice.text}
         </div>
       )}
-      <div className="feed ink">
-        F{Math.round(Math.abs(p.speed) * 60).toLocaleString('en-US')} mm/min
-        <i>
-          <u style={{ width: `${Math.min(100, (Math.abs(p.speed) / game.level.speed) * 72)}%` }} />
-        </i>
-      </div>
-      <div key={`p${p.place}`} className="place ink bump" style={{ color: PLACE_COLORS[p.place - 1] }}>
-        {p.place}
-        <small>{nth(p.place)}</small>
-      </div>
-      <div key={p.item ? `i${p.item}` : 'none'} className={`slot ${p.item ? 'full' : ''} ${icon.current}`}>
-        {show && <img src={pictures[icon.current]} alt="" decoding="sync" />}
-        {p.item && (
-          <em>
-            {ITEMS[p.item].name}
-            {p.uses > 1 ? ` x${p.uses}` : ''}
-            <small>{note}</small>
-          </em>
-        )}
+      <div className="drive">
+        <div className="feed ink">
+          F{Math.round(Math.abs(p.speed) * 60).toLocaleString('en-US')} mm/min
+          <i>
+            <u style={{ width: `${Math.min(100, (Math.abs(p.speed) / game.level.speed) * 72)}%` }} />
+          </i>
+        </div>
+        <div key={`p${p.place}`} className="place ink bump" style={{ color: PLACE_COLORS[p.place - 1] }}>
+          {p.place}
+          <small>{nth(p.place)}</small>
+        </div>
       </div>
       <div className="board">
-        {game.ranking.map((k) => (
-          <div key={k.index} className={k.human ? 'me' : ''} style={{ '--c': k.racer.color } as React.CSSProperties}>
-            <b>{k.place}</b>
-            <u>{k.racer.name}</u>
-            {k.finished ? (
-              <Icon n="flag-checkered" tone="gold" size={20} className={k.human ? 'on-paper' : ''} />
-            ) : k.roulette > 0 ? (
-              <span>…</span>
-            ) : k.item ? (
-              <img src={pictures[k.item]} alt="" />
-            ) : null}
-          </div>
-        ))}
+        {around(game, p).map((k, i) =>
+          k ? <Row key={k.index} k={k} pictures={pictures} /> : <div key={`gap${i}`} className="gap" />,
+        )}
       </div>
-      <div className="mini">
-        <b className={place.replace(/ /g, '-').toLowerCase()}>{place}</b>
-      </div>
-      {sign && (
-        <div key={sign.id} className="sign">
-          <b>{sign.name}</b>
-          <small>{sign.note}</small>
+      <div className="mini" />
+      {p.roulette > 0 || p.item ? (
+        <div key={p.item ? `i${p.item}` : 'roll'} className={`slot ${p.item ? 'full' : 'roll'} ${icon.current}`}>
+          <img src={pictures[icon.current]} alt={p.item ? ITEMS[p.item].name : ''} decoding="sync" />
+          {p.item && <kbd>E</kbd>}
+          {p.item && p.uses > 1 && <i>{p.uses}</i>}
+        </div>
+      ) : null}
+      {hint && (
+        <div key={hint} className="tip">
+          <kbd>E</kbd>use it
+        </div>
+      )}
+      {chasing && (
+        <div className="warn ink">
+          <img src={pictures.nut} alt="" />
+          Nut behind
         </div>
       )}
       {banner && (
-        <div className={`big ink ${banner.small ? 'small' : ''}`} style={{ color: banner.color }}>
+        <div className="big ink" style={{ color: banner.color }}>
           <span key={banner.id}>
             {banner.text}
             {banner.sub && <small>{banner.sub}</small>}
           </span>
         </div>
       )}
-      {chasing && (
-        <div className="warn ink">
-          <img src={pictures.nut} alt="" />
-          INCOMING
-          <img src={pictures.nut} alt="" />
+    </div>
+  )
+}
+
+/** Esc or P: everything the HUD leaves out. */
+export const Pause = ({
+  game,
+  music,
+  onResume,
+  onRestart,
+  onMusic,
+}: {
+  game: Game
+  music: boolean
+  onResume: () => void
+  onRestart: () => void
+  onMusic: () => void
+}) => {
+  const pictures = useThumbs('kart', THINGS)
+  return (
+    <div className="pause">
+      <div className="sheet">
+        <h2 className="ink">Paused</h2>
+        <div className="cols">
+          <div className="board">
+            {game.ranking.map((k) => (
+              <Row key={k.index} k={k} pictures={pictures} />
+            ))}
+          </div>
+          <dl className="keys">
+            <dt>
+              <kbd>W A S D</kbd>
+            </dt>
+            <dd>Drive</dd>
+            <dt>
+              <kbd>Space</kbd>
+            </dt>
+            <dd>Hop, hold in a bend to drift</dd>
+            <dt>
+              <kbd>E</kbd>
+            </dt>
+            <dd>Use item</dd>
+            <dt>
+              <kbd>C</kbd>
+            </dt>
+            <dd>Closer camera</dd>
+            <dt>
+              <kbd>R</kbd>
+            </dt>
+            <dd>Rescue</dd>
+            <dt>
+              <kbd>M</kbd>
+            </dt>
+            <dd>Music</dd>
+            <dt>
+              <kbd>P</kbd>
+            </dt>
+            <dd>Pause, resume</dd>
+            <dt>
+              <kbd>Esc</kbd>
+            </dt>
+            <dd>Twice: back to the games</dd>
+          </dl>
         </div>
-      )}
+        <div className="row">
+          <button className="go" onClick={onResume}>
+            <Icon n="play" tone="glass" size={26} />
+            Resume
+          </button>
+          <button onClick={onRestart}>
+            <Icon n="arrow-clockwise" tone="glass" size={22} />
+            Restart
+          </button>
+          <button onClick={onMusic}>
+            <Icon n="music-note" tone="glass" size={22} />
+            Music {music ? 'on' : 'off'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

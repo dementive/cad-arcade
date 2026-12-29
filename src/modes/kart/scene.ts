@@ -51,7 +51,7 @@ import type { Game } from './game'
 import type { GameEvent, Kart, Mover, Thing } from './state'
 import { drawBench, drawSheet, type Look, makeLook, makeShop, type Open, openAt } from './look'
 import { canvasTexture, fluted, hexNut, type KartModel, lump, makeKart, metal, paint, weld } from './models'
-import { at, clamp, ease, index, PLATE, V } from './path'
+import { at, clamp, ease, index, V } from './path'
 import { type Board, checkBoards, planBoards } from './signs'
 import { face, fenceGeometry, legGeometry, roadGeometry, roadShader, slabGeometry, strip } from './road'
 import { bananaSkin, loadBanana } from './things'
@@ -1649,20 +1649,6 @@ export class KartScene {
       })
       this.streaks.instanceMatrix.needsUpdate = true
     }
-  }
-
-  /** Which side of things you are on, for the map. */
-  place() {
-    const { player } = this.game
-    const { track, part, open } = this.ready
-    const p = track.paths[player.path]
-    const n = p.N[index(p, player.s)]
-    if (player.pos.z < track.plan.bench + 6) return 'BENCH'
-    if (player.pos.z < part.min.z - 1) return 'IN THE AIR'
-    if (n.z < -0.6) return 'UNDERSIDE'
-    if (Math.abs(n.z) < 0.6) return 'WALL'
-    if (p.kind[index(p, player.s)] === PLATE && openAt(open, player.pos) > 0.6) return 'BRIDGE'
-    return openAt(open, _p.copy(player.pos).addScaledVector(n, 3)) < 0.42 ? 'INSIDE' : 'TOP'
   }
 
   update(camera: PerspectiveCamera, dt: number, title: boolean) {
