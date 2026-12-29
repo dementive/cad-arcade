@@ -93,6 +93,8 @@ export class Controls {
   down = (...codes: Array<string>) => codes.some((c) => this.held.includes(c))
   /** True once per press; reading it clears it. */
   hit = (code: string) => this.hits.delete(code)
+  /** A press from the screen, as if the key had been hit. */
+  tap = (code: string) => void this.hits.add(code)
   /** Anything at all being pressed, to skip something. */
   get busy() {
     return this.held.length > 0 || this.pad.on.some(Boolean)

@@ -1,6 +1,6 @@
 // All the lines the game says: bail and trick call-outs, goal text and the shop's remarks, picked from the part's own facts.
 
-import { pick, pickFor, steady, type Talk, trueOf, truths } from '../../core/shoptalk'
+import { pick, pickFor, type Talk, trueOf, truths } from '../../core/shoptalk'
 import type { Part } from '../../core/part'
 import type { ShopFeature } from '../../core/shop'
 import { cardOf, comma, isHole, isPocket, isUndercut, nameOf, say } from '../../core/shopfacts'
@@ -170,14 +170,6 @@ const LAST_CALL = [
 export const verdict = (passed: boolean) => pick(passed ? PASSED : REJECTED)
 export const taunt = (passed: boolean, lost: number, talk: Talk) =>
   pickFor(passed ? NICE : lost >= 4 ? LAST_CALL : TAUNTS, talk)
-const ASKING = [
-  'The inspector calls',
-  'The inspector would like',
-  'Drawing note says',
-  'Sheet 2 of 2 says',
-  'The customer now wants',
-]
-export const inspectorAsks = (n: number) => steady(ASKING, n)
 
 /** A word on each work order, for whoever reads that far. */
 export const ORDER_NOTES: Record<string, string> = {

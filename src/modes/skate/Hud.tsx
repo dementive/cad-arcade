@@ -1,42 +1,51 @@
 // The heads-up display: score, combo, goals, the title and results screens and the locker.
 
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from '../../core/icons'
+import { type Notice, useHint, useNotice } from '../../core/notice'
 import { pick, pickFor, type Talk } from '../../core/shoptalk'
 import { type Controls, say } from './controls'
 import type { Phase, Result } from './index'
 import { type Goal, openTier, TIERS } from './goals'
 import type { Stop } from './orders'
 import type { Park } from './park'
+import { nearestRail } from './rails'
 import { type Scrap, WORD_LOST } from './scrap'
 import type { Event, Sim } from './sim'
-import { SPECIALS, TRICK_BOOK } from './tricks'
+import { TRICK_BOOK } from './tricks'
+import { feel } from './tuning'
 import { DECKS, type Kit, OUTFITS, WHEELS, WHO } from './wardrobe'
-import {
-  ARRIVALS,
-  bailed,
-  inspectorAsks,
-  LOCKER,
-  ORDER_NOTES,
-  praise,
-  QUALITY_GOOD,
-  QUALITY_POOR,
-  REPLAYS,
-  SECRET,
-  TITLES,
-  wentOut,
-} from './words'
+import { ARRIVALS, bailed, LOCKER, praise, QUALITY_GOOD, QUALITY_POOR, REPLAYS, SECRET, TITLES, wentOut } from './words'
 import './skate.css'
 
+export interface Options {
+  band: boolean
+  ghost: boolean
+  retro: boolean
+}
 export interface HudHandle {
   frame(sim: Sim, left: number | null, scrap: Scrap | null, intro: boolean, stop?: Stop): void
   event(e: Event, sim: Sim): void
-  toast(text: string, kind?: string): void
-  photo(url: string, caption: string): void
+  /** The one notice: something changed. A higher rank replaces what is up. */
+  say(text: string, o?: { tone?: Notice['tone']; rank?: number; life?: number }): void
+  /** A new run: what was kept for the end screen starts over. */
+  begin(): void
+  /** What the end and pause screens may joke about. */
+  joke(text: string): void
+  /** Unlocked during a run; listed on the pause and end screens. */
+  unlocked(text: string): void
+  options(o: Options): void
   toggleGoals(open?: boolean): void
 }
 
-const many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
+/** What the hints say, in the order they are needed. */
+const HINTS: Record<string, string> = {
+  ollie: 'Hold Space, let go to ollie',
+  flip: 'J in the air to flip',
+  grind: 'L next to an edge to grind',
+  link: 'Hold Shift after landing to link tricks',
+}
+
 const num = (n: number) => Math.round(n).toLocaleString('en-US')
 /** Restart a CSS animation. */
 const again = (el: HTMLElement, name: string) => {
@@ -45,6 +54,15 @@ const again = (el: HTMLElement, name: string) => {
   el.classList.add(name)
 }
 
+/** The first minute. */
+const BASICS: Array<[string, string]> = [
+  ['A D', 'steer'],
+  ['Space', 'ollie'],
+  ['J', 'flip'],
+  ['K', 'grab'],
+  ['L', 'grind'],
+]
+/** Everything, for the pause screen and the Tricks tab. */
 const KEYS: Array<[string, string]> = [
   ['A D', 'steer, spin in the air'],
   ['S', 'brake, or turn tighter'],
@@ -61,6 +79,7 @@ const KEYS: Array<[string, string]> = [
   ['Q E', 'spin harder in the air'],
   ['W', 'push harder. On a wall: over the top. Tap, then Space: nollie'],
   ['S or W', 'tap in a big air with SPECIAL lit: somersault'],
+  ['Tab', 'work orders'],
 ]
 
 const Pick = ({
@@ -109,6 +128,20 @@ const Pick = ({
   </>
 )
 
+const Keys = ({ keys }: { keys: (text: string) => string }) => (
+  <dl className="sk-ctl sk-plain">
+    {KEYS.map(([k, t]) => [<dt key={k}>{keys(k)}</dt>, <dd key={`${k}t`}>{keys(t)}</dd>])}
+  </dl>
+)
+
+/** The last three tricks of a combo, and how many came before. */
+const lineOf = (names: Array<string>) => {
+  const more = names.length - 3
+  const chip = document.createElement('s')
+  chip.textContent = `+${more}`
+  return [...(more > 0 ? [chip] : []), names.slice(-3).join(' + ')]
+}
+
 export type Tab = 'orders' | 'tricks' | 'locker'
 interface Props {
   phase: Phase
@@ -128,6 +161,7 @@ interface Props {
   best: number
   controls: Controls
   paused: boolean
+  pause: () => void
   resume: () => void
   again: () => void
 }
@@ -152,6 +186,7 @@ export const Hud = forwardRef<HudHandle, Props>(
       best,
       controls,
       paused,
+      pause,
       resume,
       again: restart,
     },
@@ -168,76 +203,89 @@ export const Hud = forwardRef<HudHandle, Props>(
     const math = useRef<HTMLDivElement>(null)
     const balance = useRef<HTMLDivElement>(null)
     const needle = useRef<HTMLDivElement>(null)
-    const toasts = useRef<HTMLDivElement>(null)
-    const how = useRef<HTMLDivElement>(null)
-    const big = useRef<HTMLDivElement>(null)
     const air = useRef<HTMLDivElement>(null)
-    const flash = useRef<HTMLDivElement>(null)
-    const snap = useRef<HTMLDivElement>(null)
     const call = useRef<HTMLDivElement>(null)
     const play = useRef<HTMLDivElement>(null)
-    const order = useRef<HTMLDivElement>(null)
+    const task = useRef<HTMLDivElement>(null)
     const intro = useRef<HTMLDivElement>(null)
-    const shown = useRef({ score: 0, line: '', hold: 0, call: '', next: '' })
+    const shown = useRef({
+      score: 0,
+      line: '',
+      hold: 0,
+      call: '',
+      next: '',
+      stop: undefined as Stop | undefined,
+      letters: [] as Array<boolean>,
+      letterTimer: 0,
+      edge: 0,
+      banks: 0,
+      joke: '',
+      unlocks: [] as Array<string>,
+    })
     const [showGoals, setShowGoals] = useState(false)
+    const [opts, setOpts] = useState<Options>({ band: true, ghost: true, retro: false })
+    const { notice, say: tell } = useNotice()
+    const { hint, ask, learned } = useHint('skate')
+    const lives = useRef(new Map<string, number>())
+    const pausedNow = useRef(false)
+    pausedNow.current = paused
+    useEffect(() => () => window.clearTimeout(shown.current.letterTimer), [])
 
-    const toast = (text: string, kind = '') => {
-      const el = document.createElement('b')
-      el.textContent = text
-      el.className = kind
-      toasts.current?.append(el)
-      setTimeout(() => el.remove(), kind === 'spot' ? 4200 : 2300)
-      while (toasts.current && toasts.current.children.length > 3) toasts.current.firstChild?.remove()
-    }
-    const put = (box: HTMLDivElement, text: string, kind: string, time: number) => {
-      const el = document.createElement('b')
-      el.textContent = text
-      el.className = kind
-      box.replaceChildren(el)
-      setTimeout(() => el.remove(), time)
+    const speak: HudHandle['say'] = (text, o = {}) => {
+      lives.current.set(text, o.life ?? 2500)
+      tell(text, o)
     }
 
     useImperativeHandle(ref, () => ({
-      toast,
-      toggleGoals: (open) => setShowGoals((s) => open ?? !s),
-      photo(url, caption) {
-        again(flash.current!, 'go')
-        const card = document.createElement('div')
-        card.className = 'sk-snap'
-        const img = new Image()
-        img.src = url
-        const text = document.createElement('span')
-        text.textContent = caption
-        card.append(img, text)
-        snap.current!.replaceChildren(card)
-        setTimeout(() => card.remove(), 3000)
+      say: speak,
+      begin() {
+        Object.assign(shown.current, { joke: '', unlocks: [], banks: 0 })
       },
+      joke(text) {
+        shown.current.joke = text
+      },
+      unlocked(text) {
+        shown.current.unlocks.push(text)
+      },
+      options: setOpts,
+      toggleGoals: (open) => setShowGoals((s) => open ?? !s),
       event(e, sim) {
+        const s = shown.current
         if (e.type === 'bail') {
-          toast(`${bailed(e.why, talk)}!`, 'bad')
-          shown.current.hold = 0
-        } else if (e.type === 'out') toast(wentOut(talk), 'bad')
-        else if (e.type === 'secret') toast(pick(SECRET), 'unlock')
-        else if (e.type === 'letter') {
-          const says = sim.park.letters.find((l) => l.char === e.char)?.says
-          if (says) toast(`${e.char}: ${says}.`, 'spot')
-        } else if (e.type === 'special') toast(say('Special ready: air + J or K', controls.device), 'goal')
-        else if (e.type === 'gap') toast(e.gap.name, 'gap')
-        else if (e.type === 'act') put(big.current!, SPECIALS[e.id].name, '', 1500)
-        else if (e.type === 'quality')
-          put(how.current!, pick(e.good ? QUALITY_GOOD : QUALITY_POOR), e.good ? 'good' : 'bad', 1000)
-        else if (e.type === 'bank') {
-          shown.current.hold = 1.5
-          const names = e.text.split(' + ')
-          line.current!.textContent =
-            names.length > 7 ? `${names.slice(-7).join(' + ')} and ${names.length - 7} more` : e.text
+          s.joke = bailed(e.why, talk)
+          s.hold = 0
+        } else if (e.type === 'out') {
+          speak('Fell off the part', { rank: 2 })
+          s.joke = wentOut(talk)
+        } else if (e.type === 'secret') {
+          speak('Found the 10 mm socket', { rank: 3, tone: 'good' })
+          s.joke = pick(SECRET)
+        } else if (e.type === 'letter') {
+          const row = letters.current!
+          row.dataset.show = 'true'
+          window.clearTimeout(s.letterTimer)
+          s.letterTimer = window.setTimeout(() => (row.dataset.show = 'false'), 3000)
+          if (e.got === sim.letters.length) speak(`${word} spelled`, { rank: 3, tone: 'good' })
+        } else if (e.type === 'gap') speak(e.gap.name, { rank: 2 })
+        else if (e.type === 'quality') {
+          if (e.good) speak('Perfect', { tone: 'good', life: 1200 })
+          else {
+            speak('Sketchy', { tone: 'bad', life: 1200 })
+            s.joke = pick(QUALITY_POOR)
+          }
+          if (e.good) s.joke = pick(QUALITY_GOOD)
+        } else if (e.type === 'bank') {
+          s.hold = 1.5
+          line.current!.replaceChildren(...lineOf(e.text.split(' + ')))
           const total = document.createElement('i')
           total.textContent = num(e.points)
           math.current!.replaceChildren(total)
           combo.current!.dataset.state = 'bank'
-          const said = praise(e.points, talk)
-          if (said) toast(said, 'goal')
+          if (++s.banks === 2) ask('link')
         } else if (e.type === 'trick') again(math.current!, 'hit')
+        else if (e.type === 'pop') learned('ollie')
+        else if (e.type === 'flip') learned('flip')
+        else if (e.type === 'grind' && e.on) learned('grind')
       },
       frame(sim, left, scrap, flying, stop) {
         const s = shown.current
@@ -250,13 +298,18 @@ export const Hud = forwardRef<HudHandle, Props>(
         if (left !== null)
           clock.current!.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`
         clock.current!.dataset.low = String(left !== null && left < 11)
+        s.stop = stop
+        s.letters = sim.letters
         ;[...letters.current!.children].forEach((c, i) => c.classList.toggle('got', sim.letters[i]))
         special.current!.style.setProperty('--v', String(sim.hot > 0 ? sim.hot / sim.hotFor : sim.special))
         special.current!.dataset.full = String(sim.hot > 0)
         if (sim.tricks.length) {
           const names = sim.comboNames
-          const text = `${names.length > 6 ? '... ' : ''}${names.slice(-6).join(' + ')}`
-          if (text !== s.line) line.current!.textContent = s.line = text
+          const key = `${names.length}${names.slice(-3)}`
+          if (key !== s.line) {
+            s.line = key
+            line.current!.replaceChildren(...lineOf(names))
+          }
           const mult = document.createElement('u')
           mult.textContent = ` ×${sim.comboMult}`
           math.current!.replaceChildren(num(sim.comboBase), mult)
@@ -267,16 +320,13 @@ export const Hud = forwardRef<HudHandle, Props>(
           if (s.hold > 0) s.hold -= 1 / 60
           else combo.current!.dataset.state = sim.mode === 'bail' && sim.bailTime < 0.8 ? 'lost' : ''
         }
-        const next = stop ? `${stop.name}|${stop.how}` : ''
+        const next = stop ? stop.how : ''
         if (next !== s.next) {
           s.next = next
-          order.current!.dataset.on = String(!!stop)
+          task.current!.dataset.on = String(!!stop)
           if (stop) {
-            const [head, work, how] = order.current!.children
-            head.textContent = `Next: ${stop.name}`
-            work.textContent = stop.work
-            how.textContent = stop.how
-            again(order.current!, 'new')
+            task.current!.textContent = stop.how
+            again(task.current!, 'new')
           }
         }
         const wobbling = sim.mode === 'grind' || sim.manual
@@ -285,17 +335,26 @@ export const Hud = forwardRef<HudHandle, Props>(
           needle.current!.style.transform = `rotate(${sim.balance * 52}deg)`
           balance.current!.dataset.bad = String(Math.abs(sim.balance) > 0.6)
         }
-        const high = sim.mode === 'air' ? sim.p.z - Math.min(sim.airFrom, sim.lipZ) : 0
-        air.current!.style.opacity = high > 5 ? '1' : '0'
-        if (high > 5) air.current!.firstChild!.textContent = `${sim.park.mm(high)} mm`
+        // How high, only for a really big air, beside the points.
+        const big = sim.mode === 'air' && sim.airTop - sim.airFrom > feel.slowTopFrom
+        air.current!.style.opacity = big ? '1' : '0'
+        if (big) air.current!.textContent = `${sim.park.mm(sim.airTop - Math.min(sim.airFrom, sim.lipZ))} mm`
+        // Hints, each when it is first needed.
+        if (!flying && !scrap && !pausedNow.current) {
+          if (sim.time > 1.5) ask('ollie')
+          if (sim.mode === 'air' && sim.modeTime > 0.3) ask('flip')
+          else if (sim.mode === 'ride' && (s.edge -= 1 / 60) < 0) {
+            s.edge = 0.3
+            if (nearestRail(sim.park, sim.p, feel.reach * 1.5, sim.v)) ask('grind')
+          }
+          if (sim.manual) learned('link')
+        }
         if (scrap) {
           const key = `${scrap.call.text}${scrap.verdict}${scrap.lost}${Math.ceil(scrap.left)}`
           if (key !== s.call) {
             s.call = key
-            const [head, text, foot, word1] = call.current!.children
-            head.textContent = scrap.verdict
-              ? `${scrap.passed} passed`
-              : `${inspectorAsks(scrap.passed + scrap.lost)}. ${Math.max(0, Math.ceil(scrap.left))} s`
+            const [text, foot, word1, head] = call.current!.children
+            head.textContent = scrap.verdict ? `${scrap.passed} passed` : `${Math.max(0, Math.ceil(scrap.left))} s`
             text.textContent = scrap.verdict || scrap.call.text
             foot.textContent = scrap.verdict ? scrap.remark : say(scrap.call.how, controls.device)
             ;[...word1.children].forEach((c, i) => c.classList.toggle('got', i < scrap.lost))
@@ -305,17 +364,29 @@ export const Hud = forwardRef<HudHandle, Props>(
     }))
 
     const words = useMemo(
-      () => ({ title: pickFor(TITLES, talk), arrive: pickFor(ARRIVALS, talk), replay: pick(REPLAYS) }),
-      [talk, phase],
+      () => ({
+        title: pickFor(TITLES, talk),
+        arrive: pickFor(ARRIVALS, talk),
+        replay: pick(REPLAYS),
+        cheer: result ? praise(result.combo, talk) : '',
+      }),
+      [talk, phase, result],
     )
     const playing = phase === 'run' || phase === 'free' || phase === 'scrap'
     const tier = openTier(goals, done)
     const next = goals.filter((g) => g.tier <= tier && !done.has(g.id)).slice(0, 6)
+    const kept = shown.current
+    const unlocks = kept.unlocks.length > 0 && (
+      <div className="sk-plain sk-unlocks">
+        <Icon n="lock-key-open" size={20} className="on-paper" />
+        <span>Unlocked: {kept.unlocks.join(', ')}</span>
+      </div>
+    )
     const buttons = (
       <div className="sk-row">
         <button type="button" className="sk-go" onClick={() => setPhase('run')}>
           <Icon n="timer" tone="gold" size={30} />
-          {phase === 'over' ? 'Run it back' : '2-minute run'}
+          2-minute run
         </button>
         <button type="button" className="sk-go alt" onClick={() => setPhase('free')}>
           <Icon n="skateboard" tone="#b6ff2e" size={30} />
@@ -329,28 +400,25 @@ export const Hud = forwardRef<HudHandle, Props>(
     )
     return (
       <div className="sk-hud">
-        <div ref={flash} className="sk-flash" />
-        <div className="sk-play" ref={play} style={{ visibility: playing ? 'visible' : 'hidden' }}>
+        <div className="sk-play" ref={play} style={{ visibility: playing && !paused ? 'visible' : 'hidden' }}>
           <div className="sk-score">
             <b ref={score}>0</b>
-            <div className="sk-special" ref={special}>
-              <span>SPECIAL</span>
-            </div>
-            <div className="sk-letters" ref={letters}>
-              {[...word].map((c, i) => (
-                <i key={i}>{c}</i>
-              ))}
+            <div className="sk-sub">
+              <div className="sk-special" ref={special} />
+              <div className="sk-clock" ref={clock} />
             </div>
           </div>
-          <div className="sk-order sk-card" ref={order}>
-            <b />
-            <small className="sk-plain" />
-            <span className="sk-plain" />
+          <button type="button" className="sk-pausebtn" title="Pause" aria-label="Pause" onClick={pause}>
+            <Icon n="pause" tone="violet" size={22} />
+          </button>
+          <div className="sk-task sk-plain" ref={task} />
+          <div className="sk-letters" ref={letters} data-show="false">
+            {[...word].map((c, i) => (
+              <i key={i}>{c}</i>
+            ))}
           </div>
-          <div className="sk-clock" ref={clock} />
           {phase === 'scrap' && (
             <div className="sk-call sk-card" ref={call}>
-              <small className="sk-plain" />
               <b />
               <small className="sk-plain" />
               <div className="sk-lost">
@@ -358,9 +426,10 @@ export const Hud = forwardRef<HudHandle, Props>(
                   <i key={i}>{c}</i>
                 ))}
               </div>
+              <small className="sk-plain" />
             </div>
           )}
-          <div className="sk-goals sk-card" data-open={showGoals}>
+          <div className="sk-goals sk-card" data-open={showGoals && !paused}>
             <h3>Work order: {TIERS[tier]}</h3>
             <ul className="sk-list sk-plain">
               {next.map((g) => (
@@ -368,10 +437,6 @@ export const Hud = forwardRef<HudHandle, Props>(
               ))}
               {!next.length && <li className="done">All signed off</li>}
             </ul>
-            <small className="sk-plain">
-              {keys('Tab shows this. Esc pauses.')}
-              {device === 'keys' && ' R restart, N band, H ghost, P 1999'}
-            </small>
           </div>
           <div className="sk-balance" ref={balance}>
             <svg viewBox="-110 -110 220 220">
@@ -399,32 +464,107 @@ export const Hud = forwardRef<HudHandle, Props>(
             </svg>
             <div className="needle" ref={needle} />
           </div>
-          <div className="sk-air" ref={air}>
-            <b />
-            <small className="sk-plain">above the lip</small>
-          </div>
-          <div className="sk-how" ref={how} />
           <div className="sk-combo" ref={combo}>
             <div className="line" ref={line} />
-            <div className="math" ref={math} />
+            <div className="row">
+              <div className="math" ref={math} />
+              <small className="sk-air sk-plain" ref={air} />
+            </div>
           </div>
-          <div className="sk-toasts" ref={toasts} style={{ top: phase === 'scrap' ? 226 : 92 }} />
-          <div className="sk-big" ref={big} />
-          <div className="sk-photo" ref={snap} />
+          {hint && !paused && (
+            <div className="sk-hint sk-plain" key={hint}>
+              {keys(HINTS[hint])}
+            </div>
+          )}
         </div>
+        {notice && !paused && (
+          <div className="sk-notice" style={{ top: phase === 'scrap' ? 236 : 18 }}>
+            <b
+              key={notice.id}
+              data-tone={notice.tone}
+              style={{ '--life': `${lives.current.get(notice.text) ?? 2500}ms` } as React.CSSProperties}
+            >
+              {notice.text}
+            </b>
+          </div>
+        )}
         {paused && (
           <div className="sk-pause">
-            <h2>Paused</h2>
-            <div className="sk-row">
-              <button type="button" className="sk-go" onClick={resume}>
-                Carry on
-              </button>
-              <button type="button" className="sk-go alt" onClick={restart}>
-                Start over
-              </button>
-              <button type="button" className="sk-go third" onClick={() => setPhase('title')}>
-                Quit to title
-              </button>
+            <div className="sk-pbox">
+              <div className="sk-phead">
+                <h2>Paused</h2>
+                <div className="sk-row">
+                  <button type="button" className="sk-go" onClick={resume}>
+                    Carry on
+                  </button>
+                  <button type="button" className="sk-go alt" onClick={restart}>
+                    Start over
+                    {device === 'keys' && <kbd>R</kbd>}
+                  </button>
+                  <button type="button" className="sk-go third" onClick={() => setPhase('title')}>
+                    Quit to title
+                  </button>
+                </div>
+              </div>
+              <div className="sk-pcols">
+                <div className="sk-card sk-pcol">
+                  <h3>Keys</h3>
+                  <Keys keys={keys} />
+                </div>
+                <div className="sk-card sk-pcol">
+                  {kept.stop && (
+                    <>
+                      <h3>Next: {kept.stop.name}</h3>
+                      <div className="sk-plain sk-fine">
+                        {kept.stop.work}
+                        <br />
+                        {kept.stop.how}
+                      </div>
+                    </>
+                  )}
+                  <h3>Letters</h3>
+                  <div className="sk-letters sk-still">
+                    {[...word].map((c, i) => (
+                      <i key={i} className={kept.letters[i] ? 'got' : ''}>
+                        {c}
+                      </i>
+                    ))}
+                  </div>
+                  <div className="sk-plain sk-fine">
+                    {park.letters
+                      .filter((l, i) => kept.letters[i] && l.says)
+                      .map((l) => (
+                        <div key={l.char}>
+                          {l.char}: {l.says}
+                        </div>
+                      ))}
+                  </div>
+                  <h3>Work order: {TIERS[tier]}</h3>
+                  <ul className="sk-list sk-plain">
+                    {next.map((g) => (
+                      <li key={g.id}>{g.text}</li>
+                    ))}
+                    {!next.length && <li className="done">All signed off</li>}
+                  </ul>
+                  {unlocks}
+                  <h3>Options</h3>
+                  <div className="sk-opts">
+                    {(
+                      [
+                        ['band', 'Band', 'KeyN'],
+                        ['ghost', 'Ghost', 'KeyH'],
+                        ['retro', '1999 look', 'KeyP'],
+                      ] as const
+                    ).map(([id, label, key]) => (
+                      <button key={id} type="button" aria-pressed={opts[id]} onClick={() => controls.tap(key)}>
+                        {label}
+                        <small>{opts[id] ? 'on' : 'off'}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {kept.joke && <div className="sk-plain sk-joke">{kept.joke}</div>}
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -452,7 +592,7 @@ export const Hud = forwardRef<HudHandle, Props>(
               <div className="sk-plain sk-say">{words.title}</div>
               {buttons}
               <dl className="sk-keys sk-plain">
-                {KEYS.map(([k, t]) => (
+                {BASICS.map(([k, t]) => (
                   <div key={k}>
                     <dt>{keys(k)}</dt>
                     <dd>{keys(t)}</dd>
@@ -476,33 +616,41 @@ export const Hud = forwardRef<HudHandle, Props>(
               </div>
               <div className="sk-body">
                 {tab === 'orders' &&
-                  TIERS.map((title, i) => (
-                    <div key={title}>
-                      <h3>
-                        {title} {i > tier && <small>opens after three {TIERS[i - 1]} orders</small>}
-                      </h3>
-                      <ul className="sk-list sk-plain">
-                        {goals
-                          .filter((g) => g.tier === i && i <= tier)
-                          .map((g) => (
-                            <li key={g.id} className={done.has(g.id) ? 'done' : ''}>
-                              {done.has(g.id) && <Icon n="check-fat" tone="#12b5a6" size={20} className="on-paper" />}
-                              {g.text}
-                              <small>{ORDER_NOTES[g.id]}</small>
-                            </li>
-                          ))}
-                      </ul>
-                    </div>
-                  ))}
-                {tab === 'tricks' &&
-                  TRICK_BOOK.map((b) => (
-                    <div key={b.title}>
-                      <h3>{b.title}</h3>
-                      <dl className="sk-book sk-plain">
-                        {b.rows.map(([t, k]) => [<dt key={t}>{t}</dt>, <dd key={`${t}k`}>{keys(k)}</dd>])}
-                      </dl>
-                    </div>
-                  ))}
+                  TIERS.map((title, i) =>
+                    i > tier ? (
+                      <div key={title} className="sk-plain sk-later">
+                        {title}: opens after three {TIERS[i - 1]} orders
+                      </div>
+                    ) : (
+                      <div key={title}>
+                        <h3>{title}</h3>
+                        <ul className="sk-list sk-plain">
+                          {goals
+                            .filter((g) => g.tier === i)
+                            .map((g) => (
+                              <li key={g.id} className={done.has(g.id) ? 'done' : ''}>
+                                {done.has(g.id) && <Icon n="check-fat" tone="#12b5a6" size={20} className="on-paper" />}
+                                {g.text}
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    ),
+                  )}
+                {tab === 'tricks' && (
+                  <>
+                    <h3>Controls</h3>
+                    <Keys keys={keys} />
+                    {TRICK_BOOK.map((b) => (
+                      <div key={b.title}>
+                        <h3>{b.title}</h3>
+                        <dl className="sk-book sk-plain">
+                          {b.rows.map(([t, k]) => [<dt key={t}>{t}</dt>, <dd key={`${t}k`}>{keys(k)}</dd>])}
+                        </dl>
+                      </div>
+                    ))}
+                  </>
+                )}
                 {tab === 'locker' && (
                   <>
                     <div className="sk-plain" style={{ fontSize: 13, marginBottom: 10 }}>
@@ -566,10 +714,26 @@ export const Hud = forwardRef<HudHandle, Props>(
               <div className="sk-stripes" />
               <div>Best combo {num(result.combo)}</div>
               <div className="text sk-plain">{result.text}</div>
-              <div className="sk-plain" style={{ fontSize: 15 }}>
-                {result.letters} of 7 letters, {many(result.gaps, 'gap')}, {many(result.perfects, 'perfect landing')},{' '}
-                {many(result.fresh, 'new work order')}
+              {unlocks}
+              {!result.record && !unlocks && (words.cheer || kept.joke) && (
+                <div className="sk-plain sk-joke">{words.cheer || kept.joke}</div>
+              )}
+              <div className="sk-row">
+                <button
+                  type="button"
+                  className="sk-go"
+                  onClick={() => setPhase(result.passed === null ? 'run' : 'scrap')}
+                >
+                  <Icon n="arrow-counter-clockwise" tone="gold" size={30} />
+                  Run it back
+                </button>
+                <button type="button" className="sk-go alt" onClick={() => setPhase('title')}>
+                  Title
+                </button>
               </div>
+            </div>
+            {result.replay && <div className="sk-rec">{words.replay}</div>}
+            <div className="sk-aside">
               <div className="sk-paper sk-plain">
                 <b>TRAVELER</b>
                 {result.traveler.rows.map(([op, what, n, by]) => (
@@ -582,26 +746,14 @@ export const Hud = forwardRef<HudHandle, Props>(
                 ))}
                 <p>Inspector: {result.traveler.note}</p>
               </div>
-              {buttons}
-              <div className="sk-row">
-                <button
-                  type="button"
-                  className="sk-go alt"
-                  style={{ fontSize: 17, padding: '10px 16px 11px' }}
-                  onClick={() => setPhase('title')}
-                >
-                  Orders, tricks, locker
-                </button>
+              <div className="sk-snaps">
+                {result.photos.map((p) => (
+                  <div className="sk-snap" key={p.url}>
+                    <img src={p.url} alt="" />
+                    <span>{p.caption}</span>
+                  </div>
+                ))}
               </div>
-            </div>
-            {result.replay && <div className="sk-rec">{words.replay}</div>}
-            <div className="sk-snaps">
-              {result.photos.map((p) => (
-                <div className="sk-snap" key={p.url}>
-                  <img src={p.url} alt="" />
-                  <span>{p.caption}</span>
-                </div>
-              ))}
             </div>
           </div>
         )}

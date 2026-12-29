@@ -29,6 +29,7 @@ import type { Orders, Stop } from './orders'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { concreteMaterial, metalMaterial, pieceMaterial } from './look'
 import { railPoint } from './rails'
+import { M } from './tune'
 import { seeded } from './random'
 import type { Sim } from './sim'
 import type { Site } from './site'
@@ -133,6 +134,10 @@ const q2 = new Quaternion()
 const s = new Vector3(1, 1, 1)
 const Z = new Vector3(0, 0, 1)
 const p = new Vector3()
+const ahead = new Vector3()
+const here = new Vector3()
+/** The label of the next stop shows from this far away: a few metres. */
+const FAR_ENOUGH = 6 * M
 
 /** Hex nuts who came to watch. They hop when something good happens, and fly when you hit them. */
 export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) => {
@@ -369,6 +374,7 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
 export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: boolean }) => {
   const group = useRef<Group>(null)
   const shown = useRef<Stop | undefined>(undefined)
+  const label = useRef(0)
   const { canvas, map, tag, beam } = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 512
@@ -393,11 +399,11 @@ export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: bool
     },
     [map, tag, beam],
   )
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size }) => {
     const g = group.current!
     const stop = on ? orders.stop : undefined
     g.visible = !!stop
-    if (!stop) return void (shown.current = undefined)
+    if (!stop) return void ((shown.current = undefined), (label.current = 0))
     if (stop !== shown.current) {
       shown.current = stop
       const c = canvas.getContext('2d')!
@@ -430,7 +436,27 @@ export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: bool
     const far = Math.max(14, p.copy(g.position).distanceTo(camera.position))
     tag.scale.set(far * 0.2, far * 0.05, 1)
     tag.position.z = 14 + far * 0.02
-    tag.material.opacity = beam.material.opacity = MathUtils.clamp((far - 14) / 14, 0, 0.92)
+    const fade = MathUtils.clamp((far - 14) / 14, 0, 0.92)
+    beam.material.opacity = fade
+    // The label is only for a goal that is in view and some way off, and never over the skater, the trick text or the
+    // groups in the corners.
+    ahead
+      .copy(g.position)
+      .setZ(g.position.z + tag.position.z)
+      .project(camera)
+    here.copy(sim.p).project(camera)
+    const aspect = size.width / size.height
+    const seen =
+      ahead.z < 1 &&
+      Math.abs(ahead.x) < 0.9 &&
+      Math.abs(ahead.y) < 0.85 &&
+      g.position.distanceTo(sim.p) > FAR_ENOUGH &&
+      Math.hypot((ahead.x - here.x) * aspect, ahead.y - here.y) > 0.5 &&
+      !(ahead.y < -0.45 && Math.abs(ahead.x) < 0.5) &&
+      !(ahead.x < -0.45 && ahead.y > 0.3) &&
+      !(ahead.x > 0.55 && ahead.y > 0.3)
+    label.current += ((seen ? fade : 0) - label.current) * 0.15
+    tag.material.opacity = label.current
   })
   return (
     <group ref={group} visible={false}>
