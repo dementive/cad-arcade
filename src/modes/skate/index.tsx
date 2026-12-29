@@ -66,11 +66,6 @@ export interface Result {
   record: boolean
   combo: number
   text: string
-  letters: number
-  gaps: number
-  perfects: number
-  /** Work orders signed off this time. */
-  fresh: number
   photos: Array<Photo>
   traveler: Traveler
   replay: boolean
@@ -189,7 +184,6 @@ const Game = ({
     ghost: null as Ghost | null,
     haunt: true,
     check: 0,
-    fresh: 0,
     scenic: 0,
     last: 0,
     again: false,
@@ -307,13 +301,12 @@ const Game = ({
         snap: '',
         snapWait: 4,
         photos: [],
-        fresh: 0,
         scrap: phase === 'scrap' ? new Scrap(park) : null,
       })
       const kept = phase === 'run' ? loadGhost(park.part.id) : null
       s.ghost = kept ? new Ghost(kept) : null
       hud.current?.begin()
-      if (!fly && !lab) {
+      if (!fly && !lab && phase !== 'scrap') {
         s.card = CARD
         hud.current?.toggleGoals(true)
       }
@@ -383,7 +376,8 @@ const Game = ({
       if (paused) setPaused(false)
       else if (phase === 'over') setPhase('title')
     }
-    if (!playing && (keys.hit('Enter') || (phase === 'over' && keys.hit('KeyR')))) setPhase('run')
+    if (!playing && (keys.hit('Enter') || (phase === 'over' && keys.hit('KeyR'))))
+      setPhase(phase === 'over' && s.scrap ? 'scrap' : 'run')
     else if (playing && (keys.hit('KeyR') || s.again)) {
       s.again = false
       if (paused) setPaused(false)
@@ -407,8 +401,10 @@ const Game = ({
       hud.current?.frame(sim, phase === 'run' ? RUN : null, s.scrap, s.intro > 0)
       if (s.intro <= 0) {
         keys.clear()
-        s.card = CARD
-        hud.current?.toggleGoals(true)
+        if (phase !== 'scrap') {
+          s.card = CARD
+          hud.current?.toggleGoals(true)
+        }
       }
     }
     if (playing && s.card > 0 && (s.card -= past) <= 0) hud.current?.toggleGoals(false)
@@ -664,7 +660,6 @@ const Game = ({
         )
           continue
         finish(g.id)
-        s.fresh++
         sound.current?.jingle(true)
         hud.current?.say(`Signed off: ${g.text}`, { rank: 5, tone: 'good', life: 3000 })
         if (ORDER_NOTES[g.id]) hud.current?.joke(ORDER_NOTES[g.id])
@@ -747,10 +742,6 @@ const Game = ({
         record: record && (passed ?? sim.score) > 0,
         combo: sim.best,
         text: sim.bestText,
-        letters: sim.letters.filter(Boolean).length,
-        gaps: sim.tally.gaps.size,
-        perfects: sim.tally.perfects,
-        fresh: s.fresh,
         photos: s.photos.slice(-3),
         traveler: traveler(sim.tally, sim.tally.perfects, factsOf(park.part), park.mm, orders ?? undefined),
         replay: !!film.best,
@@ -995,6 +986,7 @@ const Skate = ({
         best={recordOf(part.id).score}
         controls={controls}
         paused={paused && playing}
+        pause={() => setPaused(true)}
         resume={() => setPaused(false)}
         again={() =>
           (window as { __skate?: { show: { again: boolean } } }).__skate &&

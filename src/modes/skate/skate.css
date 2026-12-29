@@ -36,7 +36,7 @@
 
 .sk-card { background: var(--cream); color: var(--ink); border-radius: 12px; box-shadow: 0 8px 26px #0006; }
 .sk-card h3 { margin: 0; font-weight: 400; font-size: 19px; line-height: 1.1; }
-.sk-goals { right: 16px; top: 66px; width: 262px; padding: 13px 15px 12px; border-top: 6px solid; border-image: var(--stripes) 1; transition: transform 0.3s, opacity 0.3s; }
+.sk-goals { right: 16px; top: 116px; width: 262px; padding: 13px 15px 12px; border-top: 6px solid; border-image: var(--stripes) 1; transition: transform 0.3s, opacity 0.3s; }
 .sk-goals[data-open='false'] { transform: translateX(115%); opacity: 0; }
 .sk-list { list-style: none; margin: 7px 0 0; padding: 0; font-size: 13px; line-height: 1.28; }
 .sk-list li { padding: 3px 0 3px 21px; position: relative; }
@@ -74,7 +74,7 @@
 .sk-call { left: 50%; top: 84px; transform: translateX(-50%); padding: 10px 20px 12px; min-width: 300px; text-align: center; }
 .sk-call small { display: block; font-size: 13px; opacity: 0.7; }
 .sk-call b { display: block; font-size: 28px; line-height: 1.05; }
-.sk-call .sk-lost { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.sk-call .sk-lost { display: flex; justify-content: center; gap: 4px; margin: 6px 0 4px; }
 .sk-call .sk-lost i { font-style: normal; width: 24px; height: 27px; display: grid; place-items: center; border-radius: 5px; font-size: 18px; background: #1b143018; color: #1b143055; }
 .sk-call .sk-lost i.got { background: var(--coral); color: #fff; }
 
@@ -196,8 +196,13 @@
 .sk-say { font-size: 15px; margin-top: -4px; opacity: 0.85; }
 .sk-paper { max-width: 440px; padding: 8px 13px 9px; border-radius: 4px; background: #fbf3d9; color: var(--ink); font-size: 13px; line-height: 1.35; transform: rotate(-0.6deg); box-shadow: 0 5px 14px #0006; }
 .sk-paper b { font-size: 13px; letter-spacing: 0.12em; }
-.sk-paper div { display: grid; column-gap: 6px; grid-template-columns: 34px 1fr 62px 104px; border-top: 1px solid #1b143026; }
+.sk-paper div { display: grid; column-gap: 6px; grid-template-columns: 34px minmax(0, 1fr) 56px 104px; border-top: 1px solid #1b143026; }
+.sk-paper div > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sk-paper i { font-style: normal; opacity: 0.55; }
 .sk-paper em { font-family: 'Bradley Hand', 'Marker Felt', cursive; font-size: 14px; line-height: 1.2; font-style: normal; color: #1f3f9c; }
 .sk-paper p { margin: 5px 0 0; font-weight: 600; }
 .sk-over { gap: 10px; }
+
+.sk-pausebtn { right: 14px; top: 64px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 20px; background: #11162af0; transition: background 0.15s; }
+.sk-pausebtn:hover { background: #364272; }
+.sk-later { margin-top: 8px; font-size: 13px; opacity: 0.55; }
