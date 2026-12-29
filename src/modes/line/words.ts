@@ -20,13 +20,14 @@ export const SHORT: Record<ArmId, string> = {
   choir: 'Lightning Array',
   needle: 'Hyperlance',
 }
+/** One word for what each does. */
 export const JOB: Record<ArmId, string> = {
   regret: 'Splash',
-  tide: 'Push back',
+  tide: 'Push',
   tuesday: 'Slow',
   shy: 'Crowd',
   choir: 'Chain',
-  needle: 'Long range',
+  needle: 'Range',
 }
 export const FINAL: Record<ArmId, [string, string]> = {
   regret: ['Saturation Howitzer', 'Annihilation Railcannon'],
@@ -531,47 +532,20 @@ export const COMING = [
   'They walked right into the demonstration area. Beautiful.',
   'More of them. Good news: ammunition is included.',
 ]
-/** The first time a kind turns up. */
-export const FIRST: Partial<Record<AlienId, string>> = {
-  marine: 'Shields. Small hits bounce off. You want one big hit, and I sell several.',
-  saucer: 'Flyers! The Hyperlance is built for them. The Lightning Array reaches them too.',
-  blob: 'Pop one, get three. Splash damage handles all four. I stock splash damage.',
-  cloak: 'Cloaked ones. They show when they stop, and next to a Singularity Launcher they always show.',
-  tripod: 'The Tripod. Armored, and its stamp stuns weapons. Aim everything you own at the toughest.',
-  mother:
-    'The Mothership. Hyperlances and lightning reach it. Break half of it and it drops to the road. Then everything I sell does.',
+/** The first time a kind turns up: six words at most. */
+export const NEWS: Partial<Record<AlienId, string>> = {
+  marine: 'New: Marines. Small hits bounce',
+  saucer: 'New: Saucers fly. Hyperlance reaches',
+  blob: 'New: Blobs pop into three',
+  cloak: 'New: Cloakers hide while walking',
+  tripod: 'Its stamp stuns weapons',
+  mother: 'Flies until half broken',
 }
-export const SWARM = 'That is a big order! Splash and lightning, right in the middle of them.'
-export const LEAK = [
-  'One got through. That is a coverage gap, and I sell coverage.',
-  'They reached the base. Easy fix: more barrels, closer to the end.',
-  'One slipped past. Nothing another weapon down there would not solve.',
-  'Your base took that one. Let us talk about an upgrade.',
-]
-export const LOW = [
-  '% lives left. This is exactly when people upgrade.',
-  '% left. Do not panic, spend. I have solutions in every price range.',
-  '% left. Put something heavy right next to your base.',
-]
-export const POOR = [
-  'Not enough cash yet. It will still be here, and still be a bargain.',
-  'You are a little short. A few more aliens and it is yours.',
-  'Save up for that one. It is worth every cent.',
-]
-export const EARLY = [
-  'Calling them early! Bonus cash. I like how you do business.',
-  'Ahead of schedule! That pays extra.',
-  'Early delivery, early payment. Everybody wins except them.',
-]
 export const CLEAR = [
   'Wave cleared. That is the equipment performing exactly as advertised.',
   'Not one of them asked for a refund. Buy something.',
   'Clean sweep. Now is the time to upgrade, while it is quiet.',
   'Another satisfied battlefield. What can I add to that?',
-]
-export const BOSSED = [
-  'Down it goes! Put that one in the brochure!',
-  'Biggest one yet, and your warranty is still good.',
 ]
 export const WON = [
   'Thirty waves. Thirty! I am using you in the advertising.',
@@ -581,11 +555,6 @@ export const LOST = [
   'They took this round. Everything is back in stock, so let us get you something bigger.',
   'Tough one. Next time, more barrels. I will hold your spot.',
 ]
-export const DOWN = 'It is down! It is on the road! Everything you own, right there!'
-export const GIFT = 'Your resupply just landed! One weapon, fully loaded, no charge.'
-export const JAMMED = 'It stamped! Your weapons are rebooting. Two seconds. Three at most.'
-export const YESTERDAY = 'Time reversal charge spent! Ten full seconds, the entire road. Nobody else sells that.'
-
 /** What they say. They are always speaking in capitals. */
 export const CHATTER: Record<
   'walk' | 'tide' | 'tuesday' | 'shy' | 'regret' | 'choir' | 'needle' | 'base',
@@ -624,11 +593,6 @@ export const ALIEN: Record<AlienId, { name: string; note: string }> = {
   tripod: { name: 'THE TRIPOD', note: 'Boss. Its stamp stuns weapons' },
   mother: { name: 'THE MOTHERSHIP', note: 'Boss. Flies until half broken' },
 }
-export const BOSS: Partial<Record<AlienId, string>> = {
-  tripod: 'Regional Manager, Acquisitions',
-  mother: 'Head Office',
-}
-
 export interface Card {
   id: Perk
   stars: number

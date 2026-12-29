@@ -12,6 +12,7 @@ import { type Level } from './base'
 import { closeStudio, holdPictures, openStudio, pacePictures } from './pictures'
 import { Look } from './post'
 import { type Ready } from './prepare'
+import type { Site } from './route'
 import { type Arm, type Event } from './sim'
 import { World } from './world'
 
@@ -28,8 +29,6 @@ export interface Table {
   home: () => void
   visit: (s: number) => void
 }
-/** How wide the spec sheet is, with its margin. */
-const SHEET = 452
 /** The sharpest it is drawn: on a very fine screen a little less than there are dots; nobody can tell. */
 export const MOST = 1.5
 
@@ -40,6 +39,8 @@ export const Stage = ({
   strip,
   chat,
   tag,
+  sheet,
+  says,
   onTell,
   onShow,
   onFail,
@@ -52,6 +53,9 @@ export const Stage = ({
   strip: React.RefObject<HTMLCanvasElement | null>
   chat: React.RefObject<{ id: number; el: HTMLDivElement | null }>
   tag: React.RefObject<HTMLDivElement | null>
+  /** The panel of the picked weapon, and the dealer's speech bubble: both are put where they belong, every frame. */
+  sheet: React.RefObject<HTMLElement | null>
+  says: React.RefObject<HTMLDivElement | null>
   /** How far it is with everything there is to build. */
   onTell: (done: number) => void
   /** This map is on screen now. */
@@ -69,7 +73,6 @@ export const Stage = ({
   const cost = useRef({ ms: 0, longest: 0, frames: 0, avg: 16, calls: 0, triangles: 0 })
   const calls = useRef({ onClick, onVan })
   calls.current = { onClick, onVan }
-  const shift = useRef(0)
 
   useEffect(() => {
     const building = Hall.make(gl, table.ready!, (k) => onTell(k * 0.5), breather(10))
@@ -245,14 +248,7 @@ export const Stage = ({
         camera.lookAt(c.target)
       }
     }
-    // The spec sheet pushes the picture aside, it does not lie on it.
-    const open = world.picked && !title && size.width > 900 ? 1 : 0
-    shift.current += (open - shift.current) * (1 - Math.exp(-dt * 9))
-    if (shift.current > 0.002) {
-      const { width: w, height: h } = size
-      const k = 1 + (Math.min(1.35, (w / (w - SHEET)) * 0.92) - 1) * shift.current
-      camera.setViewOffset(w, h, -((k - 1) * w) / 2 - (SHEET / 2) * k * shift.current, -((k - 1) * h) / 2, w * k, h * k)
-    } else if (camera.view?.enabled) camera.clearViewOffset()
+    if (camera.view?.enabled) camera.clearViewOffset()
     camera.updateMatrixWorld()
     world.update(delta, camera, look.warp)
     look.alarm = Math.max(0, look.alarm - dt * 1.5)
@@ -281,6 +277,25 @@ export const Stage = ({
       }
       tag.current.style.opacity = text ? '1' : '0'
     }
+    // The picked weapon's panel sits beside it, never on it, and clear of the cards and the buttons at the sides.
+    const { picked } = world
+    if (sheet.current && picked && !title) {
+      const el = sheet.current
+      const at = (picked.site as Site).p.clone().addScaledVector((picked.site as Site).n, route.u * 0.8)
+      const right = V()
+        .setFromMatrixColumn(camera.matrixWorld, 0)
+        .multiplyScalar(route.u * 1.1)
+      const c = at.clone().project(camera)
+      const x = (c.x * 0.5 + 0.5) * size.width
+      const y = (0.5 - c.y * 0.5) * size.height
+      const r = Math.abs((at.clone().add(right).project(camera).x - c.x) * 0.5 * size.width) + 24
+      const [w, h] = [el.offsetWidth, el.offsetHeight]
+      const room = size.width - 70
+      const left = x + r + w + 12 > room && x - r - w - 12 > 12
+      const px = left ? x - r - w : x + r
+      const py = Math.min(size.height - 196 - h, Math.max(64, y - h / 2))
+      el.style.transform = `translate(${Math.round(Math.min(room - w, Math.max(12, px)))}px, ${Math.round(py)}px)`
+    }
     // Somebody is saying something: it stays over their head.
     const { id, el } = chat.current
     if (el) {
@@ -293,6 +308,11 @@ export const Stage = ({
         el.style.transform = `translate(${((p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - p.y * 0.5) * size.height).toFixed(1)}px)`
         el.style.opacity = '1'
       } else el.style.opacity = '0'
+    }
+    // The dealer speaks from his stand.
+    if (says.current) {
+      const p = world.van.mouth.clone().project(camera)
+      says.current.style.transform = `translate(${((p.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((0.5 - p.y * 0.5) * size.height).toFixed(1)}px)`
     }
     const k = cost.current
     k.calls = k.triangles = 0
