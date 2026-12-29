@@ -1,6 +1,7 @@
 // Keeps a game smooth by drawing less sharply when frames come late, and remembers the setting for next time.
 import { useFrame, useThree } from '@react-three/fiber'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { Vector2, type WebGLRenderer } from 'three'
 
 const KEY = 'arcade.sharpness.'
 // What is set and what is saved must be the same number: otherwise the next re-render of the canvas resizes the picture.
@@ -9,6 +10,49 @@ const round = (x: number) => Math.round(x * 100) / 100
 export const sharpness = (game: string, most = 1.5) => {
   const kept = Number(localStorage.getItem(KEY + game))
   return round(Math.min(window.devicePixelRatio, most, kept >= 0.7 ? kept : most))
+}
+
+/**
+ * Setting a canvas's size wipes it, even to the size it has. React Three Fiber does so whenever the component around the
+ * canvas renders, which is after the picture was drawn: one black frame. Here a size it already has is left alone, and
+ * another sharpness waits for the next frame, which draws right after. A new size in pixels of the page goes through.
+ */
+const guard = (gl: WebGLRenderer) => {
+  const { setSize } = gl
+  const size = new Vector2()
+  let waits = false
+  let drawing = false
+  const apply = () => {
+    if (!waits) return
+    waits = false
+    gl.getSize(size)
+    setSize.call(gl, size.x, size.y, false)
+  }
+  gl.setSize = (w, h, style) => {
+    gl.getSize(size)
+    if (size.x !== w || size.y !== h) {
+      waits = false
+      setSize.call(gl, w, h, style)
+      return
+    }
+    const c = gl.domElement
+    const ratio = gl.getPixelRatio()
+    waits = c.width !== Math.floor(w * ratio) || c.height !== Math.floor(h * ratio)
+    if (drawing) apply()
+  }
+  return {
+    apply,
+    /** For whoever is about to draw: `f` may change the size at once. */
+    during: (f: () => void) => {
+      drawing = true
+      f()
+      drawing = false
+    },
+    undo: () => {
+      apply()
+      gl.setSize = setSize
+    },
+  }
 }
 
 /**
@@ -27,6 +71,16 @@ export const Steady = ({
   /** Turns this and leaves the canvas alone: for a game that makes its own picture sharp. */ dial?: { now: number }
 }) => {
   const setCanvas = useThree((s) => s.setDpr)
+  const gl = useThree((s) => s.gl)
+  const guarded = useRef<ReturnType<typeof guard> | null>(null)
+  useLayoutEffect(() => {
+    const g = (guarded.current = guard(gl))
+    return () => {
+      guarded.current = null
+      g.undo()
+    }
+  }, [gl])
+  useFrame(() => guarded.current?.apply(), -1)
   const setDpr = useCallback(
     (to: number) => {
       if (dial) dial.now = to
@@ -34,7 +88,6 @@ export const Steady = ({
     },
     [dial, setCanvas],
   )
-  const gl = useThree((s) => s.gl)
   const m = useRef({ n: 0, sum: 0, rest: 90, good: 0, failed: 9, before: 0, from: 0, off: false })
   useEffect(() => setDpr(sharpness(game, most)), [game, most, setDpr])
   useFrame((_, delta) => {
@@ -53,7 +106,8 @@ export const Steady = ({
     const now = dial?.now ?? gl.getPixelRatio()
     const set = (want: number) => {
       const to = round(want)
-      setDpr(to)
+      if (guarded.current) guarded.current.during(() => setDpr(to))
+      else setDpr(to)
       s.rest = 45
       localStorage.setItem(KEY + game, String(to))
     }
