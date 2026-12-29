@@ -11,7 +11,8 @@ different city.
 
 ## Play
 
-You need Node 22.12 or newer and pnpm.
+**[Play it in your browser](https://dementive.github.io/cad-arcade/)**, with nothing to install. Or run it yourself, which
+needs Node 22.12 or newer and pnpm:
 
     pnpm install
     pnpm dev        # http://127.0.0.1:5330
@@ -21,6 +22,19 @@ You need Node 22.12 or newer and pnpm.
 Pick a part, pick a game. Lego and Simple Cube are built in, each with a saved Toolpath API result, so they play with no
 setup and no key. You can also drop in a STEP, IGES, BREP, STL or GLB file, or list a folder of your own files (below).
 Files are read in the page. Nothing is uploaded unless you press "Analyze with Toolpath".
+
+## Play while Toolpath works on your part
+
+With a small script, every part in [Toolpath Quoting](https://quoting.toolpath.com) gets a Play button in the bottom right
+corner. It opens the arcade on that part, right over the page.
+
+1. Install [Violentmonkey](https://violentmonkey.github.io) in Firefox.
+2. Open [cad-arcade.user.js](https://dementive.github.io/cad-arcade/cad-arcade.user.js) and confirm.
+
+While the part is still being analyzed you play on its shape. When the analysis or the plan is done, the game says so, and
+the next level has the part's real features, tools and operations. The script reads only what Quoting already has: it
+uploads nothing, starts no analysis, and the part stays in your browser. It also runs on `localhost`, for a Quoting app of
+your own. For any other address, add it to the script's matches in Violentmonkey.
 
 ## Your own parts, with real results
 
@@ -184,6 +198,7 @@ It fills the page (`position: absolute; inset: 0`). The app draws a Back button 
 | `PartBody.tsx`         | The part as a lit mesh with CAD edges, for a mode with its own Canvas                                |
 | `Particles.tsx`        | `useParticles` and `<Particles>`: sparks, splashes, dust                                             |
 | `input.ts`, `sound.ts` | `useKeys`; `blip`, `noise`, `audio()`                                                                |
+| `host.ts`              | The page the arcade was opened over, which hands it a part (`public/cad-arcade.user.js`)             |
 | `Demo.tsx`             | The smallest mode: a ball you can drive                                                              |
 
 Set `window.__arcade` to some plain JSON each frame and `scripts/shot.mjs` prints it with each screenshot:
@@ -247,6 +262,10 @@ MIT, see `LICENSE`. Work by others in this repo keeps its own license:
 
 - Interface icons: [Phosphor](https://phosphoricons.com), MIT, `src/core/icons/LICENSE-phosphor`
 - Weather icons: [Meteocons](https://github.com/basmilius/meteocons) by Bas Milius, MIT, `public/weather/LICENSE`
+- CAD files are read by [occt-import-js](https://github.com/kovacsv/occt-import-js), which contains Open CASCADE
+  Technology, LGPL 2.1, `public/occt-import-js-license.txt`
 - Clouds: parts follow [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin, MIT,
   `src/modes/city/sky/cloud-lab-license.txt`
 - Sounds: CC0 and public domain, listed in `public/sounds/LICENSES.md`
+
+A build lists the licenses of the libraries inside it in `licenses.md`.

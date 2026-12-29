@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CAD Arcade</title>
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="license" href="./licenses.md" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   </head>
   <body>
     <div id="root"></div>
@@ -12,6 +13,12 @@
          text, and Firefox then freezes for seconds at a time. React looks for this function once, before it starts. -->
     <script>
       console.timeStamp = undefined
+      // Some browsers refuse storage to a page inside another page. Then scores are kept nowhere, and everything else works.
+      try {
+        localStorage.length
+      } catch {
+        Object.defineProperty(window, 'localStorage', { value: { getItem: () => null, setItem() {}, removeItem() {} } })
+      }
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

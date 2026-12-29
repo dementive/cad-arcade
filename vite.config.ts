@@ -54,5 +54,8 @@ export default defineConfig(({ mode }) => {
     // All of them at the start: one found later reloads the page in the middle of a game.
     optimizeDeps: { entries: ['index.html', 'src/**/*.{ts,tsx}'], include: ['occt-import-js'] },
     worker: { format: 'es' },
+    // Relative links, so a build works in any folder of a site. The licenses of the bundled libraries go beside it.
+    base: './',
+    build: { license: { fileName: 'licenses.md' } },
   }
 })

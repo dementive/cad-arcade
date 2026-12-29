@@ -1,5 +1,7 @@
 // Finds the parts to play on and opens one as a `Part`: a built-in part, a file from the parts folder, a dropped file or a Toolpath API result.
 import { Matrix4 } from 'three'
+import { asset } from './asset'
+import { type Handed, analysisOf, planOf } from './host'
 import { CAN_OPEN, type Source, buildSource, readApiResult, readSource } from './import'
 import type { Part } from './part'
 import { analyzeWithToolpath, fingerprint, savedResult } from './toolpath'
@@ -44,9 +46,9 @@ const open = (source: Source): Part => {
 
 const readBuiltIn = async ({ id, name }: (typeof BUILT_IN)[number]): Promise<Source> => {
   const [analysis, plan, glb] = await Promise.all([
-    fetch(`/parts/${id}/analysis.json`).then((r) => r.json()),
-    fetch(`/parts/${id}/plan.json`).then((r) => r.json()),
-    fetch(`/parts/${id}/mesh.glb`).then((r) => r.arrayBuffer()),
+    fetch(asset(`parts/${id}/analysis.json`)).then((r) => r.json()),
+    fetch(asset(`parts/${id}/plan.json`)).then((r) => r.json()),
+    fetch(asset(`parts/${id}/mesh.glb`)).then((r) => r.arrayBuffer()),
   ])
   return readApiResult(name, id, analysis, plan, glb)
 }
@@ -89,6 +91,20 @@ export const openDropped = async (files: Array<File>): Promise<Part> => {
   if (!cad) throw new Error('Drop a STEP, IGES, BREP, STL or GLB file.')
   const id = `dropped:${cad.name}:${cad.size}:${cad.lastModified}`
   return open(await readFile(cad.name, id, await cad.arrayBuffer(), () => cad.arrayBuffer()))
+}
+
+/** A part handed over by the page around the arcade: with its Toolpath result, or its shape alone while there is none. */
+export const openHanded = async (handed: Handed): Promise<Part> => {
+  const id = `handed:${handed.id}`
+  if (!handed.report) {
+    const source = await readSource('part.glb', `${id}:shape`, handed.mesh)
+    return open({ ...source, name: handed.name })
+  }
+  const source = await readApiResult(handed.name, id, analysisOf(handed), planOf(handed), handed.mesh)
+  // It stays the way up it was put while only its shape was here.
+  const turn = turns.get(`${id}:shape`)
+  if (turn && !turns.has(id)) turns.set(id, turn.clone())
+  return open(source)
 }
 
 /** A STEP file read here that has no Toolpath API result yet, so it could be sent for one. */

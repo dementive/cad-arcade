@@ -1,4 +1,5 @@
 import type { CSSProperties, FC } from 'react'
+import { asset } from '../asset'
 import phosphor from './all.json'
 import './icons.css'
 import { OWN } from './own'
@@ -136,7 +137,7 @@ export const iconHtml = (n: IconName, tone?: IconProps['tone'], size?: number, m
 export const Sky: FC<{ n: string; size?: number; className?: string }> = ({ n, size = 40, className }) => (
   <img
     className={`sky-ico${className ? ` ${className}` : ''}`}
-    src={`/weather/${n}.svg`}
+    src={asset(`weather/${n}.svg`)}
     width={size}
     height={size}
     alt=""

@@ -3,6 +3,7 @@
  * for what can be held, where its middle begins and ends and where its end begins (0: it only fades); for the rest, the pieces in it.
  */
 import { type Camera, Vector3 } from 'three'
+import { asset } from '../../../core/asset'
 import { audio } from '../../../core/sound'
 const HELD = {
   car: [0.23, 0.75172, 0.75572],
@@ -47,7 +48,7 @@ const buffers = new Map<string, Promise<AudioBuffer>>()
 export const load = (name: Hold | Piece) => {
   let b = buffers.get(name)
   if (!b) {
-    b = fetch(`/sounds/${name}.flac`)
+    b = fetch(asset(`sounds/${name}.flac`))
       .then((r) => r.arrayBuffer())
       .then((a) => audio().ctx.decodeAudioData(a))
     // Another time, perhaps.

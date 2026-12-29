@@ -10,6 +10,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .back { left: 12px; }
 .back[data-leaving='true'] { width: auto; padding: 0 18px; background: #fff; color: #0b1020; font-weight: 700; box-shadow: 0 4px 18px #000a; }
 .mute { right: 12px; }
+.leave { position: absolute; z-index: 50; top: 12px; right: 68px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #11162af0; font-weight: 600; transition: background 0.15s; }
+.leave:hover { background: #364272; }
+.landed { position: absolute; z-index: 50; top: 12px; left: 68px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px; border-radius: 22px; background: #11162af0; animation: landed 0.35s cubic-bezier(0.2, 0.8, 0.3, 1), landed-away 0.35s 12s ease-in forwards; }
+.landed:hover, .landed:focus-within { animation: none; }
+.landed button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #ffffff1c; font-size: 14px; }
+.landed button:hover { background: #ffffff33; }
+/* It folds into a dot on the Back button, so it does not stay over the game. */
+@keyframes landed-away { to { opacity: 0; transform: translateX(-60px) scaleX(0.2); visibility: hidden; } }
+.back[data-news='true']::after { content: ''; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px #0b1020; }
+@keyframes landed { from { opacity: 0; transform: translateY(-14px); } }
 .loading, .error { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
 .error { z-index: 60; inset: auto 20px 20px; padding: 12px; background: #7f1d1d; border-radius: 12px; }
 .menu { position: relative; height: 100%; padding: 28px 28px 20px 320px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; overflow: hidden; }

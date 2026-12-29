@@ -9,10 +9,13 @@ import {
   canTurn,
   listLocal,
   openDropped,
+  openHanded,
   openLocal,
   partLabel,
   turnPart,
 } from './core/library'
+import { asset } from './core/asset'
+import { closeArcade, hosted, onHanded } from './core/host'
 import type { Part } from './core/part'
 import { isMuted, setMuted } from './core/sound'
 import { Icon } from './core/icons'
@@ -30,7 +33,8 @@ const go = (changes: Record<string, string | null>) => {
     for (const key of [...url.searchParams.keys()]) if (key !== 'part') url.searchParams.delete(key)
   for (const [key, value] of Object.entries(changes))
     value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
-  history.pushState(null, '', url)
+  // Inside another page, that page's Back button is its own.
+  history[hosted ? 'replaceState' : 'pushState'](null, '', url)
 }
 
 export const App = () => {
@@ -46,6 +50,14 @@ export const App = () => {
   const asked = useRef(0)
   const [leaving, setLeaving] = useState(false)
   const [hasKey, setHasKey] = useState(false)
+  /** The part from the page around the arcade. A newer result for it waits here for the running game to end. */
+  const [handed, setHanded] = useState<Part | null>(null)
+  const waiting = useRef<Part | null>(null)
+  const [news, setNews] = useState<string | null>(null)
+  const playing = useRef<Part | null>(null)
+  playing.current = part
+  /** Counts restarts, so a game starts again on a part it already has. */
+  const [round, setRound] = useState(0)
   /** The analysis with Toolpath that is running: what it is doing, and how to stop it. */
   const [analysis, setAnalysis] = useState<{ id: string; step: string; stop: AbortController } | null>(null)
 
@@ -83,10 +95,23 @@ export const App = () => {
     }
   }
 
-  const openMode = useCallback((id: string | null) => {
-    go({ mode: id })
-    setModeId(id)
+  /** Puts the newer result under the games. */
+  const takeNews = useCallback(() => {
+    if (!waiting.current) return
+    setPart(waiting.current)
+    setRound((n) => n + 1)
+    waiting.current = null
+    setNews(null)
   }, [])
+
+  const openMode = useCallback(
+    (id: string | null) => {
+      go({ mode: id })
+      setModeId(id)
+      if (!id) takeNews()
+    },
+    [takeNews],
+  )
 
   const openFiles = (files: Array<File>) => {
     if (!files.length) return
@@ -99,7 +124,7 @@ export const App = () => {
     void listLocal().then(setLibrary)
     void toolpathKeyIsSet().then(setHasKey)
     const first = param('part')
-    void load(partLabel(first), () => openLocal(first))
+    if (!hosted) void load(partLabel(first), () => openLocal(first))
     const onPop = () => {
       setModeId(param('mode'))
       setFile((now) => {
@@ -110,7 +135,8 @@ export const App = () => {
     }
     // One press could be a slip of the finger, and leaving ends the round.
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape' || e.repeat || !param('mode')) return
+      if (e.code !== 'Escape' || e.repeat) return
+      if (!param('mode')) return hosted ? closeArcade() : undefined
       clearTimeout(asked.current)
       if (asked.current) {
         asked.current = 0
@@ -130,6 +156,37 @@ export const App = () => {
       window.removeEventListener('keydown', onKey)
     }
   }, [load, openMode])
+
+  useEffect(() => {
+    if (!hosted) return
+    // A page that puts the arcade in a frame and hands over nothing gets the arcade as it is.
+    const alone = setTimeout(() => void load(partLabel(null), () => openLocal(null)), 5000)
+    let latest = 0
+    const stop = onHanded(async (given) => {
+      clearTimeout(alone)
+      const mine = ++latest
+      if (mine === 1) {
+        setFile('')
+        return load(given.name, async () => {
+          const next = await openHanded(given)
+          setHanded(next)
+          return next
+        })
+      }
+      const next = await openHanded(given).catch((cause) => void console.warn('This result does not open.', cause))
+      if (!next || mine !== latest) return
+      setHanded(next)
+      // Somebody may have picked another part meanwhile.
+      if (playing.current && !baseId(playing.current).startsWith('handed:')) return
+      waiting.current = next
+      if (param('mode')) setNews(given.plan ? 'Plan ready' : 'Analysis done')
+      else takeNews()
+    })
+    return () => {
+      clearTimeout(alone)
+      stop()
+    }
+  }, [load, takeNews])
 
   const mode = MODES.find((m) => m.id === modeId)
   const folders = Object.entries(
@@ -158,18 +215,33 @@ export const App = () => {
         ))}
       {part && !busy && mode && (
         <Suspense fallback={<Loading title={mode.title} icon={mode.icon} move={mode.move} color={mode.color} />}>
-          <mode.Component key={part.id} part={part} />
+          <mode.Component key={`${part.id}/${round}`} part={part} />
         </Suspense>
       )}
       {mode && (
         <button
           className="back"
           data-leaving={leaving}
+          data-news={!!news}
           onClick={() => openMode(null)}
-          title="All games (Esc)"
+          title={news ? `${news}. All games (Esc)` : 'All games (Esc)'}
           aria-label="All games"
         >
           {leaving ? 'Esc again to leave' : <Icon n="squares-four" tone="sky" size={24} />}
+        </button>
+      )}
+      {mode && news && (
+        <div className="landed" role="status" key={news}>
+          <Icon n="check-circle" tone="green" size={20} />
+          <b>{news}</b>
+          <button onClick={takeNews}>Restart with it</button>
+          <button onClick={closeArcade}>Back to Quoting</button>
+        </div>
+      )}
+      {hosted && !mode && (
+        <button className="leave" onClick={closeArcade} title="Back to Quoting (Esc)">
+          <Icon n="arrow-u-up-left" tone="sky" size={20} />
+          Back to Quoting
         </button>
       )}
       {part && !mode && (
@@ -187,7 +259,7 @@ export const App = () => {
                 style={{ '--c': m.color } as React.CSSProperties}
                 onClick={() => openMode(m.id)}
               >
-                <img src={`/cards/${m.id}.webp`} alt="" draggable={false} />
+                <img src={asset(`cards/${m.id}.webp`)} alt="" draggable={false} />
                 <i>
                   <Icon n={m.icon} move={m.move} tone={m.color as `#${string}`} size={26} />
                 </i>
@@ -217,6 +289,17 @@ export const App = () => {
               />
             </header>
             <div className="list">
+              {handed && (
+                <button
+                  aria-pressed={baseId(part) === baseId(handed)}
+                  onClick={() => {
+                    setFile('')
+                    setPart(handed)
+                  }}
+                >
+                  {handed.name} <small>from Quoting</small>
+                </button>
+              )}
               {BUILT_IN.map((p) => (
                 <button key={p.id} aria-pressed={(file ?? DEFAULT_PART) === p.id} onClick={() => choose(p.id)}>
                   {p.name} <small>built in</small>
