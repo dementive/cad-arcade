@@ -2,19 +2,19 @@ import { Canvas } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type PerspectiveCamera } from 'three'
 import { type ModeProps } from '..'
-import { Icon } from '../../core/icons'
 import { Loading } from '../../core/Loading'
+import { useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
 import { LineAudio } from './audio'
 import { Director } from './director'
-import { Hud, Keys, Shelf, Stars, useTick } from './hud'
+import { Hud, Keys, money, Shelf, Stars, useTick } from './hud'
 import { type Level, LEVELS } from './base'
 import { ahead, alienPicture, armPicture, mapPicture } from './pictures'
 import { Look } from './post'
 import { prepare } from './prepare'
 import { bestOf, forget, left, type Progress, read, starsFor, write } from './save'
 import { AIMS, type Alien, type Arm, type Event, type Perk } from './sim'
-import { type AlienId, ARMS, type ArmId, KINDS, type Tier, waveOf } from './tables'
+import { type AlienId, ARMS, type ArmId, KINDS, STATS, type Tier, WAVES, waveOf } from './tables'
 import * as W from './words'
 import { World } from './world'
 import { MOST, Stage, Table, keysDown, route } from './stage'
@@ -31,7 +31,16 @@ declare global {
   }
 }
 
-const SAY = (text: string) => 1900 + text.length * 48
+/** How long the dealer's bubble stays. */
+const SAY = 4000
+const HINTS: Record<string, string> = {
+  buy: 'Buy a weapon: click one down here.',
+  spot: 'Click a spot near the road.',
+  go: 'Space: start the wave.',
+  pick: 'Click a weapon to upgrade it.',
+  flip: 'Some are out of sight. F: other side.',
+  boss: 'Boss: click a weapon, then C to aim at the toughest.',
+}
 
 export default function Line({ part }: ModeProps) {
   const table = useRef<Table>({ ready: null, world: null, flip: () => {}, home: () => {}, visit: () => {} }).current
@@ -44,7 +53,14 @@ export default function Line({ part }: ModeProps) {
   const [progress, setProgress] = useState<Progress>(read)
   const [level, setLevel] = useState<Level>(() => LEVELS.find((l) => l === url.get('map')) ?? progress.level)
   const [shown, setShown] = useState<Level | null>(null)
-  const [ended, setEnded] = useState<{ won: boolean; stars: number; wave: number; lives: number } | null>(null)
+  const [ended, setEnded] = useState<{
+    won: boolean
+    stars: number
+    wave: number
+    lives: number
+    earned: number
+    line: string
+  } | null>(null)
   const [speech, setSpeech] = useState<{ text: string; id: number; mood: string } | null>(null)
   const [chatter, setChatter] = useState('')
   const [sure, setSure] = useState(false)
@@ -52,11 +68,14 @@ export default function Line({ part }: ModeProps) {
   const [run, setRun] = useState(0)
   const strip = useRef<HTMLCanvasElement>(null)
   const tag = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLElement>(null)
+  const says = useRef<HTMLDivElement>(null)
   const chat = useRef<{ id: number; el: HTMLDivElement | null }>({ id: -1, el: null })
   const sound = useRef<LineAudio | null>(null)
-  const talk = useRef({ until: 0, rank: 0, last: '', met: new Set<AlienId>(), chatAt: 0, quiet: 0, bossSaid: 0 })
-  /** Taught by doing, once. */
-  const lesson = useRef({ step: progress.taught ? 99 : 0, flipped: false })
+  /** The wave from which the dealer may speak again: every second wave at most. */
+  const talk = useRef({ next: 0, last: '', met: new Set<AlienId>(), chatAt: 0, danger: 0 })
+  const { notice, say: tell, clear: untell } = useNotice()
+  const { hint, ask, learned } = useHint('line')
   useTick(110)
   const world = shown ? table.world : null
 
@@ -97,28 +116,25 @@ export default function Line({ part }: ModeProps) {
     })
   }, [mapped, table, part])
 
-  const say = useCallback(
-    (text: string, rank = 1, mood = 'talk') => {
+  /** The dealer, from his stand: between waves, and not every wave. What you ask him for is always answered. */
+  const speak = useCallback(
+    (text: string, mood = 'talk', asked = false) => {
+      if (!world) return
       const t = talk.current
-      const now = performance.now()
-      // What you do yourself always gets an answer; the rest waits its turn.
-      if (now < t.until && (rank < t.rank || (rank === t.rank && rank < 3))) return
-      t.until = now + SAY(text)
-      t.rank = rank
+      if (!asked && (world.sim.busy || world.sim.wave < t.next)) return
+      if (!asked) t.next = world.sim.wave + 2
       t.last = text
-      setSpeech({ text, id: now, mood })
+      setSpeech({ text, id: performance.now(), mood })
       sound.current?.mumble(Math.round(text.length / 7))
-      if (world) {
-        world.van.talk = SAY(text) / 1000 - 0.8
-        if (mood === 'sulk') world.van.sulk = 3
-        if (mood === 'joy') world.van.joy = 1.6
-      }
+      world.van.talk = SAY / 1000 - 0.8
+      if (mood === 'sulk') world.van.sulk = 3
+      if (mood === 'joy') world.van.joy = 1.6
     },
     [world],
   )
   useEffect(() => {
     if (!speech) return
-    const t = window.setTimeout(() => setSpeech(null), SAY(speech.text))
+    const t = window.setTimeout(() => setSpeech(null), SAY)
     return () => window.clearTimeout(t)
   }, [speech])
 
@@ -184,14 +200,15 @@ export default function Line({ part }: ModeProps) {
       const { sim } = world
       if (title) return
       if (e.type === 'die') flyCash(e.a)
-      if (e.type === 'build') say(W.pick(W.BUY[e.arm.id], talk.current.last), 3, 'joy')
-      else if (e.type === 'upgrade') say(W.UP[e.arm.id][(e.arm.twin ?? e.arm.tier) - 1], 3, 'joy')
-      else if (e.type === 'sell') say(W.pick(W.SELL[e.arm.id], talk.current.last), 4, 'sulk')
-      else if (e.type === 'gift') say(W.GIFT, 4, 'joy')
-      else if (e.type === 'stomp') e.arms.length && say(W.JAMMED, 2)
-      else if (e.type === 'yesterday') say(W.YESTERDAY, 4)
-      else if (e.type === 'shed') say(W.DOWN, 3, 'joy')
+      if (e.type === 'build') (learned('spot'), speak(W.pick(W.BUY[e.arm.id], talk.current.last), 'joy'))
+      else if (e.type === 'upgrade') (learned('pick'), speak(W.UP[e.arm.id][(e.arm.twin ?? e.arm.tier) - 1], 'joy'))
+      else if (e.type === 'sell') speak(W.pick(W.SELL[e.arm.id], talk.current.last), 'sulk')
+      else if (e.type === 'gift') tell('Free weapon delivered', { tone: 'good', rank: 2 })
+      else if (e.type === 'stomp') e.arms.length && tell('Weapons stunned', { tone: 'bad', rank: 3 })
+      else if (e.type === 'shed') tell('Mothership is down', { tone: 'good', rank: 3 })
       else if (e.type === 'wave') {
+        learned('go')
+        setSpeech(null)
         const kinds = waveOf(e.n)
           .map((g) => g.kind)
           .filter((k) => KINDS[k].boss)
@@ -201,26 +218,14 @@ export default function Line({ part }: ModeProps) {
         }
         const news = waveOf(e.n)
           .map((g) => g.kind)
-          .find((k) => W.FIRST[k] && !talk.current.met.has(k))
+          .find((k) => W.NEWS[k] && !talk.current.met.has(k))
         for (const g of waveOf(e.n)) talk.current.met.add(g.kind)
-        if (news) say(W.FIRST[news]!, 3)
-        else if (e.early) say(W.pick(W.EARLY, talk.current.last), 2, 'joy')
-        else if (waveOf(e.n).some((g) => g.count >= 40)) say(W.SWARM, 2)
-        else say(W.pick(W.COMING, talk.current.last), 1)
+        if (news) tell(W.NEWS[news]!, { rank: 2 })
       } else if (e.type === 'clear') {
-        if (Math.random() < 0.6 && !sim.busy) say(W.pick(W.CLEAR, talk.current.last), 1)
-      } else if (e.type === 'leak') {
-        say(
-          sim.lives > 0 && sim.lives <= 6
-            ? W.pick(W.LOW).replace('%', String(sim.lives))
-            : W.pick(W.LEAK, talk.current.last),
-          2,
-          'sulk',
-        )
-        talk.current.until += 1500
-        if (world.van.sulk) world.van.sulk = 0
-        mutter(e.a.id, 'base')
-      } else if (e.type === 'die' && e.a.k.boss) say(W.pick(W.BOSSED), 3, 'joy')
+        tell(`Wave ${e.n} cleared, +${money(e.cash + e.interest)}`, { tone: 'good' })
+        if (!sim.busy) speak(W.pick(W.CLEAR, talk.current.last))
+      } else if (e.type === 'leak') mutter(e.a.id, 'base')
+      else if (e.type === 'die' && e.a.k.boss) tell('Boss down', { tone: 'good', rank: 3 })
       else if (e.type === 'land') mutter(e.a.id, 'walk')
       else if (e.type === 'project') mutter(e.targets[0].a.id, 'tuesday')
       else if (e.type === 'dot') {
@@ -242,17 +247,19 @@ export default function Line({ part }: ModeProps) {
             ...p,
             stars: p.stars + stars,
             games: p.games + 1,
-            taught: true,
             best: { ...p.best, [key]: { stars: Math.max(was.stars, stars), wave: Math.max(was.wave, sim.wave) } },
           }
           write(next)
           return next
         })
-        say(W.pick(e.won ? W.WON : W.LOST), 5, e.won ? 'joy' : 'talk')
-        window.setTimeout(() => setEnded({ won: e.won, stars, wave: sim.wave, lives: sim.lives }), e.won ? 2000 : 1500)
+        const line = W.pick(e.won ? W.WON : W.LOST)
+        window.setTimeout(
+          () => setEnded({ won: e.won, stars, wave: sim.wave, lives: sim.lives, earned: Math.round(sim.earned), line }),
+          e.won ? 2000 : 1500,
+        )
       }
     },
-    [world, say, mutter, flyCash, title, part.name],
+    [world, speak, tell, learned, mutter, flyCash, title, part.name],
   )
   useEffect(() => {
     if (world) world.onEvent = onEvent
@@ -302,15 +309,17 @@ export default function Line({ part }: ModeProps) {
     world.paused = false
     world.speed = 1
     talk.current.met.clear()
-    talk.current.until = 0
+    talk.current.next = 0
+    untell()
+    setSpeech(null)
     setEnded(null)
     setTitle(false)
     setRun((r) => r + 1)
     setChatter('')
     setBanner(null)
     table.home()
-    window.setTimeout(() => say(W.pick(W.HELLO), 1), 900)
-  }, [world, table, progress.bought, run, say])
+    window.setTimeout(() => speak(W.pick(W.HELLO), 'talk'), 900)
+  }, [world, table, progress.bought, run, speak, untell])
   useEffect(
     () => () => {
       sound.current?.dispose()
@@ -332,14 +341,14 @@ export default function Line({ part }: ModeProps) {
 
   const act = useMemo(() => {
     if (!world) return null
-    const poor = () => {
+    const poor = (price: number) => {
       sound.current?.no()
-      say(W.pick(W.POOR, talk.current.last), 2)
+      tell(`Need ${money(price - world.sim.cash)} more`, { tone: 'bad', rank: 2 })
     }
     const upgrade = (arm: Arm, to?: Tier) => {
       const next = to ?? world.sim.nextOf(arm)[0]
       if (next === undefined) return
-      if (!world.sim.upgrade(arm, next)) poor()
+      if (!world.sim.upgrade(arm, next)) poor(STATS[arm.id][next].cost)
     }
     return {
       upgrade,
@@ -347,8 +356,9 @@ export default function Line({ part }: ModeProps) {
         sound.current?.tick()
         world.picked = null
         if (world.hand === id) return void (world.hand = null)
-        if (world.sim.cash < world.sim.priceOf(id)) return poor()
+        if (world.sim.cash < world.sim.priceOf(id)) return poor(world.sim.priceOf(id))
         world.hand = id
+        learned('buy')
       },
       click: (arm: Arm | null, again: boolean, drop: boolean) => {
         const { sim, hand } = world
@@ -356,12 +366,12 @@ export default function Line({ part }: ModeProps) {
         if (drop) return void (world.hand ? (world.hand = null) : (world.picked = null))
         if (hand) {
           // Where it does not fit nothing happens, and it stays in your hand.
-          if (sim.cash < sim.priceOf(hand)) return poor()
+          if (sim.cash < sim.priceOf(hand)) return poor(sim.priceOf(hand))
           if (!world.place(world.eye!)) return void sound.current?.no()
           if (!again || sim.cash < sim.priceOf(hand)) world.hand = null
           return
         }
-        if (arm) sound.current?.tick()
+        if (arm) (sound.current?.tick(), learned('pick'))
         world.picked = world.picked === arm ? null : arm
       },
       call: () => {
@@ -375,6 +385,7 @@ export default function Line({ part }: ModeProps) {
       raise: (arm: Arm) => void (world.sim.raise(arm) && sound.current?.tick()),
       aim: (arm: Arm) => {
         arm.aim = AIMS[(AIMS.indexOf(arm.aim) + 1) % AIMS.length]
+        if (arm.aim === 'strong') learned('boss')
         sound.current?.tick()
       },
       speed: (n: number) => {
@@ -385,7 +396,7 @@ export default function Line({ part }: ModeProps) {
       tuesday: () => void world.sim.yesterday(),
       close: () => void (world.picked = null),
     }
-  }, [world, say, title])
+  }, [world, tell, learned, title])
 
   const pickMap = useCallback((l: Level) => {
     setLevel(l)
@@ -427,7 +438,7 @@ export default function Line({ part }: ModeProps) {
       const digit = /^Digit([1-6])$/.exec(e.code)
       if (digit) act.card(ARMS[Number(digit[1]) - 1])
       else if (e.code === 'Space') world.paused ? act.pause() : act.call()
-      else if (e.code === 'KeyF') (table.flip(), (lesson.current.flipped = true))
+      else if (e.code === 'KeyF') (table.flip(), learned('flip'))
       else if (e.code === 'KeyH') table.home()
       else if (e.code === 'KeyQ') act.speed((world.speed % 3) + 1)
       else if (e.code === 'KeyP') act.pause()
@@ -455,59 +466,39 @@ export default function Line({ part }: ModeProps) {
     sound.current.mood =
       title || ended || world.paused ? 0 : world.sim.aliens.some((a) => a.k.boss) ? 2 : world.sim.busy ? 1 : 0
 
-  // What to do next, for as long as it has not been done.
-  let hint: string | null = null
-  let hintAt = ''
-  if (world && !title && !ended) {
+  // What to do next, for as long as it has not been done; and what is about to go wrong where you cannot see it.
+  const out = (a: Alien) => world && !world.seen[Math.min(route(world) - 1, Math.round(a.s * 4))]
+  const danger =
+    world && !title && !ended ? world.sim.aliens.filter((a) => a.s > world.sim.ground.length - 16 && out(a)).length : 0
+  useEffect(() => {
+    if (!world || title || ended) return
     const { sim } = world
-    const l = lesson.current
     const { arms } = sim
-    if (l.step < 99) {
-      const cheap = arms.find((a) => a.tier === 0)
-      if (l.step === 0 && arms.length) l.step = 1
-      if (l.step === 1 && sim.wave > 0) l.step = 2
-      if (l.step === 2 && sim.wave > 1 && !sim.busy) l.step = 3
-      if (l.step === 3 && (arms.some((a) => a.tier > 0) || sim.wave > 5)) l.step = 99
-      if (l.step === 0)
-        [hint, hintAt] = world.hand
-          ? ['Click anywhere on the part, close to the road. Edges and corners see further.', 'part']
-          : ['Buy a weapon: click one down here.', 'shop']
-      else if (l.step === 1)
-        [hint, hintAt] =
-          sim.cash >= 200
-            ? ['Buy another if you like, or let them come: Space.', 'go']
-            : ['Ready? Let them come: Space.', 'go']
-      else if (
-        l.step === 2 &&
-        !l.flipped &&
-        sim.aliens.some((a) => !world.seen[Math.min(route(world) - 1, Math.round(a.s * 4))])
-      )
-        hint = 'Some are out of sight, and glow through the metal. F shows you the other side.'
-      else if (l.step === 3 && cheap && sim.cash >= 200)
-        hint = world.picked ? 'Bolt something on: E.' : 'Click a weapon you own to upgrade it.'
-    }
+    if (sim.wave === 0 && !arms.length && !world.hand) ask('buy')
+    else if (world.hand) ask('spot')
+    else if (sim.wave === 0 && arms.length) ask('go')
+    else if (sim.wave >= 2 && !sim.busy && !world.picked && !arms.some((a) => a.tier > 0) && sim.cash >= 200)
+      ask('pick')
+    else if (sim.aliens.some((a) => !a.dead && out(a))) ask('flip')
     if (
-      !hint &&
       progress.games < 3 &&
       sim.aliens.some((a) => a.k.boss && !a.dead) &&
       arms.length &&
       !arms.some((a) => a.aim === 'strong')
     )
-      hint = 'A boss. Click a weapon, then C until it aims at the Toughest.'
-    if (!hint) {
-      const danger = sim.aliens.filter(
-        (a) => a.s > sim.ground.length - 16 && !world.seen[Math.min(route(world) - 1, Math.round(a.s * 4))],
-      )
-      if (danger.length) hint = `${danger.length} nearly at your base, out of sight. F to look.`
-    }
-  }
+      ask('boss')
+  })
+  // Danger you cannot see is a sound, and the button that shows it turns red.
+  useEffect(() => {
+    if (danger > talk.current.danger) sound.current?.no()
+    talk.current.danger = danger
+  }, [danger])
   const buy = (id: Perk) => {
     const c = W.CARDS.find((x) => x.id === id)!
     if (left(progress) < c.stars || progress.bought.includes(id)) return
     const next = { ...progress, bought: [...progress.bought, id] }
     write(next)
     setProgress(next)
-    say(c.says, 4, 'joy')
   }
 
   return (
@@ -527,11 +518,15 @@ export default function Line({ part }: ModeProps) {
             strip={strip}
             chat={chat}
             tag={tag}
+            sheet={sheet}
+            says={says}
             onTell={build}
             onShow={setShown}
             onFail={fail}
             onClick={(...a) => act?.click(...a)}
-            onVan={() => !title && say(W.pick([...W.HELLO, ...W.COMING, ...W.CLEAR], talk.current.last), 2)}
+            onVan={() =>
+              !title && speak(W.pick([...W.HELLO, ...W.COMING, ...W.CLEAR], talk.current.last), 'talk', true)
+            }
           />
         </Canvas>
       )}
@@ -548,30 +543,40 @@ export default function Line({ part }: ModeProps) {
       {world && act && !title && !ended && (
         <Hud
           table={table}
-          hint={hint}
-          hintAt={hintAt}
+          hint={hint ? HINTS[hint] : null}
+          glow={hint === 'buy' ? 'shop' : hint === 'go' ? 'go' : ''}
+          notice={notice}
+          danger={danger}
+          music={sound.current?.musicOn ?? true}
           strip={strip}
-          speech={speech}
+          sheet={sheet}
           onCard={act.card}
           onCall={act.call}
-          onFlip={() => (table.flip(), (lesson.current.flipped = true))}
-          onSpeed={act.speed}
+          onFlip={() => (table.flip(), learned('flip'))}
+          onSpeed={() => act.speed((world.speed % 3) + 1)}
           onPause={act.pause}
           onUpgrade={act.upgrade}
           onSell={act.sell}
-          onRaise={act.raise}
-          onAim={act.aim}
           onClose={act.close}
           onTuesday={act.tuesday}
-          onStrip={(x) => table.visit(Math.min(1, Math.max(0, (x * 1120 - 50) / (1120 - 104))) * world.route.length)}
+          onMusic={() => void sound.current?.toggleMusic()}
+          onRestart={start}
+          onStrip={(x) => table.visit(Math.min(1, Math.max(0, (x * 1040 - 16) / (1040 - 32))) * world.route.length)}
         />
+      )}
+      {!title && !ended && (
+        <div ref={says} className="van">
+          {speech && (
+            <div className="says" key={speech.id} data-mood={speech.mood}>
+              {speech.text}
+            </div>
+          )}
+        </div>
       )}
       {banner && !title && !ended && (
         <div className="banner ink" key={banner.id}>
           {banner.kinds.map((k) => W.ALIEN[k].name).join(' + ')}
-          <small>
-            {banner.kinds.length > 1 ? 'The whole board has come.' : `${W.BOSS[banner.kinds[0]]} is here in person.`}
-          </small>
+          <small>Boss wave</small>
         </div>
       )}
       {title && world && (
@@ -587,12 +592,10 @@ export default function Line({ part }: ModeProps) {
                   <img src={mapPicture(part, m)} alt="" />
                   <em>{m.level}</em>
                   <b>{m.name}</b>
-                  {best ? (
+                  {best && (
                     <small>
                       <Stars n={best.stars} /> {best.wave >= 30 ? 'all 30 waves' : `wave ${best.wave}`}
                     </small>
-                  ) : (
-                    <small>Not played yet</small>
                   )}
                 </button>
               )
@@ -607,9 +610,7 @@ export default function Line({ part }: ModeProps) {
             <button
               className="wipe"
               onBlur={() => setSure(false)}
-              onClick={() =>
-                sure ? (setProgress(forget()), setSure(false), (lesson.current.step = 0)) : setSure(true)
-              }
+              onClick={() => (sure ? (setProgress(forget()), setSure(false)) : setSure(true))}
             >
               {sure ? 'Really? All stars and cards go' : 'Start again from nothing'}
             </button>
@@ -619,28 +620,30 @@ export default function Line({ part }: ModeProps) {
       {ended && world && (
         <div className="title end">
           <h1 className="ink">{ended.won ? 'HELD' : 'SCRAPPED'}</h1>
-          <p className="sub">
-            {ended.won ? `All thirty waves, with ${ended.lives} of 20 lives left.` : `Wave ${ended.wave} took it.`}
-          </p>
-          <p className="best big">
+          <p className="best big" title="Stars: past wave 10, past 20, all 30, ten lives left, all twenty left">
             <Stars n={ended.stars} />
           </p>
-          <small className="rule">Stars: past wave 10, past 20, all 30, ten lives left, all twenty left.</small>
+          <div className="figures">
+            <span>
+              <b>
+                {ended.wave}
+                {ended.won ? '' : `/${WAVES}`}
+              </b>
+              waves
+            </span>
+            <span>
+              <b>{ended.lives}</b>
+              lives left
+            </span>
+            <span>
+              <b>{money(ended.earned)}</b>
+              earned
+            </span>
+          </div>
           <div className="row">
             <button className="start" onClick={start}>
               AGAIN <kbd>R</kbd>
             </button>
-            {ended.won && (
-              <button
-                className="more"
-                onClick={() => {
-                  world.sim.goOn()
-                  setEnded(null)
-                }}
-              >
-                Go on forever
-              </button>
-            )}
             <button
               className="more"
               onClick={() => {
@@ -651,16 +654,18 @@ export default function Line({ part }: ModeProps) {
               Title
             </button>
           </div>
-          <Shelf progress={progress} onBuy={buy} />
-          {speech && (
-            <div className="says" data-mood={speech.mood}>
-              <b>
-                <Icon n="megaphone" tone="rose" size={24} className="on-paper" />
-                Honest Uncle Clearance
-              </b>
-              {speech.text}
-            </div>
+          {ended.won && (
+            <button
+              className="wipe"
+              onClick={() => {
+                world.sim.goOn()
+                setEnded(null)
+              }}
+            >
+              Go on forever
+            </button>
           )}
+          <p className="says-end">{ended.line}</p>
         </div>
       )}
       {failed ? (

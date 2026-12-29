@@ -469,7 +469,7 @@ export class World {
     this.landing.update(sim.busy && sim.time > 0 ? 0.7 : 0)
     this.base.update(dt, sim.lives / LIVES)
     this.van.update(dt)
-    for (const t of this.tags) t.root.visible = sim.wave < 2 || (this.tagsOn && sim.state === 'play')
+    for (const t of this.tags) t.root.visible = sim.wave < 1
     const near = sim.aliens.some((a) => a.s > route.length - 14)
     this.road.uniforms.uAlarm.value += ((near ? 1 : 0) - this.road.uniforms.uAlarm.value) * Math.min(1, dt * 4)
     this.hall.look.uniforms.uTime.value = clock.value
@@ -528,7 +528,6 @@ export class World {
     this.halo.scale.setScalar(0.74 * u)
     ;(this.halo.material as ShaderMaterial).uniforms.uBad.value = ghost.why ? 1 : 0
   }
-  tagsOn = false
   private animate(model: Model, root: Group, aim: Vector3, since: number, jam: boolean, dt: number, until: number) {
     const local = root.worldToLocal(aim.clone())
     if (since > 2.5)
