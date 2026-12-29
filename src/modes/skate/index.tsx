@@ -26,7 +26,7 @@ import { Controls, steerMenu } from './controls'
 import { Curtain } from './Curtain'
 import { Marks, Trail } from './fx'
 import { openTier } from './goals'
-import { Hud, type HudHandle, type Tab } from './Hud'
+import { Hud, type HudHandle, type Options, type Tab } from './Hud'
 import { labPart } from './lab'
 import { bench, labKeys, LabPanel, LabWorld } from './LabView'
 import { makeSim } from './make'
@@ -47,12 +47,14 @@ import { Tuner } from './Tuner'
 import { feel, tuning, watchTuning } from './tuning'
 import { View } from './view'
 import { DECKS, type Kit, OUTFITS, WHEELS, WHO } from './wardrobe'
-import { caption as say, FAILED, spotted, stage, stamped, traveler, type Traveler } from './words'
+import { caption as say, FAILED, ORDER_NOTES, spotted, stage, stamped, traveler, type Traveler } from './words'
 import { Beacon, Crowd, ParkMesh, Pickups, Sun } from './world'
 
 const params = () => new URLSearchParams(location.search)
 const RUN = 120
 const FLY = 3.4
+/** How long the work order list stays up at the start of a run. */
+const CARD = 5
 export type Phase = 'title' | 'run' | 'free' | 'scrap' | 'over'
 interface Photo {
   url: string
@@ -310,12 +312,16 @@ const Game = ({
       })
       const kept = phase === 'run' ? loadGhost(park.part.id) : null
       s.ghost = kept ? new Ghost(kept) : null
+      hud.current?.begin()
       if (!fly && !lab) {
-        s.card = 8
+        s.card = CARD
         hud.current?.toggleGoals(true)
       }
     }
+    const options = (changed: Partial<Options>) =>
+      hud.current?.options({ band: !!sound.current?.playing, ghost: s.haunt, retro, ...changed })
     if (was.current !== phase) {
+      options({})
       if (playing) begin(!lab && (!auto || params().has('fly')))
       if (phase === 'over') director.restart()
       was.current = phase
@@ -344,18 +350,28 @@ const Game = ({
     wasPosing.current = posing
 
     // ---- Keys that are not skating
-    if (keys.hit('KeyN')) hud.current?.toast(sound.current?.toggleMusic() ? 'Band: on' : 'Band: off')
+    if (keys.hit('KeyN')) {
+      const band = !!sound.current?.toggleMusic()
+      options({ band })
+      hud.current?.say(band ? 'Band: on' : 'Band: off')
+    }
     if (keys.hit('KeyP')) {
       // `Steady` puts the sharpness back when it returns.
       if (!retro) setDpr(0.3)
       setRetro(!retro)
       gl.domElement.style.imageRendering = retro ? '' : 'pixelated'
-      hud.current?.toast(retro ? 'Back to the future' : '1999 mode')
+      options({ retro: !retro })
+      hud.current?.say(retro ? 'Back to now' : '1999 look')
     }
-    if (keys.hit('Tab') || keys.hit('KeyG') || keys.hit('pad:select')) hud.current?.toggleGoals()
+    if (keys.hit('Tab') || keys.hit('KeyG') || keys.hit('pad:select')) {
+      // The list stays for as long as the card lasts, or until asked to go.
+      s.card = s.card > 0 ? 0 : CARD
+      hud.current?.toggleGoals(s.card > 0)
+    }
     if (keys.hit('KeyH')) {
       s.haunt = !s.haunt
-      hud.current?.toast(s.haunt ? 'Ghost of your best: on' : 'Ghost: off')
+      options({ ghost: s.haunt })
+      hud.current?.say(s.haunt ? 'Ghost: on' : 'Ghost: off')
     }
     keys.catchEscape = playing || phase === 'over'
     const padStart = keys.hit('pad:start')
@@ -391,7 +407,7 @@ const Game = ({
       hud.current?.frame(sim, phase === 'run' ? RUN : null, s.scrap, s.intro > 0)
       if (s.intro <= 0) {
         keys.clear()
-        s.card = 8
+        s.card = CARD
         hud.current?.toggleGoals(true)
       }
     }
@@ -626,10 +642,11 @@ const Game = ({
       const stop = orders.step(real, h)
       if (stop) {
         sound.current?.jingle(true)
-        hud.current?.toast(stamped(stop, orders), 'gap')
+        hud.current?.say(orders.stop ? `${stop.name} done` : 'Last op done', { rank: 3 })
+        hud.current?.joke(stamped(stop, orders))
       } else {
         const spot = spots.step(real, h)
-        if (spot) hud.current?.toast(spotted(spot, park.part), 'spot')
+        if (spot) hud.current?.joke(spotted(spot, park.part))
       }
     }
 
@@ -649,11 +666,12 @@ const Game = ({
         finish(g.id)
         s.fresh++
         sound.current?.jingle(true)
-        hud.current?.toast(`Signed off: ${g.text}`, 'goal')
+        hud.current?.say(`Signed off: ${g.text}`, { rank: 5, tone: 'good', life: 3000 })
+        if (ORDER_NOTES[g.id]) hud.current?.joke(ORDER_NOTES[g.id])
         const n = countStars()
         const kinds = { character: WHO, outfit: OUTFITS, deck: DECKS, wheels: WHEELS }
         for (const [kind, list] of Object.entries(kinds))
-          for (const thing of list) if (thing.at === n) hud.current?.toast(`New ${kind}: ${thing.name}`, 'unlock')
+          for (const thing of list) if (thing.at === n) hud.current?.unlocked(`${kind} ${thing.name}`)
       }
     }
 
@@ -799,7 +817,6 @@ const Game = ({
       .then((url) => {
         if (!url) return
         list.push({ url, caption })
-        hud.current?.photo(url, caption)
       })
   }, 2)
 
