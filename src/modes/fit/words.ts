@@ -1,18 +1,17 @@
 // What the rivals say, the level names and the end-of-round summaries.
-import { factsOf, type Words, pickFor, fits, fill } from '../../core/shoptalk'
+import { factsOf, type Words, pickFor } from '../../core/shoptalk'
 import type { Part } from '../../core/part'
-import { count } from './labels'
 import type { Side } from './sides'
 
 type Who = Side['style']
 type Rival = Exclude<Who, 'you'>
 
 export const LEVEL_NAMES = [
-  { name: 'First article', note: 'They take their time' },
-  { name: 'Production', note: 'They mean it' },
-  { name: 'Rush order', note: 'They have had coffee' },
+  { plain: 'Easy', name: 'First article', note: 'They take their time' },
+  { plain: 'Normal', name: 'Production', note: 'They mean it' },
+  { plain: 'Hard', name: 'Rush order', note: 'They have had coffee' },
 ]
-export const CROWD_NAMES = ['Job shop', 'Full shop', 'Trade show']
+export const CROWD_NAMES = ['Few', 'Some', 'Many']
 
 /**
  * What a rival says when: it comes for you (`hit`), takes a lot of yours (`took`), gets nowhere (`held`), loses to you (`lose`),
@@ -178,18 +177,14 @@ export interface Score {
   place: number
   sides: number
   beat: number
-  lost: number
-  taken: number
-  fell: number
   time: number
   wins: boolean
 }
 /** Characteristic, what the drawing says, what was measured, remark. */
-export const rowsOf = (s: Score, part: Part): Array<[string, string, string, string]> => {
+export const rowsOf = (s: Score): Array<[string, string, string, string]> => {
   const clock = `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, '0')}`
   const pc = Math.round(s.best * 100)
-  const facts = factsOf(part)
-  const rows: Array<[string, string, string, string]> = [
+  return [
     [
       'Surface, at most',
       `${Math.round(s.need * 100)}% min`,
@@ -208,18 +203,6 @@ export const rowsOf = (s: Score, part: Part): Array<[string, string, string, str
       String(s.beat),
       s.beat > 8 ? 'See Legal' : s.beat > 2 ? 'Restructured' : s.beat ? 'Regrettable' : 'Good neighbor',
     ],
-    [
-      'Places won / lost',
-      'Many / 0',
-      `${s.taken} / ${s.fell}`,
-      s.fell > s.taken * 0.7 ? 'Loose fit' : s.fell < 4 ? 'No play at all' : 'Some play',
-    ],
-    ['People used up', '0', count(s.lost), s.lost > 4000 ? 'See HR' : s.lost > 1200 ? 'Normal wear' : 'Hardly any'],
     ['Cycle time', '6:00', clock, s.time < 270 ? 'Who approved this feed?' : s.time < 420 ? 'As quoted' : 'Over quote'],
   ]
-  const extra = ['{holes}', '{pocket}', '{solid}'].find((l) => fits(l, facts))
-  if (extra === '{holes}') rows.push(['Holes', fill('{holes}', facts), 'Not counted', 'Assumed fine'])
-  if (extra === '{pocket}') rows.push(['Pocket depth', fill('{pocket}', facts), 'Too dark to read', 'Assumed fine'])
-  if (extra === '{solid}') rows.push(['Holes', 'None', 'None', 'Best feature of the part'])
-  return rows
 }

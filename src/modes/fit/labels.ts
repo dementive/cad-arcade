@@ -1,6 +1,6 @@
 // The names and numbers drawn on each player's land.
 import { iconHtml } from '../../core/icons'
-import { Vector3 } from 'three'
+import { Raycaster, Vector2, Vector3 } from 'three'
 import type { Play } from './play'
 import { YOU } from './sim'
 
@@ -17,12 +17,33 @@ interface Name {
   shown: [number, number]
   w: number
   h: number
-  /** Letters this high fit, and are used: only a clear change makes them another size. */
+  /** Letters this high fit the name and number, or the number alone. */
   fits: number
+  fitsNum: number
   size: number
+  /** How wide the name is, in letters of this height. */
   long: number
+  digits: number
   people: number
+  /** What is shown: the name and number, the number alone, or nothing. */
+  mode: Mode
+  /** What the next pass will show, if nothing is in the way. */
+  asks: Array<Shape>
   on: boolean
+}
+type Mode = '' | 'full' | 'num'
+interface Shape {
+  mode: Exclude<Mode, ''>
+  size: number
+  w: number
+  h: number
+}
+interface Bubble {
+  el: HTMLElement
+  side: number
+  until: number
+  w: number
+  h: number
 }
 interface Marker {
   el: HTMLElement
@@ -31,6 +52,20 @@ interface Marker {
 }
 const _v = new Vector3()
 const _n = new Vector3()
+const _p = new Vector2()
+const HOLD = 13
+const GAP = 4
+type Box = [number, number, number, number]
+/** What the HUD covers at this size: the bars on top, the list, the buttons, the panel and the other side. */
+const hud = (w: number, h: number): Array<Box> => [
+  [w / 2 - 330, 0, 660, 104],
+  [0, 0, 230, 200],
+  [w - 70, 0, 70, 120],
+  [w / 2 - 250, h - 190, 500, 190],
+  [w - 290, h - 210, 290, 210],
+]
+const apart = (a: Box, b: Box) =>
+  a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
 
 export const count = (n: number) =>
   n < 1000
@@ -38,11 +73,16 @@ export const count = (n: number) =>
     : n < 10000
       ? `${(Math.floor(n / 100) / 10).toFixed(1)}k`
       : `${Math.floor(n / 1000)}k`
-const LEAST = 13
 
-/** Everybody's name and number on their own land, as big as the land allows, and gone when it cannot be seen. */
+/**
+ * Everybody's name and number on their own land, as big as the land allows. Where the name does not fit, the number
+ * alone; where that does not fit either, nothing until the mouse is over it. Never across a neighbor, the edge of the part
+ * or another label.
+ */
 export class Labels {
   private names: Array<Name> = []
+  private bubbles: Array<Bubble> = []
+  private caster = new Raycaster()
   private markers: Array<Marker> = []
   private turn = 0
   private next = 0
@@ -57,6 +97,8 @@ export class Labels {
     this.depth = new Int16Array(play.map.cells.length)
   }
   reset() {
+    for (const b of this.bubbles) b.el.remove()
+    this.bubbles = []
     for (const m of this.markers) m.el.remove()
     for (const n of this.names) n.el.remove()
     this.markers = []
@@ -65,8 +107,8 @@ export class Labels {
       el.className = i === YOU ? 'name you' : 'name'
       const name = document.createElement('b')
       const num = document.createElement('i')
-      name.textContent = i === YOU ? 'You' : s.name
       if (i === YOU) name.insertAdjacentHTML('afterbegin', iconHtml('star', 'gold'))
+      else name.textContent = s.name
       el.append(name, num)
       this.layer.append(el)
       return {
@@ -81,12 +123,22 @@ export class Labels {
         w: 0,
         h: 0,
         fits: 0,
+        fitsNum: 0,
         size: 0,
-        long: (name.textContent ?? '').length + (i === YOU ? 2 : 0),
+        long: i === YOU ? 3 : 0,
+        digits: 2,
         people: -1,
+        mode: '',
+        asks: [],
         on: false,
       }
     })
+    // The width of each name as it is set, at a size where it can be measured.
+    for (const n of this.names) {
+      n.el.style.fontSize = '100px'
+      if (n.long === 0) n.long = n.name.offsetWidth / 56
+      n.el.style.fontSize = ''
+    }
     this.measure()
   }
   /** How deep inside its owner's land every cell is. */
@@ -173,6 +225,73 @@ export class Labels {
     play.game.hidden[c] =
       facing > 0.06 && play.world.sees(eye, _v.copy(cell.p).addScaledVector(cell.n, 1).clone()) ? 0 : 1
   }
+  /** Is a label of this size, centered here, all on the part, and all on this side's land? */
+  private holds(side: number, x: number, y: number, w: number, h: number, anywhere: boolean) {
+    const { game, camera, world } = this.play
+    if (x - w / 2 < 0 || y - h / 2 < 0 || x + w / 2 > this.w || y + h / 2 > this.h) return false
+    for (const [i, j] of [
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+      [-1, 0],
+      [1, 0],
+      [-1, 1],
+      [0, 1],
+      [1, 1],
+    ]) {
+      _p.set(((x + (i * w) / 2) / this.w) * 2 - 1, 1 - ((y + (j * h) / 2) / this.h) * 2)
+      this.caster.setFromCamera(_p, camera)
+      const hit = world.cast(this.caster.ray)
+      if (!hit || (!anywhere && game.owner[hit.cell] !== side)) return false
+    }
+    return true
+  }
+  /** Where a speech bubble for this one's label goes: above it, or below at the top of the screen. Null where it would be on something. */
+  private perch(b: Bubble) {
+    const t = this.names[b.side]
+    const x = Math.max(b.w / 2 + 8, Math.min(this.w - b.w / 2 - 8, t.x))
+    let y = t.y - t.h / 2 - 12 - b.h
+    const below = y < 8
+    if (below) y = t.y + t.h / 2 + 12
+    const box: Box = [x - b.w / 2, y, b.w, b.h]
+    const free =
+      hud(this.w, this.h).every((o) => apart(box, o)) &&
+      this.names.every(
+        (o) => o === t || !o.on || apart(box, [o.x - o.w / 2 - GAP, o.y - o.h / 2 - GAP, o.w + 2 * GAP, o.h + 2 * GAP]),
+      )
+    b.el.style.opacity = free ? '1' : '0'
+    b.el.dataset.below = String(below)
+    b.el.style.setProperty('--t', `${(t.x - x + b.w / 2).toFixed(0)}px`)
+    b.el.style.transform = `translate3d(${box[0].toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+    return free
+  }
+  /** A shop speaks, on its own land, if its label is up and the bubble has room. False when it cannot. */
+  bubble(side: number, text: string, ms: number) {
+    const t = this.names[side]
+    if (!t?.on || this.bubbles.length) return false
+    const cast = this.play.cast[side]
+    const el = document.createElement('div')
+    el.className = 'bubble'
+    el.style.setProperty('--c', cast.color)
+    el.textContent = text
+    el.style.opacity = '0'
+    this.layer.append(el)
+    const b = { el, side, until: performance.now() + ms, w: el.offsetWidth, h: el.offsetHeight }
+    if (!this.perch(b)) {
+      el.remove()
+      return false
+    }
+    this.bubbles.push(b)
+    return true
+  }
+  /** Is this one's label standing in for land that is out of sight? Only yours does. */
+  behind(side: number) {
+    return this.names[side]?.el.classList.contains('behind') ?? false
+  }
+  private silence(b: Bubble) {
+    b.el.remove()
+    this.bubbles = this.bubbles.filter((o) => o !== b)
+  }
   update(dt: number, w: number, h: number) {
     const { play, names } = this
     const { game, camera, map } = play
@@ -186,6 +305,7 @@ export class Labels {
       this.next = 0.16
       this.measure()
       const tall = h / (2 * Math.tan((camera.fov * Math.PI) / 360))
+      const hover = play.over >= 0 ? game.owner[play.over] : -1
       names.forEach((t, s) => {
         let cell = game.out[s] ? -1 : this.middle(s, true)
         // You always know where you are, even behind a wall or on the other side.
@@ -194,44 +314,74 @@ export class Labels {
         if (s === YOU && t.el.classList.contains('behind') !== behind) t.el.classList.toggle('behind', behind)
         if (cell >= 0 && t.cell < 0) t.at.copy(map.cells[cell].p).addScaledVector(map.cells[cell].n, 1.5)
         t.cell = cell
+        t.asks = []
         if (cell < 0) return
-        const c = map.cells[cell]
-        const far = _n.subVectors(camera.position, c.p).length()
-        const flat = Math.max(0.35, _n.normalize().dot(c.n))
-        const room = (this.depth[cell] + 0.55) * map.wide * 2 * (tall / far) * (0.4 + flat * 0.6)
-        t.fits = Math.min(s === YOU ? 40 : 34, room / (0.56 * Math.max(4, t.long)))
-        if (s === YOU) t.fits = Math.max(15, t.fits)
-        if (Math.abs(t.fits / (t.size || 1) - 1) > 0.14) {
-          t.size = Math.max(LEAST, t.fits)
-          t.el.style.fontSize = `${t.size.toFixed(1)}px`
-          t.w = t.size * 0.56 * t.long + 4
-          t.h = t.size * 1.95
-        }
         const n = Math.floor(game.people[s])
         if (n !== t.people) {
           t.people = n
           t.num.textContent = count(n)
+          t.digits = t.num.textContent.length
         }
+        const c = map.cells[cell]
+        const far = _n.subVectors(camera.position, c.p).length()
+        const flat = Math.max(0.35, _n.normalize().dot(c.n))
+        const room = (this.depth[cell] + 0.55) * map.wide * 2 * (tall / far) * (0.4 + flat * 0.6)
+        if (s === YOU) {
+          // The star and the number: a little more than the land allows, so that you find yourself.
+          t.fits = Math.min(40, Math.max(15, room / (0.56 * (t.digits + 2.2))))
+          t.asks = [{ mode: 'full', size: t.fits, w: t.fits * (0.56 * t.digits + 1.4), h: t.fits * 1.3 }]
+          return
+        }
+        t.fits = Math.min(34, room / (0.56 * Math.max(4, t.long)))
+        t.fitsNum = Math.min(26, room / (0.62 * Math.max(2.4, t.digits)))
+        const easy = (m: Mode) => (t.mode === m ? 0.92 : 1)
+        const shapes: Array<Shape> = []
+        if (t.fits * easy('full') >= HOLD) {
+          const size = Math.max(HOLD, t.fits)
+          shapes.push({ mode: 'full', size, w: size * 0.56 * t.long + 4, h: size * 2 + 2 })
+        }
+        if (t.fitsNum * easy('num') >= HOLD) {
+          const size = Math.max(HOLD, t.fitsNum)
+          shapes.push({ mode: 'num', size, w: size * 0.62 * t.digits + 6, h: size + 4 })
+        }
+        // Under the mouse, a name shows even on land too small for it: the mouse is asking.
+        if (s === hover && !shapes.length) {
+          const size = HOLD
+          shapes.push({ mode: 'full', size, w: size * 0.56 * t.long + 4, h: size * 2 + 2 })
+        }
+        const lone = s === hover && t.fits < HOLD
+        // Each only if all of it is on the part: and, unless somebody asks, on its own land.
+        const [x, y] = this.spot(t.at)
+        t.asks = shapes.filter((k) => this.holds(s, x, y, k.w * easy(k.mode), k.h * easy(k.mode), lone))
       })
-      const taken: Array<Name> = []
+      const taken: Array<Box> = []
       const order = names
         .map((t, s) => ({ t, s }))
         .sort((a, b) => (a.s === YOU ? -1 : b.s === YOU ? 1 : b.t.fits - a.t.fits))
-      for (const { t } of order) {
+      for (const { t, s } of order) {
         const [x, y, z] = t.cell < 0 ? [0, 0, 2] : this.spot(t.at)
-        const ok =
-          t.cell >= 0 &&
-          z < 1 &&
-          t.fits > (t.on ? 7 : 8) &&
-          taken.every((o) => Math.abs(o.x - x) > (o.w + t.w) / 2 || Math.abs(o.y - y) > (o.h + t.h) / 2)
-        if (ok) {
+        let chosen: Shape | undefined
+        if (z < 1)
+          chosen = t.asks.find((k) =>
+            taken.every((o) => apart([x - k.w / 2 - GAP, y - k.h / 2 - GAP, k.w + 2 * GAP, k.h + 2 * GAP], o)),
+          )
+        if (chosen) {
           t.x = x
           t.y = y
-          taken.push(t)
+          t.w = chosen.w
+          t.h = chosen.h
+          taken.push([x - chosen.w / 2, y - chosen.h / 2, chosen.w, chosen.h])
+          if (Math.abs(chosen.size / (t.size || 1) - 1) > 0.1) {
+            t.size = chosen.size
+            t.el.style.fontSize = `${t.size.toFixed(1)}px`
+          }
         }
-        if (ok !== t.on) {
-          t.on = ok
-          t.el.style.opacity = ok ? '1' : '0'
+        const mode: Mode = chosen?.mode ?? ''
+        if (mode !== t.mode) {
+          t.mode = mode
+          t.el.dataset.mode = mode
+          t.on = mode !== ''
+          t.el.style.opacity = t.on ? '1' : '0'
         }
       }
     }
@@ -248,6 +398,14 @@ export class Labels {
       t.shown = [x, y]
       t.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`
     })
+    for (const b of [...this.bubbles]) {
+      const t = names[b.side]
+      if (performance.now() > b.until || !t.on) {
+        this.silence(b)
+        continue
+      }
+      this.perch(b)
+    }
 
     const now = performance.now()
     for (const m of [...this.markers]) {
