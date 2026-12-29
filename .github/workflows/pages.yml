@@ -1,4 +1,4 @@
-# Builds the arcade and puts it on GitHub Pages: https://dementive.github.io/cad-arcade/
+# Builds the arcade, opens every game in it, and puts it on GitHub Pages: https://dementive.github.io/cad-arcade/
 name: Pages
 on:
   push:
@@ -24,8 +24,30 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-  deploy:
+  # Starts each game from the files that are about to go live. One that crashes stops the deploy.
+  smoke:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        games: ['start page,kart,skate,fit', 'wars,stock', line, city, build, fly, drive]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+      - run: mkdir dist && tar -xf artifact.tar -C dist
+      - run: node scripts/smoke.mjs "${{ matrix.games }}"
+  deploy:
+    needs: smoke
     runs-on: ubuntu-latest
     permissions:
       pages: write
