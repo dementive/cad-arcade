@@ -52,8 +52,6 @@ interface StageProps {
   onGame: (g: Game) => void
 }
 
-/** Signs beside the road name a place at most this often, in ms. */
-const SIGN_EVERY = 8000
 /** Nothing said for this long: the commentary box speaks. */
 const IDLE = 15
 
@@ -83,8 +81,8 @@ const Stage = ({
   ended.current = over
   const padItem = useRef(false)
   const ms = useRef({ cpu: 0, start: 0, frames: 0, slow: 0 })
-  /** The commentary box: seconds since anything was said at the top, how long you have led, and when a sign was last named. */
-  const box = useRef({ quiet: 0, leading: 0, sign: -SIGN_EVERY, started: false, count: countFor(talk) })
+  /** The commentary box: seconds since anything was said at the top, and how long you have led. */
+  const box = useRef({ quiet: 0, leading: 0, started: false, count: countFor(talk) })
 
   useEffect(() => () => view.dispose(), [view])
   useEffect(() => {
@@ -197,10 +195,6 @@ const Stage = ({
       if (title) continue
       sound.current?.handle(event, game)
       const now = performance.now()
-      if (event.type === 'sign' && now - box.current.sign > SIGN_EVERY) {
-        box.current.sign = now
-        tell(event.name, { rank: 1, life: 2000 })
-      }
       const banner = bannerFor(event)
       if (banner) onBanner(event.type === 'count' ? { ...banner, sub: box.current.count[3 - event.n] } : banner)
       const news = noticeFor(event, game)
