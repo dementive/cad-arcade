@@ -290,13 +290,9 @@ export const Pause = ({
             </dt>
             <dd>Music</dd>
             <dt>
-              <kbd>P</kbd>
-            </dt>
-            <dd>Pause, resume</dd>
-            <dt>
               <kbd>Esc</kbd>
             </dt>
-            <dd>Twice: back to the games</dd>
+            <dd>Pause, resume</dd>
           </dl>
         </div>
         <div className="row">

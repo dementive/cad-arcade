@@ -1,5 +1,6 @@
 // The heads-up display: score, combo, goals, the title and results screens and the locker.
 
+import { PauseButton } from '../../core/Pause'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from '../../core/icons'
 import { type Notice, useHint, useNotice } from '../../core/notice'
@@ -408,9 +409,7 @@ export const Hud = forwardRef<HudHandle, Props>(
               <div className="sk-clock" ref={clock} />
             </div>
           </div>
-          <button type="button" className="sk-pausebtn" title="Pause" aria-label="Pause" onClick={pause}>
-            <Icon n="pause" tone="violet" size={22} />
-          </button>
+          <PauseButton on paused={false} toggle={pause} />
           <div className="sk-task sk-plain" ref={task} />
           <div className="sk-letters" ref={letters} data-show="false">
             {[...word].map((c, i) => (

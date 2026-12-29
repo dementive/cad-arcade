@@ -1,4 +1,5 @@
 // Part Kart: the title, the course picker and the race around the part.
+import { PauseButton } from '../../core/Pause'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -477,13 +478,11 @@ export default ({ part }: ModeProps) => {
   const playing = !title && !!game && !busy && !flying && !over
   const toggleMusic = useCallback(() => setMusicOn(music.current?.toggleMusic() ?? false), [])
 
-  // P and Esc pause. Esc is also the app's way out, which asks twice: the first press pauses, the second leaves.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey) return
       if (e.code === 'KeyM' && !title && game) toggleMusic()
       if (e.code === 'KeyP' && playing) setPaused((p) => !p)
-      else if (e.code === 'Escape' && playing) setPaused(true)
       else if (paused && (e.code === 'Space' || e.code === 'Enter')) setPaused(false)
     }
     window.addEventListener('keydown', onKey)
@@ -524,11 +523,7 @@ export default ({ part }: ModeProps) => {
       {!title && game && !busy && !flying && (
         <RaceHud game={game} banner={banner} notice={notice} hint={hint} ask={ask} tick={beat} />
       )}
-      {playing && !paused && (
-        <button className="pausebtn" title="Pause (P)" aria-label="Pause" onClick={() => setPaused(true)}>
-          <Icon n="pause" tone="white" size={24} />
-        </button>
-      )}
+      <PauseButton on={playing} paused={paused} toggle={() => setPaused((p) => !p)} />
       {playing && paused && game && (
         <Pause game={game} music={musicOn} onResume={() => setPaused(false)} onRestart={start} onMusic={toggleMusic} />
       )}

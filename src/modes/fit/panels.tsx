@@ -248,7 +248,7 @@ const KEYS: Array<[ReactNode, string]> = [
   [<kbd>H</kbd>, 'Back to your land'],
   [
     <>
-      <kbd>Space</kbd> or <kbd>P</kbd>
+      <kbd>Space</kbd> or <kbd>Esc</kbd>
     </>,
     'Pause',
   ],

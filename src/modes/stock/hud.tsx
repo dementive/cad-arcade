@@ -61,6 +61,8 @@ export class HudState {
   /** Share of the time R has to be held. */
   giving = 0
   paused = false
+  /** The pause button was pressed. */
+  toggled = false
   end = false
   /** No gauges while people are talking. */
   quiet = false

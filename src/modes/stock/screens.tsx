@@ -1,4 +1,5 @@
 // The screens laid over the stock scene: the title, pause and end-of-run panels, the key list and the pause on a slow start.
+import { PauseButton } from '../../core/Pause'
 import { useEffect, useState } from 'react'
 import { Icon } from '../../core/icons'
 import { useHint, useNotice } from '../../core/notice'
@@ -55,6 +56,11 @@ export const Screen = ({
       {!hud.quiet && !hud.end && !hud.away && <Gauges hud={hud} sim={sim} mm={mm} />}
       {!hud.quiet && !hud.end && !hud.away && !hud.shop && <Where sim={sim} />}
       {hud.look && !hud.quiet && !hud.end && <Look sim={sim} name={name} />}
+      <PauseButton
+        on={!hud.quiet && !hud.end && !hud.away && !hud.shop}
+        paused={hud.paused}
+        toggle={() => void (hud.toggled = true)}
+      />
       <Overlay hud={hud} />
       {calm && !hud.quiet && <Toast notice={notice} />}
       {calm && !hud.quiet && !hud.away && !hud.shop && !hud.giving && <Tip id={hint} />}
@@ -189,7 +195,7 @@ export const Keys = ({ full = false }: { full?: boolean }) => (
           <kbd>M</kbd>music
         </span>
         <span>
-          <kbd>P</kbd>pause
+          <kbd>Esc</kbd>pause
         </span>
       </>
     )}

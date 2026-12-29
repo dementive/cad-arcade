@@ -1,4 +1,5 @@
 // Interference Fit: the title, the lesson and a round on the part's map.
+import { PauseButton } from '../../core/Pause'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -374,15 +375,7 @@ export default function Fit({ part }: ModeProps) {
               <Where />
               {phase === 'play' && (
                 <>
-                  <button
-                    className="pausebtn"
-                    aria-label={play.paused ? 'Go on' : 'Pause'}
-                    title={play.paused ? 'Go on (Space)' : 'Pause (Space)'}
-                    data-on={play.paused}
-                    onClick={() => play.toggle()}
-                  >
-                    <Icon n={play.paused ? 'play' : 'pause'} tone="sky" size={22} />
-                  </button>
+                  <PauseButton on paused={play.paused} toggle={() => play.toggle()} />
                   <footer className="bottom">
                     <Send />
                   </footer>

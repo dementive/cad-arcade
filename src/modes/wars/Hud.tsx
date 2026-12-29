@@ -1,3 +1,4 @@
+import { PauseButton } from '../../core/Pause'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
 import type { Notice } from '../../core/notice'
@@ -531,11 +532,7 @@ export const BattleHud = ({
           </div>
         </div>
       </footer>
-      <div className="corner">
-        <button onClick={act.pause} title="Pause (P)" aria-label="Pause">
-          <Icon n={paused ? 'play' : 'pause'} tone="sky" size={24} />
-        </button>
-      </div>
+      <PauseButton on={!over} paused={paused} toggle={act.pause} />
       {paused && !over && (
         <div className="pause">
           <h2>Feed hold</h2>
@@ -544,7 +541,7 @@ export const BattleHud = ({
           </p>
           <div>
             <button className="go" onClick={act.pause}>
-              Carry on <kbd>P</kbd>
+              Carry on <kbd>Esc</kbd>
             </button>
             <button onClick={restart}>
               Start over <kbd>R</kbd>

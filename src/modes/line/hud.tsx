@@ -1,3 +1,4 @@
+import { PauseButton } from '../../core/Pause'
 import { useEffect, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
 import type { Notice } from '../../core/notice'
@@ -174,11 +175,7 @@ export const Hud = (p: HudProps) => {
         )}
       </div>
 
-      <div className="side">
-        <button onClick={p.onPause} aria-label={world.paused ? 'Go on' : 'Pause'} title="Pause (P)">
-          <Icon n={world.paused ? 'play' : 'pause'} tone="sky" size={22} />
-        </button>
-      </div>
+      <PauseButton on paused={world.paused} toggle={p.onPause} />
 
       {arm && (
         <Sheet
@@ -287,7 +284,7 @@ export const Hud = (p: HudProps) => {
             <Keys all />
             <div className="row">
               <button className="start" onClick={p.onPause}>
-                Resume <kbd>P</kbd>
+                Resume <kbd>Esc</kbd>
               </button>
               <button
                 className="more"
@@ -461,7 +458,7 @@ export const Keys = ({ all = false }: { all?: boolean }) => (
           ['1 – 6', 'Pick a weapon'],
           ['Click', 'Put it down, or pick one you own'],
           ['Shift click', 'Put down several'],
-          ['Esc', 'Put it back'],
+          ['Esc', 'Put it back, or pause'],
           ['E', 'Upgrade; Shift E for the other form'],
           ['C', 'Who it aims at first'],
           ['G', 'Platform under it, if you have one'],
@@ -472,7 +469,6 @@ export const Keys = ({ all = false }: { all?: boolean }) => (
           ['T', 'Time reversal, if you have it'],
           ['W A S D', 'Turn the view'],
           ['H', 'Reset the view'],
-          ['P', 'Pause'],
           ['R', 'Start over'],
         ]
       : [

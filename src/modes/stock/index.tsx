@@ -442,7 +442,8 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
       press('down'),
     ]
     const hit = (...codes: Array<string>) => codes.map(keys.hit).some(Boolean)
-    const pause = hit('KeyP') || pPause
+    const pause = hit('KeyP') || pPause || hud.toggled
+    hud.toggled = false
     const confirm = hit('Enter', 'KeyE', 'NumpadEnter') || pBuy
     const next = hit('ArrowDown', 'KeyS') || pDown
     const digits = Array.from({ length: 9 }, (_, i) => hit(`Digit${i + 1}`))

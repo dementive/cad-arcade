@@ -5,11 +5,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .app { position: relative; }
 /* `hidden` can still be slid sideways by the browser when something off-screen is wide; `clip` cannot. */
 .app > :is(.kart, .sk, .city, .fit, .wars, .stock, .line) { overflow: clip; }
-.back, .mute, .code { position: absolute; z-index: 50; top: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #11162af0; transition: background 0.15s; }
+.back, .mute, .code, .pause-button.pause-button { position: absolute; z-index: 50; top: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #11162af0; transition: background 0.15s; }
 .back:hover, .mute:hover, .code:hover { background: #364272; }
 .back { left: 12px; }
 .back[data-leaving='true'] { width: auto; padding: 0 18px; background: #fff; color: #0b1020; font-weight: 700; box-shadow: 0 4px 18px #000a; }
 .mute { right: 12px; }
+/* Twice, to win over the games' own rules for buttons. */
+.pause-button.pause-button { right: 64px; background: #11162af0; pointer-events: auto; cursor: pointer; }
+.pause-button.pause-button:hover { background: #364272; }
 .code { right: 64px; color: #fff; }
 .leave { position: absolute; z-index: 50; top: 12px; right: 116px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #11162af0; font-weight: 600; transition: background 0.15s; }
 .leave:hover { background: #364272; }

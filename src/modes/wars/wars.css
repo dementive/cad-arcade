@@ -10,7 +10,7 @@
 
 .wars .hud { position: absolute; inset: 0; pointer-events: none; }
 .wars .hud button { pointer-events: auto; }
-.wars .hud[data-over='true'] footer, .wars .hud[data-over='true'] .corner { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+.wars .hud[data-over='true'] footer { opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .wars .hud[data-over='true'] footer * { pointer-events: none; }
 
 /* The strip at the top: your walls, the lane with the clock, their walls. */
@@ -61,9 +61,6 @@
 /* Out of the way of the card under the pointer, and of the turret choices. */
 .wars .hud:has(.bar button:hover) .hint { opacity: 0; }
 .wars .hud:has(.picker) .hint { left: 24px; transform: none; max-width: 340px; animation: none; }
-.wars .corner { position: absolute; right: 12px; top: 64px; display: grid; gap: 8px; }
-.wars .corner button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; background: #11162af0; }
-.wars .corner button:hover { background: #364272; }
 
 /* The bar at the bottom: one row of cards, all the same height. */
 .wars .hud footer { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; transition: opacity 0.3s; }

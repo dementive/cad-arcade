@@ -36,7 +36,7 @@
 
 .sk-card { background: var(--cream); color: var(--ink); border-radius: 12px; box-shadow: 0 8px 26px #0006; }
 .sk-card h3 { margin: 0; font-weight: 400; font-size: 19px; line-height: 1.1; }
-.sk-goals { right: 16px; top: 116px; width: 262px; padding: 13px 15px 12px; border-top: 6px solid; border-image: var(--stripes) 1; transition: transform 0.3s, opacity 0.3s; }
+.sk-goals { right: 16px; top: 68px; width: 262px; padding: 13px 15px 12px; border-top: 6px solid; border-image: var(--stripes) 1; transition: transform 0.3s, opacity 0.3s; }
 .sk-goals[data-open='false'] { transform: translateX(115%); opacity: 0; }
 .sk-list { list-style: none; margin: 7px 0 0; padding: 0; font-size: 13px; line-height: 1.28; }
 .sk-list li { padding: 3px 0 3px 21px; position: relative; }
@@ -203,6 +203,4 @@
 .sk-paper p { margin: 5px 0 0; font-weight: 600; }
 .sk-over { gap: 10px; }
 
-.sk-pausebtn { right: 14px; top: 64px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 20px; background: #11162af0; transition: background 0.15s; }
-.sk-pausebtn:hover { background: #364272; }
 .sk-later { margin-top: 8px; font-size: 13px; opacity: 0.55; }

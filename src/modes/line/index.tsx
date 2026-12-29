@@ -393,6 +393,11 @@ export default function Line({ part }: ModeProps) {
         sound.current?.tick()
       },
       pause: () => void (world.paused = !world.paused),
+      /** With something in hand, or a sheet open, Escape is for that. */
+      escape: () => {
+        if (!world.paused && (world.hand || world.picked)) world.hand = world.picked = null
+        else world.paused = !world.paused
+      },
       tuesday: () => void world.sim.yesterday(),
       close: () => void (world.picked = null),
     }
@@ -419,12 +424,7 @@ export default function Line({ part }: ModeProps) {
       if (e.metaKey || e.ctrlKey || !world || !act) return
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
       if (e.repeat) return
-      // With something in hand, or a sheet open, Escape is for that. After that it goes to the menu, as everywhere.
-      if (e.code === 'Escape') {
-        if (title || ended || (!world.hand && !world.picked)) return
-        world.hand = world.picked = null
-        return e.stopImmediatePropagation()
-      }
+      if (e.code === 'Escape') return
       if (!title) keysDown.add(e.code)
       if (e.code === 'KeyM') return void sound.current?.toggleMusic()
       if (title || ended) {
@@ -554,7 +554,7 @@ export default function Line({ part }: ModeProps) {
           onCall={act.call}
           onFlip={() => (table.flip(), learned('flip'))}
           onSpeed={() => act.speed((world.speed % 3) + 1)}
-          onPause={act.pause}
+          onPause={act.escape}
           onUpgrade={act.upgrade}
           onSell={act.sell}
           onClose={act.close}

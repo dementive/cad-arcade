@@ -1,4 +1,5 @@
 // The page around every game: the part list and game menu, dropped files, and the chosen game on the chosen part.
+import { escapePauses } from './core/Pause'
 import { type DragEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   BUILT_IN,
@@ -137,6 +138,7 @@ export const App = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Escape' || e.repeat) return
       if (!param('mode')) return hosted ? closeArcade() : undefined
+      if (escapePauses()) return
       clearTimeout(asked.current)
       if (asked.current) {
         asked.current = 0

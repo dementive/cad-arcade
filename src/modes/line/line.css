@@ -28,9 +28,6 @@
 .line .note[data-tone='bad'] { border-color: #ff6b81; color: #ffd0d6; }
 @keyframes line-in { from { opacity: 0; transform: translateY(-10px); } }
 .line .hint { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 8px 20px 9px; border-radius: 99px; background: #ffd34d; color: #171a33; font-size: 16px; font-weight: 800; white-space: nowrap; box-shadow: 0 5px 18px #0006; animation: line-up 0.18s; }
-.line .side { position: absolute; right: 12px; top: 64px; }
-.line .side > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: var(--glass); }
-.line .side > button:hover { background: #28336fe6; }
 
 .line .shop { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
 .line .shop button { position: relative; width: 104px; height: 124px; padding: 0 6px 8px; border-radius: 16px; border: 2px solid color-mix(in srgb, var(--c) 50%, #0c1130); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, #10163a), #0c1130f2 70%); display: flex; flex-direction: column; align-items: center; transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s, opacity 0.15s; }
