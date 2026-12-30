@@ -1,23 +1,19 @@
 * { box-sizing: border-box; }
 html, body, #root, .app { margin: 0; height: 100%; }
-/* A finger plays: it does not scroll, zoom or select the page. */
-html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-@media (pointer: coarse) { body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } kbd { display: none !important; } }
 body { background: #0b1020; color: #e2e8f0; font: 15px/1.4 ui-rounded, system-ui, sans-serif; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .app { position: relative; }
 /* `hidden` can still be slid sideways by the browser when something off-screen is wide; `clip` cannot. */
-.app { --in-l: env(safe-area-inset-left); --in-r: env(safe-area-inset-right); --in-t: env(safe-area-inset-top); --in-b: env(safe-area-inset-bottom); }
 .app > :is(.kart, .sk, .city, .fit, .wars, .stock, .line) { overflow: clip; }
-.back, .mute, .code, .pause-button.pause-button { position: absolute; z-index: 50; top: calc(12px + var(--in-t)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #11162af0; transition: background 0.15s; }
+.back, .mute, .code, .pause-button.pause-button { position: absolute; z-index: 50; top: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: #11162af0; transition: background 0.15s; }
 .back:hover, .mute:hover, .code:hover { background: #364272; }
-.back { left: calc(12px + var(--in-l)); }
+.back { left: 12px; }
 .back[data-leaving='true'] { width: auto; padding: 0 18px; background: #fff; color: #0b1020; font-weight: 700; box-shadow: 0 4px 18px #000a; }
-.mute { right: calc(12px + var(--in-r)); }
+.mute { right: 12px; }
 /* Twice, to win over the games' own rules for buttons. */
-.pause-button.pause-button { right: calc(64px + var(--in-r)); background: #11162af0; pointer-events: auto; cursor: pointer; }
+.pause-button.pause-button { right: 64px; background: #11162af0; pointer-events: auto; cursor: pointer; }
 .pause-button.pause-button:hover { background: #364272; }
-.code { right: calc(64px + var(--in-r)); color: #fff; }
+.code { right: 64px; color: #fff; }
 .leave { position: absolute; z-index: 50; top: 12px; right: 116px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #11162af0; font-weight: 600; transition: background 0.15s; }
 .leave:hover { background: #364272; }
 .landed { position: absolute; z-index: 50; top: 12px; left: 68px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px; border-radius: 22px; background: #11162af0; animation: landed 0.35s cubic-bezier(0.2, 0.8, 0.3, 1), landed-away 0.35s 12s ease-in forwards; }
@@ -72,23 +68,3 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .getting > i[data-known='false'] > u { width: 40%; animation: getting-slide 1.2s ease-in-out infinite alternate; will-change: transform; }
 .getting > small { color: #b8c2dc; font-size: 15px; min-height: 1.4em; }
 @keyframes getting-slide { from { transform: translateX(-20%); } to { transform: translateX(170%); } }
-/* A phone: one column to scroll, the games first. */
-@media (max-width: 900px), (max-height: 500px) {
-  .menu { padding: calc(22px + var(--in-t)) calc(14px + var(--in-r)) calc(24px + var(--in-b)) calc(14px + var(--in-l)); gap: 14px; overflow: hidden auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
-  .menu > * { flex: none; }
-  .menu h1 { order: 0; font-size: 34px; padding: 4px 0; align-self: flex-start; }
-  .menu .preview { order: 1; position: relative; inset: auto; width: 100%; height: 190px; padding: 0; }
-  .now { order: 2; margin: 0; padding: 8px 16px; border-radius: 20px; flex-wrap: wrap; justify-content: center; gap: 6px 12px; }
-  .now button, .parts header button { height: 40px; padding: 0 16px 0 12px; }
-  .cards { order: 3; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
-  .card { height: 176px; }
-  .parts { order: 4; position: relative !important; width: 100%; padding: 14px; border: 0; border-radius: 20px; }
-  .parts .list { overflow: visible; padding: 0; }
-  .parts .list button { padding: 11px 12px; }
-  .menu ~ .code, .code { position: absolute; }
-}
-@media (max-height: 500px) and (min-width: 600px) {
-  .menu .preview { position: absolute; inset: 0 0 auto auto; width: 46%; height: 150px; }
-  .now { align-self: flex-start; }
-  .cards { grid-template-columns: repeat(4, 1fr); }
-}

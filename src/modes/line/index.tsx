@@ -7,7 +7,6 @@ import type { ModeProps } from '..'
 import { Loading } from '../../core/Loading'
 import { useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
-import { TOUCH } from '../../core/Touch'
 import { LineAudio } from './audio'
 import type { Director } from './director'
 import { Hud, Keys, money, Shelf, Stars, useTick } from './hud'
@@ -43,23 +42,14 @@ declare global {
 
 /** How long the dealer's bubble stays. */
 const SAY = 4000
-const HINTS: Record<string, string> = TOUCH
-  ? {
-      buy: 'Buy a weapon: tap one down here.',
-      spot: 'Tap a spot near the road, then Place.',
-      go: 'Tap Start wave.',
-      pick: 'Tap a weapon to upgrade it.',
-      flip: 'Some are out of sight. Tap the arrows.',
-      boss: 'Boss: tap a weapon, then its target.',
-    }
-  : {
-      buy: 'Buy a weapon: click one down here.',
-      spot: 'Click a spot near the road.',
-      go: 'Space: start the wave.',
-      pick: 'Click a weapon to upgrade it.',
-      flip: 'Some are out of sight. F: other side.',
-      boss: 'Boss: click a weapon, then C to aim at the toughest.',
-    }
+const HINTS: Record<string, string> = {
+  buy: 'Buy a weapon: click one down here.',
+  spot: 'Click a spot near the road.',
+  go: 'Space: start the wave.',
+  pick: 'Click a weapon to upgrade it.',
+  flip: 'Some are out of sight. F: other side.',
+  boss: 'Boss: click a weapon, then C to aim at the toughest.',
+}
 
 export default function Line({ part }: ModeProps) {
   'use no memo' // reads the live game (`table`, `world`) while drawing
@@ -487,8 +477,6 @@ export default function Line({ part }: ModeProps) {
       card: (id: ArmId) => {
         sound.current?.tick()
         world.picked = null
-        // A new weapon starts with no spot chosen.
-        world.pointer.on &&= !TOUCH
         if (world.hand === id) {
           return void (world.hand = null)
         }
@@ -524,7 +512,6 @@ export default function Line({ part }: ModeProps) {
           if (!again || sim.cash < sim.priceOf(hand)) {
             world.hand = null
           }
-          world.pointer.on &&= !TOUCH
           return
         }
         if (arm) {
@@ -565,7 +552,6 @@ export default function Line({ part }: ModeProps) {
       escape: () => {
         if (!world.paused && (world.hand || world.picked)) {
           world.hand = world.picked = null
-          world.pointer.on &&= !TOUCH
         } else {
           world.paused = !world.paused
         }
@@ -780,11 +766,7 @@ export default function Line({ part }: ModeProps) {
             learned('flip')
           }}
           onSpeed={() => act.speed((world.speed % 3) + 1)}
-          onPause={TOUCH ? act.pause : act.escape}
-          onCancel={act.escape}
-          onPlace={() => act.click(null, false, false)}
-          onAim={act.aim}
-          onRaise={act.raise}
+          onPause={act.escape}
           onUpgrade={act.upgrade}
           onSell={act.sell}
           onClose={act.close}

@@ -6,7 +6,6 @@ import { keysOf } from '../../core/must'
 import { pick } from '../../core/shoptalk'
 import { blip } from '../../core/sound'
 import { useThumbs } from '../../core/thumbs'
-import { TOUCH } from '../../core/Touch'
 import type { Game } from './game'
 import { type GameEvent, type ItemId, ITEMS, type Kart } from './state'
 import { THINGS } from './things'
@@ -249,13 +248,7 @@ export const RaceHud = ({
       ) : null}
       {hint && (
         <div key={hint} className="tip">
-          {TOUCH ? (
-            'Tap Item'
-          ) : (
-            <>
-              <kbd>E</kbd>use it
-            </>
-          )}
+          <kbd>E</kbd>use it
         </div>
       )}
       {chasing && (
@@ -303,47 +296,36 @@ export const Pause = ({
               <Row key={k.index} k={k} pictures={pictures} />
             ))}
           </div>
-          {TOUCH ? (
-            <dl className="keys how">
-              <dt>Stick</dt>
-              <dd>Steer. Pull down to brake and back up.</dd>
-              <dt>Drift</dt>
-              <dd>Hop. Hold in a bend to drift.</dd>
-              <dt>Item</dt>
-              <dd>Use what you hold.</dd>
-            </dl>
-          ) : (
-            <dl className="keys">
-              <dt>
-                <kbd>W A S D</kbd>
-              </dt>
-              <dd>Drive</dd>
-              <dt>
-                <kbd>Space</kbd>
-              </dt>
-              <dd>Hop, hold in a bend to drift</dd>
-              <dt>
-                <kbd>E</kbd>
-              </dt>
-              <dd>Use item</dd>
-              <dt>
-                <kbd>C</kbd>
-              </dt>
-              <dd>Closer camera</dd>
-              <dt>
-                <kbd>R</kbd>
-              </dt>
-              <dd>Rescue</dd>
-              <dt>
-                <kbd>M</kbd>
-              </dt>
-              <dd>Music</dd>
-              <dt>
-                <kbd>Esc</kbd>
-              </dt>
-              <dd>Pause, resume</dd>
-            </dl>
-          )}
+          <dl className="keys">
+            <dt>
+              <kbd>W A S D</kbd>
+            </dt>
+            <dd>Drive</dd>
+            <dt>
+              <kbd>Space</kbd>
+            </dt>
+            <dd>Hop, hold in a bend to drift</dd>
+            <dt>
+              <kbd>E</kbd>
+            </dt>
+            <dd>Use item</dd>
+            <dt>
+              <kbd>C</kbd>
+            </dt>
+            <dd>Closer camera</dd>
+            <dt>
+              <kbd>R</kbd>
+            </dt>
+            <dd>Rescue</dd>
+            <dt>
+              <kbd>M</kbd>
+            </dt>
+            <dd>Music</dd>
+            <dt>
+              <kbd>Esc</kbd>
+            </dt>
+            <dd>Pause, resume</dd>
+          </dl>
         </div>
         <div className="row">
           <button type="button" className="go" onClick={onResume}>
@@ -354,18 +336,6 @@ export const Pause = ({
             <Icon n="arrow-clockwise" tone="glass" size={22} />
             Restart
           </button>
-          {TOUCH && (
-            <button
-              type="button"
-              onClick={() => {
-                game.rescue(game.player)
-                onResume()
-              }}
-            >
-              <Icon n="lifebuoy" tone="glass" size={22} />
-              Rescue
-            </button>
-          )}
           <button type="button" onClick={onMusic}>
             <Icon n="music-note" tone="glass" size={22} />
             Music {music ? 'on' : 'off'}

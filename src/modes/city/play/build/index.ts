@@ -1,4 +1,3 @@
-import { TOUCH } from '../../../../core/Touch'
 import { isRecord } from '../../../../core/must'
 /** The Build game: put houses, paths and walls down on the bare part and watch a town live in them. */
 
@@ -769,14 +768,6 @@ export class Build extends Game {
   }
 
   override get help(): Array<[string, string]> {
-    if (TOUCH) {
-      return [
-        ['', 'Drag to aim a house above your finger, lift to build'],
-        ['', 'Tap a house to change it'],
-        ['', 'Two fingers move, zoom and turn the picture'],
-        ['', 'Drag with the path, wall or fence to draw'],
-      ]
-    }
     return [
       ['Drag', 'Pull a house up from the ground'],
       ['↑ ↓', 'Floors, or the mouse wheel'],

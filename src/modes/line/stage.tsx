@@ -1,6 +1,5 @@
 import { must } from '../../core/must'
 import { OrbitControls } from '@react-three/drei'
-import { TOUCH } from '../../core/Touch'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type ComponentRef, useEffect, useMemo, useRef } from 'react'
 import { breather } from '../kart/prepare'
@@ -32,9 +31,6 @@ export interface Table {
 }
 /** The sharpest it is drawn: on a very fine screen a little less than there are dots; nobody can tell. */
 export const MOST = 1.5
-/** A finger that moves less than this has tapped; and a second tap this close to the first puts the weapon down. */
-const TAP = 14
-const NEAR = 44
 
 export const Stage = ({
   table,
@@ -168,9 +164,6 @@ export const Stage = ({
   useEffect(() => {
     const el = gl.domElement
     let down: [number, number, number] | null = null
-    // Fingers on the glass, and whether a second one came down: that is a pinch, never a tap.
-    const fingers = new Set<number>()
-    let pinched = false
     const at = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
       return [e.clientX - r.left, e.clientY - r.top, r.width, r.height] as const
@@ -191,13 +184,6 @@ export const Stage = ({
       if (!world) {
         return
       }
-      if (e.pointerType === 'touch') {
-        // A finger that moves turns the view: the spot it chose stays where it was.
-        if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > TAP) {
-          world.pointer.turning = true
-        }
-        return
-      }
       if (down) {
         point(e)
         world.pointer.turning ||= Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6
@@ -207,10 +193,6 @@ export const Stage = ({
       el.style.cursor = world.over ? 'pointer' : world.hand ? 'crosshair' : ''
     }
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') {
-        fingers.add(e.pointerId)
-        pinched ||= fingers.size > 1
-      }
       down = [e.clientX, e.clientY, e.button]
       director.current?.stop()
     }
@@ -222,31 +204,6 @@ export const Stage = ({
         return
       }
       world.pointer.turning = false
-      if (e.pointerType === 'touch') {
-        fingers.delete(e.pointerId)
-        const was = pinched
-        pinched = fingers.size > 0
-        if (was || !d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > TAP) {
-          return
-        }
-        if (world.hand) {
-          // With a weapon in hand the first tap shows where it would go, under the ghost; the next one near it puts it down.
-          const [x, y, w, h] = at(e)
-          const p = world.pointer
-          const g = world.ghost?.p.clone().project(camera)
-          const [px, py] = [(p.x * 0.5 + 0.5) * w, (0.5 - p.y * 0.5) * h]
-          if (
-            p.on &&
-            (Math.hypot(px - x, py - y) < NEAR ||
-              (g && Math.hypot((g.x * 0.5 + 0.5) * w - x, (0.5 - g.y * 0.5) * h - y) < NEAR))
-          ) {
-            calls.current.onClick(null, false, false)
-          } else {
-            point(e)
-          }
-          return
-        }
-      }
       const arm = point(e)
       if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) {
         return
@@ -269,9 +226,8 @@ export const Stage = ({
       calls.current.onClick(arm, e.shiftKey, false)
     }
     // Over the cards there is no metal under it.
-    const onOut = (e: PointerEvent) => {
-      // A finger that lifts leaves the picture, and the spot it chose stays.
-      if (!table.world || e.pointerType === 'touch') {
+    const onOut = () => {
+      if (!table.world) {
         return
       }
       if (!down) {
@@ -279,27 +235,17 @@ export const Stage = ({
       }
       table.world.over = null
     }
-    const onCancel = () => {
-      fingers.clear()
-      pinched = false
-      down = null
-      if (table.world) {
-        table.world.pointer.turning = false
-      }
-    }
     const quiet = (e: MouseEvent) => e.preventDefault()
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointerleave', onOut)
-    el.addEventListener('pointercancel', onCancel)
     el.addEventListener('contextmenu', quiet)
     return () => {
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointerleave', onOut)
-      el.removeEventListener('pointercancel', onCancel)
       el.removeEventListener('contextmenu', quiet)
     }
   }, [gl, camera, table])
@@ -392,11 +338,6 @@ export const Stage = ({
       const px = left ? x - r - w : x + r
       const py = Math.min(size.height - 196 - h, Math.max(64, y - h / 2))
       el.style.transform = `translate(${Math.round(Math.min(room - w, Math.max(12, px)))}px, ${Math.round(py)}px)`
-      // On a phone it is docked to a side or an edge, away from the weapon.
-      if (TOUCH) {
-        el.dataset.dock =
-          size.width > size.height ? (x < 330 ? 'right' : 'left') : y < size.height / 2 ? 'bottom' : 'top'
-      }
     }
     // Somebody is saying something: it stays over their head.
     const { id, el } = chat.current

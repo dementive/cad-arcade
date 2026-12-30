@@ -1,4 +1,3 @@
-import { TOUCH } from '../../../core/phone'
 import {
   BufferAttribute,
   Color,
@@ -29,7 +28,7 @@ import { Pass } from './pass'
 import { FIELD, STRIDE, puffField } from './puffs-field'
 
 /** Texels along the edge of the picture of the small clouds. */
-export const TEX = TOUCH ? 1536 : 3072
+export const TEX = 3072
 
 export const target = (w: number, h: number, mips = false, depth = false) => {
   const t = new WebGLRenderTarget(w, h, {

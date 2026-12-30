@@ -1,4 +1,3 @@
-import { how } from './board'
 import { must } from '../../../../core/must'
 import { Color, Vector3 } from 'three'
 import type { IconName } from '../../../../core/icons'
@@ -244,7 +243,7 @@ function* gauge(p: Pirates, b: Bounty): Script {
   const v = asked(p, b)
   const say = `${Math.round((v * 9) / 5) * 5} km/h`
   p.clock = 75
-  p.hint(how('[Shift] boost', 'Hold Boost'), 4)
+  p.hint('[Shift] boost', 4)
   p.say('Dot', `${z.size}, at ${say}. Go gauge or no-go.`)
   const flown = { through: false }
   p.through = (q) => {

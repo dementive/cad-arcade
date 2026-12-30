@@ -6,7 +6,6 @@ import { useKeys } from '../../core/input'
 import { breathe, Loading } from '../../core/Loading'
 import { useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
-import { Sideways } from '../../core/Touch'
 import { factsOf, pickFor, type Talk } from '../../core/shoptalk'
 import { makeOpen } from '../kart/look'
 import { WarAudio } from './audio'
@@ -644,7 +643,6 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
       {shown && title && (
         <Office book={book} save={save} faces={faces} rung={rung} top={top} setRung={setRung} start={start} />
       )}
-      <Sideways />
       {phase === 'over' && result && (
         <Paper
           result={result}

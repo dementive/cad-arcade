@@ -1,5 +1,4 @@
 // Has several workers try out courses for a part side by side and picks the best.
-import { TOUCH } from '../../core/phone'
 import { packPart, revive } from '../../core/parcel'
 import type { Part } from '../../core/part'
 import { type CoursePlan, STOPS } from './courses'
@@ -44,8 +43,8 @@ export const makePlan = (part: Part, seed: number, say: (text: string) => void):
         worker.postMessage({ attempt: given++ } satisfies Task)
       }
     }
-    // One core stays free for the page. On a phone two do: each keeps the whole part in its memory.
-    const hands = TOUCH ? 2 : Math.min(TRIES, Math.max(2, navigator.hardwareConcurrency - 2))
+    // One core stays free for the page.
+    const hands = Math.min(TRIES, Math.max(2, navigator.hardwareConcurrency - 2))
     for (let i = 0; i < hands; i++) {
       const worker = new Worker(new URL('./planner.worker.ts', import.meta.url), { type: 'module' })
       crew.push(worker)

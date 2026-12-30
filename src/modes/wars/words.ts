@@ -1,4 +1,3 @@
-import { TOUCH } from '../../core/Touch'
 import { pick, pickFor, type Words } from '../../core/shoptalk'
 import type { KindId } from './roster'
 
@@ -50,7 +49,7 @@ export const DOWN_ROBOT = ['E-STOP', 'AXIS LOST', 'LOW BATTERY', 'PLEASE HOME AL
 export const DOWN_OLD = ['Three days from retirement...', 'I told them...', 'Mind my hammer.']
 
 /** What the foreman says, one action each. Shown once it is needed, gone when it is done. */
-const KEYED: Record<string, string> = {
+export const HINTS: Record<string, string> = {
   hire: 'Hire an Apprentice: press 1.',
   door: 'They are at the door. Hire anybody: press 1.',
   thrower: 'Throwers hate company. Hire quick ones: press 1.',
@@ -64,21 +63,6 @@ const KEYED: Record<string, string> = {
   quit: 'Going badly? Pause with P, then call it a day.',
   camera: 'Drag to look about. F brings you back.',
 }
-const TAPPED: typeof KEYED = {
-  hire: 'Hire an Apprentice: tap the first card.',
-  door: 'They are at the door. Hire anybody: tap a card.',
-  thrower: 'Throwers hate company. Hire quick ones: tap the second card.',
-  crowd: 'A crowd. Hire the big hammer: tap the third card.',
-  heavy: 'Something big is coming. Hire a thrower: tap the second card.',
-  hold: 'Fall back, hold or attack: tap the orders on the left.',
-  special: 'Special is ready. Tap it on a crowd.',
-  age: 'You can afford the next age. Tap the arrow.',
-  slot: 'Spare money? Tap a turret slot.',
-  better: 'New age, new turrets. Tap an old one to swap it.',
-  quit: 'Going badly? Pause, then call it a day.',
-  camera: 'Drag to look about. The target button brings you back.',
-}
-export const HINTS = TOUCH ? TAPPED : KEYED
 
 export const WON = [
   'Contract signed',

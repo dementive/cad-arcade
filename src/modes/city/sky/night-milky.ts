@@ -1,4 +1,3 @@
-import { TOUCH } from '../../../core/phone'
 import {
   ClampToEdgeWrapping,
   GLSL3,
@@ -25,8 +24,8 @@ import type { Steps } from '../plan/pace'
 
 /** Half the height of the strip, in radians of galactic latitude. */
 export const MILKY_B = Math.PI / 6
-const WIDE = TOUCH ? 4096 : 8192
-const HIGH = WIDE / 8
+const WIDE = 8192
+const HIGH = 1024
 /** What the stored square roots stand for at 1. */
 export const MILKY_SCALE = 2
 

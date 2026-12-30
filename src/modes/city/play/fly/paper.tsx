@@ -4,8 +4,7 @@ import { Icon } from '../../../../core/icons'
 import type { Feature } from '../../plan/features'
 import { relight } from '../../render/shade'
 import { type Sub, Herd, type Air } from './air'
-import { how, money } from './board'
-import { type ThumbButton, Thumbs } from '../../../../core/Touch'
+import { money } from './board'
 
 import { Crowd } from './crowd'
 
@@ -456,7 +455,7 @@ export class Paperplane implements Sub {
     }
     this.pity()
     air.chase.cut(plane, LENS)
-    air.board.hint(kept.throws < 3 ? how('[Space] hold, let go to throw', 'Hold Throw, let go to throw') : '')
+    air.board.hint(kept.throws < 3 ? '[Space] hold, let go to throw' : '')
     this.hintAt = 0
     air.game.tell()
   }
@@ -478,11 +477,11 @@ export class Paperplane implements Sub {
     }
     air.board.hint(
       kept.throws === 1
-        ? how('Mouse or [←↑↓→] steer. Down is speed', 'Drag to steer. Down is speed')
+        ? 'Mouse or [←↑↓→] steer. Down is speed'
         : kept.throws === 2 && kept.band === 0
-          ? how('[R] throws again', 'Tap Again to throw again')
+          ? '[R] throws again'
           : kept.band > 0
-            ? how('[Space] a burst of speed', 'Tap Burst for a burst of speed')
+            ? '[Space] a burst of speed'
             : '',
     )
     this.hintAt = kept.throws < 3 ? 5 : 0
@@ -1126,28 +1125,9 @@ export class Paperplane implements Sub {
     'use no memo'
     this.air.game.use()
     const { kept } = this
-    // On a phone: one big button for the throw, then the places to throw from.
-    const hands: Array<ThumbButton> =
-      this.state === 'aim'
-        ? [
-            { code: 'Space', icon: 'paper-plane-tilt', label: 'Throw', big: true },
-            ...(this.open.length > 1
-              ? ([
-                  { code: 'KeyE', icon: 'caret-right', label: 'Next' },
-                  { code: 'KeyQ', icon: 'caret-left', label: 'Back' },
-                ] as const)
-              : []),
-          ]
-        : this.state === 'fly'
-          ? [
-              ...(kept.band > 0 ? ([{ code: 'Space', icon: 'lightning', label: 'Burst', big: true }] as const) : []),
-              { code: 'KeyR', icon: 'arrow-counter-clockwise', label: 'Again' },
-            ]
-          : []
     return (
       <>
         <div ref={this.air.board.mount} />
-        {hands.length > 0 && <Thumbs buttons={hands} />}
         {this.state === 'load' && <div className="fly-wait">Folding</div>}
         {(this.state === 'done' || this.state === 'won') && (
           <div className={`play-card fly-tally${this.state === 'won' ? ' won' : ''}`}>

@@ -4,7 +4,6 @@
  * There are two such pairs, a sharp one round what you look at and one for the whole part. What moves has a map of its own,
  * drawn every frame, so nobody walks ahead of their shadow.
  */
-import { TOUCH } from '../../../core/phone'
 import { softly } from '../../../core/chip'
 import { isMesh } from '../../../core/surface'
 import { must } from '../../../core/must'
@@ -221,8 +220,8 @@ const BUDGET = 240000
 
 export class Shades {
   readonly scene = new Scene()
-  private readonly near = new Pair(TOUCH ? 1536 : 2560, true)
-  private readonly wide = new Pair(TOUCH ? 1536 : 3072)
+  private readonly near = new Pair(2560, true)
+  private readonly wide = new Pair(3072)
   private readonly live = new Plate(1536)
   private turn = false
   private lit = false

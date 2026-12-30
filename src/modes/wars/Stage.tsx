@@ -3,7 +3,7 @@ import { must, or } from '../../core/must'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react'
-import { PerspectiveCamera, TOUCH as FINGERS } from 'three'
+import { PerspectiveCamera } from 'three'
 import type { Keys } from '../../core/input'
 import type { WarAudio } from './audio'
 import { breathe } from '../../core/Loading'
@@ -436,8 +436,6 @@ export const Stage = ({ link, keys, title, run }: { link: Link; keys: Keys; titl
       rotateSpeed={0.6}
       panSpeed={0.9}
       zoomSpeed={0.9}
-      // A finger drags the camera along the road; two pinch to come nearer.
-      touches={{ ONE: FINGERS.PAN, TWO: FINGERS.DOLLY_PAN }}
     />
   )
 }

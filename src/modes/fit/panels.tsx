@@ -4,7 +4,6 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { Icon } from '../../core/icons'
 import type { Part } from '../../core/part'
 import { sayName } from '../../core/shoptalk'
-import { TOUCH } from '../../core/Touch'
 import { neighbors } from './bots'
 import { count } from './labels'
 import { live } from './live'
@@ -221,38 +220,32 @@ export const Hint = ({ id }: { id: string }) => (
   <>
     {(id === 'land' || id === 'attack') && <Pointer free={id === 'land'} />}
     <p className="hint">
-      {TOUCH && id === 'start' && <b>Tap free land to start there</b>}
-      {TOUCH && id === 'land' && <b>Tap the empty land next to yours</b>}
-      {TOUCH && id === 'send' && <b>Choose how many go, below</b>}
-      {TOUCH && id === 'attack' && <b>Tap a neighbor to take their land</b>}
-      {TOUCH && id === 'turn' && <b>Drag to turn the part, pinch to zoom</b>}
-      {TOUCH && id === 'flip' && <b>Tap the small view for the other side</b>}
-      {!TOUCH && id === 'start' && (
+      {id === 'start' && (
         <>
           <b>Click free land</b> to start there, or press <kbd>Space</kbd> to start at your flag
         </>
       )}
-      {!TOUCH && id === 'land' && (
+      {id === 'land' && (
         <>
           <b>Click the empty land</b> next to yours
         </>
       )}
-      {!TOUCH && id === 'send' && (
+      {id === 'send' && (
         <>
           <kbd>1</kbd> to <kbd>5</kbd> <b>choose how many go</b>
         </>
       )}
-      {!TOUCH && id === 'attack' && (
+      {id === 'attack' && (
         <>
           <b>Click a neighbor</b> to take their land
         </>
       )}
-      {!TOUCH && id === 'turn' && (
+      {id === 'turn' && (
         <>
           <b>Drag beside your land</b> to turn the part
         </>
       )}
-      {!TOUCH && id === 'flip' && (
+      {id === 'flip' && (
         <>
           <kbd>F</kbd> <b>shows the other side</b>
         </>
@@ -261,11 +254,6 @@ export const Hint = ({ id }: { id: string }) => (
   </>
 )
 
-const TAPS: Array<[ReactNode, string]> = [
-  [<b key="tap">Tap</b>, 'Take land'],
-  [<b key="drag">Drag</b>, 'Turn the part'],
-  [<b key="pinch">Pinch</b>, 'Zoom'],
-]
 const KEYS: Array<[ReactNode, string]> = [
   [<kbd key="click">Click</kbd>, 'Take land'],
   [<kbd key="drag">Drag</kbd>, 'Turn the part'],
@@ -298,7 +286,7 @@ export const Pause = ({ title, onGo, onNew }: { title: string; onGo: () => void;
         <span>{clock(game.time)}</span>
       </p>
       <dl>
-        {(TOUCH ? TAPS : KEYS).map(([keys, what]) => (
+        {KEYS.map(([keys, what]) => (
           <div key={what}>
             <dt>{keys}</dt>
             <dd>{what}</dd>

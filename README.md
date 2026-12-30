@@ -2,7 +2,7 @@
 
 Seven browser games that use a CAD part as the level.
 
-**[Play in your browser](https://dementive.github.io/cad-arcade/)**. Two parts are built in, and you can open your own CAD files. It plays with keyboard and mouse on a computer and by touch on a phone.
+**[Play in your browser](https://dementive.github.io/cad-arcade/)**. Two parts are built in, and you can open your own CAD files.
 
 <picture>
   <source srcset="docs/readme/city.avif" type="image/avif">

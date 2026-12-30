@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../../core/icons'
 import { useHint, useNotice } from '../../core/notice'
 import { Steady } from '../../core/Steady'
-import { Thumbs, TOUCH } from '../../core/Touch'
 import { FINDS } from './finds'
 import type { HudState } from './hud'
 import { Gauges, Look, money, Overlay, Shop, Tip, Toast, useHud, Where } from './hud'
@@ -67,20 +66,6 @@ export const Screen = ({
         toggle={() => void (hud.toggled = true)}
       />
       <Overlay hud={hud} />
-      {TOUCH && calm && !hud.quiet && !hud.away && !hud.shop && (
-        <Thumbs
-          way={{ left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }}
-          buttons={[
-            ...(sim.docked && stats.trips !== 0
-              ? [{ code: 'KeyE', icon: 'storefront' as const, label: 'Shop', big: true }]
-              : []),
-            // Held for a moment, it calls the winch: for when the fuel is gone.
-            ...(!sim.docked && !sim.dead && (sim.warned || sim.fuel < sim.tank * 0.12)
-              ? [{ code: 'KeyR', icon: 'anchor' as const, label: 'Winch', tone: 'rose' as const }]
-              : []),
-          ]}
-        />
-      )}
       {calm && !hud.quiet && <Toast notice={notice} />}
       {calm && !hud.quiet && !hud.away && !hud.shop && hud.giving === 0 && <Tip id={hint} />}
       {!hud.end && (
@@ -188,49 +173,43 @@ export const Screen = ({
   )
 }
 /** The start screen has the four keys the first minute needs; the pause screen has all of them. */
-export const Keys = ({ full = false }: { full?: boolean }) =>
-  TOUCH ? (
-    <div className="keys">
-      <span>Stick: drive, drill down, fly up</span>
-      {full && <span>Fuel can, charge and home are buttons once you own them</span>}
-    </div>
-  ) : (
-    <div className="keys">
-      <span>
-        <kbd>←</kbd>
-        <kbd>→</kbd>
-        <kbd>↓</kbd>drive and drill
-      </span>
-      <span>
-        <kbd>↑</kbd>fly
-      </span>
-      <span>
-        <kbd>V</kbd>hold: see the whole part
-      </span>
-      {full && (
-        <>
-          <span>
-            <kbd>F</kbd>spare fuel
-          </span>
-          <span>
-            <kbd>C</kbd>charge
-          </span>
-          <span>
-            <kbd>G</kbd>send it home
-          </span>
-          <span>
-            <kbd>R</kbd>hold: call the winch
-          </span>
-          <span>
-            <kbd>M</kbd>music
-          </span>
-          <span>
-            <kbd>Esc</kbd>pause
-          </span>
-        </>
-      )}
-    </div>
-  )
+export const Keys = ({ full = false }: { full?: boolean }) => (
+  <div className="keys">
+    <span>
+      <kbd>←</kbd>
+      <kbd>→</kbd>
+      <kbd>↓</kbd>drive and drill
+    </span>
+    <span>
+      <kbd>↑</kbd>fly
+    </span>
+    <span>
+      <kbd>V</kbd>hold: see the whole part
+    </span>
+    {full && (
+      <>
+        <span>
+          <kbd>F</kbd>spare fuel
+        </span>
+        <span>
+          <kbd>C</kbd>charge
+        </span>
+        <span>
+          <kbd>G</kbd>send it home
+        </span>
+        <span>
+          <kbd>R</kbd>hold: call the winch
+        </span>
+        <span>
+          <kbd>M</kbd>music
+        </span>
+        <span>
+          <kbd>Esc</kbd>pause
+        </span>
+      </>
+    )}
+  </div>
+)
 
 /** Only once the digging starts: a slow title must not make the game itself less sharp. */
 export const Pace = ({ hud, playing }: { hud: HudState; playing: boolean }) => {

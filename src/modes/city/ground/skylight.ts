@@ -1,5 +1,4 @@
 /** How much sky each bit of air round the part can see, and where the lamps are: the light map the ground and the buildings are lit by. */
-import { once } from '../../../core/phone'
 import type { Steps } from '../plan/pace'
 import { Data3DTexture, LinearFilter, RGFormat, UnsignedByteType, Vector3 } from 'three'
 import type { Part } from '../../../core/part'
@@ -205,7 +204,7 @@ export function* glowMap(
       }
     }
   }
-  const texture = once(new Data3DTexture(data, nx, ny, nz))
+  const texture = new Data3DTexture(data, nx, ny, nz)
   texture.format = RGFormat
   texture.type = UnsignedByteType
   texture.minFilter = texture.magFilter = LinearFilter

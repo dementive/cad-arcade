@@ -1,4 +1,3 @@
-import { TOUCH } from '../../../core/phone'
 import {
   ClampToEdgeWrapping,
   Color,
@@ -20,8 +19,8 @@ import { Stage, quads, target } from './puffs-bake'
 import { type Rng, rng } from './puffs-field'
 
 /** The cloud towers at the horizon, built once as a picture all round: 4096 across for the whole circle (a texel is a twentieth of a degree), 512 up for the first EMAX radians. */
-const PANO_W = TOUCH ? 4096 : 8192
-const PANO_H = PANO_W / 16
+const PANO_W = 8192
+const PANO_H = 512
 export const EMAX = 0.349
 
 /** Floats per puff: x, y, z (depth, growing away) of its middle, three radii, rank, distance (0 near, 1 far), base height, cloud height. */

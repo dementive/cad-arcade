@@ -15,7 +15,6 @@ import { Bot } from './bot'
 import { flyover, Rig } from './camera'
 import { Clock, STEP, Tape } from './clock'
 import { Controls, steerMenu } from './controls'
-import { Sideways, Thumbs } from '../../core/Touch'
 import { Curtain } from './Curtain'
 import { Marks, Trail } from './fx'
 import { openTier } from './goals'
@@ -1102,19 +1101,6 @@ const Skate = ({
           }
         }}
       />
-      {playing && !paused && (
-        <Thumbs
-          way={{ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }}
-          buttons={[
-            { code: 'Space', icon: 'skateboard', label: 'Ollie', tone: 'gold', big: true },
-            { code: 'KeyJ', icon: 'arrows-clockwise', label: 'Flip', tone: 'sky' },
-            { code: 'KeyK', icon: 'hand', label: 'Grab', tone: 'rose' },
-            { code: 'KeyL', icon: 'lightning', label: 'Grind', tone: '#b6ff2e' },
-            { code: 'ShiftLeft', icon: 'path', label: 'Manual', tone: 'glass' },
-          ]}
-        />
-      )}
-      <Sideways />
       {tuner && <Tuner close={() => setTuner(false)} />}
       {park.stations && (
         <LabPanel stations={park.stations} sim={() => window.__skate?.sim} controls={controls} redraw={redraw} />

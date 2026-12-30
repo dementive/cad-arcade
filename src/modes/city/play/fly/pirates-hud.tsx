@@ -66,7 +66,7 @@ export const drawHud = (pirates: Pirates) => {
   s.className = `fly-sight cross${pirates.marked ? ' on' : ''}`
   s.style.transform = `translate3d(${((v_.x + 1) / 2) * window.innerWidth}px, ${((1 - v_.y) / 2) * window.innerHeight}px, 0)`
   if (!air.pilot.typed && Math.hypot(air.pilot.sx, air.pilot.sy) > 0.1 && !pirates.seat) {
-    const h = air.pilot.span
+    const h = Math.min(window.innerWidth, window.innerHeight) * 0.4
     board.dot.style.display = ''
     board.dot.style.transform = `translate3d(${window.innerWidth / 2 + clamp(air.pilot.sx, -1.2, 1.2) * h}px, ${window.innerHeight / 2 - clamp(air.pilot.sy, -1, 1) * h}px, 0)`
   } else {

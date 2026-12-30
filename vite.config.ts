@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
     json: { stringify: true },
     build: {
       license: { fileName: 'licenses.md' },
-      target: 'safari16.4',
+      target: 'esnext',
       rolldownOptions: {
         // Code of libraries that runs when it loads although no game uses what it makes: the camera of @toolpath/viewer.
         treeshake: {

@@ -47,8 +47,6 @@ type Doing =
   | { what: 'erase'; n: number }
 
 const _v = new Vector3()
-/** A finger covers about this much: what is put down is shown this far above it. */
-export const LIFT = 72
 
 const _lead = new Vector3()
 export class Hands {
@@ -78,13 +76,6 @@ export class Hands {
   private swipe = { t: -1e9, mouse: false, busy: false, side: false }
   private touches = new Map<number, { x: number; y: number }>()
   private pinch = 0
-  private twist = 0
-  /** A finger, not a mouse: what it points at is shown above it, because the finger covers the spot. */
-  coarse = false
-  /** How far above the finger it aims, in pixels. */
-  lift = 0
-  /** The finger is down and has put nothing yet: it is put down when it lifts. */
-  private aiming = false
   straight = false
   loose = false
   private stop: Array<() => void> = []
@@ -146,7 +137,7 @@ export class Hands {
 
   private ndc(): [number, number] {
     const r = this.g.stage.el.getBoundingClientRect()
-    return [((this.px - r.left) / r.width) * 2 - 1, 1 - ((this.py - this.lift - r.top) / r.height) * 2]
+    return [((this.px - r.left) / r.width) * 2 - 1, 1 - ((this.py - r.top) / r.height) * 2]
   }
   /** Where a place in the world is in the picture. */
   screen(v: Vector3): [number, number, boolean] {
@@ -176,17 +167,13 @@ export class Hands {
     this.px = e.clientX
     this.py = e.clientY
     this.over = true
-    this.coarse = e.pointerType === 'touch'
-    this.lift = 0
     if (e.pointerType === 'touch') {
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (this.touches.size === 2) {
-        this.aiming = false
         this.drop(true)
         const two = [...this.touches.values()]
         const [a, b] = [must(two[0], 'touch'), must(two[1], 'touch')]
         this.pinch = Math.hypot(a.x - b.x, a.y - b.y)
-        this.twist = Math.atan2(b.y - a.y, b.x - a.x)
         this.doing = { what: 'pan', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, moved: 0, button: 0 }
         g.eye.grab(...this.ndc(), null)
         return
@@ -208,22 +195,6 @@ export class Hands {
     }
     if (e.button) return
     this.sight()
-    if (this.coarse) {
-      // A knob of the house that is chosen, or a house: under the finger. Anything to be put down: above it, until the finger lifts.
-      if (this.chosen === null) {
-        this.focus = null
-        this.knobs = []
-      } else {
-        this.knobbing()
-      }
-      if (!this.knobs.some((k) => k.on) && !this.aimed?.item && g.tool && g.tool !== 'erase' && !isLine(g.tool)) {
-        this.lift = window.innerHeight < 500 ? LIFT - 16 : LIFT
-        this.chosen = null
-        this.aiming = true
-        this.sight()
-        return
-      }
-    }
     // Exactly where the hand is now, not where it was a picture ago.
     if (this.ghost) this.haunt(1)
     this.press()
@@ -335,10 +306,6 @@ export class Hands {
         g.eye.pan((mx - this.doing.x) / h, (my - this.doing.y) / h)
         if (this.pinch) g.eye.zoom(Math.log(this.pinch / d))
         this.pinch = d
-        // Two fingers turning round each other turn the picture.
-        const to = Math.atan2(b.y - a.y, b.x - a.x)
-        g.eye.turn(Math.atan2(Math.sin(this.twist - to), Math.cos(this.twist - to)), 0)
-        this.twist = to
         this.doing.x = mx
         this.doing.y = my
         return
@@ -361,18 +328,6 @@ export class Hands {
       this.px = e.clientX
       this.py = e.clientY
     }
-    if (this.aiming) {
-      this.aiming = false
-      if (e.type === 'pointerup' && this.doing.what === 'none') {
-        this.sight()
-        if (this.ghost) this.haunt(1)
-        this.press()
-        this.drop()
-      }
-      this.lift = 0
-      return
-    }
-    this.lift = 0
     const d = this.doing
     if ((d.what === 'turn' || d.what === 'pan') && d.button === e.button) {
       this.doing = { what: 'none' }
@@ -1229,16 +1184,14 @@ export class Hands {
       if (i) this.place(i)
       return
     }
-    const kept = this.coarse && this.chosen !== null && !this.over
-    if (this.busy || this.moving || g.scored || isLine(g.tool) || g.tool === 'erase' || (!this.over && !kept)) {
+    if (this.busy || this.moving || g.scored || isLine(g.tool) || g.tool === 'erase' || !this.over) {
       if (!this.moving) {
         this.focus = null
         this.knobs = []
       }
       return
     }
-    const hit = kept ? null : (this.aimed?.item ?? null)
-    if (kept) this.focus = this.chosen
+    const hit = this.aimed?.item ?? null
     if (hit) this.focus = hit.id
     const i = this.focus !== null ? g.town.items.get(this.focus) : undefined
     if (!i) {
@@ -1248,7 +1201,7 @@ export class Hands {
     }
     this.place(i)
     let best: Knob | null = null
-    let near = this.coarse ? 30 : 17
+    let near = 17
     for (const k of this.knobs) {
       const q = Math.hypot(k.sx - this.px, k.sy - this.py)
       if (q < near) {
