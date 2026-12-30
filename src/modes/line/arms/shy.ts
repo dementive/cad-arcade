@@ -1,4 +1,5 @@
-import { Color, Group, Mesh, ShaderMaterial, PlaneGeometry, CylinderGeometry } from 'three'
+import type { Group } from 'three'
+import { Color, Mesh, ShaderMaterial, PlaneGeometry, CylinderGeometry } from 'three'
 import {
   ball,
   box,
@@ -16,8 +17,9 @@ import {
   wire,
   type XYZ,
 } from '../kit'
-import { type Tier } from '../tables'
-import { BRASS, Bolts, DARK, FROST, GUN, HUE, Kit, LIE, Model, SIDE, STEEL, bar, ringAt, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model } from './kit'
+import { BRASS, Bolts, DARK, FROST, GUN, HUE, Kit, LIE, SIDE, STEEL, bar, ringAt, round } from './kit'
 
 /** Nothing, with a bright edge. */
 export const holeRing = (hue: string) =>
@@ -45,7 +47,7 @@ export const shy = (tier: Tier): Model => {
   /** The hole, the cup it sits in, and the jaws that keep it there. */
   const hole = (y: number, z: number, r: number, jaws: number) => {
     const g = k.group([0, y, z])
-    const o = new Mesh(new PlaneGeometry(2, 2), k.use(holeRing(HUE.shy)))
+    const o = new Mesh(new PlaneGeometry(2, 2), k.adopt(holeRing(HUE.shy)))
     k.geometry.push(o.geometry)
     o.scale.setScalar(r * 2.1)
     o.renderOrder = 6
@@ -91,7 +93,7 @@ export const shy = (tier: Tier): Model => {
     const iris = k.group([0, 0, 0], blades)
     k.mesh(
       round(12, 0.76).map(([x, y], i) =>
-        lump(box(0.17, 0.05, 0.02), i % 2 ? shell : STEEL, [x, y, 0], [0.5, 0, (i / 12) * TAU + 0.5]),
+        lump(box(0.17, 0.05, 0.02), i % 2 !== 0 ? shell : STEEL, [x, y, 0], [0.5, 0, (i / 12) * TAU + 0.5]),
       ),
       MAT.metal,
       iris,
@@ -100,8 +102,11 @@ export const shy = (tier: Tier): Model => {
     k.muzzle.position.set(0, 0, 1.12)
   } else {
     b.paint.push(lump(box(tier === 4 ? 0.34 : 0.4, tier === 4 ? 0.8 : 0.4, 0.2, 0.04), DARK, [0, 0, 0.24]))
-    if (tier === 4) [-0.32, 0.32].forEach((y) => hole(y, 0.86, 0.19, 3))
-    else hole(0, 0.88, 0.2 + tier * 0.015, 3)
+    if (tier === 4) {
+      ;[-0.32, 0.32].forEach((y) => hole(y, 0.86, 0.19, 3))
+    } else {
+      hole(0, 0.88, 0.2 + tier * 0.015, 3)
+    }
     k.muzzle.position.set(0, 0, 0.88)
   }
   k.moves.push((m) =>
@@ -113,7 +118,7 @@ export const shy = (tier: Tier): Model => {
   if (tier >= 1) {
     // The second wall; and six chambers, turning on.
     if (tier < 4) {
-      const cage = k.use(glassMaterial(0.72, 0.8))
+      const cage = k.adopt(glassMaterial(0.72, 0.8))
       k.mesh(
         [lump(new CylinderGeometry(0.43, 0.43, 0.5, 40, 1, true).rotateX(Math.PI / 2), '#fff', [0, 0, 0.86])],
         cage,
@@ -131,9 +136,12 @@ export const shy = (tier: Tier): Model => {
       k.moves.push((m) => (drum.rotation.x += (0.3 + 7 * Math.exp(-m.since * 2)) * m.dt))
     }
   }
-  if (tier >= 2)
+  if (tier >= 2) {
     b.scope([-0.18, tier === 4 ? 0 : -0.5, tier === 5 ? 0.52 : tier === 4 ? 1.24 : 0.74], 0.4, 0.085, '#e6d2ff')
-  if (tier === 4) b.metal.push(lump(rod(0.03, 0.8), STEEL, [0, 0, 0.75]))
+  }
+  if (tier === 4) {
+    b.metal.push(lump(rod(0.03, 0.8), STEEL, [0, 0, 0.75]))
+  }
   if (tier >= 3) {
     // Coils that hold it, with luck.
     const n = tier === 3 ? 6 : 12

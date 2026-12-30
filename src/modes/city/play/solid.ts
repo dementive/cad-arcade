@@ -1,8 +1,9 @@
+import { or } from '../../../core/must'
 import type { Steps } from '../plan/pace'
-import { type World } from '../world/world'
+import type { World } from '../world/world'
 import { gather, bake, fill, build } from './solid-build'
 import { Pile, no, LEAVES, NAMES } from './solid-kit'
-import { Vector3, Matrix4, Matrix3, type BufferGeometry } from 'three'
+import { type Matrix4, Vector3, Matrix3, type BufferGeometry } from 'three'
 
 /*
  * What is solid in the city, for anything that flies, walks or drives. Everything that stands still is in one tree of boxes: the part, streets and lawns, the country,
@@ -50,13 +51,13 @@ export interface Hit {
 const hit = (): Hit => ({ d: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1, what: 'metal' })
 /** A sheet with air below it: solid from both sides. */
 const OPEN = 98
-const _v = new Vector3()
-const _n = new Matrix3()
+const v_ = new Vector3()
+const n_ = new Matrix3()
 
 /** Something solid that came later, or moves: a ship, a gate. Both write into `out` and say true only when they are nearer than `max`. */
 export interface More {
-  ray(from: Vector3, dir: Vector3, max: number, out: Hit): boolean
-  near(x: number, y: number, z: number, max: number, out: Hit): boolean
+  ray: (from: Vector3, dir: Vector3, max: number, out: Hit) => boolean
+  near: (x: number, y: number, z: number, max: number, out: Hit) => boolean
 }
 
 export class Solid {
@@ -80,11 +81,11 @@ export class Solid {
   node = new Float32Array(0)
   kids = new Int32Array(0)
   order = new Uint32Array(0)
-  private stack = new Int32Array(256)
+  private readonly stack = new Int32Array(256)
   wet!: { z: Float32Array; x: number; y: number; nx: number; ny: number }
-  private hit = hit()
-  private floor = hit()
-  private slid = hit()
+  private readonly hit = hit()
+  private readonly floor = hit()
+  private readonly slid = hit()
   /** How many things, and how long it took. */
   stats = { triangles: 0, blocks: 0, ms: 0 }
 
@@ -105,7 +106,9 @@ export class Solid {
   ) {
     const [ux, uy, uz, vx, vy, vz] = [bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az]
     const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
-    if (!(area > 1e-7)) return
+    if (!(area > 1e-7)) {
+      return
+    }
     const long = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(cx - bx, cy - by, cz - bz))
     const { tri, box } = this
     tri.need(9)
@@ -143,17 +146,19 @@ export class Solid {
   ) {
     const e = m.elements
     const s = [0, 4, 8]
-      .map((k, i) => Math.hypot(e[k], e[k + 1], e[k + 2]) * (hi.getComponent(i) - lo.getComponent(i)))
+      .map((k, i) => Math.hypot(e[k]!, e[k + 1]!, e[k + 2]!) * (hi.getComponent(i) - lo.getComponent(i)))
       .sort((a, b) => a - b)
-    if (s[2] < least || s[1] < 0.03) return
+    if (s[2]! < least || s[1]! < 0.03) {
+      return
+    }
     const { flat, box } = this
-    _n.getNormalMatrix(m)
-    const q = _n.elements
+    n_.getNormalMatrix(m)
+    const q = n_.elements
     flat.need(planes.length * 4)
     this.at.push(flat.n)
     for (const [x, y, z, d] of planes) {
       const [a, b, c] = [q[0] * x + q[3] * y + q[6] * z, q[1] * x + q[4] * y + q[7] * z, q[2] * x + q[5] * y + q[8] * z]
-      const l = Math.hypot(a, b, c) || 1
+      const l = or(Math.hypot(a, b, c), 1)
       flat.a[flat.n++] = a / l
       flat.a[flat.n++] = b / l
       flat.a[flat.n++] = c / l
@@ -161,12 +166,12 @@ export class Solid {
     }
     this.many.push(planes.length)
     this.is.push(what)
-    this.thin.push(s[1])
+    this.thin.push(s[1]!)
     box.need(6)
     for (let k = 0; k < 3; k++) {
-      let [a, b] = [e[12 + k], e[12 + k]]
+      let [a, b] = [e[12 + k]!, e[12 + k]!]
       for (let i = 0; i < 3; i++) {
-        const [u, v] = [e[i * 4 + k] * lo.getComponent(i), e[i * 4 + k] * hi.getComponent(i)]
+        const [u, v] = [e[i * 4 + k]! * lo.getComponent(i), e[i * 4 + k]! * hi.getComponent(i)]
         a += Math.min(u, v)
         b += Math.max(u, v)
       }
@@ -198,12 +203,18 @@ export class Solid {
   /** The first thing on the way. The normal looks back at you. */
   ray(from: Vector3, dir: Vector3, max = 400, least = 0, soft = false): Hit | null {
     let h = this.cast(from, dir, max, least, soft)
-    if (this.more.size) for (const m of this.more) if (m.ray(from, dir, h ? h.d : max, this.hit)) h = this.hit
+    if (this.more.size !== 0) {
+      for (const m of this.more) {
+        if (m.ray(from, dir, h ? h.d : max, this.hit)) {
+          h = this.hit
+        }
+      }
+    }
     return h
   }
   private cast(from: Vector3, dir: Vector3, max: number, least: number, soft: boolean): Hit | null {
     const [ox, oy, oz] = [from.x, from.y, from.z]
-    const [dx, dy, dz] = [dir.x || 1e-12, dir.y || 1e-12, dir.z || 1e-12]
+    const [dx, dy, dz] = [dir.x !== 0 ? dir.x : 1e-12, dir.y !== 0 ? dir.y : 1e-12, dir.z !== 0 ? dir.z : 1e-12]
     const [ix, iy, iz] = [1 / dx, 1 / dy, 1 / dz]
     const { node, kids, order, stack, cnt, ref, kind, wide } = this
     const [t9, p4] = [this.tri.a, this.flat.a]
@@ -212,42 +223,47 @@ export class Solid {
     let [bx, by, bz] = [0, 0, 1]
     let top = 0
     stack[top++] = 0
-    while (top) {
-      const me = stack[--top]
+    while (top !== 0) {
+      const me = stack[--top]!
       const o = me * 6
-      const [ax, cx] = ix > 0 ? [node[o], node[o + 3]] : [node[o + 3], node[o]]
+      const [ax = 0, cx = 0] = ix > 0 ? [node[o], node[o + 3]] : [node[o + 3], node[o]]
       let t0 = (ax - ox) * ix
       let t1 = (cx - ox) * ix
-      const [ay, cy] = iy > 0 ? [node[o + 1], node[o + 4]] : [node[o + 4], node[o + 1]]
+      const [ay = 0, cy = 0] = iy > 0 ? [node[o + 1], node[o + 4]] : [node[o + 4], node[o + 1]]
       t0 = Math.max(t0, (ay - oy) * iy)
       t1 = Math.min(t1, (cy - oy) * iy)
-      const [az, cz] = iz > 0 ? [node[o + 2], node[o + 5]] : [node[o + 5], node[o + 2]]
+      const [az = 0, cz = 0] = iz > 0 ? [node[o + 2], node[o + 5]] : [node[o + 5], node[o + 2]]
       t0 = Math.max(t0, (az - oz) * iz, 0)
       t1 = Math.min(t1, (cz - oz) * iz, best)
-      if (t0 > t1 + 1e-5) continue
-      const n = kids[me * 2 + 1]
+      if (t0 > t1 + 1e-5) {
+        continue
+      }
+      const n = kids[me * 2 + 1]!
       if (n > 0) {
-        const a = kids[me * 2]
+        const a = kids[me * 2]!
         // The nearer one first: it is the one that saves the other.
         const [p, q] = [a * 6, a * 6 + 6]
         const near =
-          (node[p] + node[p + 3] - node[q] - node[q + 3]) * dx +
-            (node[p + 1] + node[p + 4] - node[q + 1] - node[q + 4]) * dy +
-            (node[p + 2] + node[p + 5] - node[q + 2] - node[q + 5]) * dz <
+          (node[p]! + node[p + 3]! - node[q]! - node[q + 3]!) * dx +
+            (node[p + 1]! + node[p + 4]! - node[q + 1]! - node[q + 4]!) * dy +
+            (node[p + 2]! + node[p + 5]! - node[q + 2]! - node[q + 5]!) * dz <
           0
         stack[top++] = near ? a + 1 : a
         stack[top++] = near ? a : a + 1
         continue
       }
-      for (let i = kids[me * 2], e = i - n; i < e; i++) {
-        const id = order[i]
-        if (wide[id] < least || (!soft && kind[id] === LEAVES)) continue
-        const r = ref[id]
-        if (cnt[id]) {
+      for (let i = kids[me * 2]!, e = i - n; i < e; i++) {
+        const id = order[i]!
+        if (wide[id]! < least || (!soft && kind[id] === LEAVES)) {
+          continue
+        }
+        const r = ref[id]!
+        const planes = cnt[id] ?? 0
+        if (planes !== 0) {
           let [u, v, k] = [-Infinity, best, -1]
-          for (let q = r, f = r + cnt[id] * 4; q < f; q += 4) {
-            const go = p4[q] * dx + p4[q + 1] * dy + p4[q + 2] * dz
-            const off = p4[q + 3] - p4[q] * ox - p4[q + 1] * oy - p4[q + 2] * oz
+          for (let q = r, f = r + planes * 4; q < f; q += 4) {
+            const go = p4[q]! * dx + p4[q + 1]! * dy + p4[q + 2]! * dz
+            const off = p4[q + 3]! - p4[q]! * ox - p4[q + 1]! * oy - p4[q + 2]! * oz
             if (go < 0) {
               const t = off / go
               if (t > u) {
@@ -256,41 +272,53 @@ export class Solid {
               }
             } else if (go > 1e-12) {
               const t = off / go
-              if (t < v) v = t
+              if (t < v) {
+                v = t
+              }
             } else if (off < 0) {
               v = -1
               break
             }
           }
           // Somebody who is in there already comes out of it.
-          if (u < 0 || u >= v || k < 0) continue
+          if (u < 0 || u >= v || k < 0) {
+            continue
+          }
           best = u
           who = id
-          bx = p4[k]
-          by = p4[k + 1]
-          bz = p4[k + 2]
+          bx = p4[k]!
+          by = p4[k + 1]!
+          bz = p4[k + 2]!
           continue
         }
         const [e1x, e1y, e1z, e2x, e2y, e2z] = [
-          t9[r + 3] - t9[r],
-          t9[r + 4] - t9[r + 1],
-          t9[r + 5] - t9[r + 2],
-          t9[r + 6] - t9[r],
-          t9[r + 7] - t9[r + 1],
-          t9[r + 8] - t9[r + 2],
+          t9[r + 3]! - t9[r]!,
+          t9[r + 4]! - t9[r + 1]!,
+          t9[r + 5]! - t9[r + 2]!,
+          t9[r + 6]! - t9[r]!,
+          t9[r + 7]! - t9[r + 1]!,
+          t9[r + 8]! - t9[r + 2]!,
         ]
         const [hx, hy, hz] = [dy * e2z - dz * e2y, dz * e2x - dx * e2z, dx * e2y - dy * e2x]
         const det = e1x * hx + e1y * hy + e1z * hz
-        if (det > -1e-10 && det < 1e-10) continue
+        if (det > -1e-10 && det < 1e-10) {
+          continue
+        }
         const f = 1 / det
-        const [sx, sy, sz] = [ox - t9[r], oy - t9[r + 1], oz - t9[r + 2]]
+        const [sx, sy, sz] = [ox - t9[r]!, oy - t9[r + 1]!, oz - t9[r + 2]!]
         const u = f * (sx * hx + sy * hy + sz * hz)
-        if (u < -1e-6 || u > 1.000001) continue
+        if (u < -1e-6 || u > 1.000001) {
+          continue
+        }
         const [qx, qy, qz] = [sy * e1z - sz * e1y, sz * e1x - sx * e1z, sx * e1y - sy * e1x]
         const v = f * (dx * qx + dy * qy + dz * qz)
-        if (v < -1e-6 || u + v > 1.000001) continue
+        if (v < -1e-6 || u + v > 1.000001) {
+          continue
+        }
         const t = f * (e2x * qx + e2y * qy + e2z * qz)
-        if (t < 0 || t >= best) continue
+        if (t < 0 || t >= best) {
+          continue
+        }
         best = t
         who = id
         bx = e1y * e2z - e1z * e2y
@@ -298,9 +326,11 @@ export class Solid {
         bz = e1x * e2y - e1y * e2x
       }
     }
-    if (who < 0) return null
+    if (who < 0) {
+      return null
+    }
     const h = this.hit
-    const l = (bx * dx + by * dy + bz * dz > 0 ? -1 : 1) / (Math.hypot(bx, by, bz) || 1)
+    const l = (bx * dx + by * dy + bz * dz > 0 ? -1 : 1) / or(Math.hypot(bx, by, bz), 1)
     h.d = best
     h.x = ox + dx * best
     h.y = oy + dy * best
@@ -308,27 +338,29 @@ export class Solid {
     h.nx = bx * l
     h.ny = by * l
     h.nz = bz * l
-    h.what = this.named(kind[who], h.nz)
+    h.what = this.named(kind[who]!, h.nz)
     return h
   }
   private named(k: number, up: number): What {
-    const w = NAMES[k]
+    const w = NAMES[k]!
     return up > 0.55 ? (w === 'bridge' ? 'deck' : w === 'house' || w === 'built' || w === 'sign' ? 'roof' : w) : w
   }
   /** Is there anything between the two? */
   sees(a: Vector3, b: Vector3, least = 0) {
-    _v.subVectors(b, a)
-    const l = _v.length()
-    return !(l > 1e-6) || !this.ray(a, _v.divideScalar(l), l, least)
+    v_.subVectors(b, a)
+    const l = v_.length()
+    return !(l > 1e-6) || !this.ray(a, v_.divideScalar(l), l, least)
   }
 
   /** The surface below. A little above your feet, so that whoever sank in a bit still stands on it. Null: over the edge, and down it goes. */
   ground(x: number, y: number, z: number, max = 500): Hit | null {
-    const h = this.ray(_v.set(x, y, z + 0.3), DOWN, max)
+    const h = this.ray(v_.set(x, y, z + 0.3), DOWN, max)
     const w = this.water(x, y)
     const f = this.floor
-    if (h) Object.assign(f, h)
-    if (w === w && w <= z + 0.3 && (!h || w > h.z - 0.02)) {
+    if (h) {
+      Object.assign(f, h)
+    }
+    if (!Number.isNaN(w) && w <= z + 0.3 && (!h || w > h.z - 0.02)) {
       f.d = z + 0.3 - w
       f.x = x
       f.y = y
@@ -336,7 +368,9 @@ export class Solid {
       f.nx = f.ny = 0
       f.nz = 1
       f.what = 'water'
-    } else if (!h) return null
+    } else if (!h) {
+      return null
+    }
     f.d -= 0.3
     return f
   }
@@ -344,12 +378,18 @@ export class Solid {
   water(x: number, y: number) {
     const { z, x: x0, y: y0, nx, ny } = this.wet
     const [i, j] = [Math.floor((x - x0) * 2), Math.floor((y - y0) * 2)]
-    return i < 0 || j < 0 || i >= nx || j >= ny ? NaN : z[i + nx * j]
+    return i < 0 || j < 0 || i >= nx || j >= ny ? NaN : (z[i + nx * j] ?? NaN)
   }
 
   private find(px: number, py: number, pz: number, r: number, least: number, soft: boolean, out: Hit): boolean {
     let found = this.look(px, py, pz, r, least, soft, out)
-    if (this.more.size) for (const m of this.more) if (m.near(px, py, pz, found ? out.d : r, out)) found = true
+    if (this.more.size !== 0) {
+      for (const m of this.more) {
+        if (m.near(px, py, pz, found ? out.d : r, out)) {
+          found = true
+        }
+      }
+    }
     return found
   }
   private look(px: number, py: number, pz: number, r: number, least: number, soft: boolean, out: Hit): boolean {
@@ -361,56 +401,62 @@ export class Solid {
     let [deep, block, bx, by, bz] = [r, -1, 0, 0, 1]
     let top = 0
     stack[top++] = 0
-    while (top) {
-      const me = stack[--top]
+    while (top !== 0) {
+      const me = stack[--top]!
       const o = me * 6
       if (
-        px + r < node[o] ||
-        px - r > node[o + 3] ||
-        py + r < node[o + 1] ||
-        py - r > node[o + 4] ||
-        pz + r < node[o + 2] ||
-        pz - r > node[o + 5]
-      )
-        continue
-      const n = kids[me * 2 + 1]
-      if (n > 0) {
-        stack[top++] = kids[me * 2]
-        stack[top++] = kids[me * 2] + 1
+        px + r < node[o]! ||
+        px - r > node[o + 3]! ||
+        py + r < node[o + 1]! ||
+        py - r > node[o + 4]! ||
+        pz + r < node[o + 2]! ||
+        pz - r > node[o + 5]!
+      ) {
         continue
       }
-      for (let i = kids[me * 2], e = i - n; i < e; i++) {
-        const id = order[i]
-        if (wide[id] < least || (!soft && kind[id] === LEAVES)) continue
-        const k = ref[id]
-        if (cnt[id]) {
+      const n = kids[me * 2 + 1]!
+      if (n > 0) {
+        stack[top++] = kids[me * 2]!
+        stack[top++] = kids[me * 2]! + 1
+        continue
+      }
+      for (let i = kids[me * 2]!, e = i - n; i < e; i++) {
+        const id = order[i]!
+        if (wide[id]! < least || (!soft && kind[id] === LEAVES)) {
+          continue
+        }
+        const k = ref[id]!
+        const planes = cnt[id] ?? 0
+        if (planes !== 0) {
           let [s, w] = [-Infinity, k]
-          for (let q = k, f = k + cnt[id] * 4; q < f; q += 4) {
-            const d = p4[q] * px + p4[q + 1] * py + p4[q + 2] * pz - p4[q + 3]
+          for (let q = k, f = k + planes * 4; q < f; q += 4) {
+            const d = p4[q]! * px + p4[q + 1]! * py + p4[q + 2]! * pz - p4[q + 3]!
             if (d > s) {
               s = d
               w = q
-              if (s >= deep) break
+              if (s >= deep) {
+                break
+              }
             }
           }
           if (s < deep) {
             deep = s
             block = id
-            bx = p4[w]
-            by = p4[w + 1]
-            bz = p4[w + 2]
+            bx = p4[w]!
+            by = p4[w + 1]!
+            bz = p4[w + 2]!
           }
           continue
         }
         // The nearest point of a triangle.
-        const [ax, ay, az] = [t9[k], t9[k + 1], t9[k + 2]]
+        const [ax, ay, az] = [t9[k]!, t9[k + 1]!, t9[k + 2]!]
         const [ux, uy, uz, vx, vy, vz] = [
-          t9[k + 3] - ax,
-          t9[k + 4] - ay,
-          t9[k + 5] - az,
-          t9[k + 6] - ax,
-          t9[k + 7] - ay,
-          t9[k + 8] - az,
+          t9[k + 3]! - ax,
+          t9[k + 4]! - ay,
+          t9[k + 5]! - az,
+          t9[k + 6]! - ax,
+          t9[k + 7]! - ay,
+          t9[k + 8]! - az,
         ]
         let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
         const l = Math.sqrt(nx * nx + ny * ny + nz * nz)
@@ -419,7 +465,9 @@ export class Solid {
         nz /= l
         const [wx, wy, wz] = [px - ax, py - ay, pz - az]
         const h = wx * nx + wy * ny + wz * nz
-        if (h > near + 1e-5 || h < -near - 1e-5) continue
+        if (h > near + 1e-5 || h < -near - 1e-5) {
+          continue
+        }
         const [d1, d2] = [ux * wx + uy * wy + uz * wz, vx * wx + vy * wy + vz * wz]
         const [uu, uv, vv] = [ux * ux + uy * uy + uz * uz, ux * vx + uy * vy + uz * vz, vx * vx + vy * vy + vz * vz]
         const det = uu * vv - uv * uv
@@ -449,8 +497,10 @@ export class Solid {
         }
         const [qx, qy, qz] = [ax + ux * a + vx * b, ay + uy * a + vy * b, az + uz * a + vz * b]
         const d = Math.hypot(px - qx, py - qy, pz - qz)
-        const straight = Math.abs(h) / (d || 1)
-        if (d > near + 1e-4 || (d > near - 1e-4 && straight <= face)) continue
+        const straight = Math.abs(h) / (d !== 0 ? d : 1)
+        if (d > near + 1e-4 || (d > near - 1e-4 && straight <= face)) {
+          continue
+        }
         near = Math.min(d, near)
         face = straight
         tri = id
@@ -460,17 +510,21 @@ export class Solid {
         fx = nx
         fy = ny
         fz = nz
-        if (h < 0) face = -straight
+        if (h < 0) {
+          face = -straight
+        }
         face = Math.abs(face)
         // Behind it: only metal, streets and country have an inside. Everything else is as good from both sides.
-        if (h < 0 && (kind[id] > 5 || wide[id] === OPEN)) {
+        if (h < 0 && (kind[id]! > 5 || wide[id] === OPEN)) {
           fx = -nx
           fy = -ny
           fz = -nz
         }
       }
     }
-    if (tri < 0 && block < 0) return false
+    if (tri < 0 && block < 0) {
+      return false
+    }
     let [t, nx, ny, nz] = [Infinity, 0, 0, 1]
     if (tri >= 0) {
       const [x, y, z] = [px - cx, py - cy, pz - cz]
@@ -506,7 +560,7 @@ export class Solid {
     out.x = px - nx * t
     out.y = py - ny * t
     out.z = pz - nz * t
-    out.what = this.named(kind[tri], nz)
+    out.what = this.named(kind[tri]!, nz)
     return true
   }
   /** How far off the nearest thing is, and the way from it to you. Null: nothing within `max`. Below zero: you are in it. */
@@ -521,7 +575,9 @@ export class Solid {
   push(p: Vector3, r: number, least = 0, soft = false): Hit | null {
     let first = false
     for (let i = 0; i < 5; i++) {
-      if (!this.find(p.x, p.y, p.z, r, least, soft, this.hit)) break
+      if (!this.find(p.x, p.y, p.z, r, least, soft, this.hit)) {
+        break
+      }
       const h = this.hit
       const by = r - h.d + 1e-4
       p.x += h.nx * by
@@ -542,7 +598,7 @@ export class Solid {
     }
     return first ? this.slid : null
   }
-  private kept = hit()
+  private readonly kept = hit()
   /** A ball goes as far as `step` and slides along what is in the way. Says what it ran into hardest; null if the way was free. */
   move(p: Vector3, step: Vector3, r: number, least = 0): Hit | null {
     const long = step.length()
@@ -551,7 +607,9 @@ export class Solid {
     for (let i = 0; i < n; i++) {
       p.addScaledVector(step, 1 / n)
       const h = this.push(p, r, least)
-      if (h && (!met || h.d > met.d)) met = Object.assign(this.kept, h)
+      if (h && (!met || h.d > met.d)) {
+        met = Object.assign(this.kept, h)
+      }
     }
     return met
   }
@@ -572,7 +630,9 @@ export const solidOf = (world: World, slice = 5): Promise<Solid> => {
       })()
       for (let t = performance.now(); ;) {
         const { done } = work.next()
-        if (done) break
+        if (done) {
+          break
+        }
         if (performance.now() - t > slice) {
           await new Promise((go) => setTimeout(go, 0))
           t = performance.now()

@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -18,7 +19,7 @@ const INK = '#1c3f73'
 /** Front view from above, frame, title block and a few dimensions, on whatever stock was bought. */
 export const drawing = (world: World, page = 0, w = 1024, h = 724) => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   g.fillStyle = '#fbf8ef'
   g.fillRect(0, 0, w, h)
   g.strokeStyle = g.fillStyle = INK
@@ -33,18 +34,21 @@ export const drawing = (world: World, page = 0, w = 1024, h = 724) => {
   // Wherever the height jumps there is an edge.
   const step = Math.max(1, Math.round(1.2 / (f.c * s)))
   const at = (i: number, j: number) => {
-    const z = f.height[i + f.nx * j]
+    const z = f.height[i + f.nx * j]!
     return z > -Infinity ? z : -1e4
   }
   const px = Math.max(3.2, step * f.c * s * 1.5)
-  for (let j = 0; j < f.ny - step; j += step)
+  for (let j = 0; j < f.ny - step; j += step) {
     for (let i = 0; i < f.nx - step; i += step) {
       const z = at(i, j)
       const d = Math.max(Math.abs(z - at(i + step, j)), Math.abs(z - at(i, j + step)))
-      if (d < 0.35 + step * f.c) continue
+      if (d < 0.35 + step * f.c) {
+        continue
+      }
       g.globalAlpha = d > 3 ? 1 : 0.6
       g.fillRect(ox + i * f.c * s, oy - j * f.c * s, px, px)
     }
+  }
   g.globalAlpha = 1
   const text = (t: string, x: number, y: number, size = 15, bold = false) => {
     g.font = `${bold ? '700 ' : ''}${size}px "Helvetica Neue", Arial, sans-serif`
@@ -56,8 +60,10 @@ export const drawing = (world: World, page = 0, w = 1024, h = 724) => {
   g.lineWidth = 1.4
   const line = (...p: Array<number>) => {
     g.beginPath()
-    g.moveTo(p[0], p[1])
-    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1])
+    g.moveTo(p[0]!, p[1]!)
+    for (let i = 2; i < p.length; i += 2) {
+      g.lineTo(p[i]!, p[i + 1]!)
+    }
     g.stroke()
   }
   const y0 = oy + 28
@@ -148,14 +154,14 @@ const flat = (tris: Array<Array<[number, number, number]>>) => {
 
 export class Folded {
   readonly group = new Group()
-  private wings: [Mesh, Mesh]
-  private keel: Mesh
-  private clip: Mesh
+  private readonly wings: [Mesh, Mesh]
+  private readonly keel: Mesh
+  private readonly clip: Mesh
   /** Two bands of marker near the tips: white paper over white snow has to be seen. */
-  private bands: [Mesh, Mesh]
-  private marker: MeshStandardMaterial
+  private readonly bands: [Mesh, Mesh]
+  private readonly marker: MeshStandardMaterial
   readonly material: MeshStandardMaterial
-  private shape = SHAPES[0]
+  private shape = SHAPES[0]!
   constructor(world: World) {
     const map = new CanvasTexture(drawing(world))
     map.colorSpace = SRGBColorSpace
@@ -172,16 +178,17 @@ export class Folded {
     this.clip = mesh()
     this.marker = paper(world.u, null)
     this.marker.color.set('#ff5a1f')
-    this.bands = [0, 1].map((i) => {
+    const band = (i: number) => {
       const m = new Mesh(new BufferGeometry(), this.marker)
       m.castShadow = true
-      this.wings[i].add(m)
+      this.wings[i]!.add(m)
       return m
-    }) as unknown as [Mesh, Mesh]
+    }
+    this.bands = [band(0), band(1)]
     this.fold(0, 0, false)
   }
   fold(shape: number, stock: number, clip: boolean) {
-    const s = (this.shape = SHAPES[Math.min(SHAPES.length - 1, shape)])
+    const s = (this.shape = SHAPES[Math.min(SHAPES.length - 1, shape)]!)
     const [nose, tail] = [s.long * 0.52, -s.long * 0.48]
     const w = s.span
     const back = tail + (1 - s.sweep) * 0.3
@@ -198,9 +205,10 @@ export class Folded {
           p(nose - s.long * 0.6, 0.014, 0.01),
         ],
       ]
-      if (s.tips)
+      if (s.tips !== 0) {
         tris.push([p(shoulder[0], w * 0.98, 0.03), p(back, w, 0.035), p(back - 0.02, w * 1.01, 0.035 + s.tips)])
-      this.set(this.wings[i], flat(tris))
+      }
+      this.set(this.wings[i]!, flat(tris))
       // From the front edge to the back one, at two thirds and four fifths of the wing.
       const at = (y: number, t: number, z: number): [number, number, number] => {
         const k = y / shoulder[1]
@@ -209,7 +217,7 @@ export class Folded {
         return [front + (rear - front) * t, side * y, 0.006 + 0.03 * k + z]
       }
       this.set(
-        this.bands[i],
+        this.bands[i]!,
         flat(
           [0.012, -0.012].flatMap((z) => [
             [at(w * 0.7, 0, z), at(w * 0.84, 0, z), at(w * 0.84, 1, z)],
@@ -252,12 +260,12 @@ export class Folded {
                   [x + l, 0.012, z + c],
                   [x, 0.012, z + c],
                 ],
-              ] as Array<Array<[number, number, number]>>
+              ] satisfies Array<Array<[number, number, number]>>
             })
           : [],
       ),
     )
-    const [color, rough, metal] = STOCK[Math.min(STOCK.length - 1, stock)]
+    const [color, rough, metal] = STOCK[Math.min(STOCK.length - 1, stock)]!
     this.material.color.set(color)
     this.material.roughness = rough
     this.material.metalness = metal
@@ -269,23 +277,30 @@ export class Folded {
   }
   /** Wings bend up with the load and shiver. */
   bend(load: number, shiver: number, time: number) {
-    for (const [i, side] of [1, -1].entries())
-      this.wings[i].rotation.x =
+    for (const [i, side] of [1, -1].entries()) {
+      this.wings[i]!.rotation.x =
         side * (0.16 + load * 0.3 + Math.sin(time * 31 + i * 1.3) * 0.07 * shiver + Math.sin(time * 9 + i) * 0.03)
+    }
   }
   /** What is left after a wall. */
   crush(k: number) {
     this.group.scale.set(1 - 0.55 * k, 1 - 0.35 * k, 1 + 1.3 * k)
-    for (const [i, side] of [1, -1].entries())
-      if (k) this.wings[i].rotation.set(side * k * 0.9, k * 0.3 * side, side * k * 0.4)
-      else this.wings[i].rotation.set(0, 0, 0)
+    for (const [i, side] of [1, -1].entries()) {
+      if (k !== 0) {
+        this.wings[i]!.rotation.set(side * k * 0.9, k * 0.3 * side, side * k * 0.4)
+      } else {
+        this.wings[i]!.rotation.set(0, 0, 0)
+      }
+    }
   }
   get span() {
     return this.shape.span
   }
   end() {
     this.marker.dispose()
-    for (const m of [...this.wings, ...this.bands, this.keel, this.clip]) m.geometry.dispose()
+    for (const m of [...this.wings, ...this.bands, this.keel, this.clip]) {
+      m.geometry.dispose()
+    }
     this.material.map?.dispose()
     this.material.dispose()
   }
@@ -295,7 +310,7 @@ export class Folded {
 export const paper = (u: Uniforms, map: CanvasTexture | null) => {
   const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.85 })
   m.onBeforeCompile = (s) => {
-    relight(s as Parameters<typeof relight>[0], u)
+    relight(s, u)
     // Thin enough for the sun to come through.
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',

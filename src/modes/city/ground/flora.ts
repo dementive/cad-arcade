@@ -138,7 +138,7 @@ export const toadstool = (k: Kit, x: number, y: number, z: number, s: number, rn
     [0, 0, 1],
     [0.6, 0.3, 0.6],
     [-0.3, 0.6, 0.45],
-  ])
+  ] as const) {
     k.put('cyl', px * s, py * s, -0.03, s * 0.2 * q, s * 0.2 * q, s * 0.5 * q + 0.03, '#efe6d2').put(
       'dome',
       px * s,
@@ -149,6 +149,7 @@ export const toadstool = (k: Kit, x: number, y: number, z: number, s: number, rn
       s * 0.7 * q,
       '#c0392b',
     )
+  }
 }
 export const log = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) => {
   start(k, x, y, z, rng)
@@ -175,8 +176,10 @@ export const lilies = (k: Kit, x: number, y: number, z: number, rng: Rng) => {
       Math.sin(i * 1.9) * (0.1 + i * 0.075),
       rng.range(0.14, 0.24),
     ]
-    k.put('cyl', px, py, -0.01, s, s, 0.022, i % 2 ? '#5f8f45' : '#6f9d4c')
-    if (i % 3 === 0) k.put('bloom', px, py, 0.0, s * 0.6, s * 0.6, 0.07, i ? '#f0dbe4' : '#e98fb0')
+    k.put('cyl', px, py, -0.01, s, s, 0.022, i % 2 !== 0 ? '#5f8f45' : '#6f9d4c')
+    if (i % 3 === 0) {
+      k.put('bloom', px, py, 0.0, s * 0.6, s * 0.6, 0.07, i !== 0 ? '#f0dbe4' : '#e98fb0')
+    }
   }
 }
 
@@ -203,7 +206,7 @@ export const giantTree = (k: Kit, x: number, y: number, z: number, h: number, rn
       PLANKS,
       a,
     )
-    if (i % 4 === 0)
+    if (i % 4 === 0) {
       k.put(
         'box',
         Math.cos(a) * (t + 0.27),
@@ -216,10 +219,11 @@ export const giantTree = (k: Kit, x: number, y: number, z: number, h: number, rn
         MATTE,
         a,
       )
+    }
   }
   const deck = 0.1 + steps * 0.09
   k.put('tube', 0, 0, deck, t * 2 + 1.1, t * 2 + 1.1, 0.06, '#a5835a', PLANKS)
-  for (let i = 0; i < 12; i++)
+  for (let i = 0; i < 12; i++) {
     k.put(
       'box',
       Math.cos((i / 12) * TAU) * (t + 0.5),
@@ -232,6 +236,7 @@ export const giantTree = (k: Kit, x: number, y: number, z: number, h: number, rn
       MATTE,
       (i / 12) * TAU,
     )
+  }
   const a = 0.6
   k.put(
     'house',
@@ -245,7 +250,7 @@ export const giantTree = (k: Kit, x: number, y: number, z: number, h: number, rn
     [60, 0.4, 0.22, 0.9],
     a,
   ).put('roof', Math.cos(a) * (t + 0.22), Math.sin(a) * (t + 0.22), deck + 0.45, 0.56, 0.58, 0.24, '#7a4a35', MATTE, a)
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 6; i++) {
     k.bar(
       'box',
       [Math.cos(i * 1.05) * t * 2.2, Math.sin(i * 1.05) * t * 2.2, h * 0.6],
@@ -263,6 +268,7 @@ export const giantTree = (k: Kit, x: number, y: number, z: number, h: number, rn
       '#ffcf80',
       lamp(6, 0.15),
     )
+  }
 }
 
 /** Red stone, worn through: two feet and a back, each lump sunk well into the next. */
@@ -290,18 +296,19 @@ export const rockArch = (
     // Fat feet, a thin back.
     const w = span * (0.2 + 0.12 * Math.abs(Math.cos(a)) ** 2) * rng.range(0.95, 1.08)
     // Beds of stone: one color at one height.
-    if (last)
+    if (last) {
       k.bar(
         'rock',
         [last[0] + (last[0] - px) * 0.45, 0, last[1] + (last[1] - pz) * 0.45],
         [px + (px - last[0]) * 0.45, 0, pz + (pz - last[1]) * 0.45],
         w,
-        colors[Math.max(0, Math.floor(((pz + last[1]) / 2 / span) * 7 + 4)) % colors.length],
+        colors[Math.max(0, Math.floor(((pz + last[1]) / 2 / span) * 7 + 4)) % colors.length]!,
       )
+    }
     last = [px, pz]
   }
   // What fell off it lies about, each on its own bit of ground.
-  for (const e of [-1, 1])
+  for (const e of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const [u, v] = [e * span * rng.range(0.46, 0.74), rng.range(-0.3, 0.3) * span]
       k.put(
@@ -312,11 +319,12 @@ export const rockArch = (
         span * 0.18,
         span * 0.16,
         span * 0.16,
-        colors[i % colors.length],
+        colors[i % colors.length]!,
         MATTE,
         i,
       )
     }
+  }
 }
 /** Gauge blocks, stood on end long before anybody had a calliper. */
 export const henge = (k: Kit, at: (x: number, y: number) => number, x: number, y: number, r: number, rng: Rng) => {
@@ -332,12 +340,14 @@ export const henge = (k: Kit, at: (x: number, y: number) => number, x: number, y
     k.at(p.x, p.y, low, p.a, rng.next())
     // One lies where it fell.
     if (i === 2) {
-      k.put('box', 0.2, 0.1, at(p.x, p.y) - low - 0.04, 0.26, h, 0.5, steel[i % 3], SMOOTH, 0.4)
+      k.put('box', 0.2, 0.1, at(p.x, p.y) - low - 0.04, 0.26, h, 0.5, steel[i % 3]!, SMOOTH, 0.4)
       continue
     }
-    k.put('box', 0, 0, -0.2, 0.26, 0.5, h + 0.2, steel[i % 3], [0, 0, 0.45, 0.45])
-    const q = pts[(i + 1) % n]
-    if (i === 1 || i === 2 || i % 2) continue
+    k.put('box', 0, 0, -0.2, 0.26, 0.5, h + 0.2, steel[i % 3]!, [0, 0, 0.45, 0.45])
+    const q = pts[(i + 1) % n]!
+    if (i === 1 || i === 2 || i % 2 !== 0) {
+      continue
+    }
     const [mx, my] = [(p.x + q.x) / 2, (p.y + q.y) / 2]
     k.at(mx, my, low, Math.atan2(q.y - p.y, q.x - p.x), 0.5).put(
       'box',
@@ -347,12 +357,12 @@ export const henge = (k: Kit, at: (x: number, y: number) => number, x: number, y
       Math.hypot(q.x - p.x, q.y - p.y) + 0.5,
       0.28,
       0.24,
-      steel[(i + 1) % 3],
+      steel[(i + 1) % 3]!,
       [0, 0, 0.45, 0.45],
     )
   }
   k.at(x, y, at(x, y), 0.3, 0.5)
-    .put('box', 0, 0, -0.1, 0.9, 0.5, 0.36, steel[1], SMOOTH)
+    .put('box', 0, 0, -0.1, 0.9, 0.5, 0.36, steel[1]!, SMOOTH)
     .put('cyl', 0, 0, 0.25, 0.1, 0.1, 0.16, '#d8b24a', [0.4, 0, 0.3, 0.9])
     .put('ball', 0, 0, 0.44, 0.16, 0.16, 0.16, '#d8452e', lamp(3, 0.1))
 }
@@ -394,7 +404,7 @@ export const spring = (k: Kit, p: Vector3, n: Vector3, w: number, rng: Rng) => {
       tip(rng.range(0, 6), 0.18),
     )
   }
-  for (const e of [-1, 1])
+  for (const e of [-1, 1]) {
     k.put('leaf', e * w * 0.7, -0.08, w * 0.15, w * 0.6, w * 0.34, w * 0.42, '#5d8a3e').put(
       'leaf',
       e * w * 0.42,
@@ -405,6 +415,7 @@ export const spring = (k: Kit, p: Vector3, n: Vector3, w: number, rng: Rng) => {
       w * 0.34,
       '#4f7f38',
     )
+  }
 }
 
 /** A little stone vault over the end of a stream. */

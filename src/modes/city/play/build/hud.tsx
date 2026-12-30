@@ -48,6 +48,8 @@ const LINES: Array<[string, string, string]> = [
 const _v = new Vector3()
 
 export const Display = ({ g }: { g: Build }) => {
+  // 'use no memo': reads the live game while drawing.
+  'use no memo'
   g.use()
   const marks = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -136,7 +138,7 @@ export const Display = ({ g }: { g: Build }) => {
       // On their way up to the bar.
       const goal = bar.current?.getBoundingClientRect()
       for (let i = g.flying.length - 1; i >= 0; i--) {
-        const f = g.flying[i]
+        const f = g.flying[i]!
         const t = clock.value - f.at
         if (t > (f.big ? 1.3 : 0.85)) {
           g.flying.splice(i, 1)
@@ -167,7 +169,7 @@ export const Display = ({ g }: { g: Build }) => {
       }
       for (let i = 0; i < kids.length; i++) {
         const on = i < n
-        const el = kids[i]
+        const el = kids[i]!
         if (!on) {
           if (el.className) {
             el.className = ''
@@ -209,7 +211,7 @@ export const Display = ({ g }: { g: Build }) => {
   }
   const about = hover ?? (RULES[tool] ? tool : null)
   const chosen = hands.chosen !== null ? g.town.items.get(hands.chosen) : undefined
-  const cycle = <T extends string>(list: ReadonlyArray<T>, now: T) => list[(list.indexOf(now) + 1) % list.length]
+  const cycle = <T extends string>(list: ReadonlyArray<T>, now: T) => list[(list.indexOf(now) + 1) % list.length]!
 
   /** Packs that are done with. */
   const filled = Math.min(PASS, round.offer ? round.packs : round.packs - 1)
@@ -452,7 +454,7 @@ export const Display = ({ g }: { g: Build }) => {
                     </b>
                     <span>
                       {p.gives.map(([k, n]) => (
-                        <span key={k} className="bgive" title={KINDS[k].name}>
+                        <span key={k} className="bgive" title={KINDS[k]!.name}>
                           {pic(k, p.gives.length > 3 ? 56 : 68)}
                           {n > 1 && <i>{n}</i>}
                         </span>
@@ -472,8 +474,8 @@ export const Display = ({ g }: { g: Build }) => {
                     data-on={tab === i}
                     onClick={() => {
                       setTab(i)
-                      const k = TABS[i][1][0]
-                      if (!TABS[i][1].includes(tool)) g.pick(k)
+                      const k = TABS[i]![1][0]!
+                      if (!TABS[i]![1].includes(tool)) g.pick(k)
                     }}
                   >
                     {name}
@@ -488,7 +490,7 @@ export const Display = ({ g }: { g: Build }) => {
                       key={k}
                       className="bcard"
                       data-on={tool === k}
-                      aria-label={KINDS[k].name}
+                      aria-label={KINDS[k]!.name}
                       onClick={() => {
                         if (tool !== k) g.pick(k)
                       }}
@@ -500,18 +502,18 @@ export const Display = ({ g }: { g: Build }) => {
                       {i < 9 && <kbd>{i + 1}</kbd>}
                     </button>
                   ))
-                : TABS[tab][1].map((k) => (
+                : TABS[tab]![1].map((k) => (
                     <button
                       key={k}
                       className="bcard"
                       data-on={tool === k}
-                      aria-label={KINDS[k].name}
+                      aria-label={KINDS[k]!.name}
                       onClick={() => g.pick(k)}
                       onPointerEnter={() => setHover(k)}
                       onPointerLeave={() => setHover(null)}
                     >
                       {pic(k, 66)}
-                      {hover === k && <em>{KINDS[k].name}</em>}
+                      {hover === k && <em>{KINDS[k]!.name}</em>}
                     </button>
                   ))}
               <span className="bgap" />
@@ -584,7 +586,7 @@ const Likes = ({ id, pic }: { id: string; pic: (id: string, size?: number) => Re
   const list = Object.entries(r.with).sort((a, b) => b[1]! - a[1]!) as Array<[string, number]>
   return (
     <div className="blikes">
-      <b>{KINDS[id].name}</b>
+      <b>{KINDS[id]!.name}</b>
       <span>{r.says}</span>
       <div>
         {Object.entries(r.site ?? {}).map(([t, v]) => (
@@ -625,6 +627,8 @@ const SKIES: Array<[Kind | null, string]> = [
   [null, 'Any'],
 ]
 const Air = ({ g }: { g: Build }) => {
+  // 'use no memo': reads the live world while drawing.
+  'use no memo'
   const { world } = g.stage
   const [hour, setHour] = useState(world.hour)
   const [run, setRun] = useState(world.playing)

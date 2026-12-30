@@ -42,31 +42,36 @@ const glow = (m: ShaderMaterial) =>
 const MOST = 2600
 type Sort = 'puff' | 'spark' | 'bit' | 'glow' | 'leaf'
 const SORT: Record<Sort, number> = { puff: 0, spark: 1, bit: 2, glow: 3, leaf: 4 }
-const _c = new Color()
+const c_ = new Color()
 
 /** Little things with a life of their own. */
 class Bits {
-  readonly mesh: Mesh
-  private a: Array<InstancedBufferAttribute>
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
+  private readonly a: [
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+  ]
   private i = 0
   private from = -1
   private count = 0
   readonly light = new Color(1, 1, 1)
-  constructor(
-    readonly u: Uniforms,
-    lit: boolean,
-  ) {
+  readonly u: Uniforms
+  constructor(u: Uniforms, lit: boolean) {
+    this.u = u
     const g = new InstancedBufferGeometry()
     const q = new PlaneGeometry(1, 1)
     g.index = q.index
     g.setAttribute('position', q.getAttribute('position'))
     g.setAttribute('uv', q.getAttribute('uv'))
-    this.a = ['aA', 'aB', 'aC', 'aD'].map((n) => {
+    const at = (n: string) => {
       const v = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
       v.setUsage(DynamicDrawUsage)
       g.setAttribute(n, v)
       return v
-    })
+    }
+    this.a = [at('aA'), at('aB'), at('aC'), at('aD')]
     g.instanceCount = MOST
     const m = new ShaderMaterial({
       transparent: true,
@@ -121,34 +126,43 @@ class Bits {
   ) {
     const i = this.i
     this.i = (i + 1) % MOST
-    _c.set(color)
+    c_.set(color)
     const [a, b, c, d] = this.a
     a.setXYZW(i, p.x, p.y, p.z, this.u.uTime.value)
     b.setXYZW(i, v.x, v.y, v.z, life)
-    c.setXYZW(i, _c.r * bright, _c.g * bright, _c.b * bright, size)
+    c.setXYZW(i, c_.r * bright, c_.g * bright, c_.b * bright, size)
     d.setXYZW(i, SORT[sort], fall, drag, x)
-    if (this.from < 0) this.from = i
+    if (this.from < 0) {
+      this.from = i
+    }
     this.count++
   }
   flush() {
-    if (this.from < 0) return
+    if (this.from < 0) {
+      return
+    }
     for (const a of this.a) {
       a.clearUpdateRanges()
-      if (this.count >= MOST || this.from + this.count > MOST) a.addUpdateRange(0, MOST * 4)
-      else a.addUpdateRange(this.from * 4, this.count * 4)
+      if (this.count >= MOST || this.from + this.count > MOST) {
+        a.addUpdateRange(0, MOST * 4)
+      } else {
+        a.addUpdateRange(this.from * 4, this.count * 4)
+      }
       a.needsUpdate = true
     }
     this.from = -1
     this.count = 0
   }
   clear() {
-    for (let i = 0; i < MOST; i++) this.a[1].setW(i, 0)
+    for (let i = 0; i < MOST; i++) {
+      this.a[1].setW(i, 0)
+    }
     this.a[1].clearUpdateRanges()
     this.a[1].needsUpdate = true
   }
   dispose() {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as ShaderMaterial).dispose()
+    this.mesh.material.dispose()
   }
 }
 
@@ -192,11 +206,11 @@ export class Ribbon {
 }
 const RIBBONS = 26
 class Ribbons {
-  readonly mesh: Mesh
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>
   readonly list: Array<Ribbon> = []
-  private pos: BufferAttribute
-  private side: BufferAttribute
-  private col: BufferAttribute
+  private readonly pos: BufferAttribute
+  private readonly side: BufferAttribute
+  private readonly col: BufferAttribute
   constructor() {
     const g = new BufferGeometry()
     const n = RIBBONS * LONG * 2
@@ -212,11 +226,12 @@ class Ribbons {
     g.setAttribute('aSide', this.side)
     g.setAttribute('aCol', this.col)
     const index: Array<number> = []
-    for (let r = 0; r < RIBBONS; r++)
+    for (let r = 0; r < RIBBONS; r++) {
       for (let k = 0; k < LONG - 1; k++) {
         const a = (r * LONG + k) * 2
         index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
       }
+    }
     g.setIndex(index)
     this.mesh = new Mesh(
       g,
@@ -241,10 +256,16 @@ class Ribbons {
     for (let r = 0; r < RIBBONS; r++) {
       const q = this.list[r]
       const base = r * LONG * 2
-      if (!q || q.off || !q.n) {
-        for (let k = 0; k < LONG * 2; k++) col.setW(base + k, 0)
-        if (q?.off) q.n = 0
-        if (q) most = r + 1
+      if (!q || q.off || q.n === 0) {
+        for (let k = 0; k < LONG * 2; k++) {
+          col.setW(base + k, 0)
+        }
+        if (q?.off) {
+          q.n = 0
+        }
+        if (q) {
+          most = r + 1
+        }
         continue
       }
       most = r + 1
@@ -254,25 +275,27 @@ class Ribbons {
         const j = (q.i - q.n + Math.max(0, k - (LONG - q.n)) + LONG * 2) % LONG
         const next = k < LONG - 1 ? (q.i - q.n + Math.max(0, k + 1 - (LONG - q.n)) + LONG * 2) % LONG : j
         const prev = k > 0 ? (q.i - q.n + Math.max(0, k - 1 - (LONG - q.n)) + LONG * 2) % LONG : j
-        const [x, y, z] = [q.at[j * 4], q.at[j * 4 + 1], q.at[j * 4 + 2]]
+        const [x, y, z] = [q.at[j * 4]!, q.at[j * 4 + 1]!, q.at[j * 4 + 2]!]
         const [dx, dy, dz] = [
-          q.at[next * 4] - q.at[prev * 4],
-          q.at[next * 4 + 1] - q.at[prev * 4 + 1],
-          q.at[next * 4 + 2] - q.at[prev * 4 + 2],
+          q.at[next * 4]! - q.at[prev * 4]!,
+          q.at[next * 4 + 1]! - q.at[prev * 4 + 1]!,
+          q.at[next * 4 + 2]! - q.at[prev * 4 + 2]!,
         ]
-        const t = (time - q.age[j]) / q.life
-        const a = t < 1 ? (1 - t) ** 1.4 * q.str[j] : 0
+        const t = (time - q.age[j]!) / q.life
+        const a = t < 1 ? (1 - t) ** 1.4 * q.str[j]! : 0
         const w = q.wide * (0.4 + t * 1.6)
         for (let s = 0; s < 2; s++) {
           pos.setXYZ(v + s, x, y, z)
-          side.setXYZW(v + s, dx, dy, dz, s ? w : -w)
+          side.setXYZW(v + s, dx, dy, dz, s !== 0 ? w : -w)
           col.setXYZW(v + s, q.color.r, q.color.g, q.color.b, a)
         }
       }
     }
     this.mesh.geometry.setDrawRange(0, most * (LONG - 1) * 6)
     this.mesh.visible = most > 0
-    if (!most) return
+    if (most === 0) {
+      return
+    }
     for (const a of [pos, side, col]) {
       a.clearUpdateRanges()
       a.addUpdateRange(0, most * LONG * 2 * a.itemSize)
@@ -281,17 +304,17 @@ class Ribbons {
   }
   dispose() {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as ShaderMaterial).dispose()
+    this.mesh.material.dispose()
   }
 }
 
 /** Shots: short bright lines. */
 const SHOTS = 160
 class Shots {
-  readonly mesh: Mesh
-  private a: InstancedBufferAttribute
-  private b: InstancedBufferAttribute
-  private c: InstancedBufferAttribute
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
+  private readonly a: InstancedBufferAttribute
+  private readonly b: InstancedBufferAttribute
+  private readonly c: InstancedBufferAttribute
   n = 0
   constructor() {
     const g = new InstancedBufferGeometry()
@@ -327,13 +350,15 @@ class Shots {
     this.n = 0
   }
   put(p: Vector3, along: Vector3, wide: number, color: Color) {
-    if (this.n >= SHOTS) return
+    if (this.n >= SHOTS) {
+      return
+    }
     this.a.setXYZW(this.n, p.x, p.y, p.z, wide)
     this.b.setXYZ(this.n, along.x, along.y, along.z)
     this.c.setXYZ(this.n++, color.r, color.g, color.b)
   }
   end() {
-    ;(this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.n
+    this.mesh.geometry.instanceCount = this.n
     this.mesh.visible = this.n > 0
     for (const a of [this.a, this.b, this.c]) {
       a.clearUpdateRanges()
@@ -343,20 +368,21 @@ class Shots {
   }
   dispose() {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as ShaderMaterial).dispose()
+    this.mesh.material.dispose()
   }
 }
 
 export class Fx {
   readonly group = new Group()
-  private lit: Bits
-  private hot: Bits
+  private readonly lit: Bits
+  private readonly hot: Bits
   readonly ribbons = new Ribbons()
   readonly shots = new Shots()
-  constructor(
-    readonly u: Uniforms,
-    private motes: Motes,
-  ) {
+  readonly u: Uniforms
+  private readonly motes: Motes
+  constructor(u: Uniforms, motes: Motes) {
+    this.u = u
+    this.motes = motes
     this.lit = new Bits(u, true)
     this.hot = new Bits(u, false)
     this.group.add(this.ribbons.mesh, this.lit.mesh, this.hot.mesh, this.shots.mesh)
@@ -366,12 +392,22 @@ export class Fx {
   }
   ribbon(o: Partial<Pick<Ribbon, 'wide' | 'life'>> & { color?: ColorRepresentation } = {}) {
     const r = new Ribbon()
-    if (o.wide) r.wide = o.wide
-    if (o.life) r.life = o.life
-    if (o.color) r.color.set(o.color)
-    const free = this.ribbons.list.findIndex((q) => q.off && !q.n)
-    if (free >= 0) this.ribbons.list[free] = r
-    else if (this.ribbons.list.length < RIBBONS) this.ribbons.list.push(r)
+    const [wide, life] = [o.wide ?? 0, o.life ?? 0]
+    if (wide !== 0) {
+      r.wide = wide
+    }
+    if (life !== 0) {
+      r.life = life
+    }
+    if (o.color !== undefined && o.color !== 0) {
+      r.color.set(o.color)
+    }
+    const free = this.ribbons.list.findIndex((q) => q.off && q.n === 0)
+    if (free >= 0) {
+      this.ribbons.list[free] = r
+    } else if (this.ribbons.list.length < RIBBONS) {
+      this.ribbons.list.push(r)
+    }
     return r
   }
   puff(
@@ -443,17 +479,20 @@ export class Fx {
     }
     this.glow(p, any(0), '#fff2cf', size * 3.2, 0.22, 5)
     this.glow(p, any(0), color, size * 2.2, 0.5, 3)
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 9; i++) {
       this.puff(
         p,
         any(size * 5),
-        i % 3 ? '#5b5450' : '#8d8178',
+        i % 3 !== 0 ? '#5b5450' : '#8d8178',
         size * (0.5 + Math.random() * 0.4),
         1.1 + Math.random() * 0.9,
         1.5,
         1.2,
       )
-    for (let i = 0; i < 6; i++) this.glow(p, any(size * 6), color, size * 0.7, 0.35 + Math.random() * 0.3, 3)
+    }
+    for (let i = 0; i < 6; i++) {
+      this.glow(p, any(size * 6), color, size * 0.7, 0.35 + Math.random() * 0.3, 3)
+    }
     this.motes.burst('scrap', p.x, p.y, p.z, 9, { wide: size * 0.6, size: 0.7 + size * 0.4, floor: -9999 })
     this.motes.light(
       p.x,
@@ -464,8 +503,9 @@ export class Fx {
       14 + size * 9,
       0.7,
     )
-    for (let i = 0; i < 26; i++)
-      this.spark(p, any(size * 16), i % 4 ? '#ffb04a' : '#fff0c0', 0.06, 0.5 + Math.random() * 0.6, 0.05, 11)
+    for (let i = 0; i < 26; i++) {
+      this.spark(p, any(size * 16), i % 4 !== 0 ? '#ffb04a' : '#fff0c0', 0.06, 0.5 + Math.random() * 0.6, 0.05, 11)
+    }
   }
   /** `light`: how bright the day is. */
   update(light: Color) {
@@ -477,7 +517,9 @@ export class Fx {
   clear() {
     this.lit.clear()
     this.hot.clear()
-    for (const r of this.ribbons.list) r.clear()
+    for (const r of this.ribbons.list) {
+      r.clear()
+    }
   }
   end() {
     this.lit.dispose()

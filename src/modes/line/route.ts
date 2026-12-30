@@ -1,8 +1,8 @@
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { DoubleSide, Ray, Vector3, type Vector3Tuple } from 'three'
 import type { MeshBVH } from 'three-mesh-bvh'
-import { BALL, blocked as shut, type Body, HALF, lane, type Lane, type Level, STEP } from './base'
+import { BALL, blocked as shut, type Body, firstHit, HALF, lane, type Lane, type Level, STEP } from './base'
 import { treeOf, type Works } from './lay'
-import { SPACE } from './sim'
+import { SPACE, type Stand } from './sim'
 import type { View } from './view'
 
 /*
@@ -29,6 +29,14 @@ export interface Site extends Place {
   dist: Float32Array
   /** The same for something flying over the road. */
   air: Float32Array
+}
+const isSite = (stand: Stand): stand is Site => 'p' in stand && 'n' in stand && 'f' in stand
+/** The site of a weapon: in the world every weapon stands on a real one, and the rules only ask for part of it. */
+export const siteOf = (stand: Stand): Site => {
+  if (!isSite(stand)) {
+    throw new Error('the weapon does not stand on a site')
+  }
+  return stand
 }
 /** A place that was tried: `why` says in a word or two what is wrong with it. */
 export interface Try extends Place {
@@ -79,16 +87,23 @@ export const surveyor = (
   const cast = (from: Vector3, dir: Vector3, far: number) => {
     ray.origin.copy(from)
     ray.direction.copy(dir)
-    return part.bvh.raycastFirst(ray, DoubleSide, 0, far)
+    return firstHit(part.bvh, ray, DoubleSide, 0, far)
   }
   /** The same, but decks and brackets are in the way too. */
   const bump = (from: Vector3, dir: Vector3, far: number) => {
     const hit = cast(from, dir, far)
-    const other = built?.raycastFirst(ray, DoubleSide, 0, hit ? hit.distance : far)
+    const other = firstHit(built, ray, DoubleSide, 0, hit ? hit.distance : far)
     return other ?? hit
   }
   const RING = 12
-  const [x, y, d, o, down, off, push, mid] = Array.from({ length: 8 }, () => new Vector3())
+  const x = new Vector3()
+  const y = new Vector3()
+  const d = new Vector3()
+  const o = new Vector3()
+  const down = new Vector3()
+  const off = new Vector3()
+  const push = new Vector3()
+  const mid = new Vector3()
   const h = new Float32Array(RING)
   /** Sets `x` and `y` along the surface. */
   const frame = (up: Vector3) => {
@@ -108,7 +123,9 @@ export const surveyor = (
       frame(up)
       down.copy(up).negate()
       const hit = cast(o.copy(p).addScaledVector(up, TOP * u), down, 1.1 * u)
-      if (hit) p.copy(hit.point)
+      if (hit) {
+        p.copy(hit.point)
+      }
       off.set(0, 0, 0)
       let sum = 0
       let many = 0
@@ -122,22 +139,30 @@ export const surveyor = (
           (TOP + 0.45) * u,
         )
         h[i] = at ? TOP - at.distance / u : -9
-        if (Math.abs(h[i]) < 0.2) [sum, many] = [sum + h[i], many + 1]
+        if (Math.abs(h[i]!) < 0.2) {
+          ;[sum, many] = [sum + h[i]!, many + 1]
+        }
       }
-      if (round || many < 9) return
+      if (round !== 0 || many < 9) {
+        return
+      }
       // Tilted to the metal under it, on a round side or a slope.
-      for (let i = 0; i < RING / 2; i++)
-        if (Math.abs(h[i]) < 0.2 && Math.abs(h[i + 6]) < 0.2)
-          off.addScaledVector(spoke(i), ((h[i] - h[i + 6]) / (2 * FOOT)) * (2 / (RING / 2)))
-      if (off.lengthSq() < 1e-6) return
+      for (let i = 0; i < RING / 2; i++) {
+        if (Math.abs(h[i]!) < 0.2 && Math.abs(h[i + 6]!) < 0.2) {
+          off.addScaledVector(spoke(i), ((h[i]! - h[i + 6]!) / (2 * FOOT)) * (2 / (RING / 2)))
+        }
+      }
+      if (off.lengthSq() < 1e-6) {
+        return
+      }
       up.sub(off).normalize()
     }
   }
   const last = count - 1
   const things: Array<[Vector3, number, string]> = [
     [van.p, 1.5, 'the van'],
-    [c[last].clone().addScaledVector(n[last], -BALL * u), 1.7, 'your base'],
-    [c[0].clone().addScaledVector(n[0], -BALL * u), 1.5, 'landing site'],
+    [c[last]!.clone().addScaledVector(n[last]!, -BALL * u), 1.7, 'your base'],
+    [c[0]!.clone().addScaledVector(n[0]!, -BALL * u), 1.5, 'landing site'],
   ]
   /** What is wrong with it, and which way would be better. */
   const wrong = (p: Vector3, up: Vector3, others: Array<Place>) => {
@@ -145,47 +170,71 @@ export const surveyor = (
     push.set(0, 0, 0)
     const from = (q: Vector3, least: number, say: string) => {
       const far = q.distanceTo(p) / u
-      if (far >= least) return
+      if (far >= least) {
+        return
+      }
       why ??= say
       off.copy(p).sub(q)
       off.addScaledVector(up, -off.dot(up))
-      if (off.lengthSq() < 1e-9) off.copy(x)
+      if (off.lengthSq() < 1e-9) {
+        off.copy(x)
+      }
       push.addScaledVector(off.normalize(), least - far + 0.01)
     }
     mid.copy(p).addScaledVector(up, BALL * u)
     let near = 1e9
     let k0 = 0
     for (let k = 0; k < count; k++) {
-      const e = c[k].distanceToSquared(mid)
-      if (e < near && n[k].dot(up) > -0.5) [near, k0] = [e, k]
+      const e = c[k]!.distanceToSquared(mid)
+      if (e < near && n[k]!.dot(up) > -0.5) {
+        ;[near, k0] = [e, k]
+      }
     }
     const wide = HALF + FOOT + 0.06
     if (near < (wide * u) ** 2) {
       why = 'on the road'
-      off.copy(mid).sub(c[k0])
+      off.copy(mid).sub(c[k0]!)
       off.addScaledVector(up, -off.dot(up))
-      if (off.lengthSq() < 1e-9) off.copy(x)
+      if (off.lengthSq() < 1e-9) {
+        off.copy(x)
+      }
       push.addScaledVector(off.normalize(), wide - Math.sqrt(near) / u + 0.01)
     }
-    for (const [q, least, say] of things) from(q, least, say)
-    for (const q of others) from(q.p, SPACE, 'too close')
-    if (why) return why
+    for (const [q, least, say] of things) {
+      from(q, least, say)
+    }
+    for (const q of others) {
+      from(q.p, SPACE, 'too close')
+    }
+    if (why) {
+      return why
+    }
     // Walls, and what is overhead.
     let walls = 0
-    for (const lift of [0.4, 0.95])
+    for (const lift of [0.4, 0.95]) {
       for (let i = 0; i < RING; i += lift < 0.5 ? 1 : 2) {
         const at = bump(o.copy(p).addScaledVector(up, lift * u), spoke(i), 0.52 * u)
-        if (!at) continue
+        if (!at) {
+          continue
+        }
         walls++
         push.addScaledVector(spoke(i), -(0.54 - at.distance / u) * 0.6)
       }
-    if (walls || bump(o.copy(p).addScaledVector(up, 0.3 * u), up, 1.3 * u)) return 'no room'
+    }
+    if (walls !== 0 || bump(o.copy(p).addScaledVector(up, 0.3 * u), up, 1.3 * u)) {
+      return 'no room'
+    }
     let miss = 0
     let high = 0
     for (let i = 0; i < RING; i++) {
-      if (Math.abs(h[i]) < 0.17) continue
-      if (h[i] > 0) high++
-      else miss++
+      if (Math.abs(h[i]!) < 0.17) {
+        continue
+      }
+      if (h[i]! > 0) {
+        high++
+      } else {
+        miss++
+      }
       push.addScaledVector(spoke(i), -0.13)
     }
     // A small hole under the foot is no trouble.
@@ -200,10 +249,16 @@ export const surveyor = (
     let why = wrong(P, N, others)
     const first = { p: P.clone(), n: N.clone(), f: x.clone(), why }
     for (let k = 0; why && help && k < 6; k++) {
-      if (push.length() > 0.45) push.setLength(0.45)
-      if (push.length() < 0.02) break
+      if (push.length() > 0.45) {
+        push.setLength(0.45)
+      }
+      if (push.length() < 0.02) {
+        break
+      }
       P.addScaledVector(push, u)
-      if (P.distanceTo(first.p) > HELP * u) break
+      if (P.distanceTo(first.p) > HELP * u) {
+        break
+      }
       lay(P, N)
       why = wrong(P, N, others)
     }
@@ -211,7 +266,7 @@ export const surveyor = (
   }
   const head = new Vector3()
   /** Directions all round, the same number for each bit of sky: ahead of the foot, beside it and up. */
-  const ROUND = Array.from({ length: 96 }, (_, i) => {
+  const ROUND = Array.from({ length: 96 }, (_, i): Vector3Tuple => {
     const z = 1 - (2 * i + 1) / 96
     const r = Math.sqrt(1 - z * z)
     return [Math.cos(i * 2.39996) * r, Math.sin(i * 2.39996) * r, z]
@@ -232,15 +287,21 @@ export const surveyor = (
     const dist = new Float32Array(count).fill(Infinity)
     const air = new Float32Array(count).fill(Infinity)
     for (let k = 0; k < count; k += 2) {
-      const far = c[k].distanceTo(head) / u
-      if (far > reach + 1) continue
-      if (far <= reach && !shut(part.bvh, head, c[k])) dist[k] = far
-      o.copy(c[k]).addScaledVector(n[k], 0.9 * u)
+      const far = c[k]!.distanceTo(head) / u
+      if (far > reach + 1) {
+        continue
+      }
+      if (far <= reach && !shut(part.bvh, head, c[k]!)) {
+        dist[k] = far
+      }
+      o.copy(c[k]!).addScaledVector(n[k]!, 0.9 * u)
       const above = o.distanceTo(head) / u
-      if (above <= reach && !shut(part.bvh, head, o)) air[k] = above
+      if (above <= reach && !shut(part.bvh, head, o)) {
+        air[k] = above
+      }
       if (k + 1 < count) {
-        dist[k + 1] = dist[k]
-        air[k + 1] = air[k]
+        dist[k + 1] = dist[k]!
+        air[k + 1] = air[k]!
       }
     }
     return { ...at, high, dist, air }
@@ -273,9 +334,10 @@ export const pack = (list: Array<Vector3>) => {
 export const unpack = (a: ArrayLike<number>) =>
   Array.from({ length: a.length / 3 }, (_, i) => new Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]))
 const place = (a: Float32Array): Place => {
-  const [p, n, f] = unpack(a)
-  return { p, n, f }
+  const v = unpack(a)
+  return { p: v[0]!, n: v[1]!, f: v[2]! }
 }
+const view = (v: Dump['views'][number]): View => ({ dir: new Vector3(...v.dir), seen: v.seen })
 export const revive = (part: Body, d: Dump): Route => {
   const road = lane(unpack(d.p), unpack(d.n), d.u)
   const van = place(d.van)
@@ -296,6 +358,6 @@ export const revive = (part: Body, d: Dump): Route => {
     notes: d.notes,
     ...surveyor(part, d.u, { ...road, van, built }),
     spots: d.spots.map(({ at, ...s }) => ({ ...place(at), ...s })),
-    views: d.views.map((v) => ({ dir: new Vector3(...v.dir), seen: v.seen })) as [View, View],
+    views: [view(d.views[0]!), view(d.views[1]!)],
   }
 }

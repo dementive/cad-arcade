@@ -1,18 +1,18 @@
 /** Everything that lives on the part, in one place: the town, its people and weather, picking and following, driven once a frame. Building it is in raising.ts and the disasters are in disasters.ts. */
+import { must, or } from '../../../core/must'
 import { paintOf } from '../biomes/kits/locals'
 import {
-  BufferGeometry,
+  type BufferGeometry,
+  type Mesh,
+  type MeshStandardMaterial,
   Color,
   Group,
   InstancedMesh,
-  type Light,
-  Mesh,
-  MeshStandardMaterial,
+  Light,
   type Object3D,
   type PerspectiveCamera,
   type Ray,
   Scene,
-  ShaderMaterial,
   Vector2,
   Vector3,
   type WebGLRenderer,
@@ -21,90 +21,92 @@ import { ParticlePool } from '../../../core/Particles'
 import type { Part } from '../../../core/part'
 import { raycast } from '../../../core/surface'
 import { Ambience } from '../ui/audio'
+import { hasGeometry } from './drawn'
 import { building, gossip, person, vehicle } from '../ui/asking'
 import type { Level, Spot } from '../plan/build'
-import { type P2 } from '../streets/grid'
-import { Fleet } from '../render/fleet'
-import { type GroundUniforms } from '../ground/ground'
+import type { P2 } from '../streets/grid'
+import type { Fleet } from '../render/fleet'
+import type { GroundUniforms } from '../ground/ground'
 import { HITS, makeUniforms } from '../render/shaders'
 import { Lods } from '../render/lods'
-import { type Machine, landmarks } from '../places/landmarks'
-import { casts, landMesh, lavaMesh } from '../ground/land'
-import { fallMesh, Sea } from '../water'
-import { Afloat } from './afloat'
+import type { fallMesh } from '../water'
+import { Sea } from '../water'
+import type { Afloat } from './afloat'
 import type { Being, Herd } from '../biomes/animals/mind'
-import { Wildlife } from './wildlife'
-import { type Actor, Hangers, Machines, Trains } from './life'
-import { Live } from '../motes/live'
-import { Motes } from '../motes/motes'
-import type { Steps } from '../plan/pace'
+import type { Wildlife } from './wildlife'
+import type { Hangers, Machines, Trains, Actor } from './life'
+import type { Live } from '../motes/live'
+import type { Motes } from '../motes/motes'
+import { atOnce, type Steps } from '../plan/pace'
 import type { Plan } from '../plan/plan'
-import { type Lens as Clear, spring } from '../ui/lens'
+import { type Lens as Clear, perspective, spring } from '../ui/lens'
 import { type Look as Lens, reached } from '../render/post'
 import { type Track, trackOf } from '../ui/track'
 import { Shades } from '../render/shadows'
 import { Sky } from '../render/sky'
 import { CLIMATE, hourFor, type Weather } from '../sky/weather'
-import { Streets } from '../sky/streets'
-import { Ways } from '../sky/ways'
-import { type Flyer, Traffic } from '../sky/traffic'
-import { aim, inSight, Living, type View as Look, Wheels } from './living'
+import type { Streets } from '../sky/streets'
+import type { Ways } from '../sky/ways'
+import type { Traffic, Flyer } from '../sky/traffic'
+import { type Living, type View as Look, Wheels } from './living'
+import { aim, inSight } from './sight'
 import type { Vehicle } from '../sim/cars'
 import { isChurch } from '../sim/days'
-import { Spans } from '../bridges/run'
-import { High } from '../sim/high'
-import { type Agent, Sim } from '../sim/sim'
+import type { Spans } from '../bridges/run'
+import type { High } from '../sim/high'
+import type { Sim, Agent } from '../sim/sim'
 import { TRAIN } from '../sim/transit'
-import { Signs } from '../ui/signs'
-import { FINDS, Stories } from '../ui/stories'
+import type { Signs } from '../ui/signs'
+import type { Stories } from '../ui/stories'
+import { FINDS } from '../ui/stories'
 import { Forest } from '../trees/forest'
-import { type Visit } from './visits'
-import { Shows } from '../shows'
+import type { Visit } from './visits'
+import type { Shows } from '../shows'
 import { bare, type Card, driver, landmark } from '../ui/words'
 import { start, runDisasters } from './disasters'
 import { disposeTree, pickOne } from './raising'
 
-const _p = new Vector3()
-const _v = new Vector3()
+const p_ = new Vector3()
+const v_ = new Vector3()
 
 export type Disaster = 'mill' | 'flood' | 'banana' | 'ufo' | 'rocket' | 'fireworks' | 'mug' | 'probe'
 export interface Followed {
   position: () => { p: Vector3; dir: Vector3 }
   distance: number
   /** Which way is up over there. */
-  up?: Vector3
+  up?: Vector3 | undefined
   /** You could drive it yourself, from right where it is now. */
-  wheel?: () => Wheel
+  wheel?: (() => Wheel) | undefined
   /** How far to swing out, so the city is in the picture behind. */
-  outside?: number
+  outside?: number | undefined
   /** How high over it, for each unit away: 0.55 if nobody says. */
-  rise?: number
+  rise?: number | undefined
   /** It landed, or flew away. */
-  gone?: () => boolean
+  gone?: (() => boolean) | undefined
   /** On rails: where the camera goes is known beforehand. */
-  track?: (lens: Clear, zoom: number, eye: Vector3, target: Vector3, dt: number) => void
+  track?: ((lens: Clear, zoom: number, eye: Vector3, target: Vector3, dt: number) => void) | undefined
 }
 export interface Picked {
-  flies?: boolean
+  flies?: boolean | undefined
   card: Card
   at: Vector3
-  follow?: Followed
+  follow?: Followed | undefined
   /** Only metal there. */
-  bare?: boolean
+  bare?: boolean | undefined
   /** Something hidden that you just found. */
-  find?: string
+  find?: string | undefined
   /** Somebody on more legs than two, or on wings. */
-  animal?: boolean
+  animal?: boolean | undefined
   /** Something you can take the wheel of. */
-  wheel?: Wheel
+  wheel?: Wheel | undefined
 }
 export interface Wheel {
   kind: Vehicle['kind'] | 'boat' | 'train'
   p: Vector3
   h: number
-  color?: string
-  v?: Vehicle
-  /** A local one, with a shape of its own. */ own?: { name: string; near: () => BufferGeometry }
+  color?: string | undefined
+  v?: Vehicle | undefined
+  /** A local one, with a shape of its own. */ own?: { name: string; near: () => BufferGeometry } | undefined
 }
 
 /** A block in the way of the camera: its foot, its height, half its sides, which way it is turned. */
@@ -120,6 +122,17 @@ interface Solid {
 }
 
 /** Everything that lives on the part. Plain three.js, driven once a frame. */
+/** A place's description without the size it is given at the end: ", 12 mm wide, 3 mm deep". */
+const withoutSize = (what: string) => {
+  for (let i = what.indexOf(', '); i >= 0; i = what.indexOf(', ', i + 1)) {
+    const mm = what.indexOf('mm', i + 2)
+    if (mm >= 0 && what.includes('deep', mm + 2)) {
+      return what.slice(0, i)
+    }
+  }
+  return what
+}
+
 export class World {
   /** How many pixels high it is drawn; the canvas can be higher. */
   tall = 0
@@ -153,15 +166,23 @@ export class World {
       this.late = 0
     }
     const until = performance.now() + ms
-    while (this.moving && performance.now() < until) if (this.moving.next().done) this.moving = null
+    while (this.moving && performance.now() < until) {
+      if (this.moving.next().done) {
+        this.moving = null
+      }
+    }
     return this.jump <= 0 && !this.moving
   }
   private *move(): Steps {
-    for (const t of this.towns) yield* t.sim.wake(this.clock, 30)
+    for (const t of this.towns) {
+      yield* t.sim.wake(this.clock, 30)
+    }
   }
   /** Whoever asks for people now gets them now. */
   private arrive() {
-    if (this.moving) for (const _ of this.moving) void _
+    if (this.moving) {
+      atOnce(this.moving)
+    }
     this.moving = null
   }
   playing = true
@@ -206,7 +227,8 @@ export class World {
   /** Everything small in the air, and who throws it there. */
   motes!: Motes
   live!: Live
-  jets?: InstancedMesh
+  jets?: { mesh: InstancedMesh; light: { value: Color } } | undefined
+
   eye = new Vector3()
   bits = new ParticlePool(1400)
   glow!: GroundUniforms
@@ -224,6 +246,8 @@ export class World {
   bananaModel: Object3D | null = null
   ufo: {
     g: Group
+    /** How much of the beam is on. */
+    on: { value: number }
     state: 'away' | 'come' | 'beam' | 'leave'
     t: number
     at: Vector3
@@ -235,13 +259,12 @@ export class World {
   panic = 0
   private newsClock = 6
   private frame = 0
-  constructor(
-    readonly plan: Plan,
-    hour = 17.2,
-  ) {
+  readonly plan: Plan
+  constructor(plan: Plan, hour = 17.2) {
+    this.plan = plan
     this.clock = hour
     this.part = plan.part
-    this.top = plan.levels[0]
+    this.top = plan.levels[0]!
     this.sky = new Sky(this.u, this.part.center, this.part.size)
     this.shades = new Shades(this.u, this.part.center, this.part.size)
   }
@@ -251,7 +274,7 @@ export class World {
   }
   /** How cold it is there on an ordinary day. */
   climate(l: Level, x: number, y: number, z: number) {
-    return CLIMATE[l.biomes.zones.length ? l.biomes.at(x, y, z) : 'downtown'][0]
+    return CLIMATE[l.biomes.zones.length !== 0 ? l.biomes.at(x, y, z) : 'downtown'][0]
   }
 
   // -------------------------------------------------------------- disasters
@@ -259,18 +282,24 @@ export class World {
   hit(x: number, y: number, z: number, r: number) {
     const i = this.slot
     this.slot = (this.slot + 1) % HITS
-    this.u.uHit.value[i].set(x, y, z, 0)
+    this.u.uHit.value[i]!.set(x, y, z, 0)
     this.u.uHitR.value[i] = r
     this.live.mend(x, y, z, r)
-    for (const v of this.high.cars.list)
-      if (v.state === 'lane' && Math.hypot(v.x - x, v.y - y) < r && Math.abs(v.z - z) < 8)
+    for (const v of this.high.cars.list) {
+      if (v.state === 'lane' && Math.hypot(v.x - x, v.y - y) < r && Math.abs(v.z - z) < 8) {
         v.thrown = this.high.time + 3.4
+      }
+    }
     for (const t of this.towns) {
       const at = t.sim.trouble(x, y, z, r, 38)
-      if (!at) continue
+      if (!at) {
+        continue
+      }
       t.site(at, 38)
-      const road = t.sim.map.roads?.find((q) => q.id === t.sim.net.lanes[at.lane].lane.road)
-      if (road && r > 2) this.say(`${road.name} shut. Follow the detour; the detour also does not know.`)
+      const road = t.sim.map.roads?.find((q) => q.id === t.sim.net.lanes[at.lane]!.lane.road)
+      if (road && r > 2) {
+        this.say(`${road.name} shut. Follow the detour; the detour also does not know.`)
+      }
     }
     return i
   }
@@ -278,11 +307,11 @@ export class World {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283
       const s = Math.random() * speed
-      _v.set(Math.cos(a) * s, Math.sin(a) * s, (0.5 + Math.random()) * speed * 0.9)
-      this.bits.emit(p, _v, colors[Math.floor(Math.random() * colors.length)], {
+      v_.set(Math.cos(a) * s, Math.sin(a) * s, (0.5 + Math.random()) * speed * 0.9)
+      this.bits.emit(p, v_, colors[Math.floor(Math.random() * colors.length)]!, {
         life: 0.9 + Math.random() * 1.6,
         size: size * (0.4 + Math.random()),
-        gravity: _p.set(0, 0, -34),
+        gravity: p_.set(0, 0, -34),
       })
     }
   }
@@ -291,13 +320,17 @@ export class World {
   pickWeather(kind: Weather['picked']) {
     this.air.pick(kind)
     const at = kind && hourFor(kind, this.hour)
-    if (at === null) return null
+    if (at === null) {
+      return null
+    }
     return (this.hour = at)
   }
   /** The city noticed something you did. */
   react(what: string) {
     const text = this.stories.react(what, this.time)
-    if (text) this.say(text)
+    if (text) {
+      this.say(text)
+    }
   }
   tell(text: string) {
     this.say(text)
@@ -311,7 +344,9 @@ export class World {
   /** Start something. Returns where to look, if anywhere. */
   cause(kind: Disaster) {
     const at = start(this, kind)
-    if (at && kind !== 'rocket') this.traffic.alarm(at.target.x, at.target.y, at.target.z - 3)
+    if (at && kind !== 'rocket') {
+      this.traffic.alarm(at.target.x, at.target.y, at.target.z - 3)
+    }
     return at
   }
 
@@ -340,7 +375,11 @@ export class World {
     } else if (this.moving) {
       // A little each frame: nobody notices a third of a second, everybody notices a frozen picture.
       const until = performance.now() + 6
-      while (this.moving && performance.now() < until) if (this.moving.next().done) this.moving = null
+      while (this.moving && performance.now() < until) {
+        if (this.moving.next().done) {
+          this.moving = null
+        }
+      }
     } else if (this.playing) {
       this.late += dt * this.speed
       for (let n = 0; this.late >= 0.1; n++) {
@@ -350,7 +389,9 @@ export class World {
           this.late = 0
           break
         }
-        for (const t of this.towns) t.sim.step(0.1)
+        for (const t of this.towns) {
+          t.sim.step(0.1)
+        }
         this.high.step(0.1, this.inView)
       }
       this.clock = this.sim.hour
@@ -374,17 +415,17 @@ export class World {
     u.uEye.value.copy(camera.position)
     this.eye.copy(camera.position)
     u.uPixel.value =
-      (2 * Math.tan(((camera as PerspectiveCamera).fov * Math.PI) / 360)) / (this.tall || gl.domElement.height)
+      (2 * Math.tan((perspective(camera).fov * Math.PI) / 360)) / (this.tall !== 0 ? this.tall : gl.domElement.height)
     scene.environmentIntensity = 0.3 + 0.45 * (1 - u.uNight.value)
     const night = u.uNight.value
 
     this.lods.update(camera.position, u.uNight.value)
-    this.forest.update(camera as PerspectiveCamera)
+    this.forest.update(perspective(camera))
     // The sharp shadows cover a ball that holds what the camera sees out to twice the focus; the wide ones, everything.
     this.frame++
     const reach = Math.max(9, distance * 2.1) * 0.68
     const close = 1 - Math.min(1, Math.max(0, (reach - 52) / 26))
-    const mid = _p.set(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(reach).add(camera.position).clone()
+    const mid = p_.set(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(reach).add(camera.position).clone()
 
     const look: Look = {
       camera,
@@ -402,33 +443,49 @@ export class World {
     for (const t of this.towns) {
       t.sim.weather(foul)
       t.sim.feet.panic = t.sim.cars.panic = u.uPanic.value
-      if (!this.moving) t.update(look)
+      if (!this.moving) {
+        t.update(look)
+      }
     }
     aim(camera)
     this.high.share = h < 5 ? 0.25 : h < 7 ? 0.25 + (h - 5) * 0.35 : h < 20 ? 0.95 : 0.95 - (h - 20) * 0.17
     this.passing.draw(this.high.cars, { ...look, flood: -999 })
-    if (this.trains) this.trains.alpha = this.alpha
-    for (const a of this.actors) a.update(this.playing ? dt : 0, time, night)
+    if (this.trains) {
+      this.trains.alpha = this.alpha
+    }
+    for (const a of this.actors) {
+      a.update(this.playing ? dt : 0, time, night)
+    }
     this.traffic.update(this.playing ? dt : 0)
     this.streets.update(this.playing ? dt : 0, this.alpha, this.eye)
     this.ways.update(gl, this.playing ? dt : 0, this.air.part.snow)
-    for (const f of this.fleets) f.update(camera)
-    this.signs.update(camera.position, this.towns[0].wheels.painted, this.passing.painted)
+    for (const f of this.fleets) {
+      f.update(perspective(camera))
+    }
+    this.signs.update(camera.position, this.towns[0]!.wheels.painted, this.passing.painted)
     // Bells when a service starts, and at noon.
-    const bell =
-      this.sim.map.buildings.some(isChurch) &&
-      (h >= 12 && h < 12.1 ? 12 : this.sim.weekday() === 6 && h >= 9.85 && h < 10 ? 10 : 0)
-    if (bell && bell !== this.rang) this.sound.bell()
-    this.rang = bell || 0
+    const bell = this.sim.map.buildings.some(isChurch)
+      ? h >= 12 && h < 12.1
+        ? 12
+        : this.sim.weekday() === 6 && h >= 9.85 && h < 10
+          ? 10
+          : 0
+      : 0
+    if (bell !== 0 && bell !== this.rang) {
+      this.sound.bell()
+    }
+    this.rang = bell
 
     runDisasters(this, dt)
-    const flame = this.machines[0].flame
+    const flame = this.machines[0]!.flame
     const pad = flame && this.top.islands.find((q) => q.kind === 2)
-    if (flame && pad) this.live.show.lift(flame, pad.z + 0.2, pad.x, pad.y)
+    if (flame && pad) {
+      this.live.show.lift(flame, pad.z + 0.2, pad.x, pad.y)
+    }
     this.bits.update(dt)
     this.live.update(this.playing ? dt : 0, this.eye, focus)
     if (this.lively) {
-      this.shows.here.screen = { gl, scene, camera: camera as PerspectiveCamera }
+      this.shows.here.screen = { gl, scene, camera: perspective(camera) }
       this.shows.update(this.playing ? dt : 0, time, this.eye)
     }
     this.motes.update(dt)
@@ -436,20 +493,23 @@ export class World {
     // Things lit by nothing in particular follow the ambient light.
     const amb = new Color().copy(u.uSunCol.value).multiplyScalar(0.36).add(u.uAmbUp.value)
     this.traffic.light(amb, distance)
-    if (this.jets) (this.jets.material as ShaderMaterial).uniforms.light.value.copy(amb)
+    if (this.jets) {
+      this.jets.light.value.copy(amb)
+    }
     this.shades.update(gl, this.root, this.sky.dir, mid, reach, close, u.uBusy.value > 0, dt)
 
     this.newsClock -= dt
     if (this.newsClock < 0) {
       this.newsClock = 13
-      this.onNews((Math.random() < 0.42 && gossip(this.sim)) || this.stories.headline())
+      const talk = Math.random() < 0.42 ? gossip(this.sim) : null
+      this.onNews(talk !== null && talk !== '' ? talk : this.stories.headline())
     }
     this.sound.update(dt, Math.max(0, 1 - distance / 150), night, this.air.at(focus.x, focus.y))
   }
 
   lively = true
   private rang = 0
-  private inView = (v: Vehicle) => this.passing.shown.has(v.id) || !this.frame || inSight(v.x, v.y, v.z)
+  private readonly inView = (v: Vehicle) => this.passing.shown.has(v.id) || this.frame === 0 || inSight(v.x, v.y, v.z)
   // -------------------------------------------------------------- clicking
 
   /** What is under the pointer. Anything solid has something to say; only the sky does not. */
@@ -463,7 +523,9 @@ export class World {
 
     // Uninvited guests first: they are big and in the way.
     const guest = this.guest(ray, wall)
-    if (guest) return guest
+    if (guest) {
+      return guest
+    }
 
     // The nearest building, as a box in its own side's axes.
     let near: { d: number; spot: Spot; id: number } | null = null
@@ -474,9 +536,9 @@ export class World {
         [o.x, d.x, x - r, x + r],
         [o.y, d.y, y - r, y + r],
         [o.z, d.z, z0 - 0.1, z0 + h],
-      ]) {
-        const u = (lo - a) / (b || 1e-9)
-        const v = (hi - a) / (b || 1e-9)
+      ] as const) {
+        const u = (lo - a) / (b !== 0 ? b : 1e-9)
+        const v = (hi - a) / (b !== 0 ? b : 1e-9)
         t0 = Math.max(t0, Math.min(u, v))
         t1 = Math.min(t1, Math.max(u, v))
       }
@@ -486,29 +548,37 @@ export class World {
     d.copy(ray.direction)
     this.top.spots.forEach((s, j) => {
       const t = boxed(s.x, s.y, s.z, s.r, s.h)
-      if (t >= 0 && (!near || t < near.d)) near = { d: t, spot: s, id: j }
+      if (t >= 0 && (!near || t < near.d)) {
+        near = { d: t, spot: s, id: j }
+      }
     })
     const b = near as { d: number; spot: Spot; id: number } | null
     const limit = Math.min(wall, b?.d ?? Infinity) + 0.7
 
     // Hidden things, people and cars are small, so be generous with the ray.
-    let best: (() => Picked) | null = null
+    const picks: Array<() => Picked> = []
     let score = 1
     const small = (at: Vector3, size: number, make: () => Picked) => {
-      const t = _v.subVectors(at, ray.origin).dot(ray.direction)
-      if (t < 0 || t > limit) return
+      const t = v_.subVectors(at, ray.origin).dot(ray.direction)
+      if (t < 0 || t > limit) {
+        return
+      }
       const off = Math.sqrt(ray.distanceSqToPoint(at)) / (size + t * 0.004)
       if (off < score) {
         score = off
-        best = make
+        picks[0] = make
       }
     }
     const findCard = (id: string, at: Vector3) => () => {
-      const f = FINDS.find((q) => q.id === id)!
+      const f = must(FINDS.find((q) => q.id === id))
       const fresh = !this.found.has(id)
       this.found.add(id)
-      if (fresh) this.sound.bell()
-      if (fresh) this.stories.foundOne(id, this.found.size, this.finds.length)
+      if (fresh) {
+        this.sound.bell()
+      }
+      if (fresh) {
+        this.stories.foundOne(id, this.found.size, this.finds.length)
+      }
       // Gary keeps talking.
       const card: Card =
         id === 'gary' && !fresh
@@ -521,24 +591,35 @@ export class World {
             }
       return { card, at, find: id }
     }
-    for (const f of this.finds) small(f.at, 0.7, findCard(f.id, f.at))
-    if (best) return (best as () => Picked)()
+    for (const f of this.finds) {
+      small(f.at, 0.7, findCard(f.id, f.at))
+    }
+    const best = picks[0]
+    if (best !== undefined) {
+      return best()
+    }
     for (const t of this.towns) {
       const { sim } = t
-      if (limit < 420)
-        for (const w of sim.feet.list)
+      if (limit < 420) {
+        for (const w of sim.feet.list) {
           if (!w.gone && w.id >= 0) {
-            const at = t.position(sim.people[w.id], this.alpha, new Vector3())
-            small(at, 0.14, () => this.meet(sim.people[w.id], at, t))
+            const at = t.position(sim.people[w.id]!, this.alpha, new Vector3())
+            small(at, 0.14, () => this.meet(sim.people[w.id]!, at, t))
           }
+        }
+      }
       for (const v of sim.cars.list) {
-        if (v.state === 'off' || v.z < -900) continue
+        if (v.state === 'off' || v.z < -900) {
+          continue
+        }
         const at = new Vector3(v.x, v.y, v.z + 0.18)
         small(at, v.kind === 'bus' ? 0.6 : 0.32, () => {
-          const who = v.use === 'private' || v.kind === 'bike' ? sim.people[v.riders[0]] : null
+          const who = v.use === 'private' || v.kind === 'bike' ? sim.people[v.riders[0]!] : null
           const wheel = this.wheelOf(v, t)
           const m = who ? this.meet(who, at, t) : null
-          if (m?.follow) m.follow.wheel = () => this.wheelOf(v, t)
+          if (m?.follow) {
+            m.follow.wheel = () => this.wheelOf(v, t)
+          }
           return m
             ? { ...m, wheel }
             : {
@@ -550,21 +631,32 @@ export class World {
         })
       }
     }
-    if (limit < 420)
-      for (const w of this.wilds)
-        for (const h of w.herds)
-          for (const b of h.all)
+    if (limit < 420) {
+      for (const w of this.wilds) {
+        for (const h of w.herds) {
+          for (const b of h.all) {
             if (b.under < 0.9) {
               const at = new Vector3(b.x, b.y, b.z + h.f.tall / 2)
               small(at, Math.max(0.12, h.f.long * 0.42), () => this.greet(w, b, h))
             }
-    if (limit < 420) for (const a of this.afloat) for (const q of a.rink.seen()) small(q.at, q.size, () => q)
-    for (const v of this.high.cars.list)
+          }
+        }
+      }
+    }
+    if (limit < 420) {
+      for (const a of this.afloat) {
+        for (const q of a.rink.seen()) {
+          small(q.at, q.size, () => q)
+        }
+      }
+    }
+    for (const v of this.high.cars.list) {
       if (v.state === 'lane') {
         const at = new Vector3(v.x, v.y, v.z + 0.15)
         small(at, 0.32, () => ({ card: driver(v.id + 5000, v.kind), at, follow: this.followCar(v) ?? undefined }))
       }
-    for (const q of this.hangers.shuttles)
+    }
+    for (const q of this.hangers.shuttles) {
       small(q.p.clone(), 0.8, () => ({
         card: {
           icon: 'subway',
@@ -576,27 +668,35 @@ export class World {
         at: q.p.clone(),
         follow: { distance: 9, outside: 0.8, position: () => ({ p: q.p, dir: q.d }) },
       }))
-    for (const [f, at, size] of this.traffic.seen()) small(at, size, () => this.flying(f)!)
-    if (this.trains)
+    }
+    for (const [f, at, size] of this.traffic.seen()) {
+      small(at, size, () => must(this.flying(f)))
+    }
+    if (this.trains) {
       small(this.trains.pos.clone(), 1, () => ({
         card: {
           icon: 'train',
           title: 'The Rim Express',
-          sub: this.top.stations.length
-            ? `Calling at ${this.top.stations
-                .map((q) => q.name)
-                .join(', ')
-                .replace(/, ([^,]*)$/, ' and $1')}`
-            : 'Not stopping',
+          sub:
+            this.top.stations.length !== 0
+              ? `Calling at ${this.top.stations
+                  .map((q) => q.name)
+                  .join(', ')
+                  .replace(/, ([^,]*)$/, ' and $1')}`
+              : 'Not stopping',
           text: 'One lap is 2.1 meters. A season ticket is 0.4 mm.',
           follow: true,
           live: () => this.aboard(),
         },
-        at: p.copy(this.trains!.pos).clone(),
-        wheel: { kind: 'train', p: this.trains!.pos.clone(), h: 0 },
-        follow: this.followTrain()!,
+        at: p.copy(must(this.trains, 'trains').pos).clone(),
+        wheel: { kind: 'train', p: must(this.trains, 'trains').pos.clone(), h: 0 },
+        follow: this.followTrain() ?? undefined,
       }))
-    if (best) return (best as () => Picked)()
+    }
+    const last = picks[0]
+    if (last !== undefined) {
+      return last()
+    }
 
     // A building, or failing that the one next to where you clicked.
     let id = b?.id ?? -1
@@ -614,13 +714,19 @@ export class World {
       })
       at = hit.point
     }
-    if (!at) return null
+    if (!at) {
+      return null
+    }
     const times = this.stories.again(id >= 0 ? `s${id}` : 'bare')
-    if (id >= 0 && times === 3) this.react('poke')
+    if (id >= 0 && times === 3) {
+      this.react('poke')
+    }
     if (spot) {
       const name = spot.name ?? 'Unnamed'
       const mark = spot.kind === 'landmark'
-      if (mark && name === 'Big Bore') this.sound.bell()
+      if (mark && name === 'Big Bore') {
+        this.sound.bell()
+      }
       const house = this.houseOf(spot)
       return {
         card: {
@@ -636,7 +742,7 @@ export class World {
     return { card: bare(mm, times), at, bare: true }
   }
 
-  private houses = new Map<Spot, number>()
+  private readonly houses = new Map<Spot, number>()
   /** Which entry of the street map's register a building on the ground is. */
   private houseOf(s: Spot) {
     let k = this.houses.get(s)
@@ -645,7 +751,9 @@ export class World {
       let far = s.r + 1
       k = -1
       for (const b of this.sim.map.buildings) {
-        if (Math.abs(b.z - s.z) > 1.2) continue
+        if (Math.abs(b.z - s.z) > 1.2) {
+          continue
+        }
         const d =
           b.name === s.name && s.door
             ? Math.hypot(b.door.x - x, b.door.y - y) * 0.2
@@ -662,7 +770,9 @@ export class World {
   private aboard() {
     const r = this.sim.transit.rail
     const t = r?.trains[0]
-    if (!r || !t) return 'Passing through'
+    if (!r || !t) {
+      return 'Passing through'
+    }
     const next = r.stops.reduce(
       (a, q) => {
         const d = (q.s - t.s + TRAIN * 0.5 * this.sim.M + r.loop) % r.loop
@@ -670,17 +780,17 @@ export class World {
       },
       { d: Infinity, q: r.stops[0] },
     )
-    return `${t.at >= 0 ? `At ${r.stops[t.at].stop.name}` : `Next stop ${next.q?.stop.name ?? 'nowhere'}`}. ${t.riders.length} on board`
+    return `${t.at >= 0 ? `At ${r.stops[t.at]!.stop.name}` : `Next stop ${next.q?.stop.name ?? 'nowhere'}`}. ${t.riders.length} on board`
   }
   /** Somebody with a name, a home, a job and an opinion. */
-  meet(a: Agent, at: Vector3, town = this.towns[0]): Picked {
+  meet(a: Agent, at: Vector3, town = this.towns[0]!): Picked {
     const home = town === this.towns[0] ? this.top.spots.find((s) => this.houseOf(s) === a.home) : undefined
     const place = this.top.places[home?.place ?? -1]
     return {
       card: {
         ...person(town.sim, a, this.stories, this.u.uPanic.value > 0.4),
         why: place
-          ? `Address: ${place.what.replace(/, .*mm.*deep.*/, '')}. ${pickOne(a.id, ['Calls it cozy.', 'Would not call it cozy.', 'It was on the drawing.', 'The rent is per micron.', 'Swears it is concentric.'])}`
+          ? `Address: ${withoutSize(place.what)}. ${pickOne(a.id, ['Calls it cozy.', 'Would not call it cozy.', 'It was on the drawing.', 'The rent is per micron.', 'Swears it is concentric.'])}`
           : undefined,
       },
       at,
@@ -695,10 +805,12 @@ export class World {
     const seen = new Set<Solid>()
     for (let i = 0; i <= steps; i++) {
       const [x, y] = [p.x + (dx * i) / steps, p.y + (dy * i) / steps]
-      for (let u = -1; u <= 1; u++)
-        for (let v = -1; v <= 1; v++)
+      for (let u = -1; u <= 1; u++) {
+        for (let v = -1; v <= 1; v++) {
           for (const b of all.get((Math.floor(x / 4) + u) * 10007 + Math.floor(y / 4) + v) ?? []) {
-            if (seen.has(b)) continue
+            if (seen.has(b)) {
+              continue
+            }
             seen.add(b)
             // Where the line goes in and comes out, in the block's own axes.
             let [t0, t1] = [0, 1]
@@ -707,18 +819,26 @@ export class World {
               [(p.x - b.x) * b.c + (p.y - b.y) * b.s, dx * b.c + dy * b.s, -b.a - spare, b.a + spare],
               [(p.y - b.y) * b.c - (p.x - b.x) * b.s, dy * b.c - dx * b.s, -b.b - spare, b.b + spare],
               [p.z - b.z, dz, 0, b.h + spare],
-            ]) {
-              if (o < lo + spare || o > hi - spare) within = false
+            ] as const) {
+              if (o < lo + spare || o > hi - spare) {
+                within = false
+              }
               if (Math.abs(d) < 1e-9) {
-                if (o < lo || o > hi) t1 = -1
+                if (o < lo || o > hi) {
+                  t1 = -1
+                }
                 continue
               }
               t0 = Math.max(t0, Math.min((lo - o) / d, (hi - o) / d))
               t1 = Math.min(t1, Math.max((lo - o) / d, (hi - o) / d))
             }
             // Whoever stands at a wall, or in a doorway, is not hidden by it.
-            if (!within && t0 < t1 && t1 > (spare + 0.2) / (Math.hypot(dx, dy, dz) || 1)) return false
+            if (!within && t0 < t1 && t1 > (spare + 0.2) / or(Math.hypot(dx, dy, dz), 1)) {
+              return false
+            }
           }
+        }
+      }
     }
     return !raycast(this.part, p.clone().setZ(p.z + 0.3), q.clone().sub(p).normalize(), p.distanceTo(q))
   }
@@ -728,7 +848,9 @@ export class World {
     const all = new Map<number, Array<Solid>>()
     const known = new Set<string>()
     this.root.traverse((o) => {
-      if (!(o instanceof InstancedMesh) || !/^[a-z]+[0-3]$/.test(o.name) || o.name.startsWith('pool')) return
+      if (!(o instanceof InstancedMesh) || !/^[a-z]+[0-3]$/.test(o.name) || o.name.startsWith('pool')) {
+        return
+      }
       const thin = /^(leaf|oak|poplar|fir|palm|ball|cone)/.test(o.name)
         ? 0.36
         : /^(dome|cyl|tube|drum)/.test(o.name)
@@ -736,43 +858,57 @@ export class World {
           : 0.5
       const m = o.instanceMatrix.array
       for (let i = 0; i < o.count * 16; i += 16) {
-        const [w, d, h] = [Math.hypot(m[i], m[i + 1]), Math.hypot(m[i + 4], m[i + 5]), m[i + 10]]
-        if (h < 0.6 || Math.min(w, d) < 0.45) continue
+        const [w, d, h] = [Math.hypot(m[i]!, m[i + 1]!), Math.hypot(m[i + 4]!, m[i + 5]!), m[i + 10]!]
+        if (h < 0.6 || Math.min(w, d) < 0.45) {
+          continue
+        }
         // The same thing is drawn from more than one tile.
-        const id = `${m[i + 12].toFixed(2)},${m[i + 13].toFixed(2)},${m[i + 14].toFixed(2)},${h.toFixed(2)}`
-        if (known.has(id)) continue
+        const id = `${m[i + 12]!.toFixed(2)},${m[i + 13]!.toFixed(2)},${m[i + 14]!.toFixed(2)},${h.toFixed(2)}`
+        if (known.has(id)) {
+          continue
+        }
         known.add(id)
         const b: Solid = {
-          x: m[i + 12],
-          y: m[i + 13],
-          z: m[i + 14],
+          x: m[i + 12]!,
+          y: m[i + 13]!,
+          z: m[i + 14]!,
           h,
-          c: m[i] / w,
-          s: m[i + 1] / w,
+          c: m[i]! / w,
+          s: m[i + 1]! / w,
           a: w * thin,
           b: d * thin,
         }
         const r = Math.hypot(b.a, b.b)
-        for (let x = Math.floor((b.x - r) / 4); x <= Math.floor((b.x + r) / 4); x++)
+        for (let x = Math.floor((b.x - r) / 4); x <= Math.floor((b.x + r) / 4); x++) {
           for (let y = Math.floor((b.y - r) / 4); y <= Math.floor((b.y + r) / 4); y++) {
             const k = x * 10007 + y
-            all.get(k)?.push(b) ?? all.set(k, [b])
+            const list = all.get(k)
+            if (list) {
+              list.push(b)
+            } else {
+              all.set(k, [b])
+            }
           }
+        }
       }
     })
     return all
   }
-  followCitizen(a: Agent, town = this.towns[0]): Followed {
+  followCitizen(a: Agent, town = this.towns[0]!): Followed {
     this.arrive()
     const q = new Vector3()
     const dir = new Vector3(1, 0, 0)
     return {
       distance: 4.4,
       position: () => {
-        if (this.moving) return { p: q, dir }
+        if (this.moving) {
+          return { p: q, dir }
+        }
         town.position(a, this.alpha, q)
         const h = town.heading(a)
-        if (h !== null) dir.lerp(_v.set(Math.cos(h), Math.sin(h), 0), 0.08).normalize()
+        if (h !== null) {
+          dir.lerp(v_.set(Math.cos(h), Math.sin(h), 0), 0.08).normalize()
+        }
         return { p: q, dir }
       },
     }
@@ -784,12 +920,12 @@ export class World {
     const out = sim.feet.list.filter((w) => !w.gone && w.v > 0.1)
     const a =
       sim.people[
-        (out.length
-          ? out[Math.floor(Math.random() * out.length)]
+        (out.length !== 0
+          ? out[Math.floor(Math.random() * out.length)]!
           : { id: Math.floor(Math.random() * sim.people.length) }
         ).id
       ]
-    return a ? this.meet(a, this.towns[0].position(a, this.alpha, new Vector3())) : null
+    return a ? this.meet(a, this.towns[0]!.position(a, this.alpha, new Vector3())) : null
   }
 
   private greet(w: Wildlife, b: Being, h: Herd): Picked {
@@ -800,9 +936,9 @@ export class World {
     const all = this.wilds.flatMap((w) =>
       w.herds.filter((h) => h.kind.how !== 'still').flatMap((h) => h.all.map((b) => [w, b, h] as const)),
     )
-    const up = all.filter(([, b]) => b.act !== 'sleep' && b.act !== 'hide' && !b.held)
-    const list = up.length ? up : all
-    return list.length ? this.greet(...list[Math.floor(Math.random() * list.length)]) : null
+    const up = all.filter(([, b]) => b.act !== 'sleep' && b.act !== 'hide' && b.held === 0)
+    const list = up.length !== 0 ? up : all
+    return list.length !== 0 ? this.greet(...list[Math.floor(Math.random() * list.length)]!) : null
   }
 
   /** What the part has to do with it. */
@@ -819,10 +955,10 @@ export class World {
       return t > 0 && t - r < wall && ray.distanceSqToPoint(c) < r * r
     }
     const b = this.banana
-    if (b && !b.gone && b.slot >= 0)
+    if (b && !b.gone && b.slot >= 0) {
       for (let k = -1; k <= 1; k += 0.25) {
         const c = new Vector3(b.at.x + Math.cos(b.turn) * 9.5 * k, b.at.y + Math.sin(b.turn) * 9.5 * k, b.at.z + 2)
-        if (ball(c, 2.8))
+        if (ball(c, 2.8)) {
           return {
             card: {
               icon: 'orange-slice',
@@ -833,8 +969,10 @@ export class World {
             },
             at: c,
           }
+        }
       }
-    if (this.ufo && this.ufo.state !== 'away' && ball(this.ufo.g.position, 4.6))
+    }
+    if (this.ufo && this.ufo.state !== 'away' && ball(this.ufo.g.position, 4.6)) {
       return {
         card: {
           icon: 'flying-saucer',
@@ -844,6 +982,7 @@ export class World {
         },
         at: this.ufo.g.position.clone(),
       }
+    }
     if (
       this.mill &&
       ball(
@@ -853,7 +992,7 @@ export class World {
           .clone(),
         7,
       )
-    )
+    ) {
       return {
         card: {
           icon: 'spiral',
@@ -864,6 +1003,7 @@ export class World {
         },
         at: this.mill.g.position.clone(),
       }
+    }
     if (
       this.duck.visible &&
       ball(
@@ -873,7 +1013,7 @@ export class World {
           .clone(),
         2.2,
       )
-    )
+    ) {
       return {
         card: {
           icon: 'bird',
@@ -884,12 +1024,13 @@ export class World {
         },
         at: this.duck.position.clone(),
       }
+    }
     return this.visits.mug?.v.pick(ray, wall) ?? this.visits.probe?.v.pick(ray, wall) ?? this.shows.pick(ray, wall)
   }
 
   finds: Array<{ id: string; at: Vector3 }> = []
 
-  private wheelOf(v: Vehicle, t = this.towns.find((q) => q.sim.cars.list.includes(v)) ?? this.towns[0]): Wheel {
+  private wheelOf(v: Vehicle, t = this.towns.find((q) => q.sim.cars.list.includes(v)) ?? this.towns[0]!): Wheel {
     const own = t.wheels.ride(v)
     return {
       kind: v.kind,
@@ -904,9 +1045,13 @@ export class World {
     this.arrive()
     let all = this.sim.cars.list.filter((q) => q.state === 'lane' && q.kind !== 'bike')
     // Nobody on the road just now: one that stands still can be driven too.
-    if (!all.length) all = this.sim.cars.list.filter((q) => q.state === 'parked' && q.z > -900)
-    if (!c && !all.length) return null
-    const car = c ?? all[Math.floor(Math.random() * all.length)]
+    if (all.length === 0) {
+      all = this.sim.cars.list.filter((q) => q.state === 'parked' && q.z > -900)
+    }
+    if (!c && all.length === 0) {
+      return null
+    }
+    const car = c ?? all[Math.floor(Math.random() * all.length)]!
     const p = new Vector3()
     const dir = new Vector3()
     const o = { x: 0, y: 0, z: 0, h: 0, p: 0 }
@@ -914,7 +1059,9 @@ export class World {
       distance: 5,
       wheel: () => this.wheelOf(car),
       position: () => {
-        if (!this.moving || !p.lengthSq()) Wheels.at(car, this.alpha, o)
+        if (!this.moving || p.lengthSq() === 0) {
+          Wheels.at(car, this.alpha, o)
+        }
         return { p: p.set(o.x, o.y, o.z + 0.3), dir: dir.set(Math.cos(o.h), Math.sin(o.h), 0) }
       },
     }
@@ -931,10 +1078,12 @@ export class World {
           way ??= trackOf(lens.solid, this)
           const { len } = way
           const gap = ((((t.front - at.x) % len) + len * 1.5) % len) - len / 2
-          if (!dt || Math.abs(gap) > 25) {
+          if (dt === 0 || Math.abs(gap) > 25) {
             at.x = t.front
             at.v = 0
-          } else spring(at, at.x + gap, 5 * this.speed, dt)
+          } else {
+            spring(at, at.x + gap, 5 * this.speed, dt)
+          }
           // What it lags behind, going evenly.
           way.pose(at.x + (at.v * 0.4) / this.speed, zoom, eye, target)
         },
@@ -945,7 +1094,9 @@ export class World {
   }
   /** One of those in the air now, another one each time. */
   flying(f: Flyer | null = this.traffic.someone()): Picked | null {
-    if (!f) return null
+    if (!f) {
+      return null
+    }
     const follow = this.traffic.follow(f)
     return { flies: true, card: { ...f.card, follow: true }, at: follow.position().p.clone(), follow }
   }
@@ -969,13 +1120,17 @@ export class World {
     // Under the same lights: a shader made for another number of them is another shader.
     const lights: Array<Object3D> = []
     scene.traverse((o) => {
-      if ((o as Light).isLight) lights.push(o)
+      if (o instanceof Light) {
+        lights.push(o)
+      }
     })
     stage.children = lights
-    const steps = new Map(this.lods.list.map((l) => [l.mesh as Object3D, l.steps?.map((s) => s.g)]))
+    const steps = new Map(this.lods.list.map((l) => [l.mesh as Object3D, l.steps.map((s) => s.g)]))
     const all: Array<Mesh> = []
     this.root.traverse((o) => {
-      if ((o as Mesh).geometry) all.push(o as Mesh)
+      if (hasGeometry(o)) {
+        all.push(o)
+      }
     })
     // All shaders at once, so that the graphics chip can work on several, and then wait: asking after one that is not ready stops everything.
     gl.setRenderTarget(lens.first)
@@ -986,15 +1141,17 @@ export class World {
       `${[o.material]
         .flat()
         .map((m) => m.uuid)
-        .join()} ${(o as InstancedMesh).isInstancedMesh} ${!!(o as InstancedMesh).instanceColor} ${Object.keys(o.geometry.attributes).join()}`
+        .join()} ${Number(o instanceof InstancedMesh)} ${Number(o instanceof InstancedMesh && o.instanceColor !== null)} ${Object.keys(o.geometry.attributes).join()}`
     for (const o of all) {
-      if (known.has(shader(o))) continue
+      if (known.has(shader(o))) {
+        continue
+      }
       known.add(shader(o))
       busy.push(gl.compileAsync(o, camera, stage))
       yield
     }
     busy.push(this.sky.compile(gl, camera))
-    for (const m of [...this.shades.materials()]) {
+    for (const m of Array.from(this.shades.materials())) {
       gl.setRenderTarget(this.shades.first)
       busy.push(gl.compileAsync(m, camera, this.shades.scene))
       yield
@@ -1011,33 +1168,39 @@ export class World {
       .flatMap((o) => (steps.get(o) ?? [o.geometry]).map((g, step) => ({ o, g, step })))
       .sort((p, q) => p.step - q.step)
     for (let i = 0; i < jobs.length;) {
-      const { step } = jobs[i]
+      const { step } = jobs[i]!
       const lot: typeof jobs = []
       let fresh = false
-      while (i < jobs.length && lot.length < 16 && jobs[i].step === step && !fresh) {
-        fresh = !known.has(shader(jobs[i].o))
-        if (fresh && lot.length) break
-        known.add(shader(jobs[i].o))
-        lot.push(jobs[i++])
+      while (i < jobs.length && lot.length < 16 && jobs[i]!.step === step && !fresh) {
+        fresh = !known.has(shader(jobs[i]!.o))
+        if (fresh && lot.length !== 0) {
+          break
+        }
+        known.add(shader(jobs[i]!.o))
+        lot.push(jobs[i++]!)
       }
       const was = lot.map(({ o }) => ({
         visible: o.visible,
         frustumCulled: o.frustumCulled,
         geometry: o.geometry,
         children: o.children,
-        count: (o as InstancedMesh).count,
+        count: o instanceof InstancedMesh ? o.count : 0,
       }))
       for (const { o, g } of lot) {
         Object.assign(o, { visible: true, frustumCulled: false, geometry: g, children: [] })
-        if (o instanceof InstancedMesh) o.count = Math.min(1, o.count)
+        if (o instanceof InstancedMesh) {
+          o.count = Math.min(1, o.count)
+        }
       }
       stage.children = [...lights, ...lot.map((q) => q.o)]
       gl.setRenderTarget(lens.first)
       gl.render(stage, camera)
       lot.forEach(({ o }, k) => {
-        const { count, ...rest } = was[k]
+        const { count, ...rest } = was[k]!
         Object.assign(o, rest)
-        if (o instanceof InstancedMesh) o.count = count
+        if (o instanceof InstancedMesh) {
+          o.count = count
+        }
       })
       yield fresh ? reached(gl) : undefined
     }
@@ -1047,13 +1210,13 @@ export class World {
     yield* lens.warm()
     yield
     for (let i = 0; i < 400 && !this.shades.done; i++) {
-      this.update(0, camera, _p.set(0, 0, -60).applyMatrix4(camera.matrixWorld).clone(), gl, scene)
+      this.update(0, camera, p_.set(0, 0, -60).applyMatrix4(camera.matrixWorld).clone(), gl, scene)
       yield
     }
     yield
     // At its real size, so that the first picture has nothing left to make.
     const full = gl.getDrawingBufferSize(new Vector2())
-    const k = this.tall ? this.tall / full.y : 1
+    const k = this.tall !== 0 ? this.tall / full.y : 1
     lens.size(full.x * k, full.y * k, full.x, full.y)
     lens.render(scene, camera, 0)
     yield
@@ -1062,16 +1225,27 @@ export class World {
     this.sound.stop()
     this.sky.dispose()
     this.sea.dispose()
-    this.traffic?.dispose()
-    this.ways?.dispose()
+    // A world that is thrown away mid-build has not got all of these yet.
+    const built: Partial<Pick<World, 'traffic' | 'ways' | 'glow' | 'shows'>> = {
+      traffic: this.traffic,
+      ways: this.ways,
+      glow: this.glow,
+      shows: this.shows,
+    }
+    built.traffic?.dispose()
+    built.ways?.dispose()
     this.shades.dispose()
-    this.glow?.uGlow.value.dispose()
-    this.glow?.uSoil.value.dispose()
+    built.glow?.uGlow.value.dispose()
+    built.glow?.uSoil.value.dispose()
     this.lods.dispose()
     this.forest.dispose()
-    for (const q of Object.values(this.visits)) q.v.end()
-    this.shows?.dispose()
+    for (const q of Object.values(this.visits)) {
+      q.v.end()
+    }
+    built.shows?.dispose()
     disposeTree(this.root, this.part.geometry)
-    if (this.bananaModel) disposeTree(this.bananaModel)
+    if (this.bananaModel) {
+      disposeTree(this.bananaModel)
+    }
   }
 }

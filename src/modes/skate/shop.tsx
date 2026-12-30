@@ -1,5 +1,6 @@
 // The room around the park: a workshop built from simple parts, drawn once into a cube for the backdrop and every reflection.
 
+import { must } from '../../core/must'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import {
@@ -50,7 +51,7 @@ import { hexNut, SUN } from './world'
 /** The room, far enough away to be a blur: drawn once into a cube, for the backdrop and for every reflection. */
 const room = () => {
   const scene = new Scene()
-  const trash: Array<{ dispose(): void }> = []
+  const trash: Array<{ dispose: () => void }> = []
   const put = (g: BufferGeometry, color: string, x: number, y: number, z: number, glow = 1, turn = 0) => {
     const m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(glow) })
     const mesh = new Mesh(g, m)
@@ -65,7 +66,7 @@ const room = () => {
   const r = seeded(5)
   // Shell
   const shell = put(new BoxGeometry(2600, 2600, 1500), '#b9bcbc', 0, 0, 350, 0.62)
-  ;(shell.material as MeshBasicMaterial).side = BackSide
+  shell.material.side = BackSide
   block(2600, 2600, 10, '#77726c', 0, 0, -410, 0.5)
   block(2590, 2590, 10, '#aeb4ba', 0, 0, 1080, 0.55)
   block(2580, 20, 330, '#2f6f6c', 0, 1285, -400, 0.8)
@@ -74,19 +75,19 @@ const room = () => {
   for (const [wx, wy, turn, n] of [
     [-1270, -300, 0, 3],
     [-300, -1270, Math.PI / 2, 3],
-  ]) {
+  ] as const) {
     for (let i = 0; i < n; i++) {
       const o = (i - (n - 1) / 2) * 620
-      const [x, y] = turn ? [wx + o, wy] : [wx, wy + o]
+      const [x = 0, y = 0] = turn !== 0 ? [wx + o, wy] : [wx, wy + o]
       for (let a = 0; a < 3; a++) {
         for (let b = 0; b < 4; b++) {
           const s = (a - 1) * 172
           const low = b / 3
           put(
-            new BoxGeometry(turn ? 158 : 8, turn ? 8 : 158, 158),
+            new BoxGeometry(turn !== 0 ? 158 : 8, turn !== 0 ? 8 : 158, 158),
             low > 0.6 ? '#fff1d8' : low > 0.3 ? '#ffe0b0' : '#ffc98a',
-            x + (turn ? s : 0),
-            y + (turn ? 0 : s),
+            x + (turn !== 0 ? s : 0),
+            y + (turn !== 0 ? 0 : s),
             20 + b * 172,
             5.2,
           )
@@ -95,7 +96,11 @@ const room = () => {
     }
   }
   // Tube lights
-  for (let i = -2; i <= 2; i++) for (const y of [-500, 100, 700]) block(330, 26, 12, '#fff6e8', i * 480, y, 1040, 7)
+  for (let i = -2; i <= 2; i++) {
+    for (const y of [-500, 100, 700]) {
+      block(330, 26, 12, '#fff6e8', i * 480, y, 1040, 7)
+    }
+  }
   // A machining centre with its light on
   block(760, 420, 900, '#e9ebee', 380, 1080, -400, 0.95)
   block(440, 10, 430, '#24303c', 300, 865, -60, 1)
@@ -103,34 +108,41 @@ const room = () => {
   block(760, 12, 60, CORAL, 380, 864, 420, 1.1)
   block(130, 40, 300, '#39414e', 650, 850, -60, 1)
   block(100, 10, 80, '#7dffcf', 650, 828, 130, 1.6)
-  for (const [i, c] of ['#ff3b30', '#ffb400', '#34e27a'].entries())
+  for (const [i, c] of ['#ff3b30', '#ffb400', '#34e27a'].entries()) {
     put(new CylinderGeometry(16, 16, 50, 16).rotateX(Math.PI / 2), c, 720, 1000, 530 + i * 54, i === 2 ? 4 : 0.9)
+  }
   // Red tool chest
   block(330, 200, 560, '#c4281c', -420, 1140, -400, 0.9)
-  for (let i = 0; i < 6; i++) block(290, 8, 6, '#ffd9cf', -420, 1036, -340 + i * 84, 1)
+  for (let i = 0; i < 6; i++) {
+    block(290, 8, 6, '#ffd9cf', -420, 1036, -340 + i * 84, 1)
+  }
   // Pegboard with outlines of everything
   block(16, 900, 560, '#d9b27a', 1262, 200, 60, 0.85)
   const tools = ['#2b2f3a', '#e4572e', '#17786f', '#f2b134', '#2b2f3a', '#5b6472']
-  for (let i = 0; i < 26; i++)
-    block(8, 14 + r() * 26, 60 + r() * 150, tools[(r() * 6) | 0], 1246, -200 + r() * 800, 120 + r() * 330, 1)
+  for (let i = 0; i < 26; i++) {
+    block(8, 14 + r() * 26, 60 + r() * 150, tools[(r() * 6) | 0]!, 1246, -200 + r() * 800, 120 + r() * 330, 1)
+  }
   // Shelves of bins
   for (let s = 0; s < 4; s++) {
     block(200, 800, 10, '#5b4a3c', 1160, -700, -330 + s * 210, 0.8)
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < 7; i++) {
       block(
         120,
         88,
         110 + r() * 40,
-        ['#ffc531', '#2a9d8f', '#e4572e', '#3a6ea5'][(r() * 4) | 0],
+        ['#ffc531', '#2a9d8f', '#e4572e', '#3a6ea5'][(r() * 4) | 0]!,
         1150,
         -1050 + i * 112,
         -318 + s * 210,
         0.85,
       )
+    }
   }
   // A roll door and a poster
   block(620, 12, 760, '#b7bcc0', -900, 1270, -400, 0.7)
-  for (let i = 0; i < 12; i++) block(620, 6, 5, '#70767c', -900, 1262, -380 + i * 62, 0.8)
+  for (let i = 0; i < 12; i++) {
+    block(620, 6, 5, '#70767c', -900, 1262, -380 + i * 62, 0.8)
+  }
   block(180, 8, 250, SUNNY, -60, 1272, 240, 0.9)
   block(120, 6, 120, INK, -60, 1266, 300, 1)
   return { scene, dispose: () => trash.forEach((t) => t.dispose()) }
@@ -140,7 +152,7 @@ const drawn = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  draw(c.getContext('2d')!)
+  draw(must(c.getContext('2d')))
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8
@@ -154,8 +166,12 @@ const blueprint = (park: Ready) =>
     g.fillStyle = '#1f5c93'
     g.fillRect(0, 0, 1600, 1131)
     g.strokeStyle = '#ffffff16'
-    for (let i = 0; i < 1600; i += 40) g.strokeRect(i, -5, 40, 1200)
-    for (let i = 0; i < 1131; i += 40) g.strokeRect(-5, i, 1700, 40)
+    for (let i = 0; i < 1600; i += 40) {
+      g.strokeRect(i, -5, 40, 1200)
+    }
+    for (let i = 0; i < 1131; i += 40) {
+      g.strokeRect(-5, i, 1700, 40)
+    }
     g.strokeStyle = '#eaf4ff'
     g.lineWidth = 4
     g.strokeRect(30, 30, 1540, 1071)
@@ -167,8 +183,8 @@ const blueprint = (park: Ready) =>
       g.lineWidth = 2
       g.beginPath()
       for (let i = 0; i < p.length / 6 && i < 30000; i++) {
-        g.moveTo(x + (p[i * 6 + a] - lo[a]) * s, y + (size[b] - (p[i * 6 + b] - lo[b])) * s)
-        g.lineTo(x + (p[i * 6 + 3 + a] - lo[a]) * s, y + (size[b] - (p[i * 6 + 3 + b] - lo[b])) * s)
+        g.moveTo(x + (p[i * 6 + a]! - lo[a]!) * s, y + (size[b]! - (p[i * 6 + b]! - lo[b]!)) * s)
+        g.lineTo(x + (p[i * 6 + 3 + a]! - lo[a]!) * s, y + (size[b]! - (p[i * 6 + 3 + b]! - lo[b]!)) * s)
       }
       g.stroke()
     }
@@ -206,7 +222,7 @@ const blueprint = (park: Ready) =>
 export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause) => {
   const { bounds, groundZ, part, k, arena, field } = park
   const group = new Group()
-  const trash = new Set<{ dispose(): void }>()
+  const trash = new Set<{ dispose: () => void }>()
   // Park units in a real millimetre: the tools are as big as they would really be beside this part.
   const u = Math.min(5, Math.max(0.6, part.scale * k))
   const low = part.min.z * k
@@ -268,9 +284,9 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
       g.fillRect(0, 0, W, H)
       const mm = (W / w) * u
       for (let i = 0; i * mm * 5 < Math.max(W, H); i++) {
-        g.fillStyle = i % 10 ? (i % 2 ? '#ffffff14' : '#ffffff3a') : '#f4e27abb'
-        g.fillRect(i * mm * 5, 0, i % 10 ? 1.5 : 3, H)
-        g.fillRect(0, i * mm * 5, W, i % 10 ? 1.5 : 3)
+        g.fillStyle = i % 10 !== 0 ? (i % 2 !== 0 ? '#ffffff14' : '#ffffff3a') : '#f4e27abb'
+        g.fillRect(i * mm * 5, 0, i % 10 !== 0 ? 1.5 : 3, H)
+        g.fillRect(0, i * mm * 5, W, i % 10 !== 0 ? 1.5 : 3)
       }
       const r = seeded(4)
       g.strokeStyle = '#06433c'
@@ -296,16 +312,19 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
       [hx * 2 + 5, 2.5, 0, -hy - 1.2],
       [2.5, hy * 2, hx + 1.2, 0],
       [2.5, hy * 2, -hx - 1.2, 0],
-    ]) {
+    ] as const) {
       group.add(mesh(new BoxGeometry(w, d, 21.5).translate(cx + x, cy + y, groundZ + 5), ply))
     }
     const tall = deckZ - benchZ
     if (tall > 3) {
       const post = mat('#c99a63', 0, 0.7)
-      for (const x of [-0.94, -0.32, 0.32, 0.94])
-        for (const y of [-0.92, 0, 0.92])
-          if (Math.abs(x) > 0.5 || y)
+      for (const x of [-0.94, -0.32, 0.32, 0.94]) {
+        for (const y of [-0.92, 0, 0.92]) {
+          if (Math.abs(x) > 0.5 || y !== 0) {
             group.add(mesh(new BoxGeometry(9, 9, tall), post, cx + x * hx, cy + y * hy, benchZ + tall / 2))
+          }
+        }
+      }
     }
   }
 
@@ -347,10 +366,13 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
     const red = mat('#b3262b', 0.1, 0.35)
     const front = mat('#ffffff', 0.1, 0.35, { map: face })
     g.add(mesh(new BoxGeometry(210, 130, 130), red, 0, 0, 65))
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       g.add(mesh(new PlaneGeometry(208, 128).rotateX(Math.PI / 2).rotateZ(s > 0 ? Math.PI : 0), front, 0, s * 65.4, 65))
+    }
     g.add(mesh(new CylinderGeometry(4, 4, 90, 16).rotateZ(Math.PI / 2), steel, 0, 0, 142))
-    for (const x of [-42, 42]) g.add(mesh(new BoxGeometry(6, 8, 14), steel, x, 0, 135))
+    for (const x of [-42, 42]) {
+      g.add(mesh(new BoxGeometry(6, 8, 14), steel, x, 0, 135))
+    }
   })
   // Coffee, obviously.
   thing(62, (g) => {
@@ -405,8 +427,10 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
       c.font = '700 34px Helvetica, sans-serif'
       for (let i = 0; i <= 150; i++) {
         const x = 330 + i * 11
-        c.fillRect(x, 96, 2, i % 10 ? (i % 5 ? 18 : 28) : 44)
-        if (i % 10 === 0) c.fillText(String(i / 10), x - 10, 84)
+        c.fillRect(x, 96, 2, i % 10 !== 0 ? (i % 5 !== 0 ? 18 : 28) : 44)
+        if (i % 10 === 0) {
+          c.fillText(String(i / 10), x - 10, 84)
+        }
       }
     })
     trash.add(beam)
@@ -457,8 +481,10 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
       c.font = '700 60px Helvetica, sans-serif'
       for (let i = 0; i <= 150; i++) {
         const x = 24 + i * 13.33
-        c.fillRect(x, 0, 2.5, i % 10 ? (i % 5 ? 44 : 64) : 92)
-        if (i % 10 === 0) c.fillText(String(i / 10), x + 7, 150)
+        c.fillRect(x, 0, 2.5, i % 10 !== 0 ? (i % 5 !== 0 ? 44 : 64) : 92)
+        if (i % 10 === 0) {
+          c.fillText(String(i / 10), x + 7, 150)
+        }
       }
       c.fillText('BURR & SONS  STAINLESS', 900, 235)
     })
@@ -483,8 +509,9 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
     const head = new CylinderGeometry(6.5, 6.5, 8, 36).rotateZ(Math.PI / 2)
     g.add(mesh(head, dark, -20, 0, 6.5))
     g.add(mesh(new CylinderGeometry(4, 4, 32, 24).rotateZ(Math.PI / 2), dark, 0, 0, 6.5))
-    for (let i = 0; i < 15; i++)
+    for (let i = 0; i < 15; i++) {
       g.add(mesh(new TorusGeometry(4, 0.45, 6, 24).rotateY(Math.PI / 2 + 0.05), dark, -8 + i * 1.6, 0, 6.5))
+    }
   })
   // Hex key
   thing(50, (g) => {
@@ -536,7 +563,9 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
         (hy + t.r + 12) / Math.max(1e-3, Math.abs(y)),
       )
       const d = edge + reach
-      if (d > 1100 || placed.some((p) => Math.hypot(p.x - x * d, p.y - y * d) < p.r + t.r + 5)) continue
+      if (d > 1100 || placed.some((p) => Math.hypot(p.x - x * d, p.y - y * d) < p.r + t.r + 5)) {
+        continue
+      }
       // Tall things stay out of the sun's way.
       const cost = d + (t.r > 40 && x * SUN.x + y * SUN.y > 0.2 ? 300 : 0)
       if (cost < least) {
@@ -544,7 +573,9 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
         best = { x: x * d, y: y * d }
       }
     }
-    if (!best) continue
+    if (!best) {
+      continue
+    }
     placed.push({ ...best, r: t.r })
     g.position.set(cx + best.x, cy + best.y, benchZ)
     g.rotation.z = random() * 6.283
@@ -567,7 +598,9 @@ export const benchOf = async (park: Ready, uniforms: ParkUniforms, pause: Pause)
   await pause()
   // Nothing here ever moves: whatever has no picture on it is drawn in one go.
   const all = weld(group, finished(mat('#ffffff', 1, 1)))
-  if (all) trash.add(all.geometry)
+  if (all) {
+    trash.add(all.geometry)
+  }
   group.traverse((o) => {
     o.updateMatrix()
     o.matrixAutoUpdate = false
@@ -581,6 +614,7 @@ const pose = new Matrix4()
 const size = new Vector3()
 
 export const Shop = ({ bench }: { bench: Bench }) => {
+  'use no memo' // sets up the three.js scene in an effect
   const { gl, scene } = useThree()
   useEffect(() => {
     const { scene: shop, dispose } = room()
@@ -631,7 +665,12 @@ export const Shop = ({ bench }: { bench: Bench }) => {
       p: new Vector3(r() * 120 - 60, r() * 120 - 60, r() * 46),
       v: new Vector3(r() - 0.5, r() - 0.5, r() * 0.6 - 0.2).multiplyScalar(3),
     }))
-    return { all, each, dispose: () => (all.geometry.dispose(), (all.material as Material).dispose(), all.dispose()) }
+    const dispose = () => {
+      all.geometry.dispose()
+      all.material.dispose()
+      all.dispose()
+    }
+    return { all, each, dispose }
   }, [])
   useEffect(() => motes.dispose, [motes])
   useFrame(({ camera }, dt) => {

@@ -1,12 +1,13 @@
-import { BufferAttribute, Color, Mesh, ShaderMaterial, DoubleSide } from 'three'
+import { BufferAttribute, Color, ShaderMaterial, DoubleSide } from 'three'
 import { ball, box, clock, hoop, lathe, lump, MAT, rod, SPECTRUM, TAU, wire, type XYZ } from '../kit'
-import { type Tier } from '../tables'
-import { BRASS, Bolts, FROST, GUN, HUE, Kit, Model, SIDE, STEEL, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model } from './kit'
+import { BRASS, Bolts, FROST, GUN, HUE, Kit, SIDE, STEEL, round } from './kit'
 
 /** A drop of sea with nothing under it. */
-const water = (hue: string) =>
+const water = (hue: string, kick: { value: number }) =>
   new ShaderMaterial({
-    uniforms: { uClock: clock, uKick: { value: 0 }, uHue: { value: new Color(hue) } },
+    uniforms: { uClock: clock, uKick: kick, uHue: { value: new Color(hue) } },
     vertexShader: `uniform float uClock, uKick; varying vec3 vN, vV; varying float vH;
       float wob(vec3 p){ return sin(p.x * 7. + uClock * 2.6) * .05 + sin(p.y * 9. - uClock * 3.1) * .04 + sin(p.z * 8. + uClock * 2.2 + p.x * 4.) * .05; }
       void main(){ vec3 n = normalize(position); float r = length(position); float h = wob(n) * (1. + uKick * 3.); vec3 p = n * r * (1. + h);
@@ -23,12 +24,13 @@ const water = (hue: string) =>
 export const tide = (tier: Tier): Model => {
   const k = new Kit(HUE.tide, tier)
   const b = new Bolts(k)
-  const sea = k.use(water(HUE.tide))
-  k.moves.push((m) => (sea.uniforms.uKick.value = Math.exp(-m.since * 1.6)))
+  const kick = { value: 0 }
+  const sea = k.adopt(water(HUE.tide, kick))
+  k.moves.push((m) => (kick.value = Math.exp(-m.since * 1.6)))
   if (tier === 5) {
     // The turbine: everything goes down it and comes round again.
     const funnel = k.group([0, 0, 0.2])
-    const swirl = k.use(
+    const swirl = k.adopt(
       new ShaderMaterial({
         uniforms: { uClock: clock, uHue: { value: new Color(HUE.tide) } },
         vertexShader:
@@ -37,7 +39,7 @@ export const tide = (tier: Tier): Model => {
         side: DoubleSide,
       }),
     )
-    k.mesh(
+    const funnelMesh = k.mesh(
       [
         lump(
           lathe(
@@ -57,10 +59,12 @@ export const tide = (tier: Tier): Model => {
       funnel,
     )
     // lump() drops the uvs, so the swirl is put back by hand.
-    const g = (funnel.children[0] as Mesh).geometry
+    const g = funnelMesh.geometry
     const p = g.getAttribute('position')
     const uv = new Float32Array(p.count * 2)
-    for (let i = 0; i < p.count; i++) uv.set([Math.atan2(p.getY(i), p.getX(i)) / TAU + 0.5, p.getZ(i)], i * 2)
+    for (let i = 0; i < p.count; i++) {
+      uv.set([Math.atan2(p.getY(i), p.getX(i)) / TAU + 0.5, p.getZ(i)], i * 2)
+    }
     g.setAttribute('uv', new BufferAttribute(uv, 2))
     b.metal.push(
       ...[0.34, 0.5, 0.66].map((z, i) => lump(hoop(0.3 + i * 0.035, 0.055, 36), '#d98a4a', [0, 0, z])),
@@ -83,10 +87,10 @@ export const tide = (tier: Tier): Model => {
   })
   k.muzzle.position.set(0, 0, Z)
   for (let i = 0; i < (tier === 0 ? 1 : 2); i++) {
-    const h = k.mesh([lump(hoop(0.36 + i * 0.06, 0.03, 52), ['#eafffb', '#dbe4ff'][i])], MAT.pearl, k.group([0, 0, Z]))
+    const h = k.mesh([lump(hoop(0.36 + i * 0.06, 0.03, 52), ['#eafffb', '#dbe4ff'][i]!)], MAT.pearl, k.group([0, 0, Z]))
     h.rotation.set(i, i * 1.3, 0)
     k.moves.push((m) => {
-      const v = (i % 2 ? -1 : 1) * (0.9 + 7 * Math.exp(-m.since * 1.2)) * m.dt
+      const v = (i % 2 !== 0 ? -1 : 1) * (0.9 + 7 * Math.exp(-m.since * 1.2)) * m.dt
       h.rotation.x += v
       h.rotation.y += v * 0.6
     })
@@ -117,7 +121,9 @@ export const tide = (tier: Tier): Model => {
           tier >= 1 ? '#39423f' : STEEL,
         )
   k.mesh([plate, ...at.map(([x, y]) => lump(rod(w * 0.55, 0.34), '#eef3ff', [x, y, -0.16]))], MAT.metal, block)
-  if (tier) k.mesh([lump(hoop(R + 0.09, 0.012, 40), HUE.tide, [0, 0, 0.02])], MAT.glow, block)
+  if (tier !== 0) {
+    k.mesh([lump(hoop(R + 0.09, 0.012, 40), HUE.tide, [0, 0, 0.02])], MAT.glow, block)
+  }
   k.moves.push((m) => (block.position.z = 0.62 - 0.2 * Math.exp(-m.since * 5) + 0.012 * Math.sin(clock.value * 3)))
   if (tier >= 2) {
     // Plates of a metal that does not mind.
@@ -126,13 +132,15 @@ export const tide = (tier: Tier): Model => {
       ...round(plates, tier === 4 ? 0.59 : 0.5).map(([x, y], i) =>
         lump(
           box(0.05, tier === 4 ? 0.36 : 0.42, 0.34, 0.015),
-          i % 2 ? '#a58474' : '#947263',
+          i % 2 !== 0 ? '#a58474' : '#947263',
           [x, y, 0.32],
           [0, 0, (i / plates) * TAU],
         ),
       ),
     )
-    if (tier < 4) b.radar([-0.42, 0, 1.36], 0.2, 0.9)
+    if (tier < 4) {
+      b.radar([-0.42, 0, 1.36], 0.2, 0.9)
+    }
   }
   if (tier === 3) {
     for (const s of [-1, 1]) {
@@ -199,7 +207,7 @@ export const tide = (tier: Tier): Model => {
     )
     k.mesh([lump(hoop(0.42, 0.02, 8), HUE.tide, [0, 0, 0.01], [0, 0, 0])], MAT.glow, hammer)
     k.moves.push((m) => (hammer.position.z = 1.6 - 0.32 * Math.exp(-m.since * 2.4)))
-    const bank = [-0.3, 0.3].flatMap((y) => [0, 1, 2, 3].map((i) => [-0.42, y, 0.3 + i * 0.16] as XYZ))
+    const bank = [-0.3, 0.3].flatMap((y) => [0, 1, 2, 3].map((i) => [-0.42, y, 0.3 + i * 0.16] satisfies XYZ))
     b.paint.push(...bank.map((p) => lump(rod(0.09, 0.12), '#2b3040', [p[0] - 0.22, p[1], p[2]])))
     b.glow.push(...bank.map((p) => lump(hoop(0.09, 0.012, 20), HUE.tide, [p[0] - 0.22, p[1], p[2] + 0.02])))
     b.radar([0.62, 0, 1.15], 0.3, 1, 1.2)

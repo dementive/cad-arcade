@@ -1,4 +1,5 @@
 /* Habits of the farm and the pond: wallowing, the duck shed, frogs, roosters and rummaging. */
+import { must } from '../../../../core/must'
 import { smooth } from '../relief'
 import { clamp, pool, straight } from './habit-tools'
 import type { Habit } from './habits'
@@ -9,13 +10,15 @@ export const wallow: Habit = {
   next(h, b, around) {
     const { yard } = h.nest
     if (
-      !yard?.t.wet.size ||
+      !yard ||
+      yard.t.wet.size === 0 ||
       b.of ||
       !h.wakes(around.night) ||
       h.iced > 0.2 ||
       !h.rng.chance(0.3 + around.felt.heat * 0.4)
-    )
+    ) {
       return false
+    }
     for (let k = 0; k < 8; k++) {
       const at = yard.spot(h.rng, b, 5)
       if (
@@ -24,15 +27,16 @@ export const wallow: Habit = {
         !h.all.some((o) => o !== b && Math.hypot(o.x - at[0], o.y - at[1]) < h.f.long * 1.4) &&
         h.plan(b, ...at)
       ) {
-        b.then = 'wallow'
+        b.later = 'wallow'
         return true
       }
     }
     return false
   },
   step(h, b, dt, around) {
-    if (b.act === 'wallow' && !b.way && h.rng.next() < dt * 0.25)
+    if (b.act === 'wallow' && !b.way && h.rng.next() < dt * 0.25) {
       around.splash(b.x + Math.cos(b.a + 1.6) * 0.2, b.y + Math.sin(b.a + 1.6) * 0.2, b.z + 0.05, 0.3)
+    }
     return false
   },
   draw(_h, b, p, t) {
@@ -51,16 +55,22 @@ const RAMP = (d: number) => (d > 0.44 ? 0 : d > 0.17 ? ((0.44 - d) / 0.27) * 0.1
 export const coop: Habit = {
   home(h, b, run) {
     const den = h.nest.den?.all[0]
-    if (!den || b.job) return !!den
-    const d = h.nest.den!.nest.door!
+    if (!den || b.job) {
+      return !!den
+    }
+    const d = must(h.nest.den, 'den').nest.door ?? NaN
     if (!h.plan(b, den.x + Math.cos(den.a) * d, den.y + Math.sin(den.a) * d, { run, end: den.a + Math.PI })) {
       // From behind it there is no straight way in: round to the front first.
       for (let k = 0; k < 8; k++) {
         const q = den.a + h.rng.range(-0.8, 0.8)
         const e = d + h.rng.range(0.5, 1.7)
         const at: [number, number] = [den.x + Math.cos(q) * e, den.y + Math.sin(q) * e]
-        if (h.nest.yard!.on(...at) && Math.hypot(at[0] - b.x, at[1] - b.y) > 0.4 && h.plan(b, ...at, { run })) {
-          b.then = 'stand'
+        if (
+          must(h.nest.yard, 'yard').on(...at) &&
+          Math.hypot(at[0] - b.x, at[1] - b.y) > 0.4 &&
+          h.plan(b, ...at, { run })
+        ) {
+          b.later = 'stand'
           return true
         }
       }
@@ -68,17 +78,21 @@ export const coop: Habit = {
     }
     // One after the other, whoever is nearest first.
     b.wait = run ? h.rng.range(0, 0.3) : h.all.indexOf(b) * 0.9
-    b.then = 'look'
+    b.later = 'look'
     b.job = { what: 'to', t: 0, host: den }
     return true
   },
   step(h, b, _dt, around) {
     const j = b.job
-    if (!j) return false
-    const den = j.host!
-    if (b.way) return false
+    if (!j) {
+      return false
+    }
+    const den = must(j.host, 'host')
+    if (b.way) {
+      return false
+    }
     if (j.what === 'to') {
-      const d = h.nest.den!.nest.door!
+      const d = must(h.nest.den, 'den').nest.door ?? NaN
       if (Math.hypot(b.x - den.x - Math.cos(den.a) * d, b.y - den.y - Math.sin(den.a) * d) > 0.2) {
         b.job = null
         return false
@@ -92,10 +106,11 @@ export const coop: Habit = {
             Math.hypot(o.x - den.x, o.y - den.y) > 0.24 &&
             Math.hypot(o.x - b.x, o.y - b.y) < 0.4,
         )
-      )
+      ) {
         return false
+      }
       straight(h, b, den.x, den.y)
-      b.then = 'hide'
+      b.later = 'hide'
       j.what = 'in'
     } else if (j.what === 'in') {
       b.under = 1
@@ -108,7 +123,7 @@ export const coop: Habit = {
       for (let k = 0; k < 6; k++) {
         const at = h.slot({ x: den.x + Math.cos(den.a) * 1.7, y: den.y + Math.sin(den.a) * 1.7 }, 1.2)
         if (at && h.plan(b, ...at)) {
-          b.then = 'eat'
+          b.later = 'eat'
           break
         }
       }
@@ -118,32 +133,37 @@ export const coop: Habit = {
   next(h, b, around) {
     const den = h.nest.den?.all[0]
     // Ducks like rain. This is not rain.
-    if (b.act !== 'hide' && den && h.now!.felt.storm > 0.6) return h.rng.chance(0.5) && h.home(b, false)
-    if (b.act !== 'hide' || !den) return false
+    if (b.act !== 'hide' && den && must(h.now, 'now').felt.storm > 0.6) {
+      return h.rng.chance(0.5) && h.home(b, false)
+    }
+    if (b.act !== 'hide' || !den) {
+      return false
+    }
     b.t = 2
     // In the morning the door opens and out they come, in order.
     const i = h.all.indexOf(b)
     if (
       !h.wakes(around.night) ||
       h.foul() > 0.5 ||
-      (i > 0 && h.all[i - 1].act === 'hide') ||
+      (i > 0 && h.all[i - 1]!.act === 'hide') ||
       h.all.some((o) => o.job && Math.hypot(o.x - den.x, o.y - den.y) < 0.42)
     ) {
       b.t = h.wakes(around.night) ? 0.4 : 3
       return true
     }
-    const d = h.nest.den!.nest.door! + 0.12
+    const d = (must(h.nest.den, 'den').nest.door ?? NaN) + 0.12
     ;[b.x, b.y, b.a, b.under, b.v] = [den.x, den.y, den.a, 0, h.kind.walk]
     b.act = 'stand'
     straight(h, b, den.x + Math.cos(den.a) * d, den.y + Math.sin(den.a) * d)
-    b.then = null
+    b.later = null
     b.job = { what: 'out', t: 0, host: den }
     return true
   },
   draw(_h, b, p) {
     const j = b.job
-    if (j?.host && (j.what === 'in' || j.what === 'out'))
+    if (j?.host && (j.what === 'in' || j.what === 'out')) {
       p.hop += RAMP(Math.hypot(b.x - j.host.x, b.y - j.host.y)) / b.size
+    }
   },
 }
 
@@ -151,12 +171,16 @@ export const coop: Habit = {
 
 export const plop: Habit = {
   flee(h, from) {
-    const yard = h.nest.yard!
+    const yard = must(h.nest.yard, 'yard')
     let any = false
     for (const b of h.all) {
-      if (b.act === 'hide' || b.way?.leap || h.iced > 0.3) continue
+      if (b.act === 'hide' || (b.way?.leap ?? 0) !== 0 || h.iced > 0.3) {
+        continue
+      }
       const at = pool(yard, b, 1.8, true)
-      if (!at) continue
+      if (!at) {
+        continue
+      }
       any = true
       const [x, y] = [b.x, b.y]
       // Whoever is nearest goes first, and that is what tells the others.
@@ -167,7 +191,7 @@ export const plop: Habit = {
         { run: true, leap: 0.14 + Math.hypot(at[0] - x, at[1] - y) * 0.22 },
       )
       b.wait = wait
-      b.then = 'hide'
+      b.later = 'hide'
       b.job = { what: 'in', t: 0 }
       b.a = Math.atan2(at[1] - y, at[0] - x)
     }
@@ -186,12 +210,18 @@ export const plop: Habit = {
     return false
   },
   next(h, b, around) {
-    if (b.act !== 'hide') return false
+    if (b.act !== 'hide') {
+      return false
+    }
     b.t = 6
-    if (h.calm > 0 || around.felt.snow > 0.4) return true
+    if (h.calm > 0 || around.felt.snow > 0.4) {
+      return true
+    }
     // Two eyes at the edge first, then all of it.
-    const at = h.nest.yard!.spot(h.rng, b, 1.9)
-    if (!at) return true
+    const at = must(h.nest.yard, 'yard').spot(h.rng, b, 1.9)
+    if (!at) {
+      return true
+    }
     const [x, y] = [b.x, b.y]
     h.set(
       b,
@@ -201,7 +231,7 @@ export const plop: Habit = {
     b.under = 0
     b.act = 'stand'
     b.a = Math.atan2(at[1] - y, at[0] - x)
-    b.then = 'sit'
+    b.later = 'sit'
     around.splash(x, y, b.z, 0.2)
     return true
   },
@@ -210,10 +240,12 @@ export const crow: Habit = {
   live(h, dt, { night }) {
     const b = h.all[0]
     const j = (h.job ??= { what: 'sun', t: 0, z: night })
-    const rising = night < j.z! - 1e-6 && night > 0.04 && night < 0.75
+    const rising = night < (j.z ?? NaN) - 1e-6 && night > 0.04 && night < 0.75
     j.z = night
     j.t -= dt
-    if (rising) j.lift = 40
+    if (rising) {
+      j.lift = 40
+    }
     j.lift = (j.lift ?? 0) - dt
     // He has to tell everybody, several times, since nobody has thanked him yet.
     if ((j.lift > 0 ? j.t < 0 : j.t < -50 && night < 0.3) && b && !b.way && b.act !== 'call') {
@@ -239,24 +271,29 @@ export const rummage: Habit = {
       !h.nest.yard ||
       !h.wakes(around.night) ||
       b.act === 'hide' ||
-      h.all.some((o) => o !== b && (o.then === 'rummage' || o.act === 'rummage')) ||
+      h.all.some((o) => o !== b && (o.later === 'rummage' || o.act === 'rummage')) ||
       !h.rng.chance(0.4)
-    )
+    ) {
       return false
+    }
     const a = Math.atan2(b.y - can.y, b.x - can.x)
     for (let k = 0; k < 9; k++) {
-      const q = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.6
+      const q = a + (k % 2 !== 0 ? 1 : -1) * Math.ceil(k / 2) * 0.6
       const d = h.f.bones.nose[0] * b.size * 0.75 + 0.075
       const at: [number, number] = [can.x + Math.cos(q) * d, can.y + Math.sin(q) * d]
-      if (!h.nest.yard.on(...at) || !h.plan(b, ...at, { end: q + Math.PI })) continue
-      b.then = 'rummage'
+      if (!h.nest.yard.on(...at) || !h.plan(b, ...at, { end: q + Math.PI })) {
+        continue
+      }
+      b.later = 'rummage'
       return true
     }
     return false
   },
   step(h, b, dt) {
     const can = h.nest.den?.all[0]
-    if (!can || b.act !== 'rummage' || b.way) return false
+    if (!can || b.act !== 'rummage' || b.way) {
+      return false
+    }
     const t = b.t * 7
     can.pose.roll = Math.sin(t) * 0.05 * smooth(0.3, 0.7, Math.sin(b.t * 1.1))
     can.pose.up = Math.sin(t * 1.3) * 0.03
@@ -273,7 +310,9 @@ export const rummage: Habit = {
     b.x += ((b.x - can.x) / d) * v * dt
     b.y += ((b.y - can.y) / d) * v * dt
     b.phase += (v * dt * -1) / h.kind.stride
-    if (Math.abs(v) > 0.01) b.t = Math.max(b.t, 0.05)
+    if (Math.abs(v) > 0.01) {
+      b.t = Math.max(b.t, 0.05)
+    }
     return false
   },
   draw(_h, b, p, t) {

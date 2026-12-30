@@ -1,7 +1,8 @@
 /** Builds the town from its plan, step by step: ground, buildings, trees, water, the skyline, the flood and the rubber duck. */
+import { isMesh } from '../../../core/surface'
+import { must } from '../../../core/must'
 import {
   type BufferGeometry,
-  type Material,
   type Object3D,
   Box3,
   BoxGeometry,
@@ -9,7 +10,7 @@ import {
   Color,
   ConeGeometry,
   Group,
-  InstancedMesh,
+  type InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
@@ -33,6 +34,7 @@ import { cropMesh } from '../ground/paddies'
 import { fallMesh, FROST, iced, middle, shoreMap, streamMesh, waterMaterial } from '../water'
 import { soilMap } from '../biomes/soil'
 import { Afloat } from './afloat'
+import { hasGeometry, isInstanced, materialsOf } from './drawn'
 import { survey } from '../biomes/animals/terrain'
 import { Birds, geysers, Wildlife } from './wildlife'
 import { Hangers, Machines, Racers, Trains } from './life'
@@ -58,20 +60,35 @@ import { Here } from '../shows/here'
 import { NEWS } from '../ui/words'
 import type { World } from './world'
 
-const _at = point()
+const at_ = point()
 
 /** One of a list, picked by a number. */
-export const pickOne = <T>(i: number, list: ReadonlyArray<T>): T => list[i % list.length]
+/** The mesh that carries the signs. */
+const signsMesh = (group: Object3D): Mesh => {
+  const found = group.children.find((o) => o.name === 'signs')
+  if (found !== undefined && isMesh(found)) {
+    return found
+  }
+  throw new Error('The signs have no mesh')
+}
+export const pickOne = <T>(i: number, list: ReadonlyArray<T>): T => list[i % list.length]!
 /** Free what the graphics card holds for a whole tree of objects, but not the geometry to `keep`. */
 export const disposeTree = (root: Object3D, keep?: BufferGeometry) =>
   root.traverse((o) => {
-    const m = o as Mesh
-    if (m.geometry && m.geometry !== keep) m.geometry.dispose()
-    if (o instanceof InstancedMesh) o.dispose()
-    if (m.customDepthMaterial) m.customDepthMaterial.dispose()
-    for (const q of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) {
-      const std = q as MeshStandardMaterial
-      std.map?.dispose()
+    if (isInstanced(o)) {
+      o.dispose()
+    }
+    if (!hasGeometry(o)) {
+      return
+    }
+    if (o.geometry !== keep) {
+      o.geometry.dispose()
+    }
+    o.customDepthMaterial?.dispose()
+    for (const q of materialsOf(o)) {
+      if (q instanceof MeshStandardMaterial) {
+        q.map?.dispose()
+      }
       q.dispose()
     }
   })
@@ -115,7 +132,9 @@ export function* raiseTown(sim: World): Steps {
     sim.top.spots.filter((q) => q.kind === 'home' || q.kind === 'office' || q.kind === 'shop'),
   )
   const glow = (sim.glow = { ...lamps, ...(yield* soilMap(sim.top.biomes, sim.top.runway, sim.top.fallen)) })
-  for (const k of ['uGlow', 'uGlowMin', 'uGlowSize'] as const) Object.assign(u[k], glow[k])
+  for (const k of ['uGlow', 'uGlowMin', 'uGlowSize'] as const) {
+    Object.assign(u[k], glow[k])
+  }
 
   yield
   // The part itself, untouched aluminium.
@@ -133,7 +152,7 @@ export function* raiseTown(sim: World): Steps {
   for (const [i, l] of levels.entries()) {
     const g = new Group()
     root.add(g)
-    if (l.plates.pos.length) {
+    if (l.plates.pos.length !== 0) {
       const ground = new Mesh(yield* l.plates.geometry(), paving)
       ground.receiveShadow = true
       // Terraces have walls. Without them the shadows up there would fall right through.
@@ -141,14 +160,19 @@ export function* raiseTown(sim: World): Steps {
       g.add(ground)
     }
     yield
-    if (l.land.sheets.length) {
+    if (l.land.sheets.length !== 0) {
       const country = landMesh(l.land, u, glow)
       yield* sim.shades.solid(country.geometry, true, casts(l.land))
       g.add(country)
-      if (l.land.streams.length)
+      if (l.land.streams.length !== 0) {
         g.add(streamMesh(l.land.streams, l.land.ponds, u, sim.sea, glow, (x, y, z) => sim.climate(l, x, y, z)))
-      if (l.land.lava.length) g.add(lavaMesh(l.land.lava, u))
-      if (l.land.crops.index.length) g.add(cropMesh(l.land.crops, u, glow))
+      }
+      if (l.land.lava.length !== 0) {
+        g.add(lavaMesh(l.land.lava, u))
+      }
+      if (l.land.crops.index.length !== 0) {
+        g.add(cropMesh(l.land.crops, u, glow))
+      }
     }
     yield
     const from = sim.lods.list.length
@@ -160,33 +184,40 @@ export function* raiseTown(sim: World): Steps {
     const spans = new Spans(l.bridges, over.moving, mats, sim.eye)
     sim.spans.push(spans)
     spans.onOpen = (b) => {
-      if (Math.random() < 0.25) sim.say(`${b.name} is open. So nobody can use it`)
+      if (Math.random() < 0.25) {
+        sim.say(`${b.name} is open. So nobody can use it`)
+      }
     }
     g.add(over.group, spans.group)
     yield
-    for (const q of sim.lods.list.slice(from)) q.owner = g
+    for (const q of sim.lods.list.slice(from)) {
+      q.owner = g
+    }
     top = yield* skyline(sim)
     yield
     yield* water(sim, l, g, glow)
-    if (l.climbers.length) climbers(l.climbers, mover, g)
+    if (l.climbers.length !== 0) {
+      climbers(l.climbers, mover, g)
+    }
     yield 'Waking everybody up…'
     // Three thousand at most, the biggest town first.
     const before = crowd.slice(0, i).reduce((n, q) => n + q, 0)
-    if (!i || (l.map.buildings.length > 2 && before < 2900)) {
+    if (i === 0 || (l.map.buildings.length > 2 && before < 2900)) {
       l.map.sights = l.spots
         .filter(
           (q) =>
             q.kind === 'landmark' &&
-            q.name &&
+            q.name !== undefined &&
+            q.name !== '' &&
             !/station|Halt|International|Dock|Control Tower|lift|elevator|crane/i.test(q.name),
         )
-        .map((q) => ({ name: q.name!, x: q.x, y: q.y, z: q.z, r: q.r }))
+        .map((q) => ({ name: must(q.name, 'name'), x: q.x, y: q.y, z: q.z, r: q.r }))
       const people = new Sim(l.map, seed + 1 + i, { hour, most: Math.max(60, 3000 - before), later: true })
       yield* people.settle()
       yield
-      const town = new Living(people, u, mover, wheels, !i, l.biomes)
+      const town = new Living(people, u, mover, wheels, i === 0, l.biomes)
       sim.towns.push(town)
-      for (const f of l.finds)
+      for (const f of l.finds) {
         if (f.id === 'gary') {
           const [c, n] = [Math.cos(f.a), Math.sin(f.a)]
           town.post(
@@ -200,11 +231,14 @@ export function* raiseTown(sim: World): Steps {
             f.a - Math.PI / 2,
           )
         }
+      }
       g.add(town.group)
       spans.meet(people)
       yield
     }
-    if (l.kit.folk.length) (sim.towns[i] ?? sim.towns.at(-1))?.invite(l.kit.folk)
+    if (l.kit.folk.length !== 0) {
+      ;(sim.towns[i] ?? sim.towns.at(-1))?.invite(l.kit.folk)
+    }
     const wild = yield* Wildlife.settle(l, ground, u, new Rng(seed + 19 + i), top, sim.wilds)
     wild.people = sim.towns[i]?.sim.feet.list ?? []
     wild.cars = sim.towns[i]?.sim.cars
@@ -225,7 +259,9 @@ export function* raiseTown(sim: World): Steps {
     ;(sim.towns[i] ?? sim.towns.at(-1))?.freeze(afloat.rink)
     sim.actors.push({
       update: (dt, time, night) => {
-        if (!g.visible) return
+        if (!g.visible) {
+          return
+        }
         afloat.update(dt, time, night)
         wild.eye.copy(sim.eye)
         wild.boats = afloat.boats
@@ -233,11 +269,11 @@ export function* raiseTown(sim: World): Steps {
       },
     })
     g.add(afloat.group, wild.group)
-    if (l.land.geysers.length) {
+    if (l.land.geysers.length !== 0) {
       sim.jets = geysers(l.land, u)
-      g.add(sim.jets)
+      g.add(sim.jets.mesh)
     }
-    const m = new Machines(l, machines[i], mover, u)
+    const m = new Machines(l, machines[i]!, mover, u)
     m.onLaunch = () => {
       sim.say('Spindle Aerospace launches. Astronaut forgot Z clearance.')
       sim.sound.roarLevel = 0.9
@@ -256,7 +292,7 @@ export function* raiseTown(sim: World): Steps {
   }
   yield* sim.forest.open(sim.shades)
   root.add(sim.forest.group)
-  sim.sim = sim.towns[0].sim
+  sim.sim = sim.towns[0]!.sim
   sim.high = new High(sim.top.high, sim.top.map.metre, seed + 2)
   yield
   sim.passing = new Wheels(wheels, 0.03)
@@ -265,19 +301,20 @@ export function* raiseTown(sim: World): Steps {
   sim.hangers = new Hangers(sim.top, mover)
   const lifts = sim.top.lifts.map((q) => {
     let [best, far] = [-1, 1.6]
-    for (const w of sim.sim.net.walks)
+    for (const w of sim.sim.net.walks) {
       if (w.link.kind === 'lift') {
-        w.t.at(0, _at)
-        const d = Math.hypot(_at.x - q.x, _at.y - q.y)
+        w.t.at(0, at_)
+        const d = Math.hypot(at_.x - q.x, at_.y - q.y)
         if (d < far) {
           far = d
           best = w.id
         }
       }
+    }
     return best
   })
   sim.hangers.run = (i) =>
-    (lifts[i] < 0 ? null : sim.sim.feet.lifts.get(lifts[i])?.(sim.sim.time - 0.1 * (1 - sim.alpha))) as number
+    lifts[i]! < 0 ? undefined : sim.sim.feet.lifts.get(lifts[i]!)?.(sim.sim.time - 0.1 * (1 - sim.alpha))
   sim.actors.push(sim.hangers)
   root.add(sim.hangers.group)
   let race: InstancedMesh | null = null
@@ -299,7 +336,7 @@ export function* raiseTown(sim: World): Steps {
   sim.signs = new Signs(u)
   yield* sim.signs.put(sim.top, factsOf(part), sim.top.map)
   root.add(sim.signs.group)
-  yield* sim.shades.solid((sim.signs.group.children.find((o) => o.name === 'signs') as Mesh).geometry, true)
+  yield* sim.shades.solid(signsMesh(sim.signs.group).geometry, true)
   yield
   const birds = new Birds(part.center, part.size, u, new Rng(seed + 3), top)
   sim.actors.push(birds)
@@ -308,7 +345,7 @@ export function* raiseTown(sim: World): Steps {
   yield
   sim.flood = yield* makeFlood(sim, glow)
   sim.flood.visible = false
-  sim.duck = makeDuck(sim, mover)
+  sim.duck = makeDuck(mover)
   root.add(sim.flood, sim.duck)
 
   yield* sim.sound.open()
@@ -317,7 +354,9 @@ export function* raiseTown(sim: World): Steps {
   yield* sim.motes.open()
   root.add(sim.motes.group)
   // Smoke, steam, sparks, petals, spray: whatever hangs in the air for good. No spray where the fall is ice.
-  for (const [i, l] of levels.entries()) sim.motes.stand(`level ${i}`, yield* airOf(l, sim.forest, top, seed + 41 + i))
+  for (const [i, l] of levels.entries()) {
+    sim.motes.stand(`level ${i}`, yield* airOf(l, sim.forest, top, seed + 41 + i))
+  }
   sim.live = new Live(sim, race)
   sim.live.show.onPop = () => sim.sound.pop()
   for (const [i, o] of (sim.frozen.get(sim.top) ?? []).entries()) {
@@ -326,10 +365,14 @@ export function* raiseTown(sim: World): Steps {
     still(o)
   }
   yield
-  for (const t of sim.towns) t.air = (x, y) => sim.air.at(x, y)
+  for (const t of sim.towns) {
+    t.air = (x, y) => sim.air.at(x, y)
+  }
   sim.air.onArrive = (kind) => sim.say(pickOne(Math.floor(Math.random() * 99), FORECAST[kind].news))
   sim.sky.volume.stage.onShow = ({ news }) => {
-    if (news) sim.say(news)
+    if (news) {
+      sim.say(news)
+    }
   }
   sim.sky.lights.onThunder = (after, near) => sim.sound.thunder(after, near)
   yield
@@ -349,9 +392,13 @@ export function* raiseTown(sim: World): Steps {
   const here = new Here(sim, mover, top, seed + 97)
   // The bare part for Build has no life of its own.
   sim.lively = !plan.bare
-  if (sim.lively) yield* here.survey()
+  if (sim.lively) {
+    yield* here.survey()
+  }
   sim.shows = new Shows(here, sim)
-  if (sim.lively) yield* sim.shows.raise()
+  if (sim.lively) {
+    yield* sim.shows.raise()
+  }
   root.add(sim.shows.group)
   sim.traffic.way.iced = (x, y, z) => (sim.sea.frost.of(x, y, z)?.ice ?? 0) > 0.05
   let told = -99
@@ -362,16 +409,18 @@ export function* raiseTown(sim: World): Steps {
     }
   }
   root.add(sim.traffic.group)
-  for (const w of sim.wilds)
+  for (const w of sim.wilds) {
     w.felt = (x, y) => {
       const q = sim.air.at(x, y)
       return { rain: q.rain, snow: q.snow, storm: Math.max(q.storm, q.hail, q.dust, q.chips), heat: q.heat }
     }
-  for (const a of sim.afloat)
+  }
+  for (const a of sim.afloat) {
     a.rough = (x, y) => {
       const q = sim.air.at(x, y)
       return Math.max(q.storm, q.wind * 1.1 - 0.25, q.hail, q.snow, q.dust)
     }
+  }
   yield
   sim.ways = new Ways(u, part.min, part.max)
   yield* sim.ways.open(
@@ -379,7 +428,7 @@ export function* raiseTown(sim: World): Steps {
     [
       ...levels.flatMap((l) => l.map.lanes.map((q) => q.path.pts)),
       ...sim.high.net.lanes.map((q) => q.lane.path.pts),
-      ...(sim.top.circuit ? [[...sim.top.circuit.path, sim.top.circuit.path[0]]] : []),
+      ...(sim.top.circuit ? [[...sim.top.circuit.path, sim.top.circuit.path[0]!]] : []),
     ],
     top,
   )
@@ -414,7 +463,7 @@ export function* raiseTown(sim: World): Steps {
   }
   sim.bits.mesh.geometry.dispose()
   sim.bits.mesh.geometry = new BoxGeometry(1.3, 1.1, 0.8)
-  ;(sim.bits.mesh.material as Material).dispose()
+  materialsOf(sim.bits.mesh).forEach((m) => m.dispose())
   sim.bits.mesh.material = chunk
   root.add(sim.bits.mesh)
 
@@ -429,8 +478,11 @@ export function* raiseTown(sim: World): Steps {
     inner.add(g.scene)
     inner.scale.setScalar(s)
     // Lay it down on its longest side.
-    if (size.z >= size.x && size.z >= size.y) inner.rotation.y = Math.PI / 2
-    else if (size.y >= size.x) inner.rotation.z = Math.PI / 2
+    if (size.z >= size.x && size.z >= size.y) {
+      inner.rotation.y = Math.PI / 2
+    } else if (size.y >= size.x) {
+      inner.rotation.z = Math.PI / 2
+    }
     holder.add(inner)
     // The model has no material of its own: yellow skin, brown ends, a few spots.
     const skin = new MeshStandardMaterial({
@@ -443,8 +495,10 @@ export function* raiseTown(sim: World): Steps {
     sim.lit.push([skin, 0.16])
     holder.traverse((o) => {
       o.castShadow = true
-      const m = o as Mesh
-      if (!m.isMesh) return
+      if (!isMesh(o)) {
+        return
+      }
+      const m = o
       const p = m.geometry.getAttribute('position')
       const c = new Float32Array(p.count * 3)
       const [lo, hi] = [box3.min.z, box3.max.z]
@@ -455,7 +509,9 @@ export function* raiseTown(sim: World): Steps {
         const end = Math.min(t, 1 - t)
         const spot = Math.sin(p.getX(i) * 0.9 + p.getZ(i) * 0.31) * Math.sin(p.getY(i) * 1.1 - p.getZ(i) * 0.47)
         col.copy(yellow).lerp(green, Math.max(0, 1 - end / 0.16) * 0.55)
-        if (end < 0.035 || spot > 0.965) col.copy(brown)
+        if (end < 0.035 || spot > 0.965) {
+          col.copy(brown)
+        }
         col.toArray(c, i * 3)
       }
       m.geometry.setAttribute('color', new BufferAttribute(c, 3))
@@ -470,10 +526,14 @@ export function* raiseTown(sim: World): Steps {
   // Anything that brought a simpler self along is drawn in two lots: the few near you, and the rest.
   const movers: Array<InstancedMesh> = []
   root.traverse((o) => {
-    if ((o as InstancedMesh).isInstancedMesh && o.userData.steps) movers.push(o as InstancedMesh)
+    if (isInstanced(o) && o.userData.steps !== undefined) {
+      movers.push(o)
+    }
   })
   sim.fleets = movers.map((m) => new Fleet(m))
-  for (const f of sim.top.finds) sim.finds.push({ id: f.id, at: new Vector3(f.x, f.y, f.z + 0.5) })
+  for (const f of sim.top.finds) {
+    sim.finds.push({ id: f.id, at: new Vector3(f.x, f.y, f.z + 0.5) })
+  }
   sim.stats = {
     parts: count,
     homes: sim.top.spots.length,
@@ -495,49 +555,72 @@ export function* skyline(sim: World): Steps<(x: number, y: number) => number> {
   const [nx, ny] = [Math.ceil((sim.part.size.x + pad * 2) / cell), Math.ceil((sim.part.size.y + pad * 2) / cell)]
   const high = new Float32Array(nx * ny).fill(-Infinity)
   const raise = (ax: number, ay: number, bx: number, by: number, z: number) => {
-    for (let y = Math.max(0, Math.floor((ay - y0) / cell)); y <= Math.min(ny - 1, Math.floor((by - y0) / cell)); y++)
-      for (let x = Math.max(0, Math.floor((ax - x0) / cell)); x <= Math.min(nx - 1, Math.floor((bx - x0) / cell)); x++)
-        if (high[x + nx * y] < z) high[x + nx * y] = z
-  }
-  for (let y = 0; y < f.ny; y++)
-    for (let x = 0; x < f.nx; x++) {
-      const z = f.height[x + f.nx * y]
-      if (z > -Infinity) raise(f.px(x), f.py(y), f.px(x), f.py(y), z)
+    for (let y = Math.max(0, Math.floor((ay - y0) / cell)); y <= Math.min(ny - 1, Math.floor((by - y0) / cell)); y++) {
+      for (
+        let x = Math.max(0, Math.floor((ax - x0) / cell));
+        x <= Math.min(nx - 1, Math.floor((bx - x0) / cell));
+        x++
+      ) {
+        if (high[x + nx * y]! < z) {
+          high[x + nx * y] = z
+        }
+      }
     }
+  }
+  for (let y = 0; y < f.ny; y++) {
+    for (let x = 0; x < f.nx; x++) {
+      const z = f.height[x + f.nx * y]!
+      if (z > -Infinity) {
+        raise(f.px(x), f.py(y), f.px(x), f.py(y), z)
+      }
+    }
+  }
   top.land.top.forEach((z, n) => {
-    if (z === z) {
+    if (!Number.isNaN(z)) {
       const [x, y] = [f.px(n % f.nx), f.py(Math.floor(n / f.nx))]
       raise(x, y, x, y, z)
     }
   })
   const sets: Array<InstancedMesh> = []
   sim.root.traverse((o) => {
-    if (o instanceof InstancedMesh && /^[a-z]+[0-3]$/.test(o.name) && !o.name.startsWith('pool')) sets.push(o)
+    if (isInstanced(o) && /^[a-z]+[0-3]$/.test(o.name) && !o.name.startsWith('pool')) {
+      sets.push(o)
+    }
   })
   for (const o of sets) {
     yield
     const m = o.instanceMatrix.array
     for (let i = 0; i < o.count * 16; i += 16) {
-      const half = (k: number) => (Math.abs(m[i + k]) + Math.abs(m[i + 4 + k]) + Math.abs(m[i + 8 + k])) / 2
-      const [x, y, z] = [0, 1, 2].map((k) => m[i + 12 + k] + m[i + 8 + k] / 2)
+      const half = (k: number) => (Math.abs(m[i + k]!) + Math.abs(m[i + 4 + k]!) + Math.abs(m[i + 8 + k]!)) / 2
+      const [x = 0, y = 0, z = 0] = [0, 1, 2].map((k) => m[i + 12 + k]! + m[i + 8 + k]! / 2)
       raise(x - half(0), y - half(1), x + half(0), y + half(1), z + half(2))
     }
   }
   const round = (x: number, y: number, r: number, z: number) => raise(x - r, y - r, x + r, y + r, z)
-  for (const b of top.bridges)
-    for (let s = 0; s <= b.long; s += 0.7)
+  for (const b of top.bridges) {
+    for (let s = 0; s <= b.long; s += 0.7) {
       round(
         b.a[0] + ((b.b[0] - b.a[0]) * s) / b.long,
         b.a[1] + ((b.b[1] - b.a[1]) * s) / b.long,
         b.half,
         b.a[2] + b.top,
       )
-  for (const c of top.cranes) round(c.x, c.y, 5.2, c.z + c.h + 1.2)
-  for (const w of top.turbines) round(w.x, w.y, w.s + 0.4, w.z + w.s + 0.2)
-  for (const i of top.islands) if (i.kind === 1) round(i.x, i.y, i.r, i.z + 14)
+    }
+  }
+  for (const c of top.cranes) {
+    round(c.x, c.y, 5.2, c.z + c.h + 1.2)
+  }
+  for (const w of top.turbines) {
+    round(w.x, w.y, w.s + 0.4, w.z + w.s + 0.2)
+  }
+  for (const i of top.islands) {
+    if (i.kind === 1) {
+      round(i.x, i.y, i.r, i.z + 14)
+    }
+  }
   return (x: number, y: number) => {
     const [i, j] = [Math.floor((x - x0) / cell), Math.floor((y - y0) / cell)]
-    return i < 0 || j < 0 || i >= nx || j >= ny ? -Infinity : high[i + nx * j]
+    return i < 0 || j < 0 || i >= nx || j >= ny ? -Infinity : high[i + nx * j]!
   }
 }
 
@@ -545,8 +628,9 @@ export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms
   const { u } = sim
   const canal = new Plates()
   // Each in a color of its own: afterwards one sees which corner is whose.
-  const all = [...top.waters, ...top.moats, ...(top.lake?.loops.length ? [top.lake] : [])]
-  for (const [i, w] of all.entries())
+  const lake = top.lake
+  const all = [...top.waters, ...top.moats, ...(lake && lake.loops.length !== 0 ? [lake] : [])]
+  for (const [i, w] of all.entries()) {
     canal.add(
       'wide' in w ? (w.wide ?? w.loops) : w.loops,
       w.z,
@@ -554,7 +638,8 @@ export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms
       0,
       i < top.waters.length ? 1 : 0,
     )
-  if (canal.pos.length) {
+  }
+  if (canal.pos.length !== 0) {
     yield
     const g = yield* canal.geometry()
     const m = new Mesh(g, waterMaterial(u, sim.sea.look, glow, '#235f6e', 1, yield* shoreMap(all)))
@@ -563,7 +648,9 @@ export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms
     root.add(m)
     const whose = g.getAttribute('color')
     const own: Array<Array<number>> = all.map(() => [])
-    for (let k = 0; k < whose.count; k++) own[Math.round(whose.getX(k))].push(k)
+    for (let k = 0; k < whose.count; k++) {
+      own[Math.round(whose.getX(k))]!.push(k)
+    }
     g.deleteAttribute('color')
     const show = iced(g)
     yield
@@ -572,13 +659,15 @@ export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms
       // A big one has more than one country at its banks.
       const banks = r < 6 ? [] : w.loops.flatMap((l) => l.filter((_, k) => k % Math.ceil(l.length / 14) === 0))
       // It only freezes if it is cold at most of them.
-      const felt = [[x, y], ...banks].map(([a, b]) => sim.climate(top, a, b, w.z)).sort((a, b) => a - b)
-      const climate = felt[Math.floor((felt.length - 1) * 0.72)]
-      sim.sea.frost.add({ x, y, z: w.z, wide: r, climate, loops: w.loops }, show(own[i]))
+      const felt = [[x, y], ...banks].map(([a = 0, b = 0]) => sim.climate(top, a, b, w.z)).sort((a, b) => a - b)
+      const climate = felt[Math.floor((felt.length - 1) * 0.72)]!
+      sim.sea.frost.add({ x, y, z: w.z, wide: r, climate, loops: w.loops }, show(own[i]!))
       yield
     }
   }
-  if (!top.falls.length) return
+  if (top.falls.length === 0) {
+    return
+  }
   const { mesh, ice } = fallMesh(
     top.falls,
     (x, y) => top.field.heightAt(x, y),
@@ -600,19 +689,20 @@ export function* makeFlood(sim: World, glow: GroundUniforms): Steps<Mesh> {
   // Whatever is lower than the flood and connected to the main square gets wet.
   const wet = new Uint8Array(f.nx * f.ny)
   const stack = [f.at(main.spot[0], main.spot[1])]
-  wet[stack[0]] = 1
-  while (stack.length) {
-    const n = stack.pop()!
-    for (const m of [n - 1, n + 1, n - f.nx, n + f.nx])
-      if (m >= 0 && m < wet.length && !wet[m] && f.height[m] < rise && f.height[m] > -Infinity) {
+  wet[stack[0]!] = 1
+  while (stack.length !== 0) {
+    const n = must(stack.pop())
+    for (const m of [n - 1, n + 1, n - f.nx, n + f.nx]) {
+      if (m >= 0 && m < wet.length && (wet[m] ?? 0) === 0 && f.height[m]! < rise && f.height[m]! > -Infinity) {
         wet[m] = 1
         stack.push(m)
       }
+    }
   }
-  sim.wet = Array.from(wet.keys()).filter((n) => wet[n])
+  sim.wet = Array.from(wet.keys()).filter((n) => wet[n] !== 0)
   const p = new Plates()
   p.add(
-    contours(f, (n) => wet[n], 0.4).map((l) => smoothLoop(resample(l, 0.5, true), 2)),
+    contours(f, (n) => wet[n]!, 0.4).map((l) => smoothLoop(resample(l, 0.5, true), 2)),
     0,
     '#fff',
     deep ? 0 : 1.3,
@@ -623,7 +713,7 @@ export function* makeFlood(sim: World, glow: GroundUniforms): Steps<Mesh> {
   return mesh
 }
 
-const makeDuck = (sim: World, material: ReturnType<typeof moverMaterial>) => {
+const makeDuck = (material: ReturnType<typeof moverMaterial>) => {
   const y = '#ffcb2e'
   const g = mergeGeometries([
     paint(new SphereGeometry(1.5, 20, 14).scale(1.35, 1, 0.8).translate(0, 0, 0.7), y),
@@ -632,7 +722,7 @@ const makeDuck = (sim: World, material: ReturnType<typeof moverMaterial>) => {
     paint(new SphereGeometry(0.42, 12, 8).scale(1.5, 1.1, 0.4).translate(2, 0, 2.35), '#f07a22'),
     paint(new SphereGeometry(0.15, 10, 8).translate(1.72, 0.5, 2.85), '#1c1e22'),
     paint(new SphereGeometry(0.15, 10, 8).translate(1.72, -0.5, 2.85), '#1c1e22'),
-  ])!
+  ])
   const d = new Group()
   const m = new Mesh(g, material)
   m.castShadow = true

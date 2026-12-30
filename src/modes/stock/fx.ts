@@ -1,4 +1,5 @@
 // Chips, sparks, drops and smoke for Bar Stock.
+import { must, or } from '../../core/must'
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -54,10 +55,11 @@ const none = (): Bit => ({
 class Pool {
   bits: Array<Bit>
   next = 0
-  constructor(
-    readonly mesh: InstancedMesh,
-    readonly n: number,
-  ) {
+  readonly mesh: InstancedMesh
+  readonly n: number
+  constructor(mesh: InstancedMesh, n: number) {
+    this.mesh = mesh
+    this.n = n
     this.bits = Array.from({ length: n }, none)
     mesh.frustumCulled = false
     const zero = new Matrix4().makeScale(0, 0, 0)
@@ -69,9 +71,9 @@ class Pool {
   emit(b: Partial<Bit>, color: Color) {
     const i = this.next
     this.next = (i + 1) % this.n
-    Object.assign(this.bits[i], none(), b, { max: b.life })
+    Object.assign(this.bits[i]!, none(), b, { max: b.life })
     this.mesh.setColorAt(i, color)
-    this.mesh.instanceColor!.needsUpdate = true
+    must(this.mesh.instanceColor, 'instanceColor').needsUpdate = true
   }
 }
 
@@ -86,12 +88,10 @@ export class Fx {
   chips: Pool
   sparks: Pool
   puffs: Pool
-  private alpha: InstancedBufferAttribute
-  constructor(
-    scene: Scene,
-    look: Look,
-    readonly world: World,
-  ) {
+  private readonly alpha: InstancedBufferAttribute
+  readonly world: World
+  constructor(scene: Scene, look: Look, world: World) {
+    this.world = world
     // Hundreds of them, a few pixels each: drawn with a tenth of the triangles of a real drill.
     this.chips = new Pool(
       new InstancedMesh(
@@ -195,7 +195,9 @@ export class Fx {
   update(dt: number) {
     const { chips, sparks, puffs, world } = this
     chips.bits.forEach((b, i) => {
-      if (b.life <= 0) return
+      if (b.life <= 0) {
+        return
+      }
       b.life -= dt
       if (!b.rest) {
         b.vy += b.grav * dt
@@ -208,7 +210,7 @@ export class Fx {
           const e = 0.05
           let nx = world.dist(b.x + e, b.y) - world.dist(b.x - e, b.y)
           let ny = world.dist(b.x, b.y + e) - world.dist(b.x, b.y - e)
-          const l = Math.hypot(nx, ny) || 1
+          const l = or(Math.hypot(nx, ny), 1)
           nx /= l
           ny /= l
           b.x += nx * (0.05 - d)
@@ -220,7 +222,9 @@ export class Fx {
             b.vx *= 0.6
             b.spin *= 0.6
           }
-          if (ny < -0.5 && Math.hypot(b.vx, b.vy) < 0.8) b.rest = true
+          if (ny < -0.5 && Math.hypot(b.vx, b.vy) < 0.8) {
+            b.rest = true
+          }
         }
       }
       const s = b.life <= 0 ? 0 : b.size * Math.min(1, b.life * 2.5)
@@ -232,7 +236,9 @@ export class Fx {
     })
     chips.mesh.instanceMatrix.needsUpdate = true
     sparks.bits.forEach((b, i) => {
-      if (b.life <= 0) return
+      if (b.life <= 0) {
+        return
+      }
       b.life -= dt
       b.vy += b.grav * dt
       b.x += b.vx * dt
@@ -241,14 +247,16 @@ export class Fx {
       const speed = Math.hypot(b.vx, b.vy, b.vz)
       const k = Math.max(0, b.life / b.max)
       o.position.set(b.x, -b.y, b.z)
-      o.quaternion.setFromUnitVectors(X, v.set(b.vx, -b.vy, b.vz).divideScalar(speed || 1))
+      o.quaternion.setFromUnitVectors(X, v.set(b.vx, -b.vy, b.vz).divideScalar(speed !== 0 ? speed : 1))
       o.scale.set(b.life <= 0 ? 0 : Math.min(0.5, 0.04 + speed * 0.028) * k, k * b.size, k * b.size)
       o.updateMatrix()
       sparks.mesh.setMatrixAt(i, o.matrix)
     })
     sparks.mesh.instanceMatrix.needsUpdate = true
     puffs.bits.forEach((b, i) => {
-      if (b.life <= 0) return
+      if (b.life <= 0) {
+        return
+      }
       b.life -= dt
       b.vx *= 1 - dt * 2.2
       b.vy += (b.grav - b.vy * 2.2) * dt

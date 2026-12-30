@@ -1,6 +1,6 @@
 /** What stands round a house on the ground: footing, steps, doors that open to a path, passages through it, and the things put outside. */
 
-import { type Trade } from './house'
+import type { Trade } from './house'
 import { type Item, type Site, global } from './item'
 import { type Mason, type V3, hash } from './mason'
 import { type Code, M } from './matter'
@@ -11,7 +11,7 @@ import { type Dress, lampAt, pot, barrel, crate, bench } from './trim'
 /** A slot in a wall is only good if nobody stands before it. In axes of the side. */
 export const free = (it: Item, site: Site, side: number, half: number, u: number, z: number, w: number, h: number) => {
   if (site.alone) return true
-  const [a, b] = FRAMES[side]
+  const [a, b] = FRAMES[side]!
   for (const q of [-0.5, 0, 0.5])
     for (const r of [0.04, 0.55, 1]) {
       const [x, y] = [-b[0] * (half + 0.14) + a[0] * (u + q * w), -b[1] * (half + 0.14) + a[1] * (u + q * w)]
@@ -36,7 +36,7 @@ export const passage = (
   const [spring, rise] = [0.52, 0.32]
   const n = k.coarse ? 5 : 9
   const line = (e: { side: number; u: number }) => {
-    const [f, b] = FRAMES[e.side]
+    const [f, b] = FRAMES[e.side]!
     const half = (e.side % 2 ? it.l : it.d) / 2
     return (q: number, z: number): V3 => [-b[0] * half + f[0] * (e.u + q), -b[1] * half + f[1] * (e.u + q), z]
   }
@@ -55,7 +55,7 @@ export const passage = (
   // Between the two walls; the far side sees it mirrored.
   let run = 0
   for (let j = 0; j + 1 < curve.length; j++) {
-    const [c0, c1] = [curve[j], curve[j + 1]]
+    const [c0, c1] = [curve[j]!, curve[j + 1]!]
     const [p, q, r, s] = [pa(...c0), pa(...c1), pb(-c1[0], c1[1]), pb(-c0[0], c0[1])]
     const l = Math.hypot(c1[0] - c0[0], c1[1] - c0[1])
     const long = Math.hypot(s[0] - p[0], s[1] - p[1])
@@ -75,7 +75,7 @@ export const passage = (
     onSide(k, e.side, (e.side % 2 ? it.l : it.d) / 2, () => {
       const u = e.u
       for (let j = 2; j < curve.length - 3; j++) {
-        const [c0, c1] = [curve[j], curve[j + 1]]
+        const [c0, c1] = [curve[j]!, curve[j + 1]!]
         k.of(code, color).quad(
           [u + c0[0], 0, c0[1]],
           [u + c1[0], 0, c1[1]],
@@ -114,7 +114,7 @@ export const footing = (
   k: Mason,
   it: { x: number; y: number; z: number; turn: number; l: number; d: number; seed: number },
   site: Site,
-  d: { beam: string; trim: string },
+  _d: { beam: string; trim: string },
   beam: string,
   skip = false,
 ) => {
@@ -139,7 +139,7 @@ export const footing = (
     const w = side % 2 ? it.d : it.l
     const half = side % 2 ? hl : hd
     const n = Math.max(2, Math.round(w / 0.42))
-    const [a, b] = FRAMES[side]
+    const [a, b] = FRAMES[side]!
     const at = (u: number, o = 0): [number, number] => [-b[0] * (half + o) + a[0] * u, -b[1] * (half + o) + a[1] * u]
     const holes = site.arches.flatMap((q) => [q.a, q.b].filter((e) => e.side === side).map((e) => ({ u: e.u, w: q.w })))
     onSide(k, side, half, () => {
@@ -198,7 +198,7 @@ export const footing = (
     const w = side % 2 ? it.d : it.l
     const half = side % 2 ? hl : hd
     const n = Math.max(1, Math.round(w / 1.1))
-    const [a, b] = FRAMES[side]
+    const [a, b] = FRAMES[side]!
     for (let i = 0; i <= n; i++) {
       if (side % 2 && (i === 0 || i === n)) continue
       const u = -w / 2 + 0.08 + (i / n) * (w - 0.16)
@@ -237,7 +237,7 @@ export const landing = (it: Item, site: Site) => {
   for (const side of [0, 2, 1, 3]) {
     const w = side % 2 ? it.d : it.l
     const half = (side % 2 ? it.l : it.d) / 2
-    const [a, b] = FRAMES[side]
+    const [a, b] = FRAMES[side]!
     const level = (u: number, o: number) => {
       const [x, y] = global(it, -b[0] * (half + o) + a[0] * u, -b[1] * (half + o) + a[1] * u)
       return site.solid(x, y, it.z) ? NaN : site.water(x, y)
@@ -270,7 +270,7 @@ export const outside = (
   const g = (n: number) => hash(it.seed, n)
   const green = d.green
   const place = (side: number, u: number, o: number, need = 0.35): [number, number, number] | null => {
-    const [a, b] = FRAMES[side]
+    const [a, b] = FRAMES[side]!
     const half = (side % 2 ? it.l : it.d) / 2
     const [x, y] = [-b[0] * (half + o) + a[0] * u, -b[1] * (half + o) + a[1] * u]
     if (site.alone) return [x, y, -0.02]
@@ -313,7 +313,7 @@ export const outside = (
         p[0],
         p[1],
         p[2],
-        turnOf[q.side] + (hash(e, 5) - 0.5) * 0.7,
+        turnOf[q.side]! + (hash(e, 5) - 0.5) * 0.7,
         () =>
           k.lathe(
             0,
@@ -397,12 +397,12 @@ export const outside = (
   // Over an alley: somebody has done the washing.
   if (!site.alone && !country(site.biome).snow && it.d > 1.2)
     for (const side of [0, 1, 2, 3]) {
-      const turn = it.turn + turnOf[side]
+      const turn = it.turn + turnOf[side]!
       // Only one of the two hangs it up.
       if (site.bridge === side || Math.sin(turn + 0.02) < 0 || hash(it.seed + side, 180) > 0.62) continue
       const w = side % 2 ? it.d : it.l
       const half = (side % 2 ? it.l : it.d) / 2
-      const [a, b] = FRAMES[side]
+      const [a, b] = FRAMES[side]!
       const u = (hash(it.seed + side, 181) - 0.5) * (w - 1)
       const z = (it.h > 1 ? STOREY : 0) + 0.72
       const at = (o: number) => global(it, -b[0] * (half + o) + a[0] * u, -b[1] * (half + o) + a[1] * u)
@@ -426,7 +426,7 @@ export const outside = (
           const long = r > 0.5 ? 0.36 : 0.2 + 0.14 * c
           const t = (y + wide2 / 2) / far
           k.piece(`owc${side}${e}`, u, -y - wide2 / 2, sag(t), 0.42 + e * 0.06)
-          k.of(M.cloth, SHEETS[Math.floor(c * SHEETS.length)])
+          k.of(M.cloth, SHEETS[Math.floor(c * SHEETS.length)]!)
           const [z0, z1] = [sag(y / far), sag((y + wide2) / far)]
           k.quad(
             [u, -y, z0 - long],
@@ -460,7 +460,7 @@ export const outside = (
       (u) => place(q.side, u, o + 0.05, 0.16) && place(q.side, u, o * 0.5, 0.16),
     )
     if (free2 && !q.way && !land) {
-      const paint = ['#e9e3d3', '#8a6a48', '#e9e3d3', d.trim][Math.floor(g(191) * 4)]
+      const paint = ['#e9e3d3', '#8a6a48', '#e9e3d3', d.trim][Math.floor(g(191) * 4)]!
       const run = (key: string, a: [number, number], b: [number, number]) => {
         const l = Math.hypot(b[0] - a[0], b[1] - a[1])
         const n = Math.max(2, Math.round(l / 0.115))
@@ -472,7 +472,7 @@ export const outside = (
             p[0],
             p[1],
             p[2],
-            turnOf[q.side] + (Math.abs(a[0] - b[0]) < 0.01 ? Math.PI / 2 : 0),
+            turnOf[q.side]! + (Math.abs(a[0] - b[0]) < 0.01 ? Math.PI / 2 : 0),
             () => {
               const h = (e % 4 ? 0.27 : 0.33) + 0.02 * hash(e, 3)
               k.box(0, 0, -0.06, e % 4 ? 0.05 : 0.06, 0.022, h + 0.06)
@@ -504,7 +504,7 @@ export const outside = (
           7,
           0.05,
           it.seed + e + 5,
-          [['#e2554a', '#f3f0ea', '#d86fa4', '#f4d35e', '#8f6fd0'][Math.floor(hash(e, 33) * 5)]],
+          [['#e2554a', '#f3f0ea', '#d86fa4', '#f4d35e', '#8f6fd0'][Math.floor(hash(e, 33) * 5)]!],
           M.petal,
         )
       }
@@ -526,9 +526,9 @@ export const outside = (
       barrel(k, p[0], p[1], p[2], 0.9)
       const o = place(side, u + 0.24, 0.17)
       if (o) crate(k, o[0], o[1], o[2], 0.19, r * 40)
-    } else if (r < 0.23) bench(k, p[0], p[1], p[2], turnOf[side])
+    } else if (r < 0.23) bench(k, p[0], p[1], p[2], turnOf[side]!)
     else if (r < 0.3)
-      k.at(p[0], p[1], p[2], turnOf[side], () => {
+      k.at(p[0], p[1], p[2], turnOf[side]!, () => {
         for (let q = 0; q < 11; q++) {
           k.of(M.wood, '#8a6a4a', 0.8 + 0.4 * hash(q, it.seed))
           const row = q < 5 ? 0 : q < 9 ? 1 : 2
@@ -537,7 +537,7 @@ export const outside = (
         }
       })
     else {
-      k.of(M.leaf, green[0])
+      k.of(M.leaf, green[0]!)
       k.leaves(p[0], p[1], p[2] + 0.13, 0.24, 0.24, 0.17, 44, 0.085, it.seed + i, green)
       if (r < 0.45)
         k.leaves(
@@ -550,7 +550,7 @@ export const outside = (
           16,
           0.05,
           it.seed + i + 7,
-          [['#e2554a', '#f3f0ea', '#d86fa4', '#f4d35e'][i % 4]],
+          [['#e2554a', '#f3f0ea', '#d86fa4', '#f4d35e'][i % 4]!],
           M.petal,
         )
     }
@@ -582,7 +582,7 @@ export const outside = (
             [0, -1, 0.25],
             (k.coarse ? 0.13 : 0.085) * (0.7 + 0.6 * hash(i, 6)),
             hash(i, 7) * 6.28,
-            green[Math.floor(hash(i, 8) * green.length)],
+            green[Math.floor(hash(i, 8) * green.length)]!,
             M.leaf,
             0.7 + 0.5 * hash(i, 9),
           )

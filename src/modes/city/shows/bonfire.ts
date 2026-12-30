@@ -27,7 +27,9 @@ export const bonfire: Event = {
   room: 1.7,
   *open(h, group: Group) {
     const [q] = h.clearings(1.7, 1, 0, true)
-    if (!q) return null
+    if (!q) {
+      return null
+    }
     const free = h.hold(q)
     // Everything stands on the ground where it is, which may slope.
     const gr = (x: number, y: number) => h.ground(x, y) ?? q.z
@@ -40,7 +42,7 @@ export const bonfire: Event = {
         V(Math.cos(a) * r, Math.sin(a) * r, 0),
         V(-Math.cos(a) * 0.06, -Math.sin(a) * 0.06, 0.78 + (i % 4) * 0.06),
         0.045,
-        BARK[i % 4],
+        BARK[i % 4]!,
       )
     })
     const stones = Array.from({ length: 14 }, (_, i) => {
@@ -54,7 +56,7 @@ export const bonfire: Event = {
             q.y + Math.sin(a) * 0.62,
             gr(q.x + Math.cos(a) * 0.62, q.y + Math.sin(a) * 0.62) + 0.03,
           ),
-        i % 2 ? '#8b8782' : '#77736f',
+        i % 2 !== 0 ? '#8b8782' : '#77736f',
       )
     })
     const seats = Array.from({ length: 6 }, (_, i) => {
@@ -64,7 +66,7 @@ export const bonfire: Event = {
         V(c * 1.2 - s * 0.36, s * 1.2 + c * 0.36, 0.06),
         V(c * 1.2 + s * 0.36, s * 1.2 - c * 0.36, 0.06),
         0.075,
-        BARK[(i + 1) % 4],
+        BARK[(i + 1) % 4]!,
       )
     })
     // A bed of coals under the pile.
@@ -76,7 +78,7 @@ export const bonfire: Event = {
           .scale(1, 1, 0.55)
           .rotateZ(i)
           .translate(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r, g0 + 0.05),
-        i % 2 ? '#c4400c' : '#8f2606',
+        i % 2 !== 0 ? '#c4400c' : '#8f2606',
         1.6,
       )
     })
@@ -92,7 +94,7 @@ export const bonfire: Event = {
           y: q.y + Math.sin(a) * r,
           z: gr(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r) + (sits ? 0.135 : 0),
           h: a + Math.PI,
-          does: sits ? ('sit' as const) : (['cheer', 'talk', 'stand', 'wave'] as const)[i % 4],
+          does: sits ? ('sit' as const) : (['cheer', 'talk', 'stand', 'wave'] as const)[i % 4]!,
         }
       }),
     )
@@ -135,7 +137,9 @@ export const bonfire: Event = {
       end: () => {
         home()
         free()
-        for (const f of flames) f.dispose()
+        for (const f of flames) {
+          f.dispose()
+        }
       },
     }
   },

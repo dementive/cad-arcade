@@ -47,7 +47,7 @@ const buffalo = (c: Clay) => {
         for (let i = 0; i < 9; i++) {
           const t = 0.1 + i * 0.33
           const k = Math.floor(t)
-          const [a, b] = [way[k], way[k + 1]]
+          const [a, b] = [way[k]!, way[k + 1]!]
           const u = t - k
           const r = 0.0225 - t * 0.0037
           c.ball(
@@ -67,7 +67,7 @@ const buffalo = (c: Clay) => {
     c.ball(...q.at(-0.012, 0, 0.038), 0.044, 0.07, 0.03, '#38363c', -0.4)
     c.fine(() => {
       c.both((s) => c.ball(...q.at(0.138, s * 0.014, -0.004), 0.007, 0.012, 0.009, '#0a090b', 0, 0))
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
         c.rod(
           q.at(-0.01 + (i % 3) * 0.008, (i - 4) * 0.007, 0.05),
           q.at(0.026 + (i % 2) * 0.01, (i - 4) * 0.009, 0.05),
@@ -76,6 +76,7 @@ const buffalo = (c: Clay) => {
           '#5a4a3a',
           4,
         )
+      }
     })
   })
   // The pale collar they all wear.
@@ -152,7 +153,7 @@ const egret = (c: Clay) => {
   // Dressed for a wedding, standing in a swamp: plumes down the back and a buff cap.
   c.fine(() => {
     b.head(() => {
-      for (let i = -1; i <= 1; i++)
+      for (let i = -1; i <= 1; i++) {
         c.rod(
           [b.hx - 0.004, i * 0.006, b.hz + 0.012],
           [b.hx - 0.042, i * 0.012, b.hz + 0.004],
@@ -161,10 +162,19 @@ const egret = (c: Clay) => {
           '#efcf98',
           4,
         )
+      }
     })
     const [x, z] = b.on(0.01, 0.034)
-    for (let i = -2; i <= 2; i++)
-      c.rod([x, i * 0.008, z], [x - 0.115, i * 0.013, z - 0.066], 0.0055, 0.0008, i % 2 ? '#fffdf6' : '#f0d8ac', 4)
+    for (let i = -2; i <= 2; i++) {
+      c.rod(
+        [x, i * 0.008, z],
+        [x - 0.115, i * 0.013, z - 0.066],
+        0.0055,
+        0.0008,
+        i % 2 !== 0 ? '#fffdf6' : '#f0d8ac',
+        4,
+      )
+    }
     b.neck(() => c.rod([b.nx + 0.004, 0, b.nz - 0.012], [b.nx + 0.016, 0, b.nz - 0.05], 0.013, 0.001, '#f0d8ac', 5))
   })
 }
@@ -220,12 +230,17 @@ const runner = (c: Clay) => {
 /** Two shutters, a ramp and a sign. Rent is due in snails. */
 const coop = (c: Clay) => {
   const [w, d, r] = ['#a07a4c', '#7c5c38', '#c2a35c']
-  for (const x of [-0.17, 0.17]) for (const y of [-0.14, 0.14]) c.rod([x, y, 0], [x, y, 0.1], 0.014, 0.013, d, 5)
+  for (const x of [-0.17, 0.17]) {
+    for (const y of [-0.14, 0.14]) {
+      c.rod([x, y, 0], [x, y, 0.1], 0.014, 0.013, d, 5)
+    }
+  }
   c.slab(0, 0, 0.08, 0.42, 0.36, 0.42, 0.36, 0.024, d)
   c.slab(-0.01, 0, 0.104, 0.36, 0.3, 0.36, 0.3, 0.2, w)
   c.fine(() => {
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       c.both((s) => c.slab(-0.01, s * 0.151, 0.116 + i * 0.037, 0.364, 0.006, 0.364, 0.006, 0.005, d))
+    }
   })
   // The door, open, and dark in there.
   c.slab(0.168, 0, 0.106, 0.012, 0.14, 0.012, 0.12, 0.16, '#1b130c')
@@ -234,7 +249,7 @@ const coop = (c: Clay) => {
     .slab(0.176, 0, 0.27, 0.018, 0.2, 0.018, 0.2, 0.018, d)
   // Thatch, thick, with a ridge.
   c.both((s) => {
-    c.flat(
+    c.sheet(
       s > 0
         ? [
             [-0.25, 0, 0.44],
@@ -249,7 +264,7 @@ const coop = (c: Clay) => {
             [0.27, -0.235, 0.268],
           ],
       r,
-    ).flat(
+    ).sheet(
       s > 0
         ? [
             [-0.27, 0.235, 0.268],
@@ -266,26 +281,27 @@ const coop = (c: Clay) => {
       '#8a6f3a',
     )
     c.fine(() => {
-      for (let i = 0; i < 16; i++)
+      for (let i = 0; i < 16; i++) {
         c.rod(
           [-0.24 + i * 0.032, s * 0.012, 0.436],
           [-0.252 + i * 0.0336, s * 0.246, 0.262 - (i % 3) * 0.006],
           0.012,
           0.007,
-          i % 2 ? '#d2b56c' : '#b0914e',
+          i % 2 !== 0 ? '#d2b56c' : '#b0914e',
           4,
         )
+      }
     })
   })
-  for (const x of [-0.2, 0.17])
-    c.flat(
+  for (const x of [-0.2, 0.17]) {
+    c.sheet(
       [
         [x, -0.16, 0.3],
         [x, 0.16, 0.3],
         [x, 0, 0.42],
       ],
       w,
-    ).flat(
+    ).sheet(
       [
         [x, 0.16, 0.3],
         [x, -0.16, 0.3],
@@ -293,9 +309,10 @@ const coop = (c: Clay) => {
       ],
       w,
     )
+  }
   c.rod([-0.27, 0, 0.442], [0.27, 0, 0.442], 0.018, 0.018, '#8a6f3a', 6)
   // The ramp, with slats, at eighteen degrees.
-  c.flat(
+  c.sheet(
     [
       [0.17, -0.055, 0.108],
       [0.44, -0.055, 0.008],
@@ -304,7 +321,9 @@ const coop = (c: Clay) => {
     ],
     w,
   ).fine(() => {
-    for (let i = 0; i < 7; i++) c.slab(0.2 + i * 0.036, 0, 0.099 - i * 0.0133, 0.01, 0.112, 0.01, 0.112, 0.006, d)
+    for (let i = 0; i < 7; i++) {
+      c.slab(0.2 + i * 0.036, 0, 0.099 - i * 0.0133, 0.01, 0.112, 0.01, 0.112, 0.006, d)
+    }
   })
   c.bones = { fore: 0, hind: 0, hip: 0, neck: [0, 0], skull: [0, 0], nose: [0, 0], belly: 0 }
 }
@@ -359,7 +378,7 @@ const paddyfrog = (c: Clay) => {
         5,
       )
       c.fine(() => {
-        for (const a of [-0.55, -0.15, 0.3])
+        for (const a of [-0.55, -0.15, 0.3]) {
           c.rod(
             [-0.012, s * 0.05, 0.005],
             [0.016 + Math.cos(a) * 0.008, s * (0.053 + a * 0.024), 0.003],
@@ -368,12 +387,13 @@ const paddyfrog = (c: Clay) => {
             '#5a862e',
             4,
           )
+        }
       })
     })
     c.on(s > 0 ? 1 : 2, [0.032, 0.032, 0.5, 0.5], () => {
       c.rod([0.032, s * 0.024, 0.034], [0.042, s * 0.042, 0.006], 0.0072, 0.005, g, 5)
       c.fine(() => {
-        for (const a of [-0.6, 0, 0.6])
+        for (const a of [-0.6, 0, 0.6]) {
           c.rod(
             [0.042, s * 0.042, 0.005],
             [0.043 + Math.cos(a) * 0.012, s * (0.042 + a * 0.012), 0.003],
@@ -382,6 +402,7 @@ const paddyfrog = (c: Clay) => {
             g,
             4,
           )
+        }
       })
     })
     c.on(FACE, [0.02, 0.036, 0.034, 0.04], () =>
@@ -466,7 +487,7 @@ const carp = (c: Clay) => {
           [x - 0.052 * k, s * (y + 0.036 * k), z - 0.014],
           [x - 0.026, s * y, z - 0.004],
         ]
-        c.flat(p, f).flat([...p].reverse(), f)
+        c.sheet(p, f).sheet([...p].reverse(), f)
       }
       c.fine(() => {
         c.ball(0.117, s * 0.0235, 0.011, 0.0105, 0.006, 0.0105, '#e0b050', 0, 1).ball(
@@ -547,15 +568,16 @@ const macaque = (c: Clay) => {
       c.fine(() => {
         c.both((s) => {
           c.ball(...q.at(0.062, s * 0.004, -0.0125), 0.004, 0.004, 0.0034, '#4a1c18', 0, 0)
-          for (let i = 0; i < 8; i++)
+          for (let i = 0; i < 8; i++) {
             c.rod(
               q.at(0.008 - i * 0.002, s * 0.0335, 0.026 - i * 0.0082),
               q.at(-0.012 - i * 0.002, s * (0.05 + Math.sin(i * 0.45) * 0.012), 0.022 - i * 0.0104),
               0.0115,
               0.001,
-              i % 2 ? '#b5a07a' : '#948060',
+              i % 2 !== 0 ? '#b5a07a' : '#948060',
               4,
             )
+          }
         })
         c.horn(
           [q.at(0.0565, -0.0115, -0.023), q.at(0.062, 0, -0.021), q.at(0.0565, 0.0115, -0.023)],
@@ -606,7 +628,7 @@ const rooster = (c: Clay) => {
       [0.004, 0.036, 0.014],
       [0.015, 0.032, 0.012],
       [0.024, 0.02, 0.009],
-    ] as const)
+    ] as const) {
       c.loft(
         [
           [b.hx + x, 0, b.hz + 0.01, 0.0036, 0.007],
@@ -616,6 +638,7 @@ const rooster = (c: Clay) => {
         '#d8221c',
         6,
       )
+    }
     c.both((s) =>
       c
         .ball(b.hx + 0.021, s * 0.006, b.hz - 0.02, 0.012, 0.0065, 0.028, '#d8221c', 0, 1)
@@ -641,7 +664,7 @@ const rooster = (c: Clay) => {
           [b.nx - 0.004 + z * -0.022 - Math.abs(y) * 0.006, y * 0.045, b.nz - 0.012 + z * 0.022],
           0.0085,
           0.001,
-          i % 2 ? '#e89a2c' : '#c06a1a',
+          i % 2 !== 0 ? '#e89a2c' : '#c06a1a',
           4,
         )
       }
@@ -654,7 +677,7 @@ const rooster = (c: Clay) => {
     for (let i = 0; i < n; i++) {
       const u = (i / (n - 1) - 0.5) * 2
       const k = 1 - Math.abs(u) * 0.28
-      const col = i % 2 ? '#1d5a48' : '#142e2a'
+      const col = i % 2 !== 0 ? '#1d5a48' : '#142e2a'
       const way: Array<V3> = [
         [x + 0.012, u * 0.01, z - 0.004],
         [x - 0.03 * k, u * 0.026, z + 0.066 * k],
@@ -665,8 +688,8 @@ const rooster = (c: Clay) => {
       c.loft(
         way.map((p, j): [number, number, number, number, number] => [
           ...p,
-          [0.004, 0.0044, 0.0042, 0.0034, 0.0008][j],
-          [0.008, 0.0125, 0.0125, 0.009, 0.001][j],
+          [0.004, 0.0044, 0.0042, 0.0034, 0.0008][j]!,
+          [0.008, 0.0125, 0.0125, 0.009, 0.001][j]!,
         ]),
         col,
         6,
@@ -715,7 +738,7 @@ const dragonfly = (c: Clay) => {
       [0.02, 0.2],
       [0.01, 0.0],
       [0, -0.3],
-    ] as const)
+    ] as const) {
       c.fine(() =>
         c.horn(
           [
@@ -729,12 +752,13 @@ const dragonfly = (c: Clay) => {
           3,
         ),
       )
+    }
   })
   // Clear wings: as good as it gets without glass. A front edge, a panel, and the dark spot near the end.
   for (const [root, lag, wide] of [
     [0.017, 0, 0.0165],
     [0.002, 0.014, 0.0225],
-  ] as const)
+  ] as const) {
     c.wings([root, 0.041 - lag * 0.1], 0.006, 0.112 - lag * 0.6, 0, () =>
       c.both((s) => {
         const p = (x: number, y: number, z = 0): V3 => [root + x, s * (0.006 + y), 0.041 - lag * 0.1 + z]
@@ -746,9 +770,9 @@ const dragonfly = (c: Clay) => {
         const n = c.far ? 2 : 6
         for (let i = 0; i < n; i++) {
           const [a, b] = [i / n, (i + 1) / n]
-          c.flat(
+          c.sheet(
             [p(front(a), l * a), p(front(b), l * b), p(back(b), l * b), p(back(a), l * a)],
-            ['#a9bec8', '#bccdd4', '#9fb4c0'][i % 3],
+            ['#a9bec8', '#bccdd4', '#9fb4c0'][i % 3]!,
           )
         }
         c.rod(p(front(0), 0), p(front(0.5), l * 0.5), 0.0013, 0.001, '#54403a', 3).rod(
@@ -773,6 +797,7 @@ const dragonfly = (c: Clay) => {
         )
       }),
     )
+  }
   c.bones = {
     fore: 0,
     hind: 0,

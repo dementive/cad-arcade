@@ -1,9 +1,9 @@
 import {
   DataTexture,
   Group,
-  type Points,
+  type Object3D,
+  Points,
   RGBAFormat,
-  type ShaderMaterial,
   type Texture,
   UnsignedByteType,
   Vector3,
@@ -98,9 +98,10 @@ vec3 nightSky(vec3 d, vec3 c){
 }
 `
 
+const isPoints = (o: Object3D): o is Points => o instanceof Points
 /** A part of the far world that is worked out once, before the curtain goes up. */
 export class NightSky {
-  readonly uniforms: Record<string, { value: unknown }>
+  readonly uniforms
   /** Hangs round the camera, turned like the sky. */
   readonly group = new Group()
   private milky: Texture | null = null
@@ -112,7 +113,7 @@ export class NightSky {
     blank.needsUpdate = true
     // `moonDir` is the sky's: it writes into this one, as into the rest of the dome's.
     this.uniforms = {
-      uMilky: { value: blank },
+      uMilky: { value: blank as Texture },
       uGalX: { value: core },
       uGalY: { value: run },
       uGalZ: { value: pole },
@@ -127,7 +128,7 @@ export class NightSky {
     const k = Math.min(1, Math.max(0, (night - 0.4) / 0.5))
     this.uniforms.uStars.value = k * k * (3 - 2 * k)
     this.uniforms.uStarTime.value = performance.now() / 1000
-    ;(this.uniforms.moonSeen.value as Vector3).copy(this.seen ?? (this.uniforms.moonDir.value as Vector3))
+    this.uniforms.moonSeen.value.copy(this.seen ?? this.uniforms.moonDir.value)
     this.group.visible = k > 0.004
   }
   *bake(gl: WebGLRenderer, seed: number): Steps {
@@ -139,9 +140,12 @@ export class NightSky {
   dispose() {
     this.milky?.dispose()
     for (const o of this.group.children) {
-      const p = o as Points
-      p.geometry.dispose()
-      ;(p.material as ShaderMaterial).dispose()
+      if (isPoints(o)) {
+        o.geometry.dispose()
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          m.dispose()
+        }
+      }
     }
   }
 }

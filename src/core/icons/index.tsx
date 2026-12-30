@@ -91,20 +91,22 @@ const HUES: Array<[RegExp, Tone]> = [
 const kept = new Map<string, [Move, Tone]>()
 const usual = (n: string): [Move, Tone] => {
   let k = kept.get(n)
-  if (!k)
+  if (!k) {
     kept.set(n, (k = [MOVES.find(([r]) => r.test(n))?.[1] ?? 'bob', HUES.find(([r]) => r.test(n))?.[1] ?? 'orange']))
+  }
   return k
 }
 export interface IconProps {
   n: IconName
-  tone?: Tone | `#${string}`
-  move?: Move
-  size?: number
-  always?: boolean
-  className?: string
-  style?: CSSProperties
+  tone?: Tone | `#${string}` | undefined
+  move?: Move | undefined
+  size?: number | undefined
+  always?: boolean | undefined
+  className?: string | undefined
+  style?: CSSProperties | undefined
 }
-const colorOf = (t: string) => TONES[t as Tone] ?? t
+const TONE_BY_NAME: Record<string, string | undefined> = TONES
+const colorOf = (t: string) => TONE_BY_NAME[t] ?? t
 /** Only lines: a colored shape behind them would be a box. The line itself takes the color. */
 const PLAIN =
   /^(x|plus|minus|check|checks|shuffle|repeat|list|equals|(arrow|arrows|caret)-(?!fat|circle|square)[a-z-]+)$/
@@ -114,12 +116,17 @@ export const Icon: FC<IconProps> = ({ n, tone, move, size, always, className, st
   const [m, t] = usual(n)
   return (
     <span
-      className={`ico${className ? ` ${className}` : ''}`}
+      className={`ico${className !== undefined && className !== '' ? ` ${className}` : ''}`}
       data-move={move ?? m}
-      data-always={always || undefined}
+      data-always={always === true ? true : undefined}
       aria-hidden
-      style={{ ...ink(n, colorOf(tone ?? t)), ...(size ? { '--ico': `${size}px` } : null), ...style } as CSSProperties}
+      style={{
+        ...ink(n, colorOf(tone ?? t)),
+        ...(size !== undefined && size !== 0 ? { '--ico': `${size}px` } : null),
+        ...style,
+      }}
     >
+      {/* oxlint-disable-next-line react/no-danger -- the paths are our own bundled icon files, never user input */}
       <svg viewBox="0 0 256 256" dangerouslySetInnerHTML={{ __html: all[n] }} />
     </span>
   )
@@ -130,7 +137,9 @@ export const iconHtml = (n: IconName, tone?: IconProps['tone'], size?: number, m
     ink(n, colorOf(tone ?? t)),
   )
     .map(([k, v]) => `${k}:${v}`)
-    .join(';')}${size ? `;--ico:${size}px` : ''}"><svg viewBox="0 0 256 256">${all[n]}</svg></span>`
+    .join(
+      ';',
+    )}${size !== undefined && size !== 0 ? `;--ico:${size}px` : ''}"><svg viewBox="0 0 256 256">${all[n]}</svg></span>`
 }
 
 /** Weather that moves by itself: public/weather/<n>.svg. Not more than a panel of them at a time. */

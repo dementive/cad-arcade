@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { sunSide } from '../../render/sky'
 import type { Biome } from '../../biomes/biome'
 import type { Ground, Nature } from './ground'
@@ -34,7 +35,7 @@ export const first = (land: Ground, nature: Nature, hours: Array<number>): First
   const { min, max } = land
   const mid = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 }
   /** Does the sun get to it? */
-  const lit = (x: number, y: number, z: number, [sx, sy, sz]: [number, number, number]) => {
+  const lit = (x: number, y: number, z: number, [sx, sy, sz = 0]: [number, number, number]) => {
     const top = (max.z - z) / sz
     for (let d = 0.9; d < Math.min(150, top); d += d < 12 ? 0.9 : 2.2)
       if (land.at(x + sx * d, y + sy * d) > z + sz * d + 0.3) return false
@@ -61,7 +62,7 @@ export const first = (land: Ground, nature: Nature, hours: Array<number>): First
     if (few.length >= 70) break
     if (!few.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 5)) few.push(a)
   }
-  let best = { x: mid.x, y: mid.y, yaw: 0.5, tilt: 0.6, far: 26, hour: hours[0], s: -Infinity }
+  let best = { x: mid.x, y: mid.y, yaw: 0.5, tilt: 0.6, far: 26, hour: hours[0]!, s: -Infinity }
   for (const [n, hour] of hours.entries()) {
     const suns = [0.1, 0.9, 1.9].map((h) => sunAt(hour + h))
     for (const p of few) {
@@ -83,15 +84,15 @@ export const first = (land: Ground, nature: Nature, hours: Array<number>): First
           if (land.over(p.x + bx * d, p.y + by * d) > p.z + 0.4 + d * Math.tan(tilt) * 0.96) clear = false
         if (!clear) continue
         // From behind, the sun a little to the side: the fronts are lit, and the shades have length.
-        let s = s0 + 9 * (1 - Math.abs(bx * suns[0][0] + by * suns[0][1] - 0.5))
+        let s = s0 + 9 * (1 - Math.abs(bx * suns[0]![0] + by * suns[0]![1] - 0.5))
         let [bright, water, wall, deep, seen] = [0, 0, 0, 0, 0]
-        for (const [d, wide] of [
+        for (const [d = 0, wide] of [
           [-6, 4],
           [4, 6],
           [11, 9],
           [20, 14],
           [34, 20],
-        ])
+        ] as const)
           for (const e of [-1, -0.35, 0.35, 1]) {
             const [x, y] = [p.x - bx * d - by * wide * e, p.y - by * d + bx * wide * e]
             const h = land.over(x, y)
@@ -105,8 +106,8 @@ export const first = (land: Ground, nature: Nature, hours: Array<number>): First
               continue
             }
             const w = land.water(x, y)
-            if (w === w) water++
-            if (lit(x, y, h, suns[0])) bright++
+            if (!Number.isNaN(w)) water++
+            if (lit(x, y, h, must(suns[0], 'sun'))) bright++
           }
         s += (bright / seen) * 24 + Math.min(3, water) * 2.6 + Math.min(4, deep) * 1.3 - wall * 1.4
         s +=

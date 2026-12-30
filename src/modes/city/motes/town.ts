@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import type { Biome } from '../biomes/biome'
 import type { Level } from '../plan/build'
 import { Rng } from '../streets/grid'
@@ -26,12 +27,15 @@ type Top = (x: number, y: number) => number
 export function* town(level: Level, forest: Forest, top: Top, seed: number): Steps<Array<Stand>> {
   const rng = new Rng(seed)
   const out: Array<Stand> = []
-  const add = (kind: Stand['kind'], x: number, y: number, z: number, n: number, o: Partial<Stand> = {}) =>
-    void (n >= 1 && out.push({ kind, at: [x, y, z], n: Math.round(n), ...o }))
+  const add = (kind: Stand['kind'], x: number, y: number, z: number, n: number, o: Partial<Stand> = {}) => {
+    if (n >= 1) {
+      out.push({ kind, at: [x, y, z], n: Math.round(n), ...o })
+    }
+  }
   const f = level.field
   const ground = (x: number, y: number) => {
     const z = level.land.at(x, y)
-    return z === z ? z : f.heightAt(x, y)
+    return !Number.isNaN(z) ? z : f.heightAt(x, y)
   }
 
   // Beside the railway nothing smokes or blows: up on the rim one sees no house and no hill it could come from.
@@ -49,22 +53,38 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
   const apart = (x: number, y: number, z: number, gap: number) =>
     !taken.some((q) => Math.hypot(q[0] - x, q[1] - y) < gap && Math.abs(q[2] - z) < 6)
   const smoke = (x: number, y: number, z: number, gap: number, kind: 'chimney' | 'plume', n: number, size: number) => {
-    if (!stands(x, y, z) || !apart(x, y, z, gap) || byRail(x, y, 3.5)) return false
+    if (!stands(x, y, z) || !apart(x, y, z, gap) || byRail(x, y, 3.5)) {
+      return false
+    }
     taken.push([x, y, z])
     add(kind, x, y, z, n, { size, of: `smoke ${taken.length % 2}` })
     return true
   }
-  for (const [i, [x, y, z]] of level.chimneys.entries())
-    if (i < 24) smoke(x, y, z, i % 4 ? 4 : 9, i % 4 ? 'chimney' : 'plume', i % 4 ? 7 : 18, i % 4 ? 0.8 : 1)
+  for (const [i, [x, y, z]] of level.chimneys.entries()) {
+    if (i < 24) {
+      smoke(
+        x,
+        y,
+        z,
+        i % 4 !== 0 ? 4 : 9,
+        i % 4 !== 0 ? 'chimney' : 'plume',
+        i % 4 !== 0 ? 7 : 18,
+        i % 4 !== 0 ? 0.8 : 1,
+      )
+    }
+  }
   const pots = level.kit.fumes.map((q, i) => ({ q, k: Math.sin(i * 91.7 + seed) })).sort((a, b) => a.k - b.k)
   let lit = 0
   for (const {
     q: [x, y, z, size],
-  } of pots)
-    if (lit < 48 && smoke(x, y, z, 11, 'chimney', 7, Math.min(1.1, Math.max(0.6, size * 3)))) lit++
+  } of pots) {
+    if (lit < 48 && smoke(x, y, z, 11, 'chimney', 7, Math.min(1.1, Math.max(0.6, size * 3)))) {
+      lit++
+    }
+  }
   const { buildings } = level.map
   const middle = (b: (typeof buildings)[number]) => {
-    const n = b.footprint.length || 1
+    const n = b.footprint.length !== 0 ? b.footprint.length : 1
     return b.footprint.reduce(([x, y], p) => [x + p[0] / n, y + p[1] / n], [0, 0])
   }
   const works = buildings.filter((b) => b.use === 'factory')
@@ -77,19 +97,23 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
       .slice(0, 5),
   ]
   for (const [i, b] of benches.slice(0, 10).entries()) {
-    if (b.footprint.length < 3) continue
+    if (b.footprint.length < 3) {
+      continue
+    }
     const [x, y] = middle(b)
     // Beside a wall, where one can see it.
-    const [p, q] = [b.footprint[i % b.footprint.length], b.footprint[(i + 1) % b.footprint.length]]
+    const [p, q] = [b.footprint[i % b.footprint.length]!, b.footprint[(i + 1) % b.footprint.length]!]
     const [mx, my] = [p[0] + (q[0] - p[0]) * 0.72, p[1] + (q[1] - p[1]) * 0.72]
-    const l = Math.hypot(mx - x, my - y) || 1
+    const l = or(Math.hypot(mx - x, my - y), 1)
     const [nx, ny] = [(mx - x) / l, (my - y) / l]
     const [wx, wy] = [mx + nx * 0.16, my + ny * 0.16]
     const z = ground(wx, wy)
-    if (!Number.isFinite(z) || Math.abs(z - b.z) > 1) continue
-    if (i % 2)
+    if (!Number.isFinite(z) || Math.abs(z - b.z) > 1) {
+      continue
+    }
+    if (i % 2 !== 0) {
       add('grind', wx, wy, z + 0.24, 90, { v: [nx * 0.6 + ny * 1.9, ny * 0.6 - nx * 1.9, 1.1], floor: z + 0.02 })
-    else {
+    } else {
       add('weld', wx, wy, z + 0.16, 40, { floor: z + 0.02 })
       add('arc', wx, wy, z + 0.17, 3)
       add('fume', wx, wy, z + 0.22, 6)
@@ -105,12 +129,13 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
   }
   // Steam out of the pipes that stand on the roofs.
   let vents = 0
-  for (const [x, y, z] of level.kit.vents)
+  for (const [x, y, z] of level.kit.vents) {
     if (vents < 8 && stands(x, y, z) && apart(x, y, z, 14)) {
       taken.push([x, y, z])
       vents++
       add('vent', x, y, z, 5, { size: 0.9 })
     }
+  }
   yield
   // ---- food and drink
   for (const [i, b] of buildings
@@ -118,7 +143,7 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
     .slice(0, 40)
     .entries()) {
     const [x, y] = middle(b)
-    const l = Math.hypot(b.door.x - x, b.door.y - y) || 1
+    const l = or(Math.hypot(b.door.x - x, b.door.y - y), 1)
     const [nx, ny] = [(b.door.x - x) / l, (b.door.y - y) / l]
     const at = (u: number, v: number): [number, number] => [b.door.x + nx * u - ny * v, b.door.y + ny * u + nx * v]
     add('cup', ...at(0.12, 0.3), b.door.z + 0.24, 4)
@@ -135,28 +160,36 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
   for (const lane of level.map.lanes) {
     const { pts } = lane.path
     for (let i = 1; i < pts.length && n < 12; i++) {
-      const [a, b] = [pts[i - 1], pts[i]]
+      const [a, b] = [pts[i - 1]!, pts[i]!]
       far -= Math.hypot(b[0] - a[0], b[1] - a[1])
-      if (far > 0) continue
+      if (far > 0) {
+        continue
+      }
       far = rng.range(60, 110)
       // In a road that lies on the ground: not on a bridge, and not under one.
-      const z = b[2] ?? ground(b[0], b[1])
-      if (Math.abs(z - ground(b[0], b[1])) > 0.6 || top(b[0], b[1]) > z + 1.5 || !apart(b[0], b[1], z, 6)) continue
+      const z = b[2]
+      if (Math.abs(z - ground(b[0], b[1])) > 0.6 || top(b[0], b[1]) > z + 1.5 || !apart(b[0], b[1], z, 6)) {
+        continue
+      }
       n++
       taken.push([b[0], b[1], z])
       add('manhole', b[0], b[1], z + 0.03, 8, { size: rng.range(0.8, 1.1) })
     }
   }
   // ---- leisure
-  for (const p of level.stages)
-    for (let i = 0; i < 2; i++)
+  for (const p of level.stages) {
+    for (let i = 0; i < 2; i++) {
       add('note', p.x + rng.range(-0.5, 0.5) * p.r, p.y + rng.range(-0.5, 0.5) * p.r, p.z + 0.5, 5, { size: 1.6 })
+    }
+  }
   for (const [i, b] of buildings
     .filter((q) => q.use === 'fun' || q.use === 'school')
     .slice(0, 12)
     .entries()) {
     add('bubble', b.door.x, b.door.y, b.door.z + 0.34, 9)
-    if (i % 3 === 0) add('note', b.door.x + 0.2, b.door.y + 0.2, b.door.z + 0.42, 3)
+    if (i % 3 === 0) {
+      add('note', b.door.x + 0.2, b.door.y + 0.2, b.door.z + 0.42, 3)
+    }
   }
   for (const i of level.islands) {
     if (i.kind === 1) {
@@ -168,18 +201,21 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
       add('coal', i.x + i.r * 0.6, i.y - i.r * 0.3, i.z + 0.8, 8)
       add('note', i.x - i.r * 0.4, i.y, i.z + 1.6, 5, { size: 1.6 })
     }
-    if (i.kind === 4)
-      for (let k = 0; k < 4; k++)
+    if (i.kind === 4) {
+      for (let k = 0; k < 4; k++) {
         add('spa', i.x + Math.cos(k * 1.57) * 1.4, i.y + Math.sin(k * 1.57) * 1.4, i.z - 2.4, 11)
+      }
+    }
   }
   yield
 
   // ---- hot ground
-  for (const q of level.land.steam)
+  for (const q of level.land.steam) {
     add('spa', q.x, q.y, q.z, q.r > 0.7 ? 9 : 5, {
       size: Math.min(0.8, 0.22 + q.r * 0.3),
       wide: Math.min(1, q.r * 0.4),
     })
+  }
   for (const q of level.land.lava) {
     add('murk', q.x, q.y, q.z + 0.3, 22, { size: 0.75, wide: Math.max(0.6, q.r * 0.6) })
     add('ember', q.x, q.y, q.z + 0.1, 46, { wide: Math.max(0.8, q.r * 0.9) })
@@ -208,14 +244,16 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
       })
     }
     // A long one comes apart on the way down.
-    if (high > 7)
-      for (const t of lands ? [0.7] : [0.55, 0.85])
+    if (high > 7) {
+      for (const t of lands ? [0.7] : [0.55, 0.85]) {
         add('mist', x + ox * (reach + 0.3), y + oy * (reach + 0.3), q.top - high * t, 7, {
           of,
           size: 0.4 + t * 0.35,
           wide: 0.7 + wide * 0.2,
           v: [ox * 0.2, oy * 0.2, -1.1],
         })
+      }
+    }
   }
   yield
 
@@ -224,10 +262,12 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
   const forms = forest['forms'] as Array<{ name: string }>
   const groves = new Map<string, { x: number; y: number; z: number; n: number; kind: string }>()
   for (let i = 0; i < where.length; i += 8) {
-    const kind = forms[where[i + 5]]?.name
-    if (!SHEDS[kind]) continue
+    const kind = forms[where[i + 5]!]?.name
+    if (kind === undefined || SHEDS[kind] === undefined) {
+      continue
+    }
     // A tree on the underside lets go of nothing that falls up.
-    const [x, y, z] = [where[i], where[i + 1], where[i + 2]]
+    const [x, y, z] = [where[i]!, where[i + 1]!, where[i + 2]!]
     const key = `${kind},${Math.floor(x / 7)},${Math.floor(y / 7)}`
     const g = groves.get(key) ?? { x: 0, y: 0, z: 0, n: 0, kind }
     g.x += x
@@ -241,15 +281,18 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
     .filter((g) => g.z > level.main.z - 40 && Number.isFinite(ground(g.x, g.y)) && g.z > ground(g.x, g.y) - 0.5)
     .sort((a, b) => b.n - a.n)
   for (const [i, g] of many.slice(0, 70).entries()) {
-    const [near, wide] = SHEDS[g.kind]
+    const [near, wide] = SHEDS[g.kind]!
     const o = { floor: ground(g.x, g.y) + 0.02, ...(g.kind === 'ginkgo' && { tint: GOLD }) }
     add(near, g.x, g.y, g.z - 0.4, near === 'green' ? 7 : Math.min(80, 26 + g.n * 7), o)
-    if (wide && i < 22 && g.n > 2) add(wide, g.x, g.y, g.z + 0.6, 90, o)
+    if (wide && i < 22 && g.n > 2) {
+      add(wide, g.x, g.y, g.z + 0.6, 90, o)
+    }
   }
   yield
 
-  for (const q of level.land.sparks)
+  for (const q of level.land.sparks) {
     add('firefly', q.x, q.y, q.z, Math.min(40, 14 + q.r * 4), { wide: Math.max(0.5, q.r / 3) })
+  }
 
   // ---- each biome its own air
   const spots = (biome: Biome, most: number, apart: number) => {
@@ -264,8 +307,9 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
         !Number.isFinite(z) ||
         level.biomes.at(x, y, z) !== biome ||
         got.some((g) => Math.hypot(g[0] - x, g[1] - y) < apart)
-      )
+      ) {
         continue
+      }
       got.push([x, y, z])
     }
     return got
@@ -274,34 +318,48 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
     const area = level.biomes.zones.filter((z) => z.biome === biome).reduce((s, z) => s + z.area, 0)
     const room = Math.min(1, area / 900)
     const at = (most: number, apart = 5) => spots(biome, Math.max(2, Math.round(most * room)), apart)
-    if (['jungle', 'swamp', 'autumn', 'rice', 'redwood', 'blossom'].includes(biome))
-      for (const [x, y, z] of at(9)) add('firefly', x, y, z + 0.15, biome === 'swamp' || biome === 'jungle' ? 22 : 13)
-    if (biome === 'glow')
+    if (['jungle', 'swamp', 'autumn', 'rice', 'redwood', 'blossom'].includes(biome)) {
+      for (const [x, y, z] of at(9)) {
+        add('firefly', x, y, z + 0.15, biome === 'swamp' || biome === 'jungle' ? 22 : 13)
+      }
+    }
+    if (biome === 'glow') {
       for (const [x, y, z] of at(16)) {
         add('spore', x, y, z + 0.1, 20)
         add('firefly', x, y, z + 0.2, 7, { tint: '#8affff' })
       }
-    if (['downtown', 'highland', 'savanna', 'blossom', 'rice'].includes(biome))
+    }
+    if (['downtown', 'highland', 'savanna', 'blossom', 'rice'].includes(biome)) {
       for (const [i, [x, y, z]] of at(12).entries()) {
         add('pollen', x, y, z + 0.1, 16)
-        if (i % 2) add('seed', x, y, z + 0.25, 7, { floor: z })
+        if (i % 2 !== 0) {
+          add('seed', x, y, z + 0.25, 7, { floor: z })
+        }
       }
-    if (biome === 'swamp' || biome === 'rice') for (const [x, y, z] of at(8)) add('dragonfly', x, y, z + 0.25, 4)
-    if (biome === 'desert' || biome === 'savanna')
+    }
+    if (biome === 'swamp' || biome === 'rice') {
+      for (const [x, y, z] of at(8)) {
+        add('dragonfly', x, y, z + 0.25, 4)
+      }
+    }
+    if (biome === 'desert' || biome === 'savanna') {
       for (const [x, y, z] of at(biome === 'desert' ? 14 : 5, 6)) {
         add('sand', x, y, z + 0.05, 12, { floor: z })
         add('grain', x, y, z + 0.05, 34, { floor: z })
       }
-    if (biome === 'volcano')
+    }
+    if (biome === 'volcano') {
       for (const [x, y, z] of at(9)) {
         add('ash', x, y, z, 26, { floor: z + 0.02 })
         add('ember', x, y, z + 0.1, 5, { size: 0.7, wide: 3 })
       }
-    if (biome === 'swarf')
+    }
+    if (biome === 'swarf') {
       for (const [x, y, z] of at(9)) {
         add('chip', x, y, z, 14, { floor: z + 0.03 })
         add('glint', x, y, z + 0.05, 10)
       }
+    }
     if (biome === 'alps' || biome === 'tundra') {
       for (const [x, y, z] of at(12)) {
         add('frost', x, y, z + 0.03, 16)
@@ -324,10 +382,15 @@ export function* town(level: Level, forest: Forest, top: Top, seed: number): Ste
         .sort((a, b) => b.drop - a.drop)
       for (const {
         q: [x, y, z],
-      } of edges.slice(0, Math.round(11 * room) + 2))
+      } of edges.slice(0, Math.round(11 * room) + 2)) {
         add('spindrift', x, y, z + 0.1, 16)
+      }
     }
-    if (biome === 'coast') for (const [x, y, z] of at(5)) add('mist', x, y, z, 4, { size: 0.35 })
+    if (biome === 'coast') {
+      for (const [x, y, z] of at(5)) {
+        add('mist', x, y, z, 4, { size: 0.35 })
+      }
+    }
     yield
   }
   for (const p of level.land.ponds.slice(0, 10)) {

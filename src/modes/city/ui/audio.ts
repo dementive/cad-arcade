@@ -85,18 +85,24 @@ export class Ambience {
     if (this.tick < 0 && hail + chips > 0.1) {
       this.tick = 0.03 + Math.random() * (0.16 / (hail + chips))
       // Ice knocks; aluminum rings.
-      if (hail > chips) tone(900 + Math.random() * 1500, 0, 0.03, 0.02 * hail * (0.3 + close), 'triangle', 500)
-      else tone(3200 + Math.random() * 3800, 0, 0.12 + Math.random() * 0.2, 0.007 * chips * (0.4 + close), 'sine')
+      if (hail > chips) {
+        tone(900 + Math.random() * 1500, 0, 0.03, 0.02 * hail * (0.3 + close), 'triangle', 500)
+      } else {
+        tone(3200 + Math.random() * 3800, 0, 0.12 + Math.random() * 0.2, 0.007 * chips * (0.4 + close), 'sine')
+      }
     }
     ease(this.roar.gain, this.roarLevel)
     this.next -= dt
-    if (this.next > 0) return
+    if (this.next > 0) {
+      return
+    }
     // Birds and crickets sit it out.
-    if (rain + snow + hail + dust + chips > 0.25 || wind > 0.7) this.next = 1 + Math.random()
-    else if (night < 0.5) {
+    if (rain + snow + hail + dust + chips > 0.25 || wind > 0.7) {
+      this.next = 1 + Math.random()
+    } else if (night < 0.5) {
       const n = 2 + Math.floor(Math.random() * 4)
       const f = 2300 + Math.random() * 1900
-      for (let i = 0; i < n; i++)
+      for (let i = 0; i < n; i++) {
         tone(
           f * (1 + Math.random() * 0.12),
           i * 0.11,
@@ -105,10 +111,15 @@ export class Ambience {
           'sine',
           f * (1.15 + Math.random() * 0.3),
         )
+      }
       this.next = 0.7 + Math.random() * 2.6
-      if (!this.calm && Math.random() < 0.12 * close) this.honk()
+      if (!this.calm && Math.random() < 0.12 * close) {
+        this.honk()
+      }
     } else {
-      for (let i = 0; i < 4; i++) tone(4300 + Math.random() * 60, i * 0.055, 0.04, 0.006 + 0.01 * close, 'triangle')
+      for (let i = 0; i < 4; i++) {
+        tone(4300 + Math.random() * 60, i * 0.055, 0.04, 0.006 + 0.01 * close, 'triangle')
+      }
       this.next = 0.45 + Math.random() * 0.5
     }
   }
@@ -148,40 +159,44 @@ export class Ambience {
     tone(160, 0, 0.35, 0.3, 'triangle', 40)
   }
   bell = () => {
-    for (const [i, f] of [392, 330, 294, 220].entries()) tone(f, i * 0.55, 1.6, 0.05, 'triangle', f * 0.995)
+    for (const [i, f] of [392, 330, 294, 220].entries()) {
+      tone(f, i * 0.55, 1.6, 0.05, 'triangle', f * 0.995)
+    }
   }
   pop() {
     tone(180 + Math.random() * 240, 0, 0.5, 0.12, 'triangle', 40)
   }
   /** `after` seconds, because light is faster; far away it is only a long low roll. */
   thunder(after: number, near: number) {
-    const { ctx, out } = audio()
+    const { ctx } = audio()
     const t = ctx.currentTime + after
     const long = 2.2 + (1 - near) * 3
     const n = voice(near > 0.6 ? 900 : 180, 'lowpass')
     n.gain.setValueAtTime(0.0001, t)
     n.gain.exponentialRampToValueAtTime(0.12 + 0.75 * near * near, t + 0.02 + 0.5 * (1 - near))
     // It comes back from every wall.
-    for (let i = 1; i < 6; i++)
+    for (let i = 1; i < 6; i++) {
       n.gain.exponentialRampToValueAtTime(
         (0.05 + 0.3 * near) * (1 - i / 7) * (0.4 + Math.random() * 0.9),
         t + (long * i) / 6,
       )
+    }
     n.gain.exponentialRampToValueAtTime(0.0001, t + long)
     n.filter.setValueAtTime(near > 0.6 ? 1600 : 220, t)
     n.filter.exponentialRampToValueAtTime(70, t + long)
     setTimeout(() => n.stop(), (after + long) * 1000 + 300)
-    void out
   }
   wobble() {
-    for (let i = 0; i < 10; i++)
+    for (let i = 0; i < 10; i++) {
       tone(520 + 180 * Math.sin(i), i * 0.16, 0.2, 0.03, 'sine', 700 + 200 * Math.sin(i * 1.7))
+    }
   }
   stop() {
-    if (this.ready)
+    if (this.ready) {
       for (const n of [this.hum, this.air, this.rain, this.roar, this.wind, this.drum]) {
         n.gain.value = 0
         n.stop()
       }
+    }
   }
 }

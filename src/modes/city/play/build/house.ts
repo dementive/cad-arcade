@@ -34,16 +34,16 @@ const dressOf = (it: Item, site: Site): Dress => {
         ? '#d8cbb0'
         : '#c2b79f'
       : wall === 'plaster' || wall === 'timber'
-        ? TRIMS[Math.floor(g(22) * TRIMS.length)]
+        ? TRIMS[Math.floor(g(22) * TRIMS.length)]!
         : g(22) < 0.6
           ? '#efe6d2'
-          : TRIMS[Math.floor(g(23) * TRIMS.length)],
-    shut: g(24) < (wall === 'timber' ? 0.6 : 0.72) ? DOORS[Math.floor(g(25) * DOORS.length)] : null,
+          : TRIMS[Math.floor(g(23) * TRIMS.length)]!,
+    shut: g(24) < (wall === 'timber' ? 0.6 : 0.72) ? DOORS[Math.floor(g(25) * DOORS.length)]! : null,
     shape: stone && g(26) < 0.4 ? 'arch' : g(26) < 0.75 ? 'cross' : 'plain',
     seed: it.seed,
     stone,
     green: country(site.biome).green,
-    beam: BEAMS[Math.floor(g(27) * BEAMS.length)],
+    beam: BEAMS[Math.floor(g(27) * BEAMS.length)]!,
   }
 }
 
@@ -118,7 +118,7 @@ export const house = (k: Mason, it: Item, site: Site, trade: Trade = {}) => {
       const n = Math.max(1, Math.round(wide(side) / 0.95))
       for (let i = 0; i < n; i++) {
         const u = -wide(side) / 2 + ((i + 0.5) / n) * wide(side)
-        const [a, b] = FRAMES[side]
+        const [a, b] = FRAMES[side]!
         const [gx, gy] = [-b[0] * (deep(side) + 0.35) + a[0] * u, -b[1] * (deep(side) + 0.35) + a[1] * u]
         const drop = -ground(gx, gy)
         if (!(drop < 1) || drop < -0.4 || !free(it, site, side, deep(side), u, 0, 0.4, 0.8)) continue
@@ -191,7 +191,7 @@ export const house = (k: Mason, it: Item, site: Site, trade: Trade = {}) => {
                 [a, z0 + (f ? 3 : 0), c, z0 + (f ? 3 : 0), c, z1 + (f ? 3 : 0), a, z1 + (f ? 3 : 0)],
                 [0, -1, 0],
               )
-          const open = parts.length === 1 && parts[0][1] - parts[0][0] > (u1 - u0) * 0.96
+          const open = parts.length === 1 && parts[0]![1] - parts[0]![0] > (u1 - u0) * 0.96
           // Timber: posts, a rail, and a brace where there is room for one.
           if (wall === 'timber') {
             k.of(M.wood, beam)
@@ -221,7 +221,7 @@ export const house = (k: Mason, it: Item, site: Site, trade: Trade = {}) => {
             free(it, site, side, half, mid, sill, ww + 0.1, wh)
           if (door) {
             const drop = (() => {
-              const [a, c] = FRAMES[side]
+              const [a, c] = FRAMES[side]!
               return -ground(-c[0] * (half + 0.3) + a[0] * door.u, -c[1] * (half + 0.3) + a[1] * door.u)
             })()
             const porch = g(60) < 0.22 && w0 > 2 ? 'posts' : g(60) < 0.62 ? 'hood' : 'none'
@@ -237,13 +237,13 @@ export const house = (k: Mason, it: Item, site: Site, trade: Trade = {}) => {
             if (h < (side % 2 ? 0.8 : 0.93) || floors === 1) {
               const balcony =
                 f > 0 &&
-                !(side % 2 === 1 && reach[side === 1 ? 1 : 0] > 0) &&
+                !(side % 2 === 1 && reach[side === 1 ? 1 : 0]! > 0) &&
                 hash(seed + i, side + f * 7) < 0.13 &&
                 w0 > 1.7 &&
                 free(it, site, side, half + 0.4, mid, z0 - 0.1, 0.9, 0.9)
               // Low roof next to a tall wall: step out over it.
               const [fx, fy] = (() => {
-                const [a, c] = FRAMES[side]
+                const [a, c] = FRAMES[side]!
                 return global(it, -c[0] * (half + 0.45) + a[0] * mid, -c[1] * (half + 0.45) + a[1] * mid)
               })()
               const below = site.over(fx, fy) - it.z
@@ -392,13 +392,13 @@ export const house = (k: Mason, it: Item, site: Site, trade: Trade = {}) => {
     const sn = s.pitch * c
     const ov = EAVE
     const high = (hd + ov) / c
-    const ends: [number, number] = [-hl - (shut[0] ? reach[0] : GABLE), hl + (shut[1] ? reach[1] : GABLE)]
+    const ends: [number, number] = [-hl - (shut[0] ? reach[0]! : GABLE), hl + (shut[1] ? reach[1]! : GABLE)]
     const hip = look.roof === 'hip'
     const half = look.roof === 'half'
     const p2 = s.pitch * (hip ? 1.1 : 1.15)
     /** How far in the slope is cut at a height along it. */
     const cut = (v: number, e: number) => {
-      if (shut[e] || (!hip && !half)) return ends[e] - 0
+      if (shut[e] || (!hip && !half)) return ends[e]! - 0
       const z = v * sn - ov * s.pitch
       const from = hip ? hl + ov : hl + GABLE
       const t = hip ? (z + ov * p2) / p2 : Math.max(0, (z - s.rise * 0.58) / p2 + GABLE)

@@ -20,7 +20,9 @@ export const pictures = new Map<Kind, string>()
 /** One that is not there yet. True when there was one to take. */
 export const develop = (gl: WebGLRenderer, world: World, kinds: Array<Kind>) => {
   const kind = kinds.find((k) => !pictures.has(k))
-  if (!kind) return false
+  if (!kind) {
+    return false
+  }
   const m = model(kind, anybody(7), world, COLORS[kind])
   m.doll?.group.removeFromParent()
   indoors(m.group)
@@ -35,9 +37,11 @@ export const develop = (gl: WebGLRenderer, world: World, kinds: Array<Kind>) => 
   const v = new Vector3()
   let [x, y] = [0, 0]
   for (let i = 0; i < 8; i++) {
-    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(
-      cam.matrixWorldInverse,
-    )
+    v.set(
+      (i & 1) !== 0 ? box.max.x : box.min.x,
+      (i & 2) !== 0 ? box.max.y : box.min.y,
+      (i & 4) !== 0 ? box.max.z : box.min.z,
+    ).applyMatrix4(cam.matrixWorldInverse)
     x = Math.max(x, Math.abs(v.x))
     y = Math.max(y, Math.abs(v.y))
   }
@@ -45,7 +49,9 @@ export const develop = (gl: WebGLRenderer, world: World, kinds: Array<Kind>) => 
   Object.assign(cam, { left: -W * k, right: W * k, top: H * k, bottom: -H * k })
   cam.updateProjectionMatrix()
   const c = tight(shoot(gl, m.group, cam, '#fff0dc', '#cfe0ff', W, H), W / 2, H / 2)
-  if (!c.dataset.blank) pictures.set(kind, c.toDataURL())
+  if (!c.dataset.blank) {
+    pictures.set(kind, c.toDataURL())
+  }
   drop(m.group)
   m.end()
   return true

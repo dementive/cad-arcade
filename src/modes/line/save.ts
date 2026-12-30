@@ -21,23 +21,35 @@ const fresh = (): Progress => ({ stars: 0, bought: [], best: {}, games: 0, level
 const num = (v: unknown, most = 1e6) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(most, Math.max(0, Math.floor(v))) : 0
 
+/** What a saved object holds under a name, whatever it is. */
+const field = (o: object, name: string): unknown => (name in o ? Reflect.get(o, name) : undefined)
+
 export const read = (): Progress => {
   try {
-    const raw = JSON.parse(localStorage.getItem(`${KEY}progress`) ?? '{}') as Record<string, unknown>
-    if (!raw || typeof raw !== 'object') return fresh()
+    const raw: unknown = JSON.parse(localStorage.getItem(`${KEY}progress`) ?? '{}')
+    if (typeof raw !== 'object' || raw === null) {
+      return fresh()
+    }
     const best: Progress['best'] = {}
-    for (const [k, v] of Object.entries((raw.best as object) ?? {}))
-      if (v && typeof v === 'object')
-        best[k] = { stars: num((v as { stars: unknown }).stars, 5), wave: num((v as { wave: unknown }).wave, 9999) }
+    const saved = field(raw, 'best')
+    for (const [k, v] of Object.entries(typeof saved === 'object' && saved !== null ? saved : {})) {
+      const entry: unknown = v
+      if (typeof entry === 'object' && entry !== null) {
+        best[k] = { stars: num(field(entry, 'stars'), 5), wave: num(field(entry, 'wave'), 9999) }
+      }
+    }
+    const bought = field(raw, 'bought')
     const p: Progress = {
-      stars: num(raw.stars),
-      bought: CARDS.filter((c) => Array.isArray(raw.bought) && raw.bought.includes(c.id)).map((c) => c.id),
+      stars: num(field(raw, 'stars')),
+      bought: CARDS.filter((c) => Array.isArray(bought) && bought.includes(c.id)).map((c) => c.id),
       best,
-      games: num(raw.games),
-      level: LEVELS.find((l) => l === raw.level) ?? 'medium',
+      games: num(field(raw, 'games')),
+      level: LEVELS.find((l) => l === field(raw, 'level')) ?? 'medium',
     }
     // Never in debt, whatever the file says.
-    while (left(p) < 0 && p.bought.length) p.bought.pop()
+    while (left(p) < 0 && p.bought.length !== 0) {
+      p.bought.pop()
+    }
     return p
   } catch {
     return fresh()

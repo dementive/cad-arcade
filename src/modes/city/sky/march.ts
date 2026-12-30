@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import { CELLS, DEEP, HEAP_PLAN, SHEET_PLAN, VEIL } from './bake'
 import { GUESTS } from './cast'
 import { MANY } from './cells'
@@ -66,7 +67,7 @@ void heap(vec3 p, vec3 mid, float slot, float wide, float tall, float grown, vec
   vec3 at = (vec3(mod(slot, HP.x), mod(floor(slot / HP.x), HP.y), floor(slot / (HP.x * HP.y))) + uv) / HP;
   // One that comes or goes keeps its size and gets thin: first one sees through its edges, at last through all of it. (Eaten away from outside it would be a gray ring, then crumbs.)
   float to = 1. - clamp(grown, 0., 1.), full = exp(-7.2 * to) * smoothstep(0., .07, grown), less = to * to * .2, d = deep(textureLod(uHeap, at, gLod).r) - less;
-  if (d > gD) { gStands = false; gD = d; gLess = less; gAt = at; gPer = 1. / (form.xxy * HP); gQ = q + vec3(seed, seed.x) * 9.; gU = u; gFull = full; gThick = form.w * full; gSheet = false; gForm = vec4(form.z, form.y, tall, slot); gFray = HEAP_FRAY[int(slot + .5)] * (1. + .3 * to); if (int(slot + .5) == ${SLOT.anvil}) gFray *= 1. - .85 * smoothstep(7., 8.2, q.z) * smoothstep(1.5, 3., length(q.xy + vec2(1.6, 0.))); if (int(slot + .5) == ${SLOT.pileus}) { vec4 cap = vec4(${HEAPS[SLOT.pileus].cap!.map(f).join(', ')}); float cloud = max(smoothstep(.1, .3, abs(length((q - cap.xyz) / vec3(1., 1., .62)) - cap.w)), smoothstep(.45, .25, q.z - cap.z)); gFray *= cloud; gThick *= mix(${VEIL}, 1., cloud); } gTurn = turn; if (gFray < .5 && d > -.1 && gLod < .5) gD = mix(deep(smoothly(uHeap, at, HEAP_CELLS, 0.).r) - less, d, max(0., gFray * 2.)); }
+  if (d > gD) { gStands = false; gD = d; gLess = less; gAt = at; gPer = 1. / (form.xxy * HP); gQ = q + vec3(seed, seed.x) * 9.; gU = u; gFull = full; gThick = form.w * full; gSheet = false; gForm = vec4(form.z, form.y, tall, slot); gFray = HEAP_FRAY[int(slot + .5)] * (1. + .3 * to); if (int(slot + .5) == ${SLOT.anvil}) gFray *= 1. - .85 * smoothstep(7., 8.2, q.z) * smoothstep(1.5, 3., length(q.xy + vec2(1.6, 0.))); if (int(slot + .5) == ${SLOT.pileus}) { vec4 cap = vec4(${must(HEAPS[SLOT.pileus]!.cap, 'cap').map(f).join(', ')}); float cloud = max(smoothstep(.1, .3, abs(length((q - cap.xyz) / vec3(1., 1., .62)) - cap.w)), smoothstep(.45, .25, q.z - cap.z)); gFray *= cloud; gThick *= mix(${VEIL}, 1., cloud); } gTurn = turn; if (gFray < .5 && d > -.1 && gLod < .5) gD = mix(deep(smoothly(uHeap, at, HEAP_CELLS, 0.).r) - less, d, max(0., gFray * 2.)); }
 }
 void guest(vec3 p, int i){ vec4 g = uGuest[i], k = uGuestK[i]; float was = gD; heap(p, g.xyz, k.x, g.w, 1., k.y, vec2(k.x * .37, k.x * .11), k.zw); if (gD > was) gStands = true; }
 /** Where a line of sight goes in and out of one. */

@@ -1,3 +1,4 @@
+import { isMesh } from '../../../../core/surface'
 import {
   CylinderGeometry,
   DoubleSide,
@@ -14,26 +15,28 @@ import {
   ShapeGeometry,
   Vector2,
   Vector3,
-  AdditiveBlending,
-  type Material,
+  type BufferGeometry,
+  Float32BufferAttribute,
 } from 'three'
 import type { Motes } from '../../motes/motes'
 import { quick } from '../../render/resolve'
 
 /* Dust, sparks, tire marks, words over heads, and the pillar of light over where to go. */
 
-const _m = new Matrix4()
-const _q = new Quaternion()
-const _s = new Vector3()
-const _p = new Vector3()
+const m_ = new Matrix4()
+const q_ = new Quaternion()
+const s_ = new Vector3()
+const p_ = new Vector3()
 const UP = new Vector3(0, 0, 1)
 
 const MARKS = 360
 export class Fx {
   readonly group = new Group()
-  private marks: InstancedMesh
+  private readonly marks: InstancedMesh<PlaneGeometry, MeshBasicMaterial>
   private k = 0
-  constructor(private motes: Motes) {
+  private readonly motes: Motes
+  constructor(motes: Motes) {
+    this.motes = motes
     this.marks = new InstancedMesh(
       new PlaneGeometry(1, 1),
       new MeshBasicMaterial({
@@ -53,20 +56,24 @@ export class Fx {
   }
   /** `v`: how hard it is thrown. */
   dust(x: number, y: number, z: number, n = 3, c = '#d8d0bf', v = 0.5) {
-    if (n === 1)
+    if (n === 1) {
       this.motes.burst('tire', x, y, z + 0.03, 1, {
         tint: c,
         wide: 0.6,
-      }) /* What trails behind must not hide the car. */
-    else this.motes.burst('cloud', x, y, z + 0.03, n + 1, { tint: c, wide: 0.6 + v * 0.8, size: 0.7 + v * 0.4 })
+      })
+    } /* What trails behind must not hide the car. */
+    else {
+      this.motes.burst('cloud', x, y, z + 0.03, n + 1, { tint: c, wide: 0.6 + v * 0.8, size: 0.7 + v * 0.4 })
+    }
   }
   sparks(x: number, y: number, z: number, n = 6) {
     this.motes.burst('spark', x, y, z, n * 2, { size: 0.8, floor: z - 0.1 })
   }
   burst(x: number, y: number, z: number, n = 26) {
     this.motes.burst('pip', x, y, z, n, { wide: 1.3 })
-    for (const tint of ['#ffd070', '#ff8f6b', '#c084fc', '#7bd88f', '#6fb7ff'])
+    for (const tint of ['#ffd070', '#ff8f6b', '#c084fc', '#7bd88f', '#6fb7ff']) {
       this.motes.burst('party', x, y, z, Math.ceil(n / 6), { tint, size: 0.7 })
+    }
   }
   spray(x: number, y: number, z: number, vx: number, vy: number, n = 3) {
     this.motes.burst('drops', x, y, z, n * 2, { v: [vx, vy, 0.3], wide: 0.7 })
@@ -79,7 +86,7 @@ export class Fx {
   mark(x: number, y: number, z: number, h: number, l: number, w: number) {
     this.marks.setMatrixAt(
       this.k++ % MARKS,
-      _m.compose(_p.set(x, y, z + 0.006), _q.setFromAxisAngle(UP, h), _s.set(l, w, 1)),
+      m_.compose(p_.set(x, y, z + 0.006), q_.setFromAxisAngle(UP, h), s_.set(l, w, 1)),
     )
     this.marks.count = Math.min(MARKS, this.k)
     this.marks.instanceMatrix.needsUpdate = true
@@ -87,21 +94,20 @@ export class Fx {
   end() {
     this.marks.geometry.dispose()
     this.marks.dispose()
-    ;(this.marks.material as Material).dispose()
+    this.marks.material.dispose()
   }
 }
 
 /** Here. A pillar of light, a ring on the ground, and an arrow that bobs. */
 export class Beacon {
   readonly group = new Group()
-  private ring: Mesh
-  private beam: Mesh
-  private tip: Mesh
+  private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>
+  private readonly beam: Mesh<BufferGeometry, MeshBasicMaterial>
+  private readonly tip: Mesh<CylinderGeometry, MeshBasicMaterial>
   private t = 0
-  constructor(
-    color = '#ffb84d',
-    readonly r = 0.5,
-  ) {
+  readonly r: number
+  constructor(color = '#ffb84d', r = 0.5) {
+    this.r = r
     const m = quick(
       new MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }),
     )
@@ -109,8 +115,10 @@ export class Beacon {
     // Fades to nothing at the top.
     const z = g.getAttribute('position')
     const c = new Float32Array(z.count * 4)
-    for (let i = 0; i < z.count; i++) c.set([1, 1, 1, (1 - z.getZ(i) / 7) ** 1.6], i * 4)
-    g.setAttribute('color', new (z.constructor as any)(c, 4))
+    for (let i = 0; i < z.count; i++) {
+      c.set([1, 1, 1, (1 - z.getZ(i) / 7) ** 1.6], i * 4)
+    }
+    g.setAttribute('color', new Float32BufferAttribute(c, 4))
     m.vertexColors = true
     this.beam = new Mesh(g, m)
     this.ring = new Mesh(
@@ -131,7 +139,9 @@ export class Beacon {
   }
   put(p: Vector3 | null) {
     this.group.visible = !!p
-    if (p) this.group.position.copy(p)
+    if (p) {
+      this.group.position.copy(p)
+    }
   }
   /** Seen from far off it is taller and wider. */
   step(dt: number, eye: Vector3) {
@@ -145,9 +155,11 @@ export class Beacon {
   }
   end() {
     this.group.traverse((o) => {
-      if ((o as Mesh).isMesh) {
-        ;(o as Mesh).geometry.dispose()
-        ;((o as Mesh).material as Material).dispose()
+      if (isMesh(o)) {
+        o.geometry.dispose()
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          m.dispose()
+        }
       }
     })
   }
@@ -156,15 +168,17 @@ export class Beacon {
 /** Little marks on the pavement, from your feet to where you want to go. */
 export class Trail {
   readonly group = new Group()
-  private mesh: InstancedMesh
+  private readonly mesh: InstancedMesh<ShapeGeometry, MeshBasicMaterial>
   private at: Array<{ p: Vector3; h: number }> = []
   private t = 0
   private all = 0
-  constructor(
-    readonly n = 26,
-    readonly gap = 0.46,
-    readonly size = 1,
-  ) {
+  readonly n: number
+  readonly gap: number
+  readonly size: number
+  constructor(n = 26, gap = 0.46, size = 1) {
+    this.n = n
+    this.gap = gap
+    this.size = size
     const s = new Shape(
       [
         [-0.07, -0.075],
@@ -193,10 +207,12 @@ export class Trail {
   /** A line of points; marks go every so often, the first a little ahead of you. */
   set(line: Array<Vector3> | null) {
     this.at = []
-    if (!line) return
+    if (!line) {
+      return
+    }
     let left = this.gap * 1.63
     for (let i = 1; i < line.length && this.at.length < this.n; i++) {
-      const [a, b] = [line[i - 1], line[i]]
+      const [a, b] = [line[i - 1]!, line[i]!]
       const l = a.distanceTo(b)
       const h = Math.atan2(b.y - a.y, b.x - a.x)
       while (left <= l && this.at.length < this.n) {
@@ -208,17 +224,17 @@ export class Trail {
   }
   step(dt: number) {
     this.t += dt
-    this.all += ((this.at.length ? 1 : 0) - this.all) * (1 - Math.exp(-dt * 8))
+    this.all += ((this.at.length !== 0 ? 1 : 0) - this.all) * (1 - Math.exp(-dt * 8))
     this.mesh.count = this.at.length
     this.at.forEach((q, i) => {
       const wave = Math.max(0, Math.cos((this.t * 1.25 - i * 0.13) * Math.PI * 2 * 0.62)) ** 6
       const far = 1 - Math.max(0, i - this.n * 0.45) / (this.n * 0.6)
       this.mesh.setMatrixAt(
         i,
-        _m.compose(
-          _p.copy(q.p).setZ(q.p.z + 0.02),
-          _q.setFromAxisAngle(UP, q.h),
-          _s.setScalar(this.size * this.all * far * (0.72 + wave * 0.5)),
+        m_.compose(
+          p_.copy(q.p).setZ(q.p.z + 0.02),
+          q_.setFromAxisAngle(UP, q.h),
+          s_.setScalar(this.size * this.all * far * (0.72 + wave * 0.5)),
         ),
       )
     })
@@ -226,7 +242,7 @@ export class Trail {
   }
   end() {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as Material).dispose()
+    this.mesh.material.dispose()
     this.mesh.dispose()
     this.group.removeFromParent()
   }
@@ -237,7 +253,9 @@ export class Bubbles {
   el: HTMLElement | null = null
   private list: Array<{ e: HTMLElement; at: () => Vector3 | null; t: number; up: number; far: number }> = []
   say(text: string, at: () => Vector3 | null, secs = 2.6, o: { up?: number; kind?: string; far?: number } = {}) {
-    if (!this.el || this.list.length > 7) return
+    if (!this.el || this.list.length > 7) {
+      return
+    }
     const e = document.createElement('div')
     e.className = `drive-bubble ${o.kind ?? ''}`
     e.textContent = text
@@ -254,18 +272,19 @@ export class Bubbles {
         return false
       }
       const d = p.distanceTo(camera.position)
-      _p.copy(p)
+      p_.copy(p)
         .setZ(p.z + b.up)
         .project(camera)
-      const on = _p.z < 1 && d < b.far && Math.abs(_p.x) < 1.1
+      const on = p_.z < 1 && d < b.far && Math.abs(p_.x) < 1.1
       b.e.style.opacity = on ? String(Math.min(1, b.t * 4)) : '0'
-      b.e.style.transform = `translate(-50%, -100%) translate(${(((_p.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - _p.y) / 2) * h).toFixed(1)}px) scale(${Math.min(1.1, Math.max(0.88, 2.6 / d)).toFixed(3)})`
+      b.e.style.transform = `translate(-50%, -100%) translate(${(((p_.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - p_.y) / 2) * h).toFixed(1)}px) scale(${Math.min(1.1, Math.max(0.88, 2.6 / d)).toFixed(3)})`
       return true
     })
   }
   clear() {
-    for (const b of this.list) b.e.remove()
+    for (const b of this.list) {
+      b.e.remove()
+    }
     this.list = []
   }
 }
-void AdditiveBlending

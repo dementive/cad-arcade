@@ -27,7 +27,9 @@ const words = (name: string) => name.replace(/([A-Z])/g, ' $1').toLowerCase()
 /** Every knob there is, at the side of the screen, while you skate. */
 export const Tuner = ({ close }: { close: () => void }) => {
   const now = useSyncExternalStore(watchTuning, tuning)
-  const [group, setGroup] = useState<Group>(() => (sessionStorage.getItem('skate-tune-tab') as Group) || 'speed')
+  const [group, setGroup] = useState<Group>(
+    () => GROUPS.find((g) => g === sessionStorage.getItem('skate-tune-tab')) ?? 'speed',
+  )
   const [copied, setCopied] = useState(false)
   const moved = new Set(changed())
   const names = inUse(now.tune)
@@ -39,7 +41,7 @@ export const Tuner = ({ close }: { close: () => void }) => {
       <label key={name} title={knob.note} data-moved={moved.has(name)}>
         <span>{words(name)}</span>
         <b onDoubleClick={() => resetKnob(name)} title="Double-click to put it back">
-          {knob.unit === 'on/off' ? (value ? 'on' : 'off') : show(value, step)}{' '}
+          {knob.unit === 'on/off' ? (value !== 0 ? 'on' : 'off') : show(value, step)}{' '}
           <i>{knob.unit === 'on/off' || knob.unit === 'count' ? '' : knob.unit === 'slope' ? 'deg' : knob.unit}</i>
         </b>
         <input
@@ -62,10 +64,10 @@ export const Tuner = ({ close }: { close: () => void }) => {
             <option key={n}>{n}</option>
           ))}
         </select>
-        <button type="button" onClick={resetTune} disabled={!moved.size}>
-          Reset{moved.size ? ` ${moved.size}` : ''}
+        <button type="button" onClick={resetTune} disabled={moved.size === 0}>
+          Reset{moved.size !== 0 ? ` ${moved.size}` : ''}
         </button>
-        <button type="button" onClick={keepMine} disabled={!moved.size}>
+        <button type="button" onClick={keepMine} disabled={moved.size === 0}>
           Keep
         </button>
         {now.from in now.mine && (

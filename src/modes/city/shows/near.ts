@@ -14,6 +14,8 @@ export const near = (
     (at.x - ray.origin.x) * ray.direction.x +
     (at.y - ray.origin.y) * ray.direction.y +
     (at.z - ray.origin.z) * ray.direction.z
-  if (t < 0 || t > wall + size * 2) return null
+  if (t < 0 || t > wall + size * 2) {
+    return null
+  }
   return Math.sqrt(ray.distanceSqToPoint(at)) < size + t * 0.004 ? { card, at: at.clone(), ...more } : null
 }

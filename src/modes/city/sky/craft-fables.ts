@@ -2,7 +2,8 @@
 import { ConeGeometry, CylinderGeometry, TorusGeometry } from 'three'
 import { paint } from '../render/kit'
 import { box, faces, merge, slab } from '../render/models'
-import { GLASS, Geo, LAMP, Model, Moving, STEEL, WHITE, ball, both, crew, rod, tube } from './craft-parts'
+import type { Geo, Model, Moving } from './craft-parts'
+import { GLASS, LAMP, STEEL, WHITE, ball, both, crew, rod, tube } from './craft-parts'
 
 // ---------------------------------------------------------------- not in any register
 
@@ -426,7 +427,7 @@ export const kiteOf = (kind: 0 | 1 | 2 | 3): Model => ({
                       [0, 1, 2, 3],
                       [3, 2, 1, 0],
                     ],
-                    i % 2 ? '#3f8fc4' : '#f7f4ea',
+                    i % 2 !== 0 ? '#3f8fc4' : '#f7f4ea',
                   )
                 }),
               )

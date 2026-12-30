@@ -137,8 +137,8 @@ export const fisher: Kind = {
     base(k, i)
     const w = Math.max(0, wetSide(i, s))
     const [l, d] = w % 2 ? [i.d, i.l] : [i.l, i.d]
-    k.at(0, 0, 0, [0, Math.PI / 2, Math.PI, -Math.PI / 2][w], () => {
-      const j: Item = { ...i, turn: i.turn + [0, Math.PI / 2, Math.PI, -Math.PI / 2][w] }
+    k.at(0, 0, 0, [0, Math.PI / 2, Math.PI, -Math.PI / 2][w]!, () => {
+      const j: Item = { ...i, turn: i.turn + [0, Math.PI / 2, Math.PI, -Math.PI / 2][w]! }
       deck(k, j, s, 'dk', -l / 2 + 0.1, l / 2 + 0.25, -d / 2 - 1, -d / 2 - 0.02, 0)
       k.piece('net', l / 2, -d / 2 - 0.6, 0, 0.4)
       k.of(M.wood, '#6b4f38')
@@ -170,7 +170,7 @@ export const lighthouse: Kind = {
     base(k, i)
     const h = i.h * 1.05
     const r = (z: number) => 0.92 - 0.34 * Math.sqrt(Math.max(0, z / h))
-    const c = ['#c4452f', '#2f5d8a', '#c4452f', '#3a3a3c'][Math.floor(g(i, 1) * 4)]
+    const c = ['#c4452f', '#2f5d8a', '#c4452f', '#3a3a3c'][Math.floor(g(i, 1) * 4)]!
     k.piece('foot', 0, 0, 0, 0, true)
     k.of(M.stone, '#9a8f7d').lathe(
       0,
@@ -217,7 +217,7 @@ export const lighthouse: Kind = {
       green: [],
       beam: '#5a4230',
     }
-    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side] : -Math.PI / 2
+    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side]! : -Math.PI / 2
     wall(da, 0.3, () => doorAt(k, 'd', 0, 0, d, { drop: 0.1 - low(i, s, Math.cos(da) * 1.2, Math.sin(da) * 1.2) }))
     for (let f = 1; f < i.h; f++)
       wall(da + f * 1.9, f + 0.4, () => windowAt(k, `v${f}`, { u: 0, v: f * 1.05 + 0.2, w: 0.2, h: 0.36 }, d))
@@ -320,7 +320,7 @@ export const pond: Kind = {
       const [x, y] = rim(q + h, 0.97)
       if (q % 5 === 0) k.piece(`e${q}`, x, y, z, 0.1 + q * 0.012)
       if (h < 0.72)
-        k.of(M.stone, ['#a39a88', '#b3a78e', '#8f9190'][q % 3]).ball(
+        k.of(M.stone, ['#a39a88', '#b3a78e', '#8f9190'][q % 3]!).ball(
           x,
           y,
           z + 0.01,

@@ -1,3 +1,4 @@
+import { keysOf, must } from '../../../core/must'
 import type { Rng } from '../streets/grid'
 import { BARKS, type BarkName } from './bark'
 import { type Broad, broad, bush, type Clump, dome, fir, type Fir, palm, type Palm, tuft } from './grow'
@@ -34,7 +35,7 @@ const wide =
       ...o,
       bark: bark(o.bark),
       leaf: o.leaf.map(([n, w]) => [c(n), w]),
-      after: o.after && ((q, joints, rng) => o.after!(q, c, joints, rng)),
+      after: o.after && ((q, joints, rng) => must(o.after, 'after')(q, c, joints, rng)),
     })
     return s.finish({ dense: o.dense ?? 0.3, round: o.round ?? 0.5 })
   }
@@ -103,7 +104,7 @@ const twigs = (
 ) => {
   const ends = joints.filter((j) => j.far < 3 && j.p[2] > 0.25)
   for (let i = 0; i < n; i++) {
-    const j = ends[i % ends.length]
+    const j = ends[i % ends.length]!
     const go = unit(add(add(j.d, about(rng.range(0, TAU)), 0.5), [0, 0, 1], 0.2))
     const q = l * rng.range(0.75, 1.15)
     s.card(
@@ -194,9 +195,9 @@ const hangs =
       const l = Math.min(p[2] - 0.05, rng.range(...long))
       const a = about(rng.range(0, TAU))
       const o = Math.hypot(p[0], p[1])
-      const w = (k: number) => [(p[0] / (o + 0.05)) * k * l, (p[1] / (o + 0.05)) * k * l]
+      const w = (k: number): [number, number] => [(p[0] / (o + 0.05)) * k * l, (p[1] / (o + 0.05)) * k * l]
       s.strip(
-        [p, add(p, [...w(0.13), -0.45 * l] as V), add(p, [...w(0.17), -l] as V)],
+        [p, add(p, [...w(0.13), -0.45 * l]), add(p, [...w(0.17), -l])],
         () => half * rng.range(0.85, 1.1),
         a,
         c(cell),
@@ -205,7 +206,9 @@ const hangs =
     }
   }
 const ring = (n: number, fn: (a: number, i: number) => void, from = 0) => {
-  for (let i = 0; i < n; i++) fn(from + (i / n) * TAU, i)
+  for (let i = 0; i < n; i++) {
+    fn(from + (i / n) * TAU, i)
+  }
 }
 /** Clumps in flat layers, the way old pines and acacias carry theirs. */
 const layers = (
@@ -227,16 +230,16 @@ const layers = (
   })
 /** A round thing on a path: arms of a cactus, tree-high candles. */
 const candle = (s: Sprout, path: Array<V>, r: number, sides: number, layer: number, ribs = 0) => {
-  const end = path[path.length - 1]
-  const d = unit(add(end, path[path.length - 2], -1))
+  const end = path[path.length - 1]!
+  const d = unit(add(end, path[path.length - 2]!, -1))
   const cap = [0.3, 0.6, 0.9, 1.2, 1.5]
   const wide = [...path.map(() => 1), ...cap.map((q) => Math.cos(q))]
   s.tube(
     [...path, ...cap.map((q) => add(end, d, r * 1.15 * Math.sin(q)))],
-    (t) => r * wide[Math.round(t * (wide.length - 1))],
+    (t) => r * wide[Math.round(t * (wide.length - 1))]!,
     sides,
     layer,
-    { flex: [0, 0.05], tile: 0.3, flare: ribs ? (a) => 1 + 0.1 * Math.cos(a * ribs) : undefined },
+    { flex: [0, 0.05], tile: 0.3, flare: ribs !== 0 ? (a) => 1 + 0.1 * Math.cos(a * ribs) : undefined },
   )
 }
 const curve = (a: V, b: V, c: V, n: number): Array<V> =>
@@ -893,7 +896,9 @@ export const KINDS = {
       after: (s, c, joints, rng) => {
         for (const j of joints) {
           const tip = j.kids.length === 0
-          if (!tip && (j.far > 1 || j.p[2] < 0.4)) continue
+          if (!tip && (j.far > 1 || j.p[2] < 0.4)) {
+            continue
+          }
           for (let i = 0; i < (tip ? 11 : 5); i++) {
             const a = about(i * 2.4 + j.p[0] * 9, tip ? 1.35 - i * 0.2 : rng.range(-0.5, 0.3))
             const go = unit(add(a, j.d, tip ? 0.5 : 0))
@@ -968,7 +973,7 @@ export const KINDS = {
         [0.2, 7, 0.34, 0.5],
         [0.27, 7, 0.24, 0.62],
         [0.33, 5, 0.12, 0.66],
-      ])
+      ] as const) {
         ring(
           n,
           (q) => {
@@ -989,6 +994,7 @@ export const KINDS = {
           },
           rng.range(0, 6),
         )
+      }
       return s.finish()
     },
   },
@@ -1368,7 +1374,7 @@ export const KINDS = {
     soft: 1.5,
     draw: (s, c, rng) => {
       ring(7, (a, i) => {
-        const q = i ? 0.075 : 0
+        const q = i !== 0 ? 0.075 : 0
         palm(s, {
           bark: bark('culm'),
           leaf: c('frond'),
@@ -1399,7 +1405,7 @@ export const KINDS = {
       for (const [x, y, h, n] of [
         [0, 0, 0.44, 9],
         [0.12, 0.08, 0.24, 5],
-      ])
+      ] as const) {
         palm(s, {
           bark: bark('culm'),
           leaf: c('banana'),
@@ -1415,6 +1421,7 @@ export const KINDS = {
           segs: 6,
           at: [x * rng.range(0.9, 1.1), y, 0],
         })
+      }
       return s.finish({ dense: 0.12 })
     },
   },
@@ -1451,10 +1458,13 @@ export const KINDS = {
           const r = rng.range(0.1, 0.17)
           s.tube([[0, 0, rng.range(0.2, 0.32)], add(mul(d, r), [0, 0, -0.06])], () => 0.009, 4, bark('rings'))
         })
-        for (const j of joints)
-          if (!j.kids.length)
-            for (let i = 0; i < 26; i++)
+        for (const j of joints) {
+          if (j.kids.length === 0) {
+            for (let i = 0; i < 26; i++) {
               blade(s, c, j.p, i * 2.4 + rng.range(0, 0.3), rng.range(0.24, 0.36), 1.3 - (i / 26) * 1.7, 0.034, 1.4)
+            }
+          }
+        }
       },
     }),
   },
@@ -1725,14 +1735,16 @@ export const KINDS = {
         droop: -0.3,
         tile: 0.09,
         clumps: (rng) =>
-          [
-            [0.1, 0.4, 0.14],
-            [0.3, 0.54, 0.16],
-            [0.52, 0.66, 0.17],
-            [0.24, 0.78, 0.15],
-            [0.68, 0.82, 0.13],
-            [0.42, 0.9, 0.13],
-          ].map(([x, z, r]) => ({ at: [x, rng.range(-0.14, 0.14), z], r, h: r * 0.34 })),
+          (
+            [
+              [0.1, 0.4, 0.14],
+              [0.3, 0.54, 0.16],
+              [0.52, 0.66, 0.17],
+              [0.24, 0.78, 0.15],
+              [0.68, 0.82, 0.13],
+              [0.42, 0.9, 0.13],
+            ] as const
+          ).map(([x, z, r]) => ({ at: [x, rng.range(-0.14, 0.14), z], r, h: r * 0.34 })),
       })
       return s.finish({ dense: 0.3 })
     },
@@ -1798,7 +1810,7 @@ export const KINDS = {
     leaves: ['fern'],
     far: 40,
     draw: (s, c, rng) => {
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
         frond(
           s,
           c('fern'),
@@ -1809,6 +1821,7 @@ export const KINDS = {
           1.25,
           0.3,
         )
+      }
       return s.finish({ dense: 0.1 })
     },
   },
@@ -1999,7 +2012,7 @@ export const KINDS = {
     far: 40,
     soft: 1.4,
     draw: (s, c, rng) => {
-      for (let i = 0; i < 12; i++)
+      for (let i = 0; i < 12; i++) {
         frond(
           s,
           c('fern'),
@@ -2010,6 +2023,7 @@ export const KINDS = {
           1.5,
           0.2,
         )
+      }
       return s.finish({ dense: 0.1 })
     },
   },
@@ -2110,8 +2124,9 @@ export const KINDS = {
     seeds: 2,
     leaves: [],
     draw: (s, c, rng) => {
-      for (let i = 0; i < 24; i++)
+      for (let i = 0; i < 24; i++) {
         blade(s, c, [0, 0, 0.03], i * 2.4, 0.95 * rng.range(0.85, 1.08), 1.45 - (i / 24) * 1.25, 0.1, 0.3)
+      }
       return s.finish({ dense: 0.05 })
     },
   },
@@ -2267,8 +2282,9 @@ export const KINDS = {
     seeds: 2,
     leaves: [],
     draw: (s, c, rng) => {
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 20; i++) {
         blade(s, c, [0, 0, 0.03], i * 2.4, 0.95 * rng.range(0.85, 1.08), 1.45 - (i / 20) * 1.2, 0.11, 0.3)
+      }
       return s.finish({ dense: 0.05, box: 1 })
     },
   },
@@ -2299,9 +2315,9 @@ export const KINDS = {
   },
 } satisfies Record<string, Kind>
 export type KindName = keyof typeof KINDS
-export const NAMES = Object.keys(KINDS) as Array<KindName>
+export const NAMES = keysOf(KINDS)
 export const grow = (name: KindName, seed: number, cells: Cells, rng: (s: number) => Rng): Plant => {
   const r = rng(seed * 7919 + NAMES.indexOf(name) * 104729 + 13)
   const s = new Sprout(r)
-  return (KINDS[name] as Kind).draw(s, (n) => cells.get(n)!, r)
+  return (KINDS[name] as Kind).draw(s, (n) => must(cells.get(n)), r)
 }

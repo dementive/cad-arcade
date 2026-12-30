@@ -40,20 +40,26 @@ export class Pilot {
   bot: { x: number; y: number; /** Wants the help that people get. */ soft?: boolean } | null = null
   flip = localStorage.getItem('fly.flip') === '1'
   locked = false
-  private off: Array<() => void> = []
-  constructor(
-    readonly el: HTMLCanvasElement,
-    readonly keys: Keys,
-  ) {
-    const on = <K extends keyof WindowEventMap>(
-      where: Window | Document | HTMLElement,
-      what: K | 'pointerlockchange' | 'pointerleave',
-      f: (e: any) => void,
-    ) => {
+  private readonly off: Array<() => void> = []
+  readonly el: HTMLCanvasElement
+  readonly keys: Keys
+  constructor(el: HTMLCanvasElement, keys: Keys) {
+    this.el = el
+    this.keys = keys
+    const on = (where: EventTarget, what: string, f: () => void) => {
       where.addEventListener(what, f)
       this.off.push(() => where.removeEventListener(what, f))
     }
-    on(window, 'pointermove', (e: PointerEvent) => {
+    const onPointer = (where: EventTarget, what: 'pointermove' | 'pointerdown', f: (e: PointerEvent) => void) => {
+      const g = (e: Event) => {
+        if (e instanceof PointerEvent) {
+          f(e)
+        }
+      }
+      where.addEventListener(what, g)
+      this.off.push(() => where.removeEventListener(what, g))
+    }
+    onPointer(window, 'pointermove', (e) => {
       const h = Math.min(window.innerWidth, window.innerHeight) * 0.4
       if (this.locked) {
         this.px = clamp(this.px + e.movementX / h)
@@ -71,7 +77,7 @@ export class Pilot {
       this.px = x
       this.py = y
       const z = Math.hypot(this.zx, this.zy)
-      if (z) {
+      if (z !== 0) {
         const k = Math.max(0, 1 - (by * 0.9) / z)
         this.zx *= k
         this.zy *= k
@@ -83,10 +89,14 @@ export class Pilot {
       }
     })
     on(document.documentElement, 'pointerleave', () => {
-      if (!this.locked) this.px = this.py = this.zx = this.zy = this.rim = 0
+      if (!this.locked) {
+        this.px = this.py = this.zx = this.zy = this.rim = 0
+      }
     })
-    on(this.el, 'pointerdown', (e: PointerEvent) => {
-      if (e.button) return
+    onPointer(this.el, 'pointerdown', (e) => {
+      if (e.button !== 0) {
+        return
+      }
       this.held = this.clicked = true
     })
     on(window, 'pointerup', () => {
@@ -108,7 +118,9 @@ export class Pilot {
   /** The city keeps its pointer; in the air there is only the little ring. */
   hide(on: boolean) {
     const c = on ? 'none' : ''
-    if (this.el.style.cursor !== c) this.el.style.cursor = c
+    if (this.el.style.cursor !== c) {
+      this.el.style.cursor = c
+    }
   }
   /** Once per click on the picture. */
   click() {
@@ -117,8 +129,15 @@ export class Pilot {
     return c
   }
   lock() {
-    if (this.locked) document.exitPointerLock()
-    else void (this.el.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {})
+    if (this.locked) {
+      document.exitPointerLock()
+    } else {
+      // Older browsers answer nothing at all.
+      const asked: unknown = this.el.requestPointerLock()
+      if (asked instanceof Promise) {
+        void asked.catch(() => {})
+      }
+    }
   }
   turnOver() {
     this.flip = !this.flip
@@ -127,13 +146,16 @@ export class Pilot {
   /** `quick`: how fast keys come up to full stick. */
   update(dt: number, quick = 7) {
     const [kx, ky] = [this.keys.x(), this.keys.y()]
-    if (kx || ky) {
+    if (kx !== 0 || ky !== 0) {
       this.typed = true
       this.stray = 0
       this.keyFor += dt
-    } else this.keyFor = 0
+    } else {
+      this.keyFor = 0
+    }
     this.stray = Math.max(0, this.stray - dt * 0.3)
-    let [x, y] = [0, 0]
+    let x: number
+    let y: number
     // A tap is a small correction, a key held down is all of it.
     const far = 0.6 + 0.4 * Math.min(1, this.keyFor / 0.4)
     if (this.bot) {
@@ -154,14 +176,20 @@ export class Pilot {
         this.py *= s
       }
     }
-    if (this.flip && !this.bot) y = -y
+    if (this.flip && !this.bot) {
+      y = -y
+    }
     const k = 1 - Math.exp(-dt * (this.typed && !this.bot ? quick : 16))
     this.x += (clamp(x) - this.x) * k
     this.y += (clamp(y) - this.y) * k
   }
   end() {
     this.hide(false)
-    for (const f of this.off) f()
-    if (this.locked) document.exitPointerLock()
+    for (const f of this.off) {
+      f()
+    }
+    if (this.locked) {
+      document.exitPointerLock()
+    }
   }
 }

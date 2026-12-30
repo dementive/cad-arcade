@@ -80,15 +80,17 @@ export const planks = (
         [b, 0, z(b) - 0.025],
       ],
       flat(e * 2, 0.05),
-      colors[Math.floor(t * colors.length)],
+      colors[Math.floor(t * colors.length)]!,
       MATTE,
     )
   }
 }
 /** The road itself, for a deck that moves: on one that stands still the ground builder draws it. */
 export const surface = (m: Model, s: Span, z: Line, x0: number, x1: number) => {
-  if (s.load !== 'road') return
-  const w = s.road || s.half
+  if (s.load !== 'road') {
+    return
+  }
+  const w = s.road !== 0 ? s.road : s.half
   m.sweep(
     along(z, x0, x1),
     [
@@ -101,19 +103,23 @@ export const surface = (m: Model, s: Span, z: Line, x0: number, x1: number) => {
     [0, 0, 0.9, 0],
     { open: true },
   )
-  if (s.road)
-    for (const y of [-1, 1])
+  if (s.road !== 0) {
+    for (const y of [-1, 1]) {
       m.sweep(
         along(z, x0, x1, (y * (s.road + s.half)) / 2, 0.013),
         flat(s.half - s.road, 0.026),
         '#aaa69d',
         [0, 0, 0.9, 0],
       )
-  if (s.road)
+    }
+  }
+  if (s.road !== 0) {
     m.near(() => {
-      for (let x = x0 + 0.25; x < x1 - 0.5; x += 1.5)
+      for (let x = x0 + 0.25; x < x1 - 0.5; x += 1.5) {
         m.bar([x, 0, z(x) + 0.004], [x + 0.7, 0, z(x + 0.7) + 0.004], 0.035, 0.006, '#e8e6df')
+      }
     })
+  }
 }
 
 type Fence = 'bars' | 'mesh' | 'wood' | 'stone' | 'glass' | 'cable'
@@ -129,7 +135,9 @@ export const fence = (
   style: Readonly<Style> = PAINT,
   high = 0.23,
 ) => {
-  if (x1 - x0 < 0.2) return
+  if (x1 - x0 < 0.2) {
+    return
+  }
   const step = what === 'stone' ? 1.1 : what === 'cable' ? 0.7 : 0.5
   const n = Math.max(1, Math.round((x1 - x0) / step))
   const at = (i: number) => x0 + ((x1 - x0) * i) / n
@@ -139,7 +147,7 @@ export const fence = (
     return
   }
   const post = what === 'wood' ? 0.05 : 0.03
-  for (let i = 0; i <= n; i++)
+  for (let i = 0; i <= n; i++) {
     m.box(
       at(i) - post / 2,
       at(i) + post / 2,
@@ -150,25 +158,30 @@ export const fence = (
       color,
       style,
     )
+  }
   m.sweep(along(z, x0, x1, y, high), flat(what === 'wood' ? 0.07 : 0.05, 0.03), color, style)
   if (what === 'glass') {
     m.sweep(along(z, x0, x1, y, high * 0.5), flat(0.012, high * 0.82), '#9fc6cf', GLASS)
     return
   }
   m.near(() => {
-    if (what === 'bars')
+    if (what === 'bars') {
       for (let i = 0; i < n * 5; i++) {
         const x = x0 + ((x1 - x0) * (i + 0.5)) / (n * 5)
         m.box(x - 0.006, x + 0.006, y - 0.006, y + 0.006, z(x), z(x) + high, color, style)
       }
-    else
-      for (const h of what === 'cable' ? [0.25, 0.5, 0.75] : [0.36, 0.7])
+    } else {
+      for (const h of what === 'cable' ? [0.25, 0.5, 0.75] : [0.36, 0.7]) {
         m.sweep(along(z, x0, x1, y, high * h), flat(0.014, what === 'wood' ? 0.035 : 0.014), color, style, {
           open: true,
         })
-    if (what === 'wood')
-      for (let i = 0; i < n; i += 2)
+      }
+    }
+    if (what === 'wood') {
+      for (let i = 0; i < n; i += 2) {
         m.bar([at(i), y, z(at(i)) + 0.03], [at(i + 1), y, z(at(i + 1)) + high - 0.03], 0.02, 0.03, color, style)
+      }
+    }
   })
 }
 /** Both sides of it. */
@@ -183,7 +196,9 @@ export const fences = (
   style?: Readonly<Style>,
   high?: number,
 ) => {
-  for (const y of [-1, 1]) fence(m, z, x0, x1, y * (s.half - 0.03), what, color, style, high)
+  for (const y of [-1, 1]) {
+    fence(m, z, x0, x1, y * (s.half - 0.03), what, color, style, high)
+  }
 }
 
 /** Lamps on both sides, in turn. */
@@ -201,7 +216,7 @@ export const lamps = (
   const n = Math.max(1, Math.round((x1 - x0) / step))
   for (let i = 0; i <= n; i++) {
     const x = x0 + ((x1 - x0) * i) / n
-    const side = i % 2 ? 1 : -1
+    const side = i % 2 !== 0 ? 1 : -1
     w.still
       .box(x - 0.018, x + 0.018, side * y - 0.018, side * y + 0.018, z(x), z(x) + high, color, PAINT)
       .bulb(x, side * y, z(x) + high + 0.03, 0.055, '#ffdfa4', 7)
@@ -225,7 +240,7 @@ export const foot = (
 ) => {
   const { z: ground, on } = s.down(x, y)
   // A pier is as thick as it is along the bridge; a tower leg, in a pair, is as wide as its footing.
-  w.leg(x, y, ground, on, y ? Math.max(along_, d) + 0.3 : along_)
+  w.leg(x, y, ground, on, y !== 0 ? Math.max(along_, d) + 0.3 : along_)
   // Over next to nothing it is dug in, or it would come up through the deck.
   const z = Math.min(ground, on === 'water' ? -0.12 : -0.36)
   const m = w.still
@@ -244,10 +259,12 @@ export const foot = (
       m.at(x, y, 0, 0, () => {
         const p = boat(g)
         for (let i = 0; i < 6; i++) {
-          const [[px, py], [qx, qy]] = [p[i], p[(i + 1) % 6]]
+          const [[px, py], [qx, qy]] = [p[i]!, p[(i + 1) % 6]!]
           m.quad([px, py, z0], [qx, qy, z0], [qx, qy, z1], [px, py, z1], c, st)
         }
-        for (let i = 1; i < 5; i++) m.tri([...p[0], z1], [...p[i], z1], [...p[i + 1], z1], c, st)
+        for (let i = 1; i < 5; i++) {
+          m.tri([...p[0]!, z1], [...p[i]!, z1], [...p[i + 1]!, z1], c, st)
+        }
       })
     const top = Math.min(z + 0.34, s.deep > 1 ? 0 : -0.2)
     stand(0.02, z - 0.5, z + 0.05, '#6f7a68', style)
@@ -273,20 +290,24 @@ export const pier = (
   splay = 0,
 ) => {
   const z = foot(w, s, x, 0, thick * (1 + splay), wide, color, style)
-  if (top <= z) return
+  if (top <= z) {
+    return
+  }
   const [a, b] = [thick / 2, wide / 2]
   const g = splay * a
   const m = w.still
   const v = (i: number, up: boolean): V3 => {
-    const [u, t] = [
+    const [u = 0, t = 0] = [
       [-1, -1],
       [1, -1],
       [1, 1],
       [-1, 1],
-    ][i]
+    ][i]!
     return [x + u * (a + (up ? 0 : g)), t * (b + (up ? 0 : g * 0.6)), up ? top : z - 0.02]
   }
-  for (let i = 0; i < 4; i++) m.quad(v(i, false), v((i + 1) % 4, false), v((i + 1) % 4, true), v(i, true), color, style)
+  for (let i = 0; i < 4; i++) {
+    m.quad(v(i, false), v((i + 1) % 4, false), v((i + 1) % 4, true), v(i, true), color, style)
+  }
   m.box(x - a - 0.06, x + a + 0.06, -b - 0.06, b + 0.06, top - 0.02, top + 0.06, PALE, SMOOTH)
 }
 /** Where the deck comes to rest on the bank: a block let into the ground, with a bearing. */
@@ -301,8 +322,9 @@ export const abutment = (
   for (const [x0, x1] of [
     [-0.34, 0.12],
     [s.long - 0.12, s.long + 0.34],
-  ])
+  ] as const) {
     m.box(x0, x1, -wide - 0.12, wide + 0.12, -deep, -UNDER - 0.004, color, style)
+  }
 }
 /** A pillar where the bridge begins. */
 export const pillar = (
@@ -327,7 +349,9 @@ export const pillar = (
     PALE,
     SMOOTH,
   )
-  if (light) m.bulb(x, y, z + high + 0.11, 0.075, '#ffdf9f', 7)
+  if (light) {
+    m.bulb(x, y, z + high + 0.11, 0.075, '#ffdf9f', 7)
+  }
 }
 
 /** Part of a circle that starts at `x0` and ends at `x1`, both at height `low`, and goes up to `high`. */
@@ -357,7 +381,7 @@ export const arcade = (
   half: number,
   color: string,
   style: Readonly<Style>,
-  o: { ring?: string; cap?: number } = {},
+  o: { ring?: string | undefined; cap?: number | undefined } = {},
 ) => {
   const top = along(z, x0, x1, 0, -(o.cap ?? UNDER)).map(([x, , h]): V2 => [x, h])
   const under: Array<V2> = [[x1, low(x1)]]
@@ -366,7 +390,7 @@ export const arcade = (
     under.push([b, low(b)], ...line, [a, low(a)])
   }
   under.push([x0, low(x0)])
-  const clean = under.filter((p, i) => !i || Math.hypot(p[0] - under[i - 1][0], p[1] - under[i - 1][1]) > 1e-3)
+  const clean = under.filter((p, i) => i === 0 || Math.hypot(p[0] - under[i - 1]![0], p[1] - under[i - 1]![1]) > 1e-3)
   m.slab([...top, ...clean], -half, half, color, style, { edge: color, edgeStyle: style })
   arches.forEach(([a, b], i) => {
     const wide = Math.min(0.17, 0.07 + (b - a) * 0.025)
@@ -374,7 +398,7 @@ export const arcade = (
     const outer = arc(a - wide * 0.8, b + wide * 0.8, spring, crown(i) + wide, 14)
     m.slab([...inner, ...outer.reverse()], -half - 0.025, half + 0.025, o.ring ?? PALE, SMOOTH)
     const [x, h] = [(a + b) / 2, crown(i)]
-    for (const y of [-1, 1])
+    for (const y of [-1, 1]) {
       m.slab(
         [
           [x - 0.045, h - 0.02],
@@ -387,6 +411,7 @@ export const arcade = (
         o.ring ?? PALE,
         SMOOTH,
       )
+    }
   })
 }
 /** A cable from one top to the next that sags to `low`, and what hangs from it. */
@@ -398,7 +423,13 @@ export const hang = (
   r: number,
   color: string,
   style: Readonly<Style>,
-  o: { z?: Line; step?: number; bulbs?: boolean; from?: number; to?: number } = {},
+  o: {
+    z?: Line | undefined
+    step?: number | undefined
+    bulbs?: boolean | undefined
+    from?: number | undefined
+    to?: number | undefined
+  } = {},
 ) => {
   const n = Math.max(6, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5))
   // A parabola through both ends with its lowest point at `low`.
@@ -419,15 +450,23 @@ export const hang = (
     const k = Math.max(2, Math.round((b[0] - a[0]) / (o.step ?? 0.55)))
     for (let i = 1; i < k; i++) {
       const [x, y, z] = at(i / k)
-      if (z - line(x) > 0.05) m.box(x - 0.011, x + 0.011, y - 0.011, y + 0.011, line(x) - 0.04, z, color, style)
-      if (o.bulbs) m.bulb(x, y, z + r, 0.036, '#ffe2a8', 5, 0.12)
+      if (z - line(x) > 0.05) {
+        m.box(x - 0.011, x + 0.011, y - 0.011, y + 0.011, line(x) - 0.04, z, color, style)
+      }
+      if (o.bulbs) {
+        m.bulb(x, y, z + r, 0.036, '#ffe2a8', 5, 0.12)
+      }
     }
   }
   return at
 }
 /** Rails and sleepers. */
 export const track = (m: Model, z: Line, x0: number, x1: number) => {
-  for (let x = x0 + 0.1; x < x1; x += 0.4) m.box(x - 0.045, x + 0.045, -0.33, 0.33, z(x) - 0.01, z(x) + 0.03, '#6a5140')
-  for (const y of [-0.2, 0.2]) m.sweep(along(z, x0, x1, y, 0.055), flat(0.045, 0.05), '#c3c7cc', METAL)
+  for (let x = x0 + 0.1; x < x1; x += 0.4) {
+    m.box(x - 0.045, x + 0.045, -0.33, 0.33, z(x) - 0.01, z(x) + 0.03, '#6a5140')
+  }
+  for (const y of [-0.2, 0.2]) {
+    m.sweep(along(z, x0, x1, y, 0.055), flat(0.045, 0.05), '#c3c7cc', METAL)
+  }
 }
 export const WOODS = ['#8a6844', '#94724d', '#7f5f3e', '#9a7a55']

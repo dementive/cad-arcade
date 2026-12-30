@@ -19,8 +19,14 @@ const pour = (part: Part, lab: boolean, progress: Progress) =>
       reject(new Error(why))
     }
     worker.onmessage = ({ data }: MessageEvent<Poured>) => {
-      if ('t' in data) return progress(data.t, data.label)
-      if ('error' in data) return fail(data.error)
+      if ('t' in data) {
+        progress(data.t, data.label)
+        return
+      }
+      if ('error' in data) {
+        fail(data.error)
+        return
+      }
       worker.terminate()
       resolve(unpackPark(data.park, part))
     }
@@ -43,6 +49,8 @@ export const parkOf = (part: Part, lab: boolean, progress: Progress) => {
   const entry = { listen: progress, park: pour(part, lab, (t, label) => entry.listen(t, label)) }
   poured.set(id, entry)
   entry.park.catch(() => poured.delete(id))
-  for (const old of [...poured.keys()].slice(0, -KEEP)) poured.delete(old)
+  for (const old of [...poured.keys()].slice(0, -KEEP)) {
+    poured.delete(old)
+  }
   return entry.park
 }

@@ -41,7 +41,7 @@ export interface CoursePlan {
   forks: Array<ForkPlan>
   hazards: Array<HazardPlan>
   /** Known only when the Toolpath API has had the part. */
-  raster?: Raster
+  raster?: Raster | undefined
   rack?: Array<RackTool>
 }
 
@@ -944,16 +944,19 @@ const night: CoursePlan = {
 
 /** Which made-up course a part opens with. Picked by driving: good start, and most of the plan, in order. */
 const OPENS: Record<string, number> = { 'Lego.step': 6 }
-export const firstSeed = (part: Part) => (part.shop?.ops.length ? (OPENS[part.name.replace(/^.*\//, '')] ?? 2) : 1)
+export const firstSeed = (part: Part) =>
+  (part.shop?.ops.length ?? 0) !== 0 ? (OPENS[part.name.replace(/^.*\//, '')] ?? 2) : 1
 /** Courses drawn by hand for this part, if it is the sample. Recognised by its shape, whatever it is called. */
 export const handMade = (part: Part): Array<CoursePlan> => {
-  const fits = [
-    [part.min.x, -16],
-    [part.min.y, -50],
-    [part.min.z, -16],
-    [part.max.x, 209.5],
-    [part.max.y, 56.6],
-    [part.max.z, 44.5],
-  ].every(([a, b]) => Math.abs(a - b) < 0.8)
+  const fits = (
+    [
+      [part.min.x, -16],
+      [part.min.y, -50],
+      [part.min.z, -16],
+      [part.max.x, 209.5],
+      [part.max.y, 56.6],
+      [part.max.z, 44.5],
+    ] as const
+  ).every(([a, b]) => Math.abs(a - b) < 0.8)
   return fits && Math.abs(part.scale - 1) < 1e-6 ? [day, night] : []
 }

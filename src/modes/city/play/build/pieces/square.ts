@@ -201,9 +201,9 @@ export const market: Kind = {
         k.of(M.wood, '#7a5c40')
         for (const a of [-1, 1]) for (const b of [-1, 1]) k.box((a * w) / 2, b * 0.3, 0, 0.045, 0.045, 1.02)
         k.box(0, -0.1, 0.36, w, 0.46, 0.035)
-        k.of(M.cloth, cs[(id + Math.floor(i.seed * 40)) % 6]).box(0, -0.34, 0.12, w, 0.015, 0.26)
+        k.of(M.cloth, cs[(id + Math.floor(i.seed * 40)) % 6]!).box(0, -0.34, 0.12, w, 0.015, 0.26)
         // A little tent of it: seen from all sides.
-        const dye = cs[(id + Math.floor(i.seed * 40)) % 6]
+        const dye = cs[(id + Math.floor(i.seed * 40)) % 6]!
         k.on([0, 0.04, 1.2], [1, 0, 0], [0, 1, 0], UP, () => awning(k, `a${id}`, 0, 0, w + 0.14, 0.56, dye))
         k.on([0, 0.04, 1.2], [-1, 0, 0], [0, -1, 0], UP, () => awning(k, `b${id}`, 0, 0, w + 0.14, 0.42, dye))
         k.piece(`g${id}`, 0, -0.1, 0.4, 0.4 + id * 0.05)
@@ -329,7 +329,7 @@ export const inn: Kind = {
         const at = (t: number): V3 => [-i.l / 2 + 0.1 + t * (i.l - 0.2), v - 0.5, 1.32 - 0.8 * t * (1 - t)]
         const [a, b] = [at(q / m), at((q + 1) / m)]
         k.of(M.metal, '#2b2b2d').bar(a, b, 0.01)
-        k.of(M.lamp, ['#ffb45e', '#ff7a4a', '#ffd98a'][q % 3]).ball(b[0], b[1], b[2] - 0.04, 0.03, 0.03, 0.04, 0, 0, 5)
+        k.of(M.lamp, ['#ffb45e', '#ff7a4a', '#ffd98a'][q % 3]!).ball(b[0], b[1], b[2] - 0.04, 0.03, 0.03, 0.04, 0, 0, 5)
       }
     }
   },
@@ -658,7 +658,7 @@ export const bath: Kind = {
     }
     const ds = s.doors[0]?.side ?? 0
     for (let q = 0; q < 8; q++) {
-      const a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][ds] + (q * Math.PI) / 4
+      const a = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][ds]! + (q * Math.PI) / 4
       k.on(
         [Math.cos(a) * (r - 0.02), Math.sin(a) * (r - 0.02), 0],
         [-Math.sin(a), Math.cos(a), 0],
@@ -672,7 +672,7 @@ export const bath: Kind = {
     }
     // The warm pool lies outside.
     k.piece('pool', 0, 0, 0, 0.3)
-    const pa = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][ds] + Math.PI
+    const pa = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][ds]! + Math.PI
     const [px, py] = [Math.cos(pa) * (i.l / 2 + 0.6), Math.sin(pa) * (i.l / 2 + 0.6)]
     const z = low(i, s, px, py, 9)
     if (Math.abs(z) < 0.5) {

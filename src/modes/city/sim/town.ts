@@ -2,6 +2,7 @@
  * A small town drawn by hand to the letter of `StreetMap`: an avenue with lights, give-ways, a roundabout, a dead end,
  * a bridge, a railway, and nearly two hundred buildings. The simulation is tried out here before it meets a real part.
  */
+import { must } from '../../../core/must.ts'
 import type {
   Building,
   DriveLane,
@@ -72,8 +73,12 @@ export const testTown = (seed = 7): StreetMap => {
     nodes.push(n)
     return n
   }
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) node(i * DX, j * DY)
-  const at = (i: number, j: number) => nodes[j * NX + i]
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      node(i * DX, j * DY)
+    }
+  }
+  const at = (i: number, j: number) => nodes[j * NX + i]!
   const edge = (a: Node, b: Node, rank = 1, bridge = false, blind = false) => {
     const len = Math.hypot(b.x - a.x, b.y - a.y)
     const d: XY = [(b.x - a.x) / len, (b.y - a.y) / len]
@@ -83,17 +88,28 @@ export const testTown = (seed = 7): StreetMap => {
     b.arms.push({ edge: e, out: [-d[0], -d[1]] })
     return e
   }
-  for (let j = 0; j < NY; j++)
+  for (let j = 0; j < NY; j++) {
     for (let i = 0; i < NX; i++) {
-      if (i < NX - 1) edge(at(i, j), at(i + 1, j), j === 1 ? 2 : 1)
-      if (j < NY - 1) edge(at(i, j), at(i, j + 1), i === 2 ? 2 : 1, i === 1 && j === 2)
+      if (i < NX - 1) {
+        edge(at(i, j), at(i + 1, j), j === 1 ? 2 : 1)
+      }
+      if (j < NY - 1) {
+        edge(at(i, j), at(i, j + 1), i === 2 ? 2 : 1, i === 1 && j === 2)
+      }
     }
+  }
   const end = node(4 * DX + 15, 2 * DY)
   edge(at(4, 2), end, 0, false, true)
-  for (const i of [1, 2, 3]) at(i, 1).control = 'signals'
+  for (const i of [1, 2, 3]) {
+    at(i, 1).control = 'signals'
+  }
   at(2, 2).control = 'roundabout'
   at(2, 2).big = true
-  for (const n of nodes) if (n.arms.length < 3) n.control = 'open'
+  for (const n of nodes) {
+    if (n.arms.length < 3) {
+      n.control = 'open'
+    }
+  }
 
   const map: StreetMap = {
     metre: M,
@@ -160,7 +176,7 @@ export const testTown = (seed = 7): StreetMap => {
         const s = start + ((s1 - start) * i) / steps
         pts.push([n0.x + d[0] * s + r[0] * LANE, n0.y + d[1] * s + r[1] * LANE, zOn(e, way > 0 ? s : e.len - s)])
       }
-      const l = lane(pts, 'road', e.id, speed[e.rank], n1.id)
+      const l = lane(pts, 'road', e.id, speed[e.rank]!, n1.id)
       into.set(`${n1.id}.${e.id}`, l)
       from.set(`${n0.id}.${e.id}`, l)
     }
@@ -168,17 +184,20 @@ export const testTown = (seed = 7): StreetMap => {
   // ---- turns
   const head = (l: DriveLane, last: boolean): [XY, XY] => {
     const p = l.path.pts
-    const [a, b] = last ? [p[p.length - 2], p[p.length - 1]] : [p[0], p[1]]
+    const a = p[last ? p.length - 2 : 0]!
+    const b = p[last ? p.length - 1 : 1]!
     const k = Math.hypot(b[0] - a[0], b[1] - a[1])
     return [last ? [b[0], b[1]] : [a[0], a[1]], [(b[0] - a[0]) / k, (b[1] - a[1]) / k]]
   }
   for (const n of nodes) {
     const j: Junction = { id: n.id, x: n.x, y: n.y, z: 0, control: n.control, turns: [], phases: [] }
     map.junctions.push(j)
-    for (const a of n.arms)
+    for (const a of n.arms) {
       for (const b of n.arms) {
-        if (a === b && n !== end) continue
-        const [i, o] = [into.get(`${n.id}.${a.edge.id}`)!, from.get(`${n.id}.${b.edge.id}`)!]
+        if (a === b && n !== end) {
+          continue
+        }
+        const [i, o] = [must(into.get(`${n.id}.${a.edge.id}`)), must(from.get(`${n.id}.${b.edge.id}`))]
         const [p0, d0] = head(i, true)
         const [p1, d1] = head(o, false)
         const cross = d0[0] * d1[1] - d0[1] * d1[0]
@@ -189,13 +208,17 @@ export const testTown = (seed = 7): StreetMap => {
           const R = 1.75
           const a0 = Math.atan2(p0[1] - n.y, p0[0] - n.x) + 0.62
           let a1 = Math.atan2(p1[1] - n.y, p1[0] - n.x) - 0.62
-          while (a1 < a0 - 0.2) a1 += Math.PI * 2
+          while (a1 < a0 - 0.2) {
+            a1 += Math.PI * 2
+          }
           a1 = Math.max(a1, a0 + 0.02)
           const ring = (q: number): XY => [n.x + Math.cos(q) * R, n.y + Math.sin(q) * R]
           const way = (q: number): XY => [-Math.sin(q), Math.cos(q)]
           pts = [...bend(p0, d0, ring(a0), way(a0), 10)]
           const k = Math.max(1, Math.ceil((a1 - a0) / 0.12))
-          for (let q = 1; q <= k; q++) pts.push(ring(a0 + ((a1 - a0) * q) / k))
+          for (let q = 1; q <= k; q++) {
+            pts.push(ring(a0 + ((a1 - a0) * q) / k))
+          }
           pts.push(...bend(ring(a1), way(a1), p1, d1, 10).slice(1))
         } else if (turn === 'back') {
           // Round the end of a dead end.
@@ -224,12 +247,14 @@ export const testTown = (seed = 7): StreetMap => {
               8,
             ).slice(1),
           )
-        } else pts = bend(p0, d0, p1, d1)
+        } else {
+          pts = bend(p0, d0, p1, d1)
+        }
         const l = lane(
           pts.map((p): Pt => [p[0], p[1], 0]),
           'turn',
           -1,
-          turn === 'straight' ? speed[Math.min(a.edge.rank, b.edge.rank)] : 1.2,
+          turn === 'straight' ? speed[Math.min(a.edge.rank, b.edge.rank)]! : 1.2,
           n.id,
           turn,
         )
@@ -237,12 +262,15 @@ export const testTown = (seed = 7): StreetMap => {
         join(l, o)
         j.turns.push(l.id)
       }
+    }
     // Who gives way to whom.
-    const rankOf = (l: number) => edges[map.lanes[map.lanes[l].prev[0]].road].rank
-    for (const p of j.turns)
+    const rankOf = (l: number) => edges[map.lanes[map.lanes[l]!.prev[0]!]!.road]!.rank
+    for (const p of j.turns) {
       for (const q of j.turns) {
-        if (p === q || map.lanes[p].prev[0] === map.lanes[q].prev[0]) continue
-        const [A, B] = [map.lanes[p], map.lanes[q]]
+        if (p === q || map.lanes[p]!.prev[0] === map.lanes[q]!.prev[0]) {
+          continue
+        }
+        const [A, B] = [map.lanes[p]!, map.lanes[q]!]
         let best = Infinity
         let [s, t] = [0, 0]
         A.path.pts.forEach((u, i) =>
@@ -250,14 +278,16 @@ export const testTown = (seed = 7): StreetMap => {
             const d = Math.hypot(u[0] - v[0], u[1] - v[1])
             if (d < best) {
               best = d
-              s = A.path.at[i]
-              t = B.path.at[k]
+              s = A.path.at[i]!
+              t = B.path.at[k]!
             }
           }),
         )
-        if (best > 0.4) continue
-        const [, da] = head(map.lanes[A.prev[0]], true)
-        const [, db] = head(map.lanes[B.prev[0]], true)
+        if (best > 0.4) {
+          continue
+        }
+        const [, da] = head(map.lanes[A.prev[0]!]!, true)
+        const [, db] = head(map.lanes[B.prev[0]!]!, true)
         const facing = da[0] * db[0] + da[1] * db[1] < -0.7
         const right = da[0] * db[1] - da[1] * db[0] > 0.5
         const yields = n.big
@@ -269,6 +299,7 @@ export const testTown = (seed = 7): StreetMap => {
               : right
         A.conflicts.push({ lane: q, s, otherS: t, yields })
       }
+    }
   }
 
   // ---- pavements: two corners in every quarter of a crossing
@@ -310,11 +341,13 @@ export const testTown = (seed = 7): StreetMap => {
     [0, -1],
   ]
   for (const n of nodes) {
-    if (n === end) continue
+    if (n === end) {
+      continue
+    }
     const far = n.big ? 3.3 : PAVE
     for (let q = 0; q < 4; q++) {
-      const [o, p] = [four[q], four[(q + 1) % 4]]
-      const c: WalkNode[] = []
+      const [o, p] = [four[q]!, four[(q + 1) % 4]!]
+      const c: Array<WalkNode> = []
       if (n.big) {
         c.push(
           walkNode(n.x + o[0] * far + p[0] * PAVE, n.y + o[1] * far + p[1] * PAVE),
@@ -328,23 +361,25 @@ export const testTown = (seed = 7): StreetMap => {
           const w = base + a0 + ((a1 - a0) * k) / 8
           mid.push([n.x + Math.cos(w) * r, n.y + Math.sin(w) * r, 0])
         }
-        walk(c[0], c[1], 'pavement', WIDE, mid)
+        walk(c[0]!, c[1]!, 'pavement', WIDE, mid)
       } else {
         const w = walkNode(n.x + (o[0] + p[0]) * PAVE, n.y + (o[1] + p[1]) * PAVE)
         c.push(w, w)
       }
-      kerb.set(key(n, o, 1), c[0])
-      kerb.set(key(n, p, -1), c[1])
+      kerb.set(key(n, o, 1), c[0]!)
+      kerb.set(key(n, p, -1), c[1]!)
     }
     for (const o of four) {
       const arm = n.arms.find((a) => Math.round(a.out[0]) === o[0] && Math.round(a.out[1]) === o[1])
-      const [l, r] = [kerb.get(key(n, o, 1))!, kerb.get(key(n, o, -1))!]
+      const [l, r] = [must(kerb.get(key(n, o, 1))), must(kerb.get(key(n, o, -1)))]
       if (!arm) {
-        if (l !== r) walk(l, r, 'pavement', WIDE)
+        if (l !== r) {
+          walk(l, r, 'pavement', WIDE)
+        }
         continue
       }
       const w = walk(l, r, 'crossing', 0.44, [], n.control === 'signals' ? n.id : -1)
-      const [i, u] = [into.get(`${n.id}.${arm.edge.id}`)!, from.get(`${n.id}.${arm.edge.id}`)!]
+      const [i, u] = [must(into.get(`${n.id}.${arm.edge.id}`)), must(from.get(`${n.id}.${arm.edge.id}`))]
       const [near, wide] = [far - cut(n) - 0.23, far - cut(n) + 0.23]
       i.crossings.push({ walk: w.id, from: i.path.length - wide, to: i.path.length - near })
       i.stopAt = i.path.length - wide - 0.16
@@ -356,20 +391,25 @@ export const testTown = (seed = 7): StreetMap => {
   const sides = new Map<string, WalkLink>()
   for (const e of edges) {
     for (const s of [1, -1]) {
-      if (e.blind) continue
-      const [p, q] = [kerb.get(key(e.a, e.d, s))!, kerb.get(key(e.b, [-e.d[0], -e.d[1]], -s))!]
+      if (e.blind) {
+        continue
+      }
+      const [p, q] = [must(kerb.get(key(e.a, e.d, s))), must(kerb.get(key(e.b, [-e.d[0], -e.d[1]], -s)))]
       const mid: Array<Pt> = []
-      if (e.bridge)
+      if (e.bridge) {
         for (let k = 1; k < 24; k++) {
           const w = (e.len * k) / 24
-          if (w < 1.9 || w > e.len - 1.9) continue
+          if (w < 1.9 || w > e.len - 1.9) {
+            continue
+          }
           mid.push([e.a.x + e.d[0] * w - e.n[0] * s * PAVE, e.a.y + e.d[1] * w - e.n[1] * s * PAVE, zOn(e, w)])
         }
+      }
       sides.set(`${e.id}.${s}`, walk(p, q, e.bridge ? 'bridge' : 'pavement', WIDE, mid))
     }
     if (e.blind) {
       // Round the end and back.
-      const [p, q] = [kerb.get(key(e.a, e.d, 1))!, kerb.get(key(e.a, e.d, -1))!]
+      const [p, q] = [must(kerb.get(key(e.a, e.d, 1))), must(kerb.get(key(e.a, e.d, -1)))]
       const [m1, m2] = [walkNode(e.b.x - 2.6, e.b.y + PAVE), walkNode(e.b.x - 2.6, e.b.y - PAVE)]
       sides.set(`${e.id}.1`, walk(p, m1, 'pavement', WIDE))
       sides.set(`${e.id}.-1`, walk(q, m2, 'pavement', WIDE))
@@ -384,24 +424,28 @@ export const testTown = (seed = 7): StreetMap => {
   }
 
   // ---- lights: straight on and right together, lefts on their own, and one phase for everybody on foot
-  for (const n of nodes)
+  for (const n of nodes) {
     if (n.control === 'signals') {
-      const j = map.junctions[n.id]
+      const j = map.junctions[n.id]!
       const along = (t: number, flat: boolean) => {
-        const [, d] = head(map.lanes[map.lanes[t].prev[0]], true)
+        const [, d] = head(map.lanes[map.lanes[t]!.prev[0]!]!, true)
         return Math.abs(d[0]) > 0.7 === flat
       }
-      for (const flat of [true, false])
+      for (const flat of [true, false]) {
         for (const left of [false, true]) {
-          const turns = j.turns.filter((t) => along(t, flat) && (map.lanes[t].turn === 'left') === left)
-          if (turns.length) j.phases.push({ turns, walks: [], seconds: left ? 4 : flat ? 9 : 7 })
+          const turns = j.turns.filter((t) => along(t, flat) && (map.lanes[t]!.turn === 'left') === left)
+          if (turns.length !== 0) {
+            j.phases.push({ turns, walks: [], seconds: left ? 4 : flat ? 9 : 7 })
+          }
         }
+      }
       j.phases.push({
         turns: [],
         walks: map.walks.filter((w) => w.kind === 'crossing' && w.junction === n.id).map((w) => w.id),
         seconds: 5,
       })
     }
+  }
 
   // ---- houses, bays and drives along every side of every street
   const wide: Partial<Record<Use, number>> = {
@@ -416,20 +460,6 @@ export const testTown = (seed = 7): StreetMap => {
     farm: 3,
     station: 3,
   }
-  const lots: Array<{
-    x: number
-    y: number
-    w: number
-    d: number
-    dir: XY
-    back: XY
-    link: WalkLink
-    s: number
-    e: Edge
-    m: number
-    side: number
-    drive: boolean
-  }> = []
   const taken: Array<Array<XY>> = []
   const clash = (p: Array<XY>) => {
     const [x0, x1, y0, y1] = [
@@ -465,17 +495,21 @@ export const testTown = (seed = 7): StreetMap => {
         [1, 0],
         [1, 1],
         [-1, 1],
-      ] as Array<XY>
+      ] satisfies Array<XY>
     ).map(([a, b]): XY => [
       c[0] + dir[0] * a * (w / 2) + back[0] * b * d,
       c[1] + dir[1] * a * (w / 2) + back[1] * b * d,
     ])
     const area = p.reduce((q, a, i) => {
-      const b = p[(i + 1) % 4]
+      const b = p[(i + 1) % 4]!
       return q + a[0] * b[1] - a[1] * b[0]
     }, 0)
-    if (area < 0) p.reverse()
-    if (clash(p) || onStreet(p)) return null
+    if (area < 0) {
+      p.reverse()
+    }
+    if (clash(p) || onStreet(p)) {
+      return null
+    }
     taken.push(p)
     const b: Building = {
       id: map.buildings.length,
@@ -490,7 +524,6 @@ export const testTown = (seed = 7): StreetMap => {
     map.buildings.push(b)
     return b
   }
-  void lots
   const lines = [
     ...map.lanes.map((l) => ({ pts: l.path.pts, r: 0.35 })),
     ...map.walks.map((w) => ({ pts: w.path.pts, r: w.width / 2 + 0.02 })),
@@ -504,11 +537,13 @@ export const testTown = (seed = 7): StreetMap => {
     ]
     return lines.some(({ pts, r }) =>
       pts.some((a, i) => {
-        const b = pts[Math.min(i + 1, pts.length - 1)]
+        const b = pts[Math.min(i + 1, pts.length - 1)]!
         const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3))
         for (let q = 0; q <= k; q++) {
           const [x, y] = [a[0] + ((b[0] - a[0]) * q) / k, a[1] + ((b[1] - a[1]) * q) / k]
-          if (x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r) return true
+          if (x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r) {
+            return true
+          }
         }
         return false
       }),
@@ -529,15 +564,19 @@ export const testTown = (seed = 7): StreetMap => {
     ['school', 'Bridge Road School', 170],
   ]
   const sideList: Array<{ e: Edge; s: number }> = []
-  for (const e of edges) for (const s of [1, -1]) sideList.push({ e, s })
+  for (const e of edges) {
+    for (const s of [1, -1]) {
+      sideList.push({ e, s })
+    }
+  }
   // The big ones first, each on its own street.
   const spots: Array<{ use: Use; name: string; room: number; e: number; s: number; u: number }> = special.map(
     ([use, name, room], i) => ({
       use,
       name,
       room,
-      e: [3, 9, 27, 14, 20, 11, 24, 26, 12, 17, 23][i] % edges.length,
-      s: i % 2 ? 1 : -1,
+      e: [3, 9, 27, 14, 20, 11, 24, 26, 12, 17, 23][i]! % edges.length,
+      s: i % 2 !== 0 ? 1 : -1,
       u: 0.5,
     }),
   )
@@ -552,20 +591,26 @@ export const testTown = (seed = 7): StreetMap => {
     d: number,
     h: number,
   ) => {
-    const link = sides.get(`${e.id}.${s}`)!
-    if (e.bridge) return null
+    const link = must(sides.get(`${e.id}.${s}`))
+    if (e.bridge) {
+      return null
+    }
     const back: XY = [-e.n[0] * s, -e.n[1] * s]
     const setback = PAVE + WIDE / 2 + (drives(e) ? 1.25 : 0.12)
     const c: XY = [e.a.x + e.d[0] * u + back[0] * setback, e.a.y + e.d[1] * u + back[1] * setback]
-    const first = map.walkNodes[link.a]
+    const first = map.walkNodes[link.a]!
     const s0 = Math.abs((c[0] - first.x) * e.d[0] + (c[1] - first.y) * e.d[1])
     return add(use, name, room, c, e.d, back, w, d, link, s0, h)
   }
   for (const q of spots) {
-    const e = edges[q.e]
-    for (const u of [0.5, 0.35, 0.65])
-      if (place(e, q.s, e.len * u, q.use, q.name, q.room, wide[q.use]!, q.use === 'fun' && q.room > 200 ? 4.4 : 3, 1.6))
+    const e = edges[q.e]!
+    for (const u of [0.5, 0.35, 0.65]) {
+      if (
+        place(e, q.s, e.len * u, q.use, q.name, q.room, wide[q.use]!, q.use === 'fun' && q.room > 200 ? 4.4 : 3, 1.6)
+      ) {
         break
+      }
+    }
   }
   let n = 0
   for (const { e, s } of sideList) {
@@ -605,27 +650,31 @@ export const testTown = (seed = 7): StreetMap => {
           dice.range(1.9, 2.3),
           tall ? 2.4 : 1.4,
         )
-      )
+      ) {
         u += w + 0.2
-      else u += 0.5
+      } else {
+        u += 0.5
+      }
     }
-    if (e.bridge) continue
+    if (e.bridge) {
+      continue
+    }
     // Somewhere to leave the car.
     const [l, link] = [
-      s > 0 ? from.get(`${e.b.id}.${e.id}`)! : from.get(`${e.a.id}.${e.id}`)!,
-      sides.get(`${e.id}.${s}`)!,
+      s > 0 ? must(from.get(`${e.b.id}.${e.id}`)) : must(from.get(`${e.a.id}.${e.id}`)),
+      must(sides.get(`${e.id}.${s}`)),
     ]
     const back: XY = [-e.n[0] * s, -e.n[1] * s]
     const dir: XY = s > 0 ? [-e.d[0], -e.d[1]] : e.d
     const head2 = Math.atan2(dir[1], dir[0])
     const here = (x: number, y: number) => {
-      const a = l.path.pts[0]
-      const w = map.walkNodes[link.a]
+      const a = l.path.pts[0]!
+      const w = map.walkNodes[link.a]!
       return { s: (x - a[0]) * dir[0] + (y - a[1]) * dir[1], linkS: Math.abs((x - w.x) * e.d[0] + (y - w.y) * e.d[1]) }
     }
     if (drives(e)) {
       for (const b of map.buildings.filter((q) => q.door.link === link.id && q.use === 'home')) {
-        const w = Math.hypot(b.footprint[1][0] - b.footprint[0][0], b.footprint[1][1] - b.footprint[0][1])
+        const w = Math.hypot(b.footprint[1]![0] - b.footprint[0]![0], b.footprint[1]![1] - b.footprint[0]![1])
         const [x, y] = [
           b.door.x - e.d[0] * Math.min(0.65, w / 2) - back[0] * 0.62,
           b.door.y - e.d[1] * Math.min(0.65, w / 2) - back[1] * 0.62,
@@ -641,9 +690,11 @@ export const testTown = (seed = 7): StreetMap => {
           link: link.id,
           building: b.id,
         }
-        if (p.s > 2.4 && p.s < l.path.length - 3) map.parking.push(p)
+        if (p.s > 2.4 && p.s < l.path.length - 3) {
+          map.parking.push(p)
+        }
       }
-    } else if (e.rank < 2)
+    } else if (e.rank < 2) {
       for (let u = 4.2; u < e.len - 4; u += 1.32) {
         const [x, y] = [e.a.x + e.d[0] * u + back[0] * BAY, e.a.y + e.d[1] * u + back[1] * BAY]
         map.parking.push({
@@ -658,16 +709,20 @@ export const testTown = (seed = 7): StreetMap => {
           building: -1,
         })
       }
+    }
   }
 
   // ---- buses round the middle, and the train round everything
   const stop = (e: Edge, s: number, name: string) => {
-    const link = sides.get(`${e.id}.${s}`)!
-    const l = s > 0 ? from.get(`${e.b.id}.${e.id}`)! : from.get(`${e.a.id}.${e.id}`)!
+    const link = must(sides.get(`${e.id}.${s}`))
+    const l = s > 0 ? must(from.get(`${e.b.id}.${e.id}`)) : must(from.get(`${e.a.id}.${e.id}`))
     const at2 = l.path.length * 0.62
-    const p = l.path.pts.reduce((a, q, i) => (Math.abs(l.path.at[i] - at2) < Math.abs(l.path.at[a] - at2) ? i : a), 0)
-    const w = map.walkNodes[link.a]
-    const [x, y] = l.path.pts[p]
+    const p = l.path.pts.reduce(
+      (a, _q, i) => (Math.abs(l.path.at[i]! - at2) < Math.abs(l.path.at[a]! - at2) ? i : a),
+      0,
+    )
+    const w = map.walkNodes[link.a]!
+    const [x, y] = l.path.pts[p]!
     const t: TransitStop = {
       id: map.stops.length,
       kind: 'bus',
@@ -679,13 +734,19 @@ export const testTown = (seed = 7): StreetMap => {
     }
     map.stops.push(t)
   }
-  for (const [i, e] of edges.filter((q) => q.rank === 2).entries())
-    for (const s of [1, -1]) stop(e, s, `Avenue ${i}${s > 0 ? 'A' : 'B'}`)
+  for (const [i, e] of edges.filter((q) => q.rank === 2).entries()) {
+    for (const s of [1, -1]) {
+      stop(e, s, `Avenue ${i}${s > 0 ? 'A' : 'B'}`)
+    }
+  }
   for (const e of [
-    edges.find((q) => q.a === at(0, 0) && q.b === at(0, 1))!,
-    edges.find((q) => q.a === at(4, 1) && q.b === at(4, 2))!,
-  ])
-    for (const s of [1, -1]) stop(e, s, `Side ${e.id}${s > 0 ? 'A' : 'B'}`)
+    must(edges.find((q) => q.a === at(0, 0) && q.b === at(0, 1))),
+    must(edges.find((q) => q.a === at(4, 1) && q.b === at(4, 2))),
+  ]) {
+    for (const s of [1, -1]) {
+      stop(e, s, `Side ${e.id}${s > 0 ? 'A' : 'B'}`)
+    }
+  }
   const [X0, X1, Y0, Y1, R] = [-9, 4 * DX + 22, -9, 3 * DY + 9, 7]
   const loop: Array<Pt> = []
   for (const [cx, cy, a0] of [
@@ -693,26 +754,27 @@ export const testTown = (seed = 7): StreetMap => {
     [X1 - R, Y1 - R, 0],
     [X0 + R, Y1 - R, Math.PI / 2],
     [X0 + R, Y0 + R, Math.PI],
-  ])
+  ] as const) {
     for (let k = 0; k <= 12; k++) {
       const a = a0 + (k / 12) * (Math.PI / 2)
       loop.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R, 0])
     }
-  loop.push(loop[0])
+  }
+  loop.push(loop[0]!)
   const rail = pathOf(loop)
-  const rails = { path: rail, loop: true, stops: [] as Array<{ stop: number; s: number }> }
+  const rails = { path: rail, loop: true, stops: new Array<{ stop: number; s: number }>() }
   for (const [name, x, y, from2] of [
     ['South Halt', 1.5 * DX, Y0 + 0.75, at(1, 0)],
     ['North Halt', 2.5 * DX, Y1 - 0.75, at(3, 3)],
-  ] as Array<[string, number, number, Node]>) {
+  ] satisfies Array<[string, number, number, Node]>) {
     const [a, b] = [walkNode(x - 6, y), walkNode(x + 6, y)]
     const p = walk(a, b, 'platform', 0.7)
     const up = y < 0 ? 1 : -1
     for (const [w, o] of [
       [a, [-1, 0]],
       [b, [1, 0]],
-    ] as Array<[WalkNode, XY]>) {
-      const corner = kerb.get(key(from2, [0, -up], o[0] > 0 === up > 0 ? 1 : -1)) ?? [...kerb.values()][0]
+    ] satisfies Array<[WalkNode, XY]>) {
+      const corner = kerb.get(key(from2, [0, -up], o[0] > 0 === up > 0 ? 1 : -1)) ?? [...kerb.values()][0]!
       const my = y + up * 1.2
       // Round the houses, with elbow room.
       const free = (x: number) => !taken.some((t) => crosses([x, corner.y], [x, my], t))
@@ -724,20 +786,24 @@ export const testTown = (seed = 7): StreetMap => {
         const side = walkNode(x, corner.y)
         walk(corner, side, 'path', 0.4)
         walk(side, mid, 'path', 0.5)
-      } else walk(corner, mid, 'path', 0.5)
+      } else {
+        walk(corner, mid, 'path', 0.5)
+      }
       walk(mid, w, 'stairs', 0.5)
     }
     let best = Infinity
     let s = 0
     rail.pts.forEach((q, i) => {
-      if (!i) return
-      const r = rail.pts[i - 1]
+      if (i === 0) {
+        return
+      }
+      const r = rail.pts[i - 1]!
       for (let k = 0; k <= 60; k++) {
         const [u, v] = [r[0] + ((q[0] - r[0]) * k) / 60, r[1] + ((q[1] - r[1]) * k) / 60]
         const d = Math.hypot(u - x, v - y)
         if (d < best) {
           best = d
-          s = rail.at[i - 1] + ((rail.at[i] - rail.at[i - 1]) * k) / 60
+          s = rail.at[i - 1]! + ((rail.at[i]! - rail.at[i - 1]!) * k) / 60
         }
       }
     })
@@ -745,15 +811,17 @@ export const testTown = (seed = 7): StreetMap => {
     map.stops.push(t)
     rails.stops.push({ stop: t.id, s })
   }
-  map.rails!.push(rails)
+  must(map.rails, 'rails').push(rails)
 
   // ---- a park in the middle of one block, with paths across it
   const [px, py] = [2.5 * DX, 0.5 * DY]
-  const corners = [at(2, 0), at(3, 0), at(3, 1), at(2, 1)].map((q, i) => kerb.get(key(q, four[i], 1))!)
+  const corners = [at(2, 0), at(3, 0), at(3, 1), at(2, 1)].map((q, i) => must(kerb.get(key(q, four[i]!, 1))))
   const mids = corners.map((c) => walkNode(px + (c.x - px) * 0.42, py + (c.y - py) * 0.42))
   corners.forEach((c, i) => {
-    if (!taken.some((t) => crosses([c.x, c.y], [mids[i].x, mids[i].y], t))) walk(c, mids[i], 'path', 0.5)
-    walk(mids[i], mids[(i + 1) % 4], 'square', 1)
+    if (!taken.some((t) => crosses([c.x, c.y], [mids[i]!.x, mids[i]!.y], t))) {
+      walk(c, mids[i]!, 'path', 0.5)
+    }
+    walk(mids[i]!, mids[(i + 1) % 4]!, 'square', 1)
   })
   return map
 }
@@ -766,7 +834,9 @@ const crosses = (a: XY, b: XY, poly: Array<XY>) => {
   ]
   for (let i = 0; i <= 60; i++) {
     const [x, y] = [a[0] + ((b[0] - a[0]) * i) / 60, a[1] + ((b[1] - a[1]) * i) / 60]
-    if (x > x0 && x < x1 && y > y0 && y < y1) return true
+    if (x > x0 && x < x1 && y > y0 && y < y1) {
+      return true
+    }
   }
   return false
 }

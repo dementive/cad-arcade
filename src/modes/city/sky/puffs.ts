@@ -1,4 +1,4 @@
-import type { Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
+import type { WebGLRenderer, WebGLRenderTarget } from 'three'
 import type { Steps } from '../plan/pace'
 import { TEX, bakePuffs, empty } from './puffs-bake'
 import { FIELD, TOP } from './puffs-field'
@@ -165,7 +165,7 @@ float puffShadow(vec2 p, vec3 L, float fp){
 
 /** A part of the far world that is worked out once, before the curtain goes up. */
 export class Puffs {
-  readonly uniforms: Record<string, { value: unknown }> = { uPuffs: { value: empty() } }
+  readonly uniforms = { uPuffs: { value: empty() } }
   private picture: WebGLRenderTarget | null = null
   dispose() {
     this.picture?.dispose()
@@ -173,6 +173,6 @@ export class Puffs {
   *bake(gl: WebGLRenderer, seed: number): Steps {
     this.picture?.dispose()
     this.picture = yield* bakePuffs(gl, seed)
-    this.uniforms.uPuffs.value = this.picture.texture as Texture
+    this.uniforms.uPuffs.value = this.picture.texture
   }
 }

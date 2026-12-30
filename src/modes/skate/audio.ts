@@ -7,18 +7,18 @@ const note = (n: number) => 440 * 2 ** ((n - 69) / 12)
 
 /** Wheels, grinds, pops and a three-chord garage band. */
 export class SkateAudio {
-  private roll = noise(700, 'bandpass')
-  private rumble = noise(160, 'lowpass')
-  private grind = noise(3600, 'bandpass')
-  private wind = noise(500, 'bandpass')
-  private ring: OscillatorNode
-  private ringGain: GainNode
-  private music: GainNode
-  private timer = 0
+  private readonly roll = noise(700, 'bandpass')
+  private readonly rumble = noise(160, 'lowpass')
+  private readonly grind = noise(3600, 'bandpass')
+  private readonly wind = noise(500, 'bandpass')
+  private readonly ring: OscillatorNode
+  private readonly ringGain: GainNode
+  private readonly music: GainNode
+  private readonly timer: number = 0
   private nextBeat = 0
   private step = 0
-  private hiss: AudioBuffer
-  private drive: WaveShaperNode
+  private readonly hiss: AudioBuffer
+  private readonly drive: WaveShaperNode
   playing = localStorage.getItem('skate-music') !== '0'
 
   constructor() {
@@ -39,7 +39,9 @@ export class SkateAudio {
     this.music.connect(out)
     this.drive = ctx.createWaveShaper()
     const curve = new Float32Array(257)
-    for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 7)
+    for (let i = 0; i < 257; i++) {
+      curve[i] = Math.tanh((i / 128 - 1) * 7)
+    }
     this.drive.curve = curve
     const cab = ctx.createBiquadFilter()
     cab.type = 'lowpass'
@@ -49,7 +51,9 @@ export class SkateAudio {
     this.drive.connect(cab).connect(level).connect(this.music)
     this.hiss = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate)
     const data = this.hiss.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1
+    }
     this.timer = window.setInterval(this.schedule, 60)
   }
 
@@ -88,13 +92,19 @@ export class SkateAudio {
     s.stop(at + length)
   }
 
-  private schedule = () => {
+  private readonly schedule = () => {
     const { ctx } = audio()
-    if (ctx.state !== 'running') return
-    if (this.nextBeat < ctx.currentTime) this.nextBeat = ctx.currentTime + 0.08
+    if (ctx.state !== 'running') {
+      return
+    }
+    if (this.nextBeat < ctx.currentTime) {
+      this.nextBeat = ctx.currentTime + 0.08
+    }
     const eighth = 60 / 172 / 2
     while (this.nextBeat < ctx.currentTime + 0.25) {
-      if (this.playing) this.beat(this.step, this.nextBeat, eighth)
+      if (this.playing) {
+        this.beat(this.step, this.nextBeat, eighth)
+      }
       this.step = (this.step + 1) % 256
       this.nextBeat += eighth
     }
@@ -105,12 +115,13 @@ export class SkateAudio {
     const i = step % 8
     const section = (bar / 8) | 0 // 0 verse, 1 chorus, 2 verse with riff, 3 breakdown
     const roots = section === 1 ? [45, 41, 48, 43] : section === 3 ? [40, 40, 43, 45] : [40, 43, 45, 45]
-    const root = roots[bar % 4]
+    const root = roots[bar % 4]!
     // Drums: a two-beat skank, with a fill at the turn.
     const fill = bar % 8 === 7 && i > 3
     const half = section === 3
-    if (fill) this.hit(at, 0.12, 900 - i * 80, 'bandpass', 0.9)
-    else {
+    if (fill) {
+      this.hit(at, 0.12, 900 - i * 80, 'bandpass', 0.9)
+    } else {
       if (half ? i === 0 || i === 3 : i % 4 === 0 || i === 5) {
         const k = this.tone(130, at, 0.13, 'sine', 0.95, this.music)
         k.frequency.exponentialRampToValueAtTime(42, at + 0.11)
@@ -120,8 +131,10 @@ export class SkateAudio {
         this.hit(at, 0.06, 5200, 'highpass', 0.3)
       }
     }
-    this.hit(at, i % 2 ? 0.03 : 0.05, 8200, 'highpass', section === 1 ? 0.24 : 0.15)
-    if (step % 64 === 0) this.hit(at, 0.48, 5000, 'highpass', 0.45)
+    this.hit(at, i % 2 !== 0 ? 0.03 : 0.05, 8200, 'highpass', section === 1 ? 0.24 : 0.15)
+    if (step % 64 === 0) {
+      this.hit(at, 0.48, 5000, 'highpass', 0.45)
+    }
     // Bass
     this.tone(note(root - 12), at, eighth * 0.95, 'triangle', 0.55, this.music)
     // Power chords: chugged in the verse, open in the chorus.
@@ -133,12 +146,16 @@ export class SkateAudio {
           : section === 3
             ? eighth * 6
             : eighth * (i % 4 === 0 ? 0.95 : 0.45)
-      for (const n of [0, 7, 12]) this.tone(note(root + n) * (1 + n * 0.0002), at, length, 'sawtooth', 0.17, this.drive)
+      for (const n of [0, 7, 12]) {
+        this.tone(note(root + n) * (1 + n * 0.0002), at, length, 'sawtooth', 0.17, this.drive)
+      }
     }
     // A dumb little riff.
     if (section === 2 || (section === 1 && bar % 4 > 1)) {
       const riff = [76, 0, 79, 76, 74, 0, 71, 74, 76, 0, 81, 79, 76, 74, 71, 0][(step % 16) | 0]
-      if (riff) this.tone(note(riff), at, eighth * 0.9, 'square', 0.07, this.music)
+      if (riff !== undefined && riff !== 0) {
+        this.tone(note(riff), at, eighth * 0.9, 'square', 0.07, this.music)
+      }
     }
   }
 
@@ -201,12 +218,14 @@ export class SkateAudio {
       this.thump(420, 0.12, 0.9 + e.impact)
       this.thump(2100, 0.05, 0.7)
       blip(110, 45, 0.12, 'sine', 0.4 + e.impact * 0.4)
-    } else if (e.type === 'flip') this.thump(2600, 0.16, 0.35, 'highpass')
-    else if (e.type === 'catch') {
+    } else if (e.type === 'flip') {
+      this.thump(2600, 0.16, 0.35, 'highpass')
+    } else if (e.type === 'catch') {
       this.thump(1900, 0.05, 0.9)
       blip(330, 210, 0.05, 'triangle', 0.22)
-    } else if (e.type === 'push') this.thump(500, 0.13, 0.28)
-    else if (e.type === 'bonk') {
+    } else if (e.type === 'push') {
+      this.thump(500, 0.13, 0.28)
+    } else if (e.type === 'bonk') {
       this.thump(340, 0.14, 0.7 + e.hard)
       blip(150, 70, 0.1, 'sine', 0.3)
     } else if (e.type === 'stumble') {
@@ -216,8 +235,9 @@ export class SkateAudio {
       this.thump(3200, 0.12, 1.3)
       blip(1240, 900, 0.18, 'square', 0.1)
       blip(2230, 2100, 0.3, 'sine', 0.14)
-    } else if (e.type === 'wall') this.thump(700, 0.15, 0.8)
-    else if (e.type === 'plant') {
+    } else if (e.type === 'wall') {
+      this.thump(700, 0.15, 0.8)
+    } else if (e.type === 'plant') {
       // The push off: a thump and a spring, brighter when it was clean.
       this.thump(420, 0.14, 1.1)
       blip(220, 640, 0.18, 'triangle', 0.26)
@@ -232,14 +252,18 @@ export class SkateAudio {
       setTimeout(() => blip(760, 600, 0.1, 'triangle', 0.12), 420)
     } else if (e.type === 'bank') {
       const n = Math.min(6, 1 + Math.floor(e.points / 1500))
-      for (let i = 0; i < n; i++)
-        setTimeout(() => blip(note(76 + [0, 4, 7, 12, 16, 19][i]), undefined, 0.11, 'square', 0.12), i * 55)
+      for (let i = 0; i < n; i++) {
+        setTimeout(() => blip(note(76 + [0, 4, 7, 12, 16, 19][i]!), undefined, 0.11, 'square', 0.12), i * 55)
+      }
     } else if (e.type === 'letter') {
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         setTimeout(() => blip(note(72 + e.got * 2 + i * 5), undefined, 0.16, 'square', 0.17), i * 75)
-    } else if (e.type === 'secret' || e.type === 'special') this.jingle(true)
-    else if (e.type === 'out') blip(700, 60, 0.7, 'sawtooth', 0.22)
-    else if (e.type === 'lip' && e.on) {
+      }
+    } else if (e.type === 'secret' || e.type === 'special') {
+      this.jingle(true)
+    } else if (e.type === 'out') {
+      blip(700, 60, 0.7, 'sawtooth', 0.22)
+    } else if (e.type === 'lip' && e.on) {
       this.thump(900, 0.1, 1.2)
       blip(620, 560, 0.2, 'triangle', 0.18)
     } else if (e.type === 'switch') {
@@ -249,22 +273,26 @@ export class SkateAudio {
       this.thump(1300, 0.3, 1.1)
       this.thump(3400, 0.22, 0.5, 'highpass')
     } else if (e.type === 'quality') {
-      if (e.good)
-        [0, 7].forEach((n, i) => setTimeout(() => blip(note(84 + n), undefined, 0.1, 'triangle', 0.22), i * 60))
-      else blip(330, 240, 0.22, 'sawtooth', 0.1)
-    } else if (e.type === 'gap')
-      [0, 5, 9].forEach((n, i) => setTimeout(() => blip(note(72 + n), undefined, 0.14, 'square', 0.13), i * 70))
-    else if (e.type === 'blast') {
+      if (e.good) {
+        ;[0, 7].forEach((n, i) => setTimeout(() => blip(note(84 + n), undefined, 0.1, 'triangle', 0.22), i * 60))
+      } else {
+        blip(330, 240, 0.22, 'sawtooth', 0.1)
+      }
+    } else if (e.type === 'gap') {
+      ;[0, 5, 9].forEach((n, i) => setTimeout(() => blip(note(72 + n), undefined, 0.14, 'square', 0.13), i * 70))
+    } else if (e.type === 'blast') {
       this.thump(1100, 0.7, 1.6, 'lowpass')
       this.thump(4200, 0.5, 0.6, 'highpass')
-    } else if (e.type === 'bounce') blip(180, 640, 0.25, 'sine', 0.45)
-    else if (e.type === 'shove') {
+    } else if (e.type === 'bounce') {
+      blip(180, 640, 0.25, 'sine', 0.45)
+    } else if (e.type === 'shove') {
       this.thump(300, 0.15, 1.6)
       blip(1900, 1850, 0.5, 'sine', 0.14)
-    } else if (e.type === 'chips')
-      for (let i = 0; i < 5; i++)
+    } else if (e.type === 'chips') {
+      for (let i = 0; i < 5; i++) {
         setTimeout(() => blip(2400 + Math.random() * 2600, undefined, 0.05, 'triangle', 0.1), i * 45)
-    else if (e.type === 'act') {
+      }
+    } else if (e.type === 'act') {
       blip(e.id === 'rpm' || e.id === 'facemill' || e.id === 'tooling' ? 120 : 260, 1500, 0.7, 'sawtooth', 0.17)
       this.thump(600, 0.4, 1.4, 'lowpass')
     }

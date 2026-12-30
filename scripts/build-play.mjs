@@ -8,12 +8,15 @@
 //   fps     hundreds of houses, timed (through the fps lock)
 // BROWSER=chromium for the other one; Firefox otherwise, with a home of its own. SHOTS=dir for pictures.
 import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { base, browser as launch, parts as listParts } from './lib/page.mjs'
 
 const [what = 'hands', ...names] = process.argv.slice(2)
 const dir = process.env.SHOTS
 const short = (part) => part.split('/').pop().replace(/\W+/g, '_').slice(0, 20)
-if (dir) mkdirSync(dir, { recursive: true })
+if (dir) {
+  mkdirSync(dir, { recursive: true })
+}
 const browser = await launch(process.env.BROWSER === 'chromium' ? 'chromium' : 'firefox')
 const list = await listParts()
 const parts =
@@ -27,7 +30,9 @@ const parts =
       )
 let bad = 0
 const say = (ok, text) => {
-  if (!ok) bad++
+  if (!ok) {
+    bad++
+  }
   console.log(`  ${ok ? '✓' : '✗'} ${text}`)
 }
 
@@ -57,15 +62,13 @@ const open = async (part, size = {}) => {
 }
 const ev = (page, body, ...a) =>
   page.evaluate(
-    new Function(
-      'a',
-      `return (async()=>{const g=window.__game,w=g.stage.world,l=g.land,T=g.town,H=g.hands;${body}})()`,
-    ),
-    a,
+    `(async()=>{const a=${JSON.stringify(a)};const g=window.__game,w=g.stage.world,l=g.land,T=g.town,H=g.hands;${body}})()`,
   )
 const wait = (page, ms) => page.waitForTimeout(ms)
 const shot = async (page, name) => {
-  if (dir) await page.screenshot({ path: join(dir, `${name}.png`) })
+  if (dir) {
+    await page.screenshot({ path: join(dir, `${name}.png`) })
+  }
 }
 /** A place on the ground, seen from here. */
 const see = (page, x, y, z = 0) =>
@@ -157,8 +160,9 @@ const jobs = {
     await page.mouse.up()
     await wait(page, 200)
     const now = await ev(page, 'const i=T.items.get(a[0]);return [i.x,i.y]', first[2])
-    if (process.env.TALK)
+    if (process.env.TALK) {
       console.log(o, was, now, await ev(page, 'return [g.eye.at.x,g.eye.at.y,g.eye.far,g.eye.yaw,g.eye.tilt,H.why]'))
+    }
     say(
       Math.hypot(now[0] - was[3], now[1] - was[4]) > 0.4,
       `carried ${Math.hypot(now[0] - was[3], now[1] - was[4]).toFixed(1)} away`,
@@ -218,7 +222,9 @@ const jobs = {
             }),
           )
         go('pointerdown', x, y, 1)
-        for (let k = 1; k < 5; k++) go('pointermove', x + ((u - x) * k) / 4, y + ((v - y) * k) / 4, 1)
+        for (let k = 1; k < 5; k++) {
+          go('pointermove', x + ((u - x) * k) / 4, y + ((v - y) * k) / 4, 1)
+        }
         go('pointerup', u, v, 0)
         const i = [...window.__game.town.items.values()].pop()
         return i.l
@@ -240,7 +246,9 @@ const jobs = {
         page,
         'return [g.round.packs,!!g.round.offer,g.ended,g.tool,g.round.score,g.round.goal,T.items.size]',
       )
-      if (s[2] || (s[0] >= packs && s[1])) break
+      if (s[2] || (s[0] >= packs && s[1])) {
+        break
+      }
       if (s[1]) {
         await page
           .locator('.boffer > button')
@@ -258,7 +266,9 @@ const jobs = {
           page,
           'const d=g.round.deck.map(q=>q[0]);const k=d[(d.indexOf(g.tool)+1)%d.length];if(k&&k!==g.tool){g.pick(k);return k}return null',
         )
-        if (!next || ++miss > 12) break
+        if (!next || ++miss > 12) {
+          break
+        }
         continue
       }
       await page.mouse.move(p[0], p[1], { steps: 5 })
@@ -278,10 +288,16 @@ const jobs = {
       const n = await ev(page, 'return T.items.size')
       if (n > s[6]) {
         put++
-        if (put === 7) await shot(page, `round-${short(part)}-1`)
+        if (put === 7) {
+          await shot(page, `round-${short(part)}-1`)
+        }
       } else {
-        if (why) console.log('  miss:', JSON.stringify(why))
-        if (++miss > 25) break
+        if (why) {
+          console.log('  miss:', JSON.stringify(why))
+        }
+        if (++miss > 25) {
+          break
+        }
       }
     }
     const s = await ev(
@@ -318,10 +334,14 @@ const jobs = {
         page,
         'return {packs:g.round.packs,offer:!!g.round.offer,ended:g.ended,tool:g.tool,score:g.round.score,goal:g.round.goal,n:T.items.size,cheer:g.cheer,deck:g.round.deck}',
       )
-      if (s.ended) break
+      if (s.ended) {
+        break
+      }
       if (s.offer) {
         marks.push(`${s.packs}:${s.score}`)
-        if (s.packs === 1 || s.packs % 5 === 0) await shot(page, `person-${short(part)}-${s.packs}`)
+        if (s.packs === 1 || s.packs % 5 === 0) {
+          await shot(page, `person-${short(part)}-${s.packs}`)
+        }
         if (s.cheer) {
           await wait(page, 1400)
           await shot(page, `person-${short(part)}-pass`)
@@ -338,7 +358,9 @@ const jobs = {
             break
           }
         }
-        if (s.packs >= packs) break
+        if (s.packs >= packs) {
+          break
+        }
         await page
           .locator('.boffer > button')
           .nth(i % 2)
@@ -365,7 +387,9 @@ const jobs = {
           x,
           y,
         )
-        if (!q || q.why === 'sky') continue
+        if (!q || q.why === 'sky') {
+          continue
+        }
         seen++
         if (q.why) {
           shut++
@@ -376,7 +400,9 @@ const jobs = {
           continue
         }
         ;(by[s.tool] ??= [0, 0])[1]++
-        if (!best || q.v > best.v) best = { x, y, v: q.v }
+        if (!best || q.v > best.v) {
+          best = { x, y, v: q.v }
+        }
       }
       if (!best || (best.v < 3 && dry < 2)) {
         dry++
@@ -384,8 +410,9 @@ const jobs = {
         if (dry > 5) {
           await page.keyboard.press('c')
           await wait(page, 1200)
-        } else if (dry % 2) await swipe((Math.random() - 0.5) * 700, (Math.random() - 0.5) * 500)
-        else {
+        } else if (dry % 2) {
+          await swipe((Math.random() - 0.5) * 700, (Math.random() - 0.5) * 500)
+        } else {
           await page.keyboard.down('e')
           await wait(page, 500)
           await page.keyboard.up('e')
@@ -394,10 +421,16 @@ const jobs = {
         }
         if (!best && dry > 3) {
           const k = s.deck[Math.floor(Math.random() * s.deck.length)]?.[0]
-          if (k && k !== s.tool) await ev(page, 'g.pick(a[0])', k)
+          if (k && k !== s.tool) {
+            await ev(page, 'g.pick(a[0])', k)
+          }
         }
-        if (dry > 24) break
-        if (!best) continue
+        if (dry > 24) {
+          break
+        }
+        if (!best) {
+          continue
+        }
         continue
       }
       dry = 0
@@ -405,14 +438,18 @@ const jobs = {
       await wait(page, 120)
       await page.mouse.down()
       await wait(page, 50)
-      if (s.tool === 'house' && Math.random() < 0.5)
+      if (s.tool === 'house' && Math.random() < 0.5) {
         await page.mouse.move(best.x + 60 * (Math.random() < 0.5 ? -1 : 1), best.y + 8, { steps: 6 })
+      }
       await page.mouse.up()
       await wait(page, 260)
-      if ((await count(page))[0] > s.n) put++
-      else {
+      if ((await count(page))[0] > s.n) {
+        put++
+      } else {
         lost++
-        if (process.env.TALK) console.log('  lost', s.tool, await ev(page, 'return [H.why,g.say,H.aimed?.item?.kind]'))
+        if (process.env.TALK) {
+          console.log('  lost', s.tool, await ev(page, 'return [H.why,g.say,H.aimed?.item?.kind]'))
+        }
       }
     }
     const s = await ev(
@@ -447,7 +484,7 @@ const jobs = {
     return page
   },
   async keep(part) {
-    let page = await open(part)
+    const page = await open(part)
     await ev(page, 'localStorage.clear()')
     await page.reload()
     await page.waitForFunction(() => window.__game && window.__city, null, { timeout: 240_000 })
@@ -475,11 +512,15 @@ const jobs = {
     )
     await wait(page, 1500)
     const full = JSON.stringify(await ev(page, 'return T.state()'))
-    for (let i = 0; i < 60; i++) await page.keyboard.press('z')
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('z')
+    }
     await wait(page, 300)
     const [a, b] = await count(page)
     say(a + b === n - 60, `60 undos of ${n}: ${a + b} left`)
-    for (let i = 0; i < 60; i++) await page.keyboard.press('Shift+Meta+z')
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Shift+Meta+z')
+    }
     await wait(page, 300)
     const sort = (s) => {
       const q = JSON.parse(s)
@@ -527,7 +568,7 @@ const jobs = {
       ['careful', 260, 60],
     ]) {
       const all = []
-      for (let r = 0; r < rounds; r++)
+      for (let r = 0; r < rounds; r++) {
         all.push(
           await ev(
             page,
@@ -543,6 +584,7 @@ const jobs = {
             1234 + r * 77,
           ),
         )
+      }
       console.log(`  ${name.padEnd(9)} ${all.map((x) => `${x.packs} packs ${x.score} pts ${x.n} pcs`).join(' | ')}`)
     }
     return page
@@ -614,7 +656,7 @@ const jobs = {
     // And while one builds in the middle of it.
     await ev(
       page,
-      'g.home();window.__t=[];window.__odd=[];let last=0;const f=n=>{if(last)__t.push(n-last);if(last&&n-last>60&&__odd.length<14)__odd.push(`${__t.length}:${Math.round(n-last)} ${(window.__now??[]).join()} ${g.stage.gl.info.programs.length}`);window.__now=[];last=n;if(!window.__stop)requestAnimationFrame(f)};requestAnimationFrame(f)',
+      `g.home();window.__t=[];window.__odd=[];let last=0;const f=n=>{if(last)__t.push(n-last);if(last&&n-last>60&&__odd.length<14)__odd.push(\`\${__t.length}:\${Math.round(n-last)} \${(window.__now??[]).join()} \${g.stage.gl.info.programs.length}\`);window.__now=[];last=n;if(!window.__stop)requestAnimationFrame(f)};requestAnimationFrame(f)`,
     )
     await inHand(page, 'house')
     await page.mouse.move(500, 450)
@@ -642,7 +684,7 @@ const jobs = {
     // Ten houses put down in it, one after another.
     await ev(
       page,
-      'window.__halt=0;window.__q=[];let last=0;const f=n=>{if(last)__q.push(n-last);if(last&&n-last>60&&__odd.length<14)__odd.push(`q${__q.length}:${Math.round(n-last)} ${(window.__now??[]).join()} ${g.stage.gl.info.programs.length}`);window.__now=[];last=n;if(!window.__halt)requestAnimationFrame(f)};requestAnimationFrame(f)',
+      `window.__halt=0;window.__q=[];let last=0;const f=n=>{if(last)__q.push(n-last);if(last&&n-last>60&&__odd.length<14)__odd.push(\`q\${__q.length}:\${Math.round(n-last)} \${(window.__now??[]).join()} \${g.stage.gl.info.programs.length}\`);window.__now=[];last=n;if(!window.__halt)requestAnimationFrame(f)};requestAnimationFrame(f)`,
     )
     const n0 = (await count(page))[0]
     for (let i = 0; i < 24; i++) {
@@ -676,7 +718,9 @@ for (const part of parts) {
   } catch (e) {
     say(false, String(e).slice(0, 400))
     for (const p of browser.contexts().flatMap((c) => c.pages())) {
-      if (p.wrong?.length) console.log('   ', p.wrong[0])
+      if (p.wrong?.length) {
+        console.log('   ', p.wrong[0])
+      }
       await shot(p, 'failed').catch(() => {})
       await p.close().catch(() => {})
     }

@@ -1,4 +1,5 @@
 import {
+  type Quaternion,
   Color,
   Group,
   type Material,
@@ -7,7 +8,6 @@ import {
   InstancedMesh,
   DynamicDrawUsage,
   Matrix4,
-  Quaternion,
   Vector3,
 } from 'three'
 import type { FC } from 'react'
@@ -18,51 +18,58 @@ import type { Solid } from '../solid'
 import { Board } from './board'
 import { Chart } from './chart'
 import { Chase } from './chase'
-import { Crowd } from './crowd'
+import type { Crowd } from './crowd'
 import { Fx } from './fx'
 import { Pilot } from './pilot'
 import { Tones } from './tones'
 
 /** One of the two games. */
 export interface Sub {
-  frame(dt: number): void
+  frame: (dt: number) => void
   Hud: FC
-  end(): void
+  end: () => void
 }
 
-const _m = new Matrix4()
-const _o = new Vector3(1, 1, 1)
+const m_ = new Matrix4()
+const o_ = new Vector3(1, 1, 1)
 /** Many of the same thing. */
 export class Herd {
   readonly mesh: InstancedMesh
   n = 0
-  constructor(
-    geo: BufferGeometry,
-    material: Material,
-    readonly most: number,
-    tint = false,
-  ) {
+  readonly most: number
+  constructor(geo: BufferGeometry, material: Material, most: number, tint = false) {
+    this.most = most
     this.mesh = new InstancedMesh(geo, material, most)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
     this.mesh.castShadow = this.mesh.receiveShadow = true
     this.mesh.count = 0
-    if (tint) for (let i = 0; i < most; i++) this.mesh.setColorAt(i, WHITE)
+    if (tint) {
+      for (let i = 0; i < most; i++) {
+        this.mesh.setColorAt(i, WHITE)
+      }
+    }
   }
   begin() {
     this.n = 0
   }
   put(p: Vector3, q: Quaternion, size: number | Vector3 = 1, color?: Color) {
-    if (this.n >= this.most) return
-    this.mesh.setMatrixAt(this.n, _m.compose(p, q, typeof size === 'number' ? _o.setScalar(size) : size))
-    if (color) this.mesh.setColorAt(this.n, color)
+    if (this.n >= this.most) {
+      return
+    }
+    this.mesh.setMatrixAt(this.n, m_.compose(p, q, typeof size === 'number' ? o_.setScalar(size) : size))
+    if (color) {
+      this.mesh.setColorAt(this.n, color)
+    }
     this.n++
   }
   end() {
     this.mesh.count = this.n
     this.mesh.visible = this.n > 0
     this.mesh.instanceMatrix.needsUpdate = true
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true
+    if (this.mesh.instanceColor) {
+      this.mesh.instanceColor.needsUpdate = true
+    }
   }
   dispose() {
     this.mesh.geometry.dispose()
@@ -89,17 +96,19 @@ export class Air {
   /** The gaps are known. */
   charted: Promise<void>
   private told!: () => void
-  private light = new Color()
+  private readonly light = new Color()
   /** Time runs slower while something is squeezed through: 1 is as always. */
   slow = 1
   private slowFor = 0
   /** Seconds this game has been going. */
   time = 0
-  constructor(
-    readonly game: Game,
-    readonly stage: Stage,
-    readonly solid: Solid,
-  ) {
+  readonly game: Game
+  readonly stage: Stage
+  readonly solid: Solid
+  constructor(game: Game, stage: Stage, solid: Solid) {
+    this.game = game
+    this.stage = stage
+    this.solid = solid
     this.world = stage.world
     this.board = new Board(game.talk)
     this.material = moverMaterial(stage.world.u)
@@ -115,18 +124,23 @@ export class Air {
   }
   /** A bit of the map every frame, until it is drawn. */
   private draw(ms: number) {
-    if (!this.work) return
-    for (const t = performance.now(); performance.now() - t < ms;)
+    if (!this.work) {
+      return
+    }
+    for (const t = performance.now(); performance.now() - t < ms;) {
       if (this.work.next().done) {
         this.work = null
         this.told()
         return
       }
+    }
   }
   /** All of it, now. For whoever cannot wait. */
   drawAll() {
     if (this.work) {
-      while (!this.work.next().done);
+      while (!this.work.next().done) {
+        // One step after the other, to the end.
+      }
       this.work = null
       this.told()
     }
@@ -145,8 +159,12 @@ export class Air {
   raise(by: number, dt = 1) {
     const c = this.stage.camera
     this.raised += (by - this.raised) * Math.min(1, dt * 7)
-    if (Math.abs(this.raised - by) < 0.002) this.raised = by
-    if (!this.raised) return
+    if (Math.abs(this.raised - by) < 0.002) {
+      this.raised = by
+    }
+    if (this.raised === 0) {
+      return
+    }
     // By looking down a little. (Shifting the lens would do it too, but the clouds of the city count on a straight one.)
     c.rotateX(-Math.atan(2 * this.raised * Math.tan((c.fov * Math.PI) / 360)))
     c.updateMatrixWorld()
@@ -159,21 +177,24 @@ export class Air {
   /** Real time in, the time of the game out. */
   pass(dt: number) {
     this.time += dt
-    if (this.slowFor > 0) this.slowFor -= dt
-    else this.slow = Math.min(1, this.slow + dt * 3.2)
+    if (this.slowFor > 0) {
+      this.slowFor -= dt
+    } else {
+      this.slow = Math.min(1, this.slow + dt * 3.2)
+    }
     return dt * this.slow
   }
   /** Nothing moves fast just now: more time for the map. */
   eager = false
-  after(dt: number, ms = this.eager ? 10 : 5) {
+  after(ms = this.eager ? 10 : 5) {
     this.draw(ms)
-    this.board.update(dt)
+    this.board.update()
     const { u } = this.world
     this.light.copy(u.uSunCol.value).multiplyScalar(0.36).add(u.uAmbUp.value)
     this.fx.update(this.light)
   }
   reset() {
-    for (const o of [...this.stuff.children]) this.stuff.remove(o)
+    this.stuff.clear()
     this.fx.clear()
     this.fx.ribbons.list.length = 0
     this.tones.hush()

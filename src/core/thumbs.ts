@@ -1,8 +1,8 @@
+import { must } from './must'
 import {
   Box3,
   DirectionalLight,
   HemisphereLight,
-  Mesh,
   type Object3D,
   OrthographicCamera,
   PMREMGenerator,
@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { breathe } from './Loading'
+import { isMesh } from './surface'
 
 /*
  * Small pictures of real models, for buttons and lists: what lies on the road is what is on the button.
@@ -42,7 +43,7 @@ const take = async (models: Models, from: [number, number, number]) => {
     .multiplyScalar(100)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld()
-  const paper = document.createElement('canvas').getContext('2d')!
+  const paper = must(document.createElement('canvas').getContext('2d'))
   paper.canvas.width = paper.canvas.height = SIZE
   // A soft shadow all round: it has to stand out from dark glass and from white paper.
   Object.assign(paper, { shadowColor: '#0008', shadowBlur: SIZE * 0.035, shadowOffsetY: SIZE * 0.02 })
@@ -57,12 +58,15 @@ const take = async (models: Models, from: [number, number, number]) => {
       // As large as it can be: measured by its own corners, seen from the camera.
       const box = new Box3()
       model.traverse((o) => {
-        if (!(o instanceof Mesh) || o.userData.loose) return
+        if (!isMesh(o) || o.userData['loose'] === true) {
+          return
+        }
         const at = o.geometry.getAttribute('position')
-        for (let i = 0; i < at.count; i++)
+        for (let i = 0; i < at.count; i++) {
           box.expandByPoint(
             p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse),
           )
+        }
       })
       const [x, y] = [(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2]
       const r = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.545
@@ -71,7 +75,9 @@ const take = async (models: Models, from: [number, number, number]) => {
       gl.render(scene, camera)
       scene.remove(model)
       model.traverse((o) => {
-        if (o instanceof Mesh) o.geometry.dispose()
+        if (isMesh(o)) {
+          o.geometry.dispose()
+        }
       })
       paper.clearRect(0, 0, SIZE, SIZE)
       paper.drawImage(gl.domElement, 0, 0)
@@ -93,10 +99,12 @@ export const useThumbs = <K extends string>(
 ): Partial<Record<K, string>> => {
   const [, seen] = useState(ready.has(game))
   useEffect(() => {
-    if (ready.has(game)) return
+    if (ready.has(game)) {
+      return
+    }
     let on = true
     let job = kept.get(game)
-    if (!job)
+    if (!job) {
       kept.set(
         game,
         (job = take(models, from).then((r) => {
@@ -104,9 +112,10 @@ export const useThumbs = <K extends string>(
           return r
         })),
       )
+    }
     job.then(
       () => on && seen(true),
-      (e) => {
+      (e: unknown) => {
         kept.delete(game)
         console.warn('No pictures', e)
       },
@@ -114,6 +123,8 @@ export const useThumbs = <K extends string>(
     return () => {
       on = false
     }
+    // The pictures are taken once per game, from the models and the camera of the first call.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- later models and cameras are not wanted
   }, [game])
-  return (ready.get(game) ?? NONE) as Partial<Record<K, string>>
+  return ready.get(game) ?? NONE
 }

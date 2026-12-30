@@ -1,10 +1,11 @@
+import { must } from '../../core/must'
+import type { Color, Object3D } from 'three'
 import {
   CustomBlending,
   OneFactor,
   OneMinusSrcAlphaFactor,
   BufferGeometry,
   CircleGeometry,
-  Color,
   DynamicDrawUsage,
   FrontSide,
   GreaterDepth,
@@ -15,18 +16,18 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
-  Object3D,
   ShaderMaterial,
   Vector3,
 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { type Alien, type Sim } from './sim'
+import type { Alien, Sim } from './sim'
 import { along, type Road, Spot } from './ground'
 import { clamp, clock, ease, SPECTRUM, stand, detail } from './kit'
 import { creatures, hats } from './creatures'
-import { type Route } from './route'
-import { type AlienId } from './tables'
-import { Boss, Mother, Tripod } from './bosses'
+import type { Route } from './route'
+import type { AlienId } from './tables'
+import type { Boss } from './bosses'
+import { Mother, Tripod } from './bosses'
 
 /* The crowd of aliens: every walker is posed on the graphics chip from a few shared shapes. The big ones are in bosses.ts. */
 
@@ -197,25 +198,30 @@ export const knit = (what: Walker | number, cut: number) => {
   const key = `${what}${cut}`
   let g = knitted.get(key)
   if (!g) {
-    detail.k = CUTS[cut]
-    const whole = typeof what === 'number' ? hats()[what] : creatures[what]()
+    detail.k = CUTS[cut]!
+    const whole = typeof what === 'number' ? hats()[what]! : creatures[what]()
     detail.k = 1
-    if (cut) whole.deleteAttribute('color')
+    if (cut !== 0) {
+      whole.deleteAttribute('color')
+    }
     whole.deleteAttribute('uv')
     knitted.set(key, (g = mergeVertices(whole, 1e-4)))
   }
   // Every world hangs its own numbers on it, so it gets its own, with the same corners.
   const own = new BufferGeometry()
-  for (const [name, a] of Object.entries(g.attributes)) own.setAttribute(name, a)
+  for (const [name, a] of Object.entries(g.attributes)) {
+    own.setAttribute(name, a)
+  }
   return own.setIndex(g.index)
 }
 /** Makes their shapes one at a time, once for as long as the page is open. */
 export const knitAll = async (pause: () => Promise<void>) => {
-  for (const w of WALKERS)
+  for (const w of WALKERS) {
     for (const cut of [0, 1, 2]) {
       knit(w, cut)
       await pause()
     }
+  }
 }
 
 /** What the walkers are made of: posed on the chip, shaded by what happened to them. */
@@ -242,38 +248,40 @@ const bodyMaterial = () => {
 
 export class Crowd {
   readonly root = new Group()
-  private bodies = new Map<AlienId, Set3 & { x: InstancedMesh }>()
-  private ghosts = new Map<AlienId | number, Set3 & { c: InstancedBufferAttribute }>()
-  private shade: InstancedMesh
-  private bars: InstancedMesh
-  private barAt: InstancedBufferAttribute
-  private walk = new Map<number, number>()
-  private chill = new Map<number, number>()
-  private beats = new Map<number, number>()
+  private readonly bodies = new Map<AlienId, Set3 & { x: InstancedMesh }>()
+  private readonly ghosts = new Map<AlienId | number, Set3 & { c: InstancedBufferAttribute }>()
+  private readonly shade: InstancedMesh
+  private readonly bars: InstancedMesh
+  private readonly barAt: InstancedBufferAttribute
+  private readonly walk = new Map<number, number>()
+  private readonly chill = new Map<number, number>()
+  private readonly beats = new Map<number, number>()
   private corpses: Array<Corpse> = []
   /** Somebody put a foot down hard: where, which way is up, how big, and what kind. */
   step: ((p: Vector3, n: Vector3, size: number, kind: AlienId) => void) | null = null
-  private bosses = new Map<number, Boss>()
-  private junk: Array<{ dispose: () => void }> = []
-  private spot = new Spot()
-  private m = new Matrix4()
-  private s = new Vector3()
-  private v = new Vector3()
+  private readonly bosses = new Map<number, Boss>()
+  private readonly junk: Array<{ dispose: () => void }> = []
+  private readonly spot = new Spot()
+  private readonly m = new Matrix4()
+  private readonly s = new Vector3()
+  private readonly v = new Vector3()
   readonly at = new Map<number, { p: Vector3; q: Quaternion; n: Vector3; mid: Vector3; size: number }>()
 
   /** How many there are on each stretch of road. */
-  private packed = new Float32Array(400)
+  private readonly packed = new Float32Array(400)
   /** 0 where there is room, 1 where they stand on each other: light is held back there, or the crowd is one bright heap. */
   thick(s: number) {
     const i = Math.max(1, Math.min(398, Math.floor(s / 0.8)))
-    return clamp((this.packed[i - 1] + this.packed[i] + this.packed[i + 1] - 3) / 9)
+    return clamp((this.packed[i - 1]! + this.packed[i]! + this.packed[i + 1]! - 3) / 9)
   }
 
-  constructor(
-    readonly scene: Object3D,
-    readonly route: Route,
-    readonly road: Road,
-  ) {
+  readonly scene: Object3D
+  readonly route: Route
+  readonly road: Road
+  constructor(scene: Object3D, route: Route, road: Road) {
+    this.scene = scene
+    this.route = route
+    this.road = road
     scene.add(this.root)
     const material = bodyMaterial()
     // Seen through the metal: a flat shape, so nobody gets past unnoticed.
@@ -299,15 +307,9 @@ export class Crowd {
     })
     this.junk.push(material, through, ghost)
     const instanced = (g: BufferGeometry, mat: MeshStandardMaterial | ShaderMaterial, cap: number): Set3 => {
-      const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(
-        DynamicDrawUsage,
-      ) as InstancedBufferAttribute
-      const b = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(
-        DynamicDrawUsage,
-      ) as InstancedBufferAttribute
-      const d = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(
-        DynamicDrawUsage,
-      ) as InstancedBufferAttribute
+      const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage)
+      const b = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage)
+      const d = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage)
       g.setAttribute('iA', a)
       g.setAttribute('iB', b)
       g.setAttribute('iD', d)
@@ -336,58 +338,41 @@ export class Crowd {
     }
     ;[0, 1, 2, 3].forEach((i) => this.ghosts.set(i, this.makeGhost(instanced(knit(i, 3), ghost, GHOSTS))))
 
-    this.shade = new InstancedMesh(
-      new CircleGeometry(1, 20),
-      new ShaderMaterial({
-        vertexShader:
-          'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-        fragmentShader:
-          'varying vec2 vU; void main(){ gl_FragColor = vec4(0., 0., .02, .6 * smoothstep(1., .2, length(vU))); }',
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      }),
-      CAP,
-    )
+    const shadeMaterial = new ShaderMaterial({
+      vertexShader:
+        'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+      fragmentShader:
+        'varying vec2 vU; void main(){ gl_FragColor = vec4(0., 0., .02, .6 * smoothstep(1., .2, length(vU))); }',
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    })
+    this.shade = new InstancedMesh(new CircleGeometry(1, 20), shadeMaterial, CAP)
     this.shade.frustumCulled = false
     this.shade.renderOrder = 2
     const plate = new PlaneGeometry(1, 1)
-    this.barAt = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(
-      DynamicDrawUsage,
-    ) as InstancedBufferAttribute
+    this.barAt = new InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(DynamicDrawUsage)
     plate.setAttribute('iP', this.barAt)
-    this.bars = new InstancedMesh(
-      plate,
-      new ShaderMaterial({
-        uniforms: { uU: { value: route.u } },
-        vertexShader:
-          'attribute vec4 iP; uniform float uU; varying vec2 vU; varying float vH; void main(){ vU = uv; vH = iP.w; vec4 c = modelViewMatrix * vec4(iP.xyz, 1.); c.xy += position.xy * vec2(.62, .1) * uU; c.z += .35 * uU; gl_Position = projectionMatrix * c; }',
-        fragmentShader:
-          'varying vec2 vU; varying float vH; void main(){ vec3 c = vH > .5 ? vec3(.35, 1., .45) : vH > .25 ? vec3(1., .75, .15) : vec3(1., .25, .2); bool in1 = vU.x > .04 && vU.x < .96 && vU.y > .2 && vU.y < .8; gl_FragColor = vec4(in1 && vU.x < .04 + vH * .92 ? c : vec3(.02, .025, .06), .92); }',
-        transparent: true,
-        depthWrite: false,
-      }),
-      CAP,
-    )
+    const barMaterial = new ShaderMaterial({
+      uniforms: { uU: { value: route.u } },
+      vertexShader:
+        'attribute vec4 iP; uniform float uU; varying vec2 vU; varying float vH; void main(){ vU = uv; vH = iP.w; vec4 c = modelViewMatrix * vec4(iP.xyz, 1.); c.xy += position.xy * vec2(.62, .1) * uU; c.z += .35 * uU; gl_Position = projectionMatrix * c; }',
+      fragmentShader:
+        'varying vec2 vU; varying float vH; void main(){ vec3 c = vH > .5 ? vec3(.35, 1., .45) : vH > .25 ? vec3(1., .75, .15) : vec3(1., .25, .2); bool in1 = vU.x > .04 && vU.x < .96 && vU.y > .2 && vU.y < .8; gl_FragColor = vec4(in1 && vU.x < .04 + vH * .92 ? c : vec3(.02, .025, .06), .92); }',
+      transparent: true,
+      depthWrite: false,
+    })
+    this.bars = new InstancedMesh(plate, barMaterial, CAP)
     this.bars.frustumCulled = false
     this.bars.renderOrder = 8
-    this.junk.push(
-      this.shade.geometry,
-      this.shade.material as ShaderMaterial,
-      plate,
-      this.bars.material as ShaderMaterial,
-      this.shade,
-      this.bars,
-    )
+    this.junk.push(this.shade.geometry, shadeMaterial, plate, barMaterial, this.shade, this.bars)
     this.root.add(this.shade, this.bars)
   }
 
   private makeGhost(set: Set3) {
-    const c = new InstancedBufferAttribute(new Float32Array(GHOSTS * 4), 4).setUsage(
-      DynamicDrawUsage,
-    ) as InstancedBufferAttribute
+    const c = new InstancedBufferAttribute(new Float32Array(GHOSTS * 4), 4).setUsage(DynamicDrawUsage)
     set.mesh.geometry.setAttribute('iC', c)
     set.mesh.renderOrder = 9
     this.root.add(set.mesh)
@@ -396,10 +381,12 @@ export class Crowd {
 
   /** One see-through copy, for this frame only. */
   ghost(g: Ghost) {
-    const set = this.ghosts.get(
-      g.kind === 'bit' ? 'blob' : g.kind === 'tripod' || g.kind === 'mother' ? 'saucer' : g.kind,
-    )!
-    if (set.n >= GHOSTS || g.alpha < 0.01) return
+    const set = must(
+      this.ghosts.get(g.kind === 'bit' ? 'blob' : g.kind === 'tripod' || g.kind === 'mother' ? 'saucer' : g.kind),
+    )
+    if (set.n >= GHOSTS || g.alpha < 0.01) {
+      return
+    }
     const i = set.n++
     set.mesh.setMatrixAt(i, this.m.compose(g.p, g.q, this.s.setScalar(g.size * this.route.u)))
     set.a.setXYZW(i, g.phase, 1, g.up ?? 0, g.stretch ?? 0)
@@ -407,7 +394,7 @@ export class Crowd {
     set.c.setXYZW(i, g.color.r, g.color.g, g.color.b, g.alpha)
   }
 
-  private scaleOf = (kind: AlienId) =>
+  private readonly scaleOf = (kind: AlienId) =>
     kind === 'bit' ? 0.55 : kind === 'blob' ? 1.05 : kind === 'saucer' ? 1.15 : kind === 'marine' ? 1.2 : 1.18
 
   update(
@@ -417,25 +404,36 @@ export class Crowd {
   ) {
     const { route, road, spot, v } = this
     const { u } = route
-    for (const s of this.bodies.values()) s.n = 0
-    for (const g of this.ghosts.values()) g.n = 0
+    for (const s of this.bodies.values()) {
+      s.n = 0
+    }
+    for (const g of this.ghosts.values()) {
+      g.n = 0
+    }
     let shades = 0
     let bars = 0
     const seen = new Set<number>()
     this.packed.fill(0)
-    for (const a of sim.aliens) if (!a.dead) this.packed[Math.max(0, Math.min(399, Math.floor(a.s / 0.8)))]++
     for (const a of sim.aliens) {
-      if (a.dead) continue
+      if (!a.dead) {
+        this.packed[Math.max(0, Math.min(399, Math.floor(a.s / 0.8)))]!++
+      }
+    }
+    for (const a of sim.aliens) {
+      if (a.dead) {
+        continue
+      }
       seen.add(a.id)
       along(route, a.s, a.side, spot)
       const lift = a.fly ? 0 : road.swell(a.s)
       let at = this.at.get(a.id)
       const fresh = !at
-      if (!at)
+      if (!at) {
         this.at.set(
           a.id,
           (at = { p: new Vector3(), q: new Quaternion(), n: new Vector3(), mid: new Vector3(), size: 1 }),
         )
+      }
       const speed = a.speed * (a.slowT > 0 ? a.slow : 1)
       const carried = a.push > 0
       const held = a.hold > 0
@@ -443,21 +441,30 @@ export class Crowd {
       this.walk.set(a.id, phase)
       // They do not jump sideways or snap round corners.
       at.n.copy(spot.n)
-      if (fresh) at.p.copy(spot.p)
+      if (fresh) {
+        at.p.copy(spot.p)
+      }
       stand(spot.n, spot.t, spot.q)
-      if (fresh) at.q.copy(spot.q)
-      else at.q.slerp(spot.q, 1 - Math.exp(-dt * 14))
+      if (fresh) {
+        at.q.copy(spot.q)
+      } else {
+        at.q.slerp(spot.q, 1 - Math.exp(-dt * 14))
+      }
       at.p.copy(spot.p).addScaledVector(spot.n, lift * u)
       const arrive = ease(clamp(a.age * 1.8))
       let hover = 0
-      let swing = a.kind === 'cloak' ? ((a.age * 0.9 + a.id * 0.37) % 1 < 0.68 ? 1.1 : 0) : 1
+      const swing = a.kind === 'cloak' ? ((a.age * 0.9 + a.id * 0.37) % 1 < 0.68 ? 1.1 : 0) : 1
       let up = 0
       let squash = 0
       let tilt = 0
       if (a.kind === 'grey') {
         // Now and then one skips.
-        if ((a.id * 7 + Math.floor(a.age * 0.6)) % 9 === 0) hover = Math.abs(Math.sin(a.age * 0.6 * Math.PI)) * 0.22
-        if (a.s > route.length - 12) up = 0.6
+        if ((a.id * 7 + Math.floor(a.age * 0.6)) % 9 === 0) {
+          hover = Math.abs(Math.sin(a.age * 0.6 * Math.PI)) * 0.22
+        }
+        if (a.s > route.length - 12) {
+          up = 0.6
+        }
       } else if (a.kind === 'blob' || a.kind === 'bit') {
         const hop = Math.sin(phase * 0.8)
         hover = Math.max(0, hop) * 0.3
@@ -486,7 +493,9 @@ export class Crowd {
         let boss = this.bosses.get(a.id)
         if (!boss) {
           boss = a.kind === 'tripod' ? new Tripod(route, road) : new Mother(route)
-          if (boss instanceof Tripod) boss.onStep = (p, n) => this.step?.(p, n, 3, 'marine')
+          if (boss instanceof Tripod) {
+            boss.onStep = (p, n) => this.step?.(p, n, 3, 'marine')
+          }
           this.bosses.set(a.id, boss)
           this.root.add(boss.root)
         }
@@ -501,10 +510,16 @@ export class Crowd {
       at.size = size
       at.mid.copy(at.p).addScaledVector(spot.n, 0.36 * size * u)
       extra(a, at)
-      if (a.gone > 0) continue
-      if (a.hurt > 0.55 && a.by === 'choir') at.p.addScaledVector(spot.b, Math.sin(clock.value * 90 + a.id) * 0.07 * u)
-      const set = this.bodies.get(a.kind === 'bit' ? 'blob' : a.kind)!
-      if (set.n >= CAP) continue
+      if (a.gone > 0) {
+        continue
+      }
+      if (a.hurt > 0.55 && a.by === 'choir') {
+        at.p.addScaledVector(spot.b, Math.sin(clock.value * 90 + a.id) * 0.07 * u)
+      }
+      const set = must(this.bodies.get(a.kind === 'bit' ? 'blob' : a.kind))
+      if (set.n >= CAP) {
+        continue
+      }
       const i = set.n++
       const look = 0.94 + 0.12 * ((a.id * 0.7548777) % 1)
       set.mesh.setMatrixAt(i, this.m.compose(at.p, at.q, this.s.setScalar(size * u * look)))
@@ -519,8 +534,9 @@ export class Crowd {
           !carried &&
           a.gone <= 0 &&
           (a.kind === 'marine' || a.kind === 'blob')
-        )
+        ) {
           this.step?.(at.p, at.n, size, a.kind)
+        }
         this.beats.set(a.id, beat)
       }
       const cold = this.chill.get(a.id) ?? 0
@@ -542,7 +558,7 @@ export class Crowd {
         (a.id * 0.6180339) % 1,
         tilt,
       )
-      if (shades < CAP && hide < 0.5)
+      if (shades < CAP && hide < 0.5) {
         this.shade.setMatrixAt(
           shades++,
           this.m.compose(
@@ -551,6 +567,7 @@ export class Crowd {
             this.s.setScalar(a.k.size * 1.15 * u * (a.kind === 'saucer' ? 0.8 : 1)),
           ),
         )
+      }
       if (!held && a.hp < a.max * 0.98 && a.max > 60 && bars < CAP && hide < 0.5) {
         v.copy(at.p).addScaledVector(spot.n, (a.kind === 'blob' ? 0.95 : a.kind === 'saucer' ? 0.72 : 1.02) * u)
         this.barAt.setXYZW(bars++, v.x, v.y, v.z, Math.max(0, a.hp / a.max))
@@ -558,8 +575,10 @@ export class Crowd {
     }
     for (const c of this.corpses) {
       c.t += dt / (DYING[c.kind] ?? 0.8)
-      const set = this.bodies.get(c.kind === 'bit' ? 'blob' : (c.kind as Walker))
-      if (!set || set.n >= CAP) continue
+      const set = this.bodies.get(c.kind === 'bit' ? 'blob' : c.kind)
+      if (!set || set.n >= CAP) {
+        continue
+      }
       const i = set.n++
       set.mesh.setMatrixAt(i, this.m.compose(c.p, c.q, this.s.setScalar(c.size * u)))
       set.a.setXYZW(i, c.phase, 0.3, c.kind === 'grey' ? 1 : 0, 0)
@@ -567,7 +586,7 @@ export class Crowd {
       set.d.setXYZW(i, 0, 0, Math.min(1, c.t), CODE[c.kind] ?? 0)
     }
     this.corpses = this.corpses.filter((c) => c.t < 1)
-    for (const id of this.at.keys())
+    for (const id of this.at.keys()) {
       if (!seen.has(id)) {
         this.at.delete(id)
         this.walk.delete(id)
@@ -580,6 +599,7 @@ export class Crowd {
           this.bosses.delete(id)
         }
       }
+    }
     for (const s of this.bodies.values()) {
       s.mesh.count = s.x.count = s.n
       s.mesh.instanceMatrix.needsUpdate = s.a.needsUpdate = s.b.needsUpdate = s.d.needsUpdate = true
@@ -599,7 +619,9 @@ export class Crowd {
   /** What is left of one that has just died, for a moment. */
   corpse(a: Alien) {
     const at = this.at.get(a.id)
-    if (!at || a.k.boss || this.corpses.length > 70 || !(a.kind in STRIDE || a.kind in CODE)) return
+    if (!at || a.k.boss || this.corpses.length > 70 || !(a.kind in STRIDE || a.kind in CODE)) {
+      return
+    }
     this.corpses.push({
       kind: a.kind,
       p: at.p.clone(),
@@ -614,7 +636,11 @@ export class Crowd {
 
   dispose() {
     this.scene.remove(this.root)
-    for (const b of this.bosses.values()) b.dispose()
-    for (const j of this.junk) j.dispose()
+    for (const b of this.bosses.values()) {
+      b.dispose()
+    }
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }

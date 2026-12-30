@@ -88,4 +88,4 @@ export const WHY: Array<[string, string]> = [
   ['plain', 'They sent {them}. You sent {you}. That is most of it.'],
 ]
 export const say = (lines: ReadonlyArray<string>, words: Words = {}) =>
-  Object.keys(words).length ? pickFor(lines, words) : pick(lines)
+  Object.keys(words).length !== 0 ? pickFor(lines, words) : pick(lines)

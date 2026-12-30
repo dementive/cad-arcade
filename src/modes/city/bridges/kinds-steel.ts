@@ -39,13 +39,17 @@ const trussWork = (m: Model, s: Span, z: Line, x0: number, x1: number, high: num
     m.bar(low(0), top(1), 0.12, 0.12, color, PAINT).bar(low(n), top(n - 1), 0.12, 0.12, color, PAINT)
     for (let i = 1; i < n; i++) {
       m.bar(low(i), top(i), 0.07, 0.07, color, PAINT)
-      if (i < n - 1 && i < n / 2) m.bar(top(i), low(i + 1), 0.055, 0.075, color, PAINT)
-      if (i > 1 && i > n / 2) m.bar(top(i), low(i - 1), 0.055, 0.075, color, PAINT)
+      if (i < n - 1 && i < n / 2) {
+        m.bar(top(i), low(i + 1), 0.055, 0.075, color, PAINT)
+      }
+      if (i > 1 && i > n / 2) {
+        m.bar(top(i), low(i - 1), 0.055, 0.075, color, PAINT)
+      }
       m.near(() => {
         for (const [p, k] of [
           [low(i), 1],
           [top(i), -1],
-        ] as const)
+        ] as const) {
           m.box(
             p[0] - 0.13,
             p[0] + 0.13,
@@ -56,16 +60,17 @@ const trussWork = (m: Model, s: Span, z: Line, x0: number, x1: number, high: num
             color,
             PAINT,
           )
+        }
       })
     }
     m.near(() => {
-      for (let i = 1; i < n; i++)
+      for (let i = 1; i < n; i++) {
         for (const [h, u] of [
           [0.05, 0.08],
           [0.05, -0.08],
           [high - 0.06, 0.08],
           [high - 0.06, -0.08],
-        ])
+        ] as const) {
           m.box(
             at(i) + u - 0.014,
             at(i) + u + 0.014,
@@ -76,9 +81,11 @@ const trussWork = (m: Model, s: Span, z: Line, x0: number, x1: number, high: num
             '#cfd3d2',
             METAL,
           )
+        }
+      }
     })
   }
-  for (let i = 0; i <= n; i++)
+  for (let i = 0; i <= n; i++) {
     m.sweep(
       [
         [at(i), -y, z(at(i)) - 0.12],
@@ -88,17 +95,21 @@ const trussWork = (m: Model, s: Span, z: Line, x0: number, x1: number, high: num
       color,
       PAINT,
     )
+  }
   if (roof) {
-    for (let i = 1; i < n; i++)
+    for (let i = 1; i < n; i++) {
       m.bar([at(i), -y, z(at(i)) + high], [at(i), y, z(at(i)) + high], 0.07, 0.07, color, PAINT)
+    }
     m.near(() => {
-      for (let i = 1; i < n - 1; i++)
-        for (const e of [-1, 1])
+      for (let i = 1; i < n - 1; i++) {
+        for (const e of [-1, 1]) {
           m.bar([at(i), -y * e, z(at(i)) + high], [at(i + 1), y * e, z(at(i + 1)) + high], 0.03, 0.03, color, PAINT)
+        }
+      }
     })
     // The portals: whoever is too high finds out here.
-    for (const i of [1, n - 1])
-      for (const e of [-1, 1])
+    for (const i of [1, n - 1]) {
+      for (const e of [-1, 1]) {
         m.bar(
           [at(i), e * y, z(at(i)) + high * 0.76],
           [at(i), e * (y - high * 0.24), z(at(i)) + high],
@@ -107,6 +118,8 @@ const trussWork = (m: Model, s: Span, z: Line, x0: number, x1: number, high: num
           color,
           PAINT,
         )
+      }
+    }
   }
 }
 export const truss: Kind = {
@@ -137,15 +150,25 @@ export const truss: Kind = {
     const high = roof ? Math.max(over(s) + 0.16, s.long * 0.085) : 0.42
     abutment(m, s, s.half + 0.1)
     const cuts = [0, ...w.at, s.long]
-    for (const x of w.at) pier(w, s, x, 0.44, s.half * 2 + 0.3, z(x) - 0.2)
-    for (let i = 1; i < cuts.length; i++) trussWork(m, s, z, cuts[i - 1] + 0.03, cuts[i] - 0.03, high, color, roof)
+    for (const x of w.at) {
+      pier(w, s, x, 0.44, s.half * 2 + 0.3, z(x) - 0.2)
+    }
+    for (let i = 1; i < cuts.length; i++) {
+      trussWork(m, s, z, cuts[i - 1]! + 0.03, cuts[i]! - 0.03, high, color, roof)
+    }
     if (s.load === 'feet') {
       deck(m, s, (x) => z(x) - 0.05, 0, s.long, 0.05, IRON)
       planks(m, z, 0, s.long, s.half, WOODS)
-    } else deck(m, s, z, 0, s.long, 0.09, '#6f7476')
-    if (s.load === 'rail' && !s.laid) track(m, z, 0, s.long)
+    } else {
+      deck(m, s, z, 0, s.long, 0.09, '#6f7476')
+    }
+    if (s.load === 'rail' && !s.laid) {
+      track(m, z, 0, s.long)
+    }
     fences(m, s, z, 0, s.long, 'cable', color)
-    if (s.load !== 'rail') lamps(w, s, z, 0.4, s.long - 0.4, color, roof ? over(s) - 0.1 : 0.62, 2.8, s.half + 0.01)
+    if (s.load !== 'rail') {
+      lamps(w, s, z, 0.4, s.long - 0.4, color, roof ? over(s) - 0.1 : 0.62, 2.8, s.half + 0.01)
+    }
   },
 }
 export const tied: Kind = {
@@ -179,8 +202,8 @@ export const tied: Kind = {
         PAINT,
       )
       m.sweep(along(z, 0, s.long, e * y, -0.1), flat(0.15, 0.2), color, PAINT)
-      for (let x = 0.75; x < s.long - 0.5; x += 0.6)
-        if (rib(x) > 0.22)
+      for (let x = 0.75; x < s.long - 0.5; x += 0.6) {
+        if (rib(x) > 0.22) {
           m.box(
             x - 0.012,
             x + 0.012,
@@ -191,8 +214,12 @@ export const tied: Kind = {
             '#c9ced0',
             METAL,
           )
-      for (const x of [0, s.long]) m.box(x - 0.2, x + 0.2, e * y - 0.14, e * y + 0.14, -0.3, 0.02, CONCRETE, SMOOTH)
-      for (let i = 1; i < 12; i++)
+        }
+      }
+      for (const x of [0, s.long]) {
+        m.box(x - 0.2, x + 0.2, e * y - 0.14, e * y + 0.14, -0.3, 0.02, CONCRETE, SMOOTH)
+      }
+      for (let i = 1; i < 12; i++) {
         m.bulb(
           (s.long * i) / 12,
           lean((s.long * i) / 12, e),
@@ -202,9 +229,10 @@ export const tied: Kind = {
           5,
           0.05,
         )
+      }
     }
-    for (let x = s.long * 0.1; x <= s.long * 0.9 + 0.01; x += Math.max(0.8, s.long * 0.1))
-      if (rib(x) - 0.1 > over(s))
+    for (let x = s.long * 0.1; x <= s.long * 0.9 + 0.01; x += Math.max(0.8, s.long * 0.1)) {
+      if (rib(x) - 0.1 > over(s)) {
         m.sweep(
           [
             [x, lean(x, -1), rib(x) + z(x) * 0.6],
@@ -215,10 +243,18 @@ export const tied: Kind = {
           PAINT,
           { soft: true },
         )
-    if (s.load === 'rail' && !s.laid) track(m, z, 0, s.long)
-    if (s.load === 'feet') planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, ['#a88d68', '#b09670', '#9d835f'])
+      }
+    }
+    if (s.load === 'rail' && !s.laid) {
+      track(m, z, 0, s.long)
+    }
+    if (s.load === 'feet') {
+      planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, ['#a88d68', '#b09670', '#9d835f'])
+    }
     fences(m, s, z, 0, s.long, 'bars', '#c7ccca')
-    for (let x = 1; x < s.long; x += 2.4) w.light(x, 0, z(x), 1.4)
+    for (let x = 1; x < s.long; x += 2.4) {
+      w.light(x, 0, z(x), 1.4)
+    }
   },
 }
 export const deckArch: Kind = {
@@ -241,9 +277,11 @@ export const deckArch: Kind = {
     const line = arc(a, b, -high - 0.4, -0.34, Math.max(12, Math.round(s.long * 1.4)))
     const rib = (x: number) => {
       let i = 1
-      while (i < line.length - 1 && line[i][0] < x) i++
-      const [p, q] = [line[i - 1], line[i]]
-      return p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0] || 1)
+      while (i < line.length - 1 && line[i]![0] < x) {
+        i++
+      }
+      const [p, q] = [line[i - 1]!, line[i]!]
+      return p[1] + ((q[1] - p[1]) * (x - p[0])) / (q[0] - p[0] !== 0 ? q[0] - p[0] : 1)
     }
     const y = s.half * 0.72
     deck(m, s, z, 0, s.long, 0.1, CONCRETE)
@@ -258,12 +296,14 @@ export const deckArch: Kind = {
       const n = Math.max(4, Math.round(s.long / 0.95))
       for (let i = 1; i < n; i++) {
         const x = (s.long * i) / n
-        if (-0.24 - rib(x) > 0.16) m.box(x - 0.035, x + 0.035, e - 0.035, e + 0.035, rib(x), -0.2, color, PAINT)
+        if (-0.24 - rib(x) > 0.16) {
+          m.box(x - 0.035, x + 0.035, e - 0.035, e + 0.035, rib(x), -0.2, color, PAINT)
+        }
       }
       for (const [x, k] of [
         [a, 1],
         [b, -1],
-      ]) {
+      ] as const) {
         m.box(x - 0.3, x + 0.3, e - 0.2, e + 0.2, -high - 0.85, -high - 0.16, CONCRETE, SMOOTH)
         w.leg(x - k * 0.05, e, -high - 0.5, 'wall')
       }
@@ -272,17 +312,26 @@ export const deckArch: Kind = {
     for (let i = 0; i <= n; i++) {
       const x = a + 0.25 + ((b - a - 0.5) * i) / n
       m.bar([x, -y, rib(x)], [x, y, rib(x)], 0.06, 0.08, color, PAINT)
-      if (i < n)
+      if (i < n) {
         m.near(() => {
           const u = a + 0.25 + ((b - a - 0.5) * (i + 1)) / n
-          for (const e of [-1, 1]) m.bar([x, -y * e, rib(x)], [u, y * e, rib(u)], 0.03, 0.03, color, PAINT)
+          for (const e of [-1, 1]) {
+            m.bar([x, -y * e, rib(x)], [u, y * e, rib(u)], 0.03, 0.03, color, PAINT)
+          }
         })
+      }
     }
     abutment(m, s, s.half, CONCRETE, SMOOTH, 0.8)
-    if (s.load === 'feet') planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, WOODS)
-    if (s.load === 'rail' && !s.laid) track(m, z, 0, s.long)
+    if (s.load === 'feet') {
+      planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, WOODS)
+    }
+    if (s.load === 'rail' && !s.laid) {
+      track(m, z, 0, s.long)
+    }
     fences(m, s, z, 0, s.long, 'bars', color)
-    if (s.load !== 'rail') lamps(w, s, z, 0.5, s.long - 0.5)
+    if (s.load !== 'rail') {
+      lamps(w, s, z, 0.5, s.long - 0.5)
+    }
   },
 }
 /** A tower of two legs, over the way. Its feet are where they were told to be. */
@@ -293,7 +342,7 @@ const portal = (w: Works, s: Span, x: number, tall: number, color: string, z: Li
   const leg = (h: number) => 1 - 0.28 * ((h + 1) / (tall + 1))
   ;[-y, y].forEach((e, i) => {
     m.cone(
-      [x, e, low[i] - 0.02],
+      [x, e, low[i]! - 0.02],
       [x, e, tall],
       (thick / Math.SQRT2) * 1.12,
       (thick / Math.SQRT2) * leg(tall),
@@ -310,13 +359,17 @@ const portal = (w: Works, s: Span, x: number, tall: number, color: string, z: Li
     const n = Math.max(1, Math.round((z(x) - deep) / 3))
     const h = (i: number) => deep + 0.1 + ((z(x) - 0.3 - deep - 0.1) * i) / n
     for (let i = 0; i < n; i++) {
-      for (const e of [-1, 1]) m.bar([x, -y * e, h(i)], [x, y * e, h(i + 1)], 0.07, 0.07, color, PAINT)
-      if (i) m.bar([x, -y, h(i)], [x, y, h(i)], 0.1, 0.12, color, PAINT)
+      for (const e of [-1, 1]) {
+        m.bar([x, -y * e, h(i)], [x, y * e, h(i + 1)], 0.07, 0.07, color, PAINT)
+      }
+      if (i !== 0) {
+        m.bar([x, -y, h(i)], [x, y, h(i)], 0.1, 0.12, color, PAINT)
+      }
     }
   }
   m.box(x - 0.12, x + 0.12, -y, y, z(x) - 0.32, z(x) - 0.14, color, PAINT)
   const free = over(s) + 0.12
-  for (let h = z(x) + free; h < tall - 0.1; h += Math.max(0.75, (tall - free) / 3))
+  for (let h = z(x) + free; h < tall - 0.1; h += Math.max(0.75, (tall - free) / 3)) {
     m.across(
       [
         [-y, h],
@@ -329,7 +382,8 @@ const portal = (w: Works, s: Span, x: number, tall: number, color: string, z: Li
       color,
       PAINT,
     )
-  for (const e of [-1, 1])
+  }
+  for (const e of [-1, 1]) {
     m.across(
       [
         [e * (y - 0.08), z(x) + free - 0.4],
@@ -342,6 +396,7 @@ const portal = (w: Works, s: Span, x: number, tall: number, color: string, z: Li
       color,
       PAINT,
     )
+  }
   m.across(
     [
       [-y, tall - 0.2],
@@ -385,16 +440,21 @@ export const suspension: Kind = {
   draw: (w, s, z) => {
     const m = w.still
     const color = s.biome === 'coast' || s.biome === 'downtown' || s.biome === 'swarf' ? '#c4452f' : steel(s)
-    const [t0, t1] = w.at
+    const [t0 = 0, t1 = 0] = w.at
     const main = t1 - t0
     const tall = clamp(over(s) + 0.5 + main * 0.12, 2, 5)
     let y = 0
-    for (const t of [t0, t1]) y = portal(w, s, t, tall, color, z)
+    for (const t of [t0, t1]) {
+      y = portal(w, s, t, tall, color, z)
+    }
     deck(m, s, z, 0, s.long, 0.1, '#8f938f')
-    for (const e of [-1, 1]) m.sweep(along(z, 0, s.long, e * (s.half + 0.02), -0.09), flat(0.09, 0.22), color, PAINT)
+    for (const e of [-1, 1]) {
+      m.sweep(along(z, 0, s.long, e * (s.half + 0.02), -0.09), flat(0.09, 0.22), color, PAINT)
+    }
     m.near(() => {
-      for (let x = 0.4; x < s.long; x += 0.55)
+      for (let x = 0.4; x < s.long; x += 0.55) {
         m.bar([x, -s.half, z(x) - 0.16], [x, s.half, z(x) - 0.16], 0.05, 0.08, color, PAINT)
+      }
     })
     const out = Math.max(1.3, t0 > 0.5 ? 0 : 1.7)
     for (const e of [-y, y]) {
@@ -403,7 +463,7 @@ export const suspension: Kind = {
       for (const [from, to] of [
         [t0, t0 > 0.5 ? 0.05 : t0 - out],
         [t1, t1 < s.long - 0.5 ? s.long - 0.05 : t1 + out],
-      ]) {
+      ] as const) {
         m.tube(
           [
             [from, e, tall],
@@ -416,19 +476,26 @@ export const suspension: Kind = {
         )
         m.box(to - 0.28, to + 0.28, e - 0.17, e + 0.17, -0.4, 0.16, CONCRETE, SMOOTH)
         const k = Math.round(Math.abs(to - from) / 0.52)
-        if (t0 > 0.5)
+        if (t0 > 0.5) {
           for (let i = 1; i < k; i++) {
             const t = i / k
             const h = t < 0.5 ? tall - tall * 0.55 * t * 2 : tall * 0.45 - (tall * 0.45 - 0.08) * (t - 0.5) * 2
             const x = from + (to - from) * t
-            if (h > z(x) + 0.1) m.box(x - 0.011, x + 0.011, e - 0.011, e + 0.011, z(x) - 0.04, h, color, PAINT)
+            if (h > z(x) + 0.1) {
+              m.box(x - 0.011, x + 0.011, e - 0.011, e + 0.011, z(x) - 0.04, h, color, PAINT)
+            }
           }
+        }
       }
     }
     abutment(m, s)
-    if (s.load === 'feet') planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, WOODS)
+    if (s.load === 'feet') {
+      planks(m, (x) => z(x) + 0.015, 0, s.long, s.half, WOODS)
+    }
     fences(m, s, z, 0, s.long, 'bars', '#7f8685')
-    for (let x = 1; x < s.long; x += 1.8) w.light(x, 0, z(x), 1.6)
+    for (let x = 1; x < s.long; x += 1.8) {
+      w.light(x, 0, z(x), 1.6)
+    }
   },
 }
 export const stayed: Kind = {
@@ -450,7 +517,7 @@ export const stayed: Kind = {
   }),
   draw: (w, s, z) => {
     const m = w.still
-    const x = w.at[0]
+    const x = w.at[0]!
     const way = x < s.long / 2 ? 1 : -1
     const far = way > 0 ? s.long : 0
     const y = s.half + 0.26
@@ -463,7 +530,9 @@ export const stayed: Kind = {
     const top: V3 = [x + lean, 0, tall]
     const back = (h: number) => x + (lean * h) / tall
     deck(m, s, z, 0, s.long, 0.13, '#c6c8c4')
-    for (const e of [-1, 1]) m.sweep(along(z, 0, s.long, e * (s.half + 0.03), -0.08), flat(0.1, 0.2), white, PAINT)
+    for (const e of [-1, 1]) {
+      m.sweep(along(z, 0, s.long, e * (s.half + 0.03), -0.08), flat(0.1, 0.2), white, PAINT)
+    }
     // One mast from there on. It leans away from the way, and what it weighs holds the way up: nothing has to go down to the bank behind it.
     const joint: V3 = [back(meet), 0, meet]
     for (const e of [-y, y]) {
@@ -497,7 +566,7 @@ export const stayed: Kind = {
       const from = mix(joint, top, 0.12 + (0.82 * i) / (n - 1))
       const to = x + (far - x) * (0.2 + (0.76 * i) / (n - 1))
       // Each goes to a bracket outside the deck, so that it comes down beside whatever drives on it.
-      for (const e of [-1, 1])
+      for (const e of [-1, 1]) {
         m.rod(from, [to, e * (s.half + 0.2), z(to) - 0.02], 0.016, '#dfe4e4', METAL, 4).bar(
           [to, e * s.half, z(to) - 0.1],
           [to, e * (s.half + 0.24), z(to) - 0.04],
@@ -506,15 +575,23 @@ export const stayed: Kind = {
           white,
           PAINT,
         )
+      }
     }
     abutment(m, s)
-    if (s.load === 'feet') m.sweep(along(z, 0, s.long, 0, 0.005), flat(s.half * 1.9, 0.012), '#c9b391', PLANKS)
+    if (s.load === 'feet') {
+      m.sweep(along(z, 0, s.long, 0, 0.005), flat(s.half * 1.9, 0.012), '#c9b391', PLANKS)
+    }
     fences(m, s, z, 0, s.long, 'glass', '#d5dad8')
-    for (const e of [-1, 1])
+    for (const e of [-1, 1]) {
       m.near(() => {
-        for (let q = 0.3; q < s.long; q += 0.9) m.bulb(q, e * (s.half - 0.03), z(q) + 0.05, 0.028, '#bfe6ff', 4)
+        for (let q = 0.3; q < s.long; q += 0.9) {
+          m.bulb(q, e * (s.half - 0.03), z(q) + 0.05, 0.028, '#bfe6ff', 4)
+        }
       })
-    for (let q = 1; q < s.long; q += 2) w.light(q, 0, z(q), 1.4)
+    }
+    for (let q = 1; q < s.long; q += 2) {
+      w.light(q, 0, z(q), 1.4)
+    }
   },
 }
 export const glass: Kind = {
@@ -528,7 +605,7 @@ export const glass: Kind = {
   rise: () => 0,
   draw: (w, s, z) => {
     const m = w.still
-    for (const e of [-1, 1])
+    for (const e of [-1, 1]) {
       m.sweep(
         [
           [0, e * (s.half + 0.02), -0.09],
@@ -538,10 +615,11 @@ export const glass: Kind = {
         '#c9d0d3',
         BRIGHT,
       )
+    }
     const n = Math.round(s.long / 0.8)
     for (let i = 0; i < n; i++) {
       const [a, b] = [(s.long * i) / n, (s.long * (i + 1)) / n]
-      m.box(a + 0.01, b - 0.01, -s.half + 0.02, s.half - 0.02, -0.035, 0, i % 2 ? '#7fb2bf' : '#8bbcc7', GLASS)
+      m.box(a + 0.01, b - 0.01, -s.half + 0.02, s.half - 0.02, -0.035, 0, i % 2 !== 0 ? '#7fb2bf' : '#8bbcc7', GLASS)
       m.box(a - 0.02, a + 0.02, -s.half, s.half, -0.16, -0.036, '#8f989c', METAL)
     }
     // The lines of a scale, every fifth one longer, and a light that runs along under them.
@@ -551,7 +629,7 @@ export const glass: Kind = {
         m.box(
           x - 0.006,
           x + 0.006,
-          s.half - (i % 10 ? (i % 5 ? 0.09 : 0.14) : 0.22),
+          s.half - (i % 10 !== 0 ? (i % 5 !== 0 ? 0.09 : 0.14) : 0.22),
           s.half - 0.03,
           0,
           0.004,
@@ -559,10 +637,13 @@ export const glass: Kind = {
         )
       }
     })
-    for (const e of [-1, 1])
+    for (const e of [-1, 1]) {
       m.box(0, s.long, e * (s.half - 0.05) - 0.012, e * (s.half - 0.05) + 0.012, -0.06, -0.04, '#8fe9ff', lamp(6, 0.25))
+    }
     fences(m, s, z, 0, s.long, 'glass', '#cfd6d8', BRIGHT, 0.25)
     abutment(m, s, s.half, '#9ea4a4')
-    for (let x = 0.8; x < s.long; x += 2) w.light(x, 0, 0, 1.2)
+    for (let x = 0.8; x < s.long; x += 2) {
+      w.light(x, 0, 0, 1.2)
+    }
   },
 }

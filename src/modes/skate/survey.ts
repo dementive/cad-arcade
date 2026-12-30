@@ -32,10 +32,14 @@ export const survey = (part: Part, k: number): Survey => {
     for (let x = 0; x < nx; x++) {
       const X = (x0 + (x + 0.501) * S) / k
       const Y = (y0 + (y + 0.499) * S) / k
-      if (X < part.min.x || X > part.max.x || Y < part.min.y || Y > part.max.y) continue
+      if (X < part.min.x || X > part.max.x || Y < part.min.y || Y > part.max.y) {
+        continue
+      }
       ray.origin.set(X, Y, part.max.z + 1)
       const hit = part.bvh.raycastFirst(ray, DoubleSide)
-      if (hit) h[x + nx * y] = hit.point.z * k
+      if (hit) {
+        h[x + nx * y] = hit.point.z * k
+      }
     }
   }
   const on: Array<number> = []
@@ -45,15 +49,23 @@ export const survey = (part: Part, k: number): Survey => {
   const step = 8.5
   let inside = 0
   for (const i of on) {
-    if (h[i] <= min.z + 0.01) continue
+    if (h[i]! <= min.z + 0.01) {
+      continue
+    }
     const x = i % nx
     const y = (i / nx) | 0
     const sees = [1, -1, nx, -nx].every((o) => {
       const steps = o === 1 ? nx - 1 - x : o === -1 ? x : o === nx ? ny - 1 - y : y
-      for (let s = 1; s <= steps; s++) if (h[i + o * s] > h[i] + step) return true
+      for (let s = 1; s <= steps; s++) {
+        if (h[i + o * s]! > h[i]! + step) {
+          return true
+        }
+      }
       return false
     })
-    if (sees) inside++
+    if (sees) {
+      inside++
+    }
   }
   const arena = inside / Math.max(1, on.length) < 0.24
 
@@ -61,11 +73,18 @@ export const survey = (part: Part, k: number): Survey => {
   let groundZ = min.z
   if (arena && max.z - min.z > 14) {
     const bins = new Float32Array(Math.ceil((max.z - min.z) / 3) + 1)
-    for (const i of on) bins[Math.floor((h[i] - min.z) / 3)]++
+    for (const i of on) {
+      bins[Math.floor((h[i]! - min.z) / 3)]!++
+    }
     let deck = bins.length - 1
     let seen = 0
-    while (deck > 0 && bins[deck] + (bins[deck - 1] ?? 0) < on.length * 0.13 && (seen += bins[deck]) < on.length * 0.35)
+    while (
+      deck > 0 &&
+      bins[deck]! + (bins[deck - 1] ?? 0) < on.length * 0.13 &&
+      (seen += bins[deck]!) < on.length * 0.35
+    ) {
       deck--
+    }
     groundZ = Math.max(min.z, min.z + (deck + 0.5) * 3 - 10.5)
   }
 
@@ -81,18 +100,28 @@ export const survey = (part: Part, k: number): Survey => {
     const qx = Math.abs(x - cx) - hx + RING.radius
     const qy = Math.abs(y - cy) - hy + RING.radius
     const ring = RING.radius - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0)
-    land[i] = arena ? (ring < 0 ? groundZ + RING.top : Math.max(groundZ, h[i])) : h[i] === -Infinity ? min.z - 99 : h[i]
+    land[i] = arena
+      ? ring < 0
+        ? groundZ + RING.top
+        : Math.max(groundZ, h[i]!)
+      : h[i] === -Infinity
+        ? min.z - 99
+        : h[i]!
   }
   const at = (x: number, y: number) => {
     const i = Math.floor((x - x0) / S)
     const j = Math.floor((y - y0) / S)
-    return i < 0 || j < 0 || i >= nx || j >= ny ? 1e3 : land[i + nx * j]
+    return i < 0 || j < 0 || i >= nx || j >= ny ? 1e3 : land[i + nx * j]!
   }
   const flat = (x: number, y: number, yaw: number, u0: number, u1: number, w: number, z: number, slack = 0.7) => {
     const c = Math.cos(yaw)
     const s = Math.sin(yaw)
     for (let v = -w; v <= w + 0.01; v += Math.min(4, w)) {
-      for (let u = u0; u <= u1; u += 3) if (Math.abs(at(x + c * u - s * v, y + s * u + c * v) - z) > slack) return false
+      for (let u = u0; u <= u1; u += 3) {
+        if (Math.abs(at(x + c * u - s * v, y + s * u + c * v) - z) > slack) {
+          return false
+        }
+      }
     }
     return true
   }
@@ -103,7 +132,7 @@ export const survey = (part: Part, k: number): Survey => {
   const cells: Array<number> = []
   land.forEach((z, i) => z > min.z - 9 && z < 500 && cells.push(i))
   const pick = () => {
-    const i = cells[(random() * cells.length) | 0]
+    const i = cells[(random() * cells.length) | 0]!
     return new Vector3(x0 + ((i % nx) + random()) * S, y0 + (((i / nx) | 0) + random()) * S, land[i])
   }
 
@@ -112,20 +141,32 @@ export const survey = (part: Part, k: number): Survey => {
     let ways = 0
     for (let tries = 0; tries < 26000 && ways < 4; tries++) {
       const p = pick()
-      if (p.z > groundZ + 0.5) continue
-      const yaw = tries % 3 ? ((random() * 4) | 0) * (Math.PI / 2) : random() * 6.283
+      if (p.z > groundZ + 0.5) {
+        continue
+      }
+      const yaw = tries % 3 !== 0 ? ((random() * 4) | 0) * (Math.PI / 2) : random() * 6.283
       const c = Math.cos(yaw)
       const s = Math.sin(yaw)
       const deck = at(p.x + c * 5, p.y + s * 5)
       const rise = deck - groundZ
-      if (rise < 5 || rise > 21) continue
-      if (!flat(p.x, p.y, yaw, 4, 13, 12, deck)) continue
+      if (rise < 5 || rise > 21) {
+        continue
+      }
+      if (!flat(p.x, p.y, yaw, 4, 13, 12, deck)) {
+        continue
+      }
       // Slide up to the very edge.
       let edge = 4
-      while (edge > -1 && Math.abs(at(p.x + c * (edge - 0.5), p.y + s * (edge - 0.5)) - deck) < 0.7) edge -= 0.5
+      while (edge > -1 && Math.abs(at(p.x + c * (edge - 0.5), p.y + s * (edge - 0.5)) - deck) < 0.7) {
+        edge -= 0.5
+      }
       const lip = new Vector3(p.x + c * edge, p.y + s * edge, groundZ)
-      if (!flat(lip.x, lip.y, yaw, -rise * 2 - 9, -2.5, 12, groundZ)) continue
-      if (taken.some((t) => t.p.distanceTo(lip) < 80)) continue
+      if (!flat(lip.x, lip.y, yaw, -rise * 2 - 9, -2.5, 12, groundZ)) {
+        continue
+      }
+      if (taken.some((t) => t.p.distanceTo(lip) < 80)) {
+        continue
+      }
       pieces.push(wayUp(lip, yaw, rise))
       const mid = lip.clone().add(new Vector3(-c * rise, -s * rise, 0))
       taken.push({ p: mid, r: rise + 14 })
@@ -144,23 +185,37 @@ export const survey = (part: Part, k: number): Survey => {
       const w = width / 2
       // Back up to the wall.
       let back = 0
-      while (back < 30 && at(p.x - c * back, p.y - s * back) < p.z + 12) back += 1
-      if (back >= 30) continue
+      while (back < 30 && at(p.x - c * back, p.y - s * back) < p.z + 12) {
+        back += 1
+      }
+      if (back >= 30) {
+        continue
+      }
       const wall = new Vector3(p.x - c * back, p.y - s * back, p.z)
       let far = 0
       let straight = true
       for (let v = -w; v <= w + 0.01 && straight; v += 2) {
         let d = -5
-        while (d < 7 && at(wall.x + c * d - s * v, wall.y + s * d + c * v) > p.z + 10) d += 1
+        while (d < 7 && at(wall.x + c * d - s * v, wall.y + s * d + c * v) > p.z + 10) {
+          d += 1
+        }
         // How far out the wall comes at this place across.
-        if (d >= 7 || d < -4) straight = false
+        if (d >= 7 || d < -4) {
+          straight = false
+        }
         far = Math.max(far, d)
       }
-      if (!straight) continue
+      if (!straight) {
+        continue
+      }
       const deck = 5.5
       const lip = wall.clone().add(new Vector3(c * (far + deck), s * (far + deck), 0))
-      if (!flat(lip.x, lip.y, yaw, -3, 7 + 26, w, p.z)) continue
-      if (taken.some((t) => t.p.distanceTo(lip) < t.r + w + 6)) continue
+      if (!flat(lip.x, lip.y, yaw, -3, 7 + 26, w, p.z)) {
+        continue
+      }
+      if (taken.some((t) => t.p.distanceTo(lip) < t.r + w + 6)) {
+        continue
+      }
       pieces.push(cove(lip, yaw, width, far + deck + 3))
       taken.push({ p: lip.clone().add(new Vector3(c * 4, s * 4, 0)), r: w + 3 })
       ramps++
@@ -191,24 +246,33 @@ export const survey = (part: Part, k: number): Survey => {
   const runUp = arena ? 13 : 24
   let placed = 0
   for (const name of order) {
-    if (placed >= limit) break
-    const recipe = RECIPES[name]
+    if (placed >= limit) {
+      break
+    }
+    const recipe = RECIPES[name]!
     let best: { p: Vector3; yaw: number } | null = null
     let far = arena ? 4 : 20
     for (let tries = 0; tries < 900; tries++) {
       const p = pick()
-      const yaw = tries % 4 ? ((random() * 4) | 0) * (Math.PI / 2) : random() * 6.283
+      const yaw = tries % 4 !== 0 ? ((random() * 4) | 0) * (Math.PI / 2) : random() * 6.283
       const r = Math.hypot(recipe.length, recipe.width) / 2
       let gap = Math.min(70, ...taken.map((t) => t.p.distanceTo(p) - t.r - r))
       // On top of the part beats round it.
-      if (p.z > groundZ + 4) gap += 30
-      if (gap <= far) continue
-      if (!flat(p.x, p.y, yaw, -recipe.length / 2 - runUp, recipe.length / 2 + runUp, recipe.width / 2 + 5, p.z))
+      if (p.z > groundZ + 4) {
+        gap += 30
+      }
+      if (gap <= far) {
         continue
+      }
+      if (!flat(p.x, p.y, yaw, -recipe.length / 2 - runUp, recipe.length / 2 + runUp, recipe.width / 2 + 5, p.z)) {
+        continue
+      }
       far = gap
       best = { p, yaw }
     }
-    if (!best) continue
+    if (!best) {
+      continue
+    }
     // Sit on the real surface, not the coarse map's idea of it.
     pieces.push(...recipe.build(best.p, best.yaw))
     taken.push({ p: best.p, r: Math.hypot(recipe.length, recipe.width) / 2 })

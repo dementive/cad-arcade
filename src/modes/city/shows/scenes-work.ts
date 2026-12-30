@@ -2,8 +2,8 @@
 
 import { TAU } from './strokes'
 import { sitting } from '../people/still'
-import { C, Cloth, hue, ink, type Made, Mk, type Piece, place, type Scene, type V3 } from './scenes-kit'
-import { campChair, face, flowers, stool, table } from './scenes-props'
+import { C, Cloth, ink, type Made, Mk, type Piece, place, type Scene, type V3 } from './scenes-kit'
+import { campChair, stool, table } from './scenes-props'
 
 // ---------------------------------------------------------------- stargazers
 
@@ -16,8 +16,9 @@ const CHART = ink(120, 90, (c, w, h) => {
   c.arc(w / 2, h / 2, 36, 0, TAU)
   c.stroke()
   c.fillStyle = '#4a1a1a'
-  for (let i = 0; i < 30; i++)
+  for (let i = 0; i < 30; i++) {
     c.fillRect(w / 2 + Math.cos(i * 2.4) * (i * 1.2), h / 2 + Math.sin(i * 2.4) * (i * 1.1), 2, 2)
+  }
 })
 const stargazers: Scene = {
   id: 'stars',
@@ -110,8 +111,8 @@ const stargazers: Scene = {
       },
     ]
     // The tube points along +x after the turn; tip it up: pitch is about y, negative raises +x.
-    pieces[0].run = (o, t) => place(o, 0, 0, 0.285, 0.6 + t.time * 0.0015, -0.0, 0)
-    pieces[0].geo = tube
+    pieces[0]!.run = (o, t) => place(o, 0, 0, 0.285, 0.6 + t.time * 0.0015, -0.0, 0)
+    pieces[0]!.geo = tube
       .geometry()
       .rotateY(Math.PI / 2)
       .rotateY(-0.95)
@@ -177,8 +178,12 @@ const filmCrew: Scene = {
   make: () => {
     const mk = new Mk()
     // Rails: two steel tracks on sleepers, along y.
-    for (let i = 0; i < 17; i++) mk.box(0.0, -0.42 + i * 0.052, 0, 0.11, 0.012, 0.008, C.woodDark, 0, 0.002)
-    for (const s of [-1, 1]) mk.box(s * 0.04, 0, 0.008, 0.007, 0.9, 0.009, C.steel, 0, 0.0025)
+    for (let i = 0; i < 17; i++) {
+      mk.box(0.0, -0.42 + i * 0.052, 0, 0.11, 0.012, 0.008, C.woodDark, 0, 0.002)
+    }
+    for (const s of [-1, 1]) {
+      mk.box(s * 0.04, 0, 0.008, 0.007, 0.9, 0.009, C.steel, 0, 0.0025)
+    }
     // A coil of cable across the path, with a bit of tape on it.
     mk.tube(
       [
@@ -194,7 +199,9 @@ const filmCrew: Scene = {
       30,
       6,
     )
-    for (const y of [-0.15, 0.15]) mk.box(0.42 + (y > 0 ? 0.04 : 0), y, 0.0125, 0.02, 0.014, 0.001, '#f0c030', 0, 0)
+    for (const y of [-0.15, 0.15]) {
+      mk.box(0.42 + (y > 0 ? 0.04 : 0), y, 0.0125, 0.02, 0.014, 0.001, '#f0c030', 0, 0)
+    }
     // The softbox on its stand, aimed at the middle of the picture.
     mk.at(-0.6, 0.2, 0, -0.4, () => {
       for (let i = 0; i < 3; i++) {
@@ -235,8 +242,9 @@ const filmCrew: Scene = {
       mk.sign(SLATE, [0, 0, 0.0045], [0, 0, 1], 0.068, 0.048)
     })
     const clap = new Mk()
-    for (let i = 0; i < 6; i++)
-      clap.box((i - 2.5) * 0.0115, 0, 0, 0.0115, 0.01, 0.007, i % 2 ? '#f0f0e8' : '#16181c', 0, 0.0008)
+    for (let i = 0; i < 6; i++) {
+      clap.box((i - 2.5) * 0.0115, 0, 0, 0.0115, 0.01, 0.007, i % 2 !== 0 ? '#f0f0e8' : '#16181c', 0, 0.0008)
+    }
     // The dolly: a platform on four wheels with a post, a camera and a seat for the operator.
     const dolly = new Mk()
     dolly.box(0, 0, 0.022, 0.15, 0.12, 0.01, '#3a3d44', 0, 0.003)
@@ -245,7 +253,7 @@ const filmCrew: Scene = {
       [0.05, -0.04],
       [0.05, 0.04],
       [-0.05, 0.04],
-    ]) {
+    ] as const) {
       dolly.rod([x, y - 0.01, 0.016], [x, y + 0.01, 0.016], 0.016, C.rubber, 0.016, 0, 10)
     }
     dolly.cyl(0.02, 0, 0.032, 0.012, 0.09, C.steel, 0.012, 0, 8)
@@ -283,9 +291,6 @@ const filmCrew: Scene = {
         geo: clap.geometry(),
         at: [0, 0, 0],
         run: (o, t) => {
-          const u = (t.time % 9) / 9
-          const a = u < 0.08 ? (u / 0.08) * -0.0 : 0
-          void a
           const k = t.time % 9
           const open =
             k < 6 ? 0 : k < 7.4 ? -0.85 * Math.min(1, (k - 6) / 0.5) : -0.85 * Math.max(0, 1 - (k - 7.4) / 0.12)
@@ -293,15 +298,14 @@ const filmCrew: Scene = {
         },
       },
     ]
-    pieces[0].run = (o, t) => place(o, 0.0, 0.36 * Math.sin(t.time * 0.45), 0.008, 0)
+    pieces[0]!.run = (o, t) => place(o, 0.0, 0.36 * Math.sin(t.time * 0.45), 0.008, 0)
     // The slate arm hinges at one end: pivot at the table's edge.
-    pieces[1].run = (o, t) => {
+    pieces[1]!.run = (o, t) => {
       const k = t.time % 9
       const open = k < 6 ? 0 : k < 7.4 ? 0.85 * Math.min(1, (k - 6) / 0.5) : 0.85 * Math.max(0, 1 - (k - 7.4) / 0.12)
       const [c, s] = [Math.cos(0.4), Math.sin(0.4)]
       place(o, -0.62 + c * -0.0 - s * 0.0, -0.1, 0.1265 + 0.0, 0.4 + 0, -open)
       o.position.x += c * 0.0
-      void s
     }
     const people: Made['people'] = [
       { x: -0.4, y: -0.5, h: 0.7 + Math.PI, does: 'sit', ink: { top: '#c0453a' }, who: 'she' },
@@ -376,7 +380,7 @@ const gardener: Scene = {
               mk.cyl(0.02, y - 0.01, 0.046, 0.003, 0.008, '#e07a2a', 0.003, 0, 5)
             } else if (kind === 2) {
               mk.rod([x0, y, 0.045], [x0, y, 0.17], 0.002, C.wood)
-              for (let k = 0; k < 4; k++)
+              for (let k = 0; k < 4; k++) {
                 mk.ball(
                   x0 + 0.01 * Math.sin(k * 2 + i),
                   y + 0.01 * Math.cos(k * 3),
@@ -388,7 +392,8 @@ const gardener: Scene = {
                   0,
                   6,
                 )
-              for (let k = 0; k < 3; k++)
+              }
+              for (let k = 0; k < 3; k++) {
                 mk.ball(
                   x0 + 0.014 * Math.cos(k * 2 + i * 1.3),
                   y + 0.014 * Math.sin(k * 2.5 + i),
@@ -400,6 +405,7 @@ const gardener: Scene = {
                   0,
                   7,
                 )
+              }
             } else {
               for (let k = 0; k < 6; k++) {
                 const a = k * 1.05 + i
@@ -410,7 +416,7 @@ const gardener: Scene = {
                   0.017,
                   0.011,
                   0.007,
-                  k % 2 ? '#9ac05a' : '#7ab048',
+                  k % 2 !== 0 ? '#9ac05a' : '#7ab048',
                   0,
                   6,
                 )
@@ -425,7 +431,9 @@ const gardener: Scene = {
     bed(0.4, 3)
     // A string line along the first bed, a plaque, a wheelbarrow.
     mk.rod([-0.465, -0.33, 0.07], [-0.465, 0.33, 0.07], 0.0008, '#e8e0c8')
-    for (const y of [-0.33, 0.33]) mk.rod([-0.465, y, 0], [-0.465, y, 0.08], 0.002, C.wood)
+    for (const y of [-0.33, 0.33]) {
+      mk.rod([-0.465, y, 0], [-0.465, y, 0.08], 0.002, C.wood)
+    }
     mk.box(0.58, -0.1, 0.0, 0.01, 0.1, 0.06, '#7a5a3a', 0, 0.002)
     mk.sign(BEDS, [0.5875, -0.1, 0.035], [1, 0, 0], 0.09, 0.036)
     mk.at(0.1, 0.7, 0, 3.5, () => {
@@ -439,7 +447,7 @@ const gardener: Scene = {
       mk.plank([0.1, 0, 0.07], [0.14, 0, 0.056], 0.09, 0.004, '#c9432f', 0, 0.001)
       mk.rod([0.13, -0.028, 0.032], [0.13, 0.028, 0.032], 0.03, C.rubber, 0.03, 0, 12)
       mk.rod([0.13, -0.029, 0.032], [0.13, 0.029, 0.032], 0.017, '#a8adb0', 0.017, 0, 8)
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         mk.ball(
           0.0 + (i % 3) * 0.03,
           -0.02 + (i % 2) * 0.04,
@@ -451,6 +459,7 @@ const gardener: Scene = {
           0,
           7,
         )
+      }
     })
     // The scarecrow, with a crow on its arm.
     mk.at(-0.75, -0.5, 0, 0.4, () => {
@@ -476,7 +485,7 @@ const gardener: Scene = {
         14,
       )
       for (const s of [-1, 1]) {
-        for (let k = 0; k < 4; k++)
+        for (let k = 0; k < 4; k++) {
           mk.rod(
             [0, s * (0.09 + k * 0.003), 0.235],
             [0.002 * k, s * (0.1 + k * 0.004), 0.205 - k * 0.006],
@@ -486,6 +495,7 @@ const gardener: Scene = {
             0,
             4,
           )
+        }
       }
       mk.ball(0.0115, 0.0, 0.315, 0.004, 0.004, 0.004, C.dark, 0, 4)
     })
@@ -550,8 +560,9 @@ const gardener: Scene = {
           const u = k < 7 ? 0 : k < 8 ? k - 7 : k < 10 ? 1 : 11 - k
           const tilt = 0.6 * Math.min(1, u)
           place(o, -0.62, 0.08, 0.1, 0, tilt)
-          if (u > 0.9 && Math.random() < t.dt * 30)
+          if (u > 0.9 && Math.random() < t.dt * 30) {
             t.puff('drops', -0.62 + 0.07, 0.08, 0.1 - 0.02, 1, { v: [0.5, 0, 0], size: 0.7 })
+          }
         },
       },
     ]
@@ -591,7 +602,9 @@ const surveyor: Scene = {
     mk.cyl(0, 0, 0.248, 0.016, 0.028, '#c9c4b4', 0.016, 0, 14)
     mk.cyl(0, 0, 0.246, 0.026, 0.004, '#2a2c31', 0.026, 0, 16)
     mk.box(0, 0, 0.276, 0.02, 0.07, 0.04, '#d9d5c6', 0, 0.004)
-    for (const s of [-1, 1]) mk.box(0, s * 0.036, 0.278, 0.014, 0.006, 0.036, '#bdb9aa', 0, 0.002)
+    for (const s of [-1, 1]) {
+      mk.box(0, s * 0.036, 0.278, 0.014, 0.006, 0.036, '#bdb9aa', 0, 0.002)
+    }
     mk.rod([-0.03, 0, 0.3], [0.052, 0, 0.3], 0.0095, '#d9d5c6', 0.0095, 0, 10)
     mk.rod([0.05, 0, 0.3], [0.06, 0, 0.3], 0.011, '#1c1d21', 0.011, 0, 10)
     mk.rod([-0.03, 0, 0.3], [-0.045, 0, 0.3], 0.006, '#2a2c31', 0.006, 0, 8)
@@ -599,26 +612,29 @@ const surveyor: Scene = {
     mk.cyl(0, 0, 0.095, 0.0025, 0.01, C.brass, 0.0, 0, 6)
     // The staff: red and white, held by an assistant; a ranging pole with a flag; stakes with tape.
     mk.at(0.68, -0.06, 0, 0, () => {
-      for (let i = 0; i < 12; i++) mk.box(0, 0, i * 0.04, 0.012, 0.012, 0.04, i % 2 ? '#f4efe0' : '#c9322a', 0, 0.001)
+      for (let i = 0; i < 12; i++) {
+        mk.box(0, 0, i * 0.04, 0.012, 0.012, 0.04, i % 2 !== 0 ? '#f4efe0' : '#c9322a', 0, 0.001)
+      }
       mk.box(0, 0, 0.48, 0.016, 0.016, 0.008, C.dark, 0, 0.001)
     })
     mk.rod([-0.45, 0.35, 0], [-0.45, 0.35, 0.6], 0.0045, '#d9453a', 0.0035, 0, 6)
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 6; i++) {
       mk.rod(
         [-0.45, 0.35, 0.05 + i * 0.1],
         [-0.45, 0.35, 0.1 + i * 0.1],
         0.0048,
-        i % 2 ? '#f4efe0' : '#d9453a',
+        i % 2 !== 0 ? '#f4efe0' : '#d9453a',
         0.0048,
         0,
         6,
       )
+    }
     for (const [x, y] of [
       [0.3, 0.4],
       [0.35, -0.38],
       [-0.4, -0.35],
       [-0.1, 0.55],
-    ]) {
+    ] as const) {
       mk.box(x, y, 0, 0.014, 0.014, 0.05, '#c9a46a', 0, 0.001)
       mk.box(x + 0.008, y, 0.04, 0.004, 0.024, 0.014, '#ff6ac0', 0.5, 0)
     }
@@ -631,7 +647,7 @@ const surveyor: Scene = {
     mk.box(0.35, 0.18, 0.1, 0.05, 0.035, 0.003, '#c9a46a', 0, 0.001)
     mk.cyl(0.4, 0.2, 0.0, 0.011, 0.05, C.red, 0.011, 0, 9)
     mk.ring(-0.3, 0.1, 0.008, 0.026, 0.008, '#d9b02a', 'z')
-    const flag = new Cloth(0.07, 0.05, 6, 3, (i) => (i % 2 ? '#f4efe0' : '#d9453a'))
+    const flag = new Cloth(0.07, 0.05, 6, 3, (i) => (i % 2 !== 0 ? '#f4efe0' : '#d9453a'))
     const pieces: Array<Piece> = [
       {
         geo: flag.geo,
@@ -682,8 +698,9 @@ const brokenCar: Scene = {
         [-0.37, -0.168],
         [-0.14, 0.168],
         [-0.14, -0.168],
-      ])
+      ] as const) {
         mk.box(x, y, 0.18, 0.016, 0.014, 0.09, body, 0, 0.003)
+      }
       mk.box(-0.14, 0, 0.268, 0.5, 0.34, 0.016, '#e8e4d8', 0, 0.008)
       mk.box(-0.43, 0, 0.065, 0.016, 0.34, 0.07, '#d8d4c4', 0, 0.004)
       mk.box(0.43, 0, 0.055, 0.018, 0.36, 0.034, C.chrome, 0, 0.007)
@@ -691,11 +708,12 @@ const brokenCar: Scene = {
         mk.ball(0.43, s * 0.13, 0.13, 0.016, 0.016, 0.016, '#fff1cf', 1.4, 8)
         mk.ball(-0.44, s * 0.14, 0.13, 0.012, 0.014, 0.012, '#b82a22', 0.6, 7)
       }
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         for (const x of [0.3, -0.3]) {
           mk.rod([x, s * 0.19, 0.06], [x, s * 0.21, 0.06], 0.062, C.rubber, 0.062, 0, 16)
           mk.rod([x, s * 0.2, 0.06], [x, s * 0.22, 0.06], 0.035, '#c6ccd1', 0.035, 0, 10)
         }
+      }
       // The bonnet, up on its prop; the engine under it; hoses, a battery, a radiator cap with steam.
       mk.box(0.31, 0.0, 0.14, 0.24, 0.36, 0.02, C.dark, 0, 0.004)
       mk.box(0.3, -0.07, 0.152, 0.13, 0.12, 0.06, '#7c8288', 0, 0.01)
@@ -718,8 +736,6 @@ const brokenCar: Scene = {
     const hood = new Mk()
     hood.box(0.12, 0, 0.0, 0.24, 0.36, 0.012, body, 0, 0.007)
     hood.box(0.12, 0, 0.012, 0.2, 0.3, 0.006, '#4a7a96', 0, 0.003)
-    const prop = new Mk()
-    void prop
     // Sundry: warning triangle, spare tyre, tool box, a jack.
     mk.at(-1.2, 0.2, 0, 0.3, () => {
       mk.prism(
@@ -752,16 +768,18 @@ const brokenCar: Scene = {
     mk.rod([0.28, -0.51, 0.054], [0.28, -0.46, 0.054], 0.031, '#c6ccd1', 0.031, 0, 10)
     mk.box(0.5, 0.58, 0, 0.1, 0.05, 0.04, '#b8452c', 0, 0.004)
     mk.box(0.5, 0.58, 0.04, 0.1, 0.05, 0.004, C.chrome, 0, 0.001)
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
       mk.rod([0.46 + i * 0.04, 0.54, 0.044], [0.46 + i * 0.04 + 0.02, 0.5, 0.049], 0.003, C.steel)
+    }
     const blink = new Mk()
     for (const [x, y] of [
       [0.43, 0.16],
       [0.43, -0.16],
       [-0.44, 0.16],
       [-0.44, -0.16],
-    ])
+    ] as const) {
       blink.box(x - 0.2, y, 0.135, 0.014, 0.022, 0.02, '#f08a1a', 2.4, 0.002)
+    }
     const pieces: Array<Piece> = [
       {
         geo: hood.geometry(),
@@ -822,7 +840,7 @@ const laundry: Scene = {
       mk.rod([0, y, 0.0], [0, y, 0.54], 0.0065, '#6b5a48', 0.0045, 0, 7)
       mk.rod([-0.1, y, 0.5], [0.1, y, 0.5], 0.0045, '#6b5a48')
     }
-    for (const [x, z] of lines)
+    for (const [x, z] of lines) {
       mk.tube(
         Array.from({ length: 9 }, (_, i): V3 => {
           const u = i / 8
@@ -834,6 +852,7 @@ const laundry: Scene = {
         20,
         4,
       )
+    }
     mk.cyl(0.0, -0.62, 0.0, 0.0, 0.0, C.dark, 0.0, 0, 3)
     // A basket with the next lot, a bucket of pegs, a cat asleep on a crate.
     mk.at(0.3, -0.4, 0, 0.5, () => {
@@ -854,7 +873,7 @@ const laundry: Scene = {
         0,
         14,
       )
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         mk.ball(
           ((i % 3) - 1) * 0.03,
           ((i / 3) | 0) * 0.04 - 0.02,
@@ -866,6 +885,7 @@ const laundry: Scene = {
           0,
           7,
         )
+      }
     })
     mk.box(-0.4, 0.4, 0, 0.12, 0.08, 0.06, C.pine, 0, 0.004)
     mk.ball(-0.4, 0.4, 0.083, 0.04, 0.024, 0.022, '#c98a4a', 0, 10)
@@ -884,8 +904,9 @@ const laundry: Scene = {
       8,
       5,
     )
-    for (const [i, c] of ['#f4efe0', '#8ab0d0', '#e8c44a', '#d98aa0', '#f4efe0'].entries())
+    for (const c of ['#f4efe0', '#8ab0d0', '#e8c44a', '#d98aa0', '#f4efe0']) {
       mk.box(0.0, 0.0, 0, 0.0, 0.0, 0.0, c, 0, 0)
+    }
     const sheet = (
       y: number,
       line: number,
@@ -898,16 +919,16 @@ const laundry: Scene = {
     ): Piece => {
       const cl = new Cloth(0.001, h, 1, 1, () => c0)
       cl.geo.dispose()
-      const k = new Cloth(w, h, 10, 7, (i, j) => (stripes && (j === 1 || j === 5) ? c1 : c0))
+      const k = new Cloth(w, h, 10, 7, (_i, j) => (stripes && (j === 1 || j === 5) ? c1 : c0))
       return {
         geo: k.geo,
         at: [0, 0, 0],
         run: (o, t) => {
           place(
             o,
-            lines[line][0],
+            lines[line]![0],
             y,
-            lines[line][1] - Math.sin(((y + 0.62) / 1.24) * Math.PI) * 0.03 - 0.002,
+            lines[line]![1] - Math.sin(((y + 0.62) / 1.24) * Math.PI) * 0.03 - 0.002,
             Math.PI / 2,
           )
           k.wave(t.time, 0.12 + t.wind * 1.1, t.wx, t.wy, seed)
@@ -940,5 +961,4 @@ const laundry: Scene = {
   },
 }
 
-void [campChair, face, flowers, hue]
 export { brokenCar, filmCrew, gardener, laundry, stargazers, surveyor }

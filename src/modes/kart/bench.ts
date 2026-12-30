@@ -1,7 +1,8 @@
 // The trip over the bench the part stands on: a road with toys and forks, laid out beside the part.
-import { type ForkPlan, type HazardPlan } from './courses'
-import { type P3, type Run } from './path'
-import { type Prop } from './props'
+import { must } from '../../core/must'
+import type { ForkPlan, HazardPlan } from './courses'
+import type { P3, Run } from './path'
+import type { Prop } from './props'
 
 /** A drive round the bench: from (0, 0) going +v, back at (gap, 0) going -v, with toys on the way. */
 export const benchTour = (
@@ -12,8 +13,10 @@ export const benchTour = (
   place: (u: number, v: number) => [number, number],
   mirror: number,
 ) => {
-  const P = (u: number, v: number, z = bench, r?: number): [number, number, number, number?] =>
-    [...place(u, v), z, ...(r ? [r] : [])] as [number, number, number, number?]
+  const P = (u: number, v: number, z = bench, r?: number): [number, number, number, number?] => {
+    const [x, y] = place(u, v)
+    return r !== undefined && r !== 0 ? [x, y, z, r] : [x, y, z]
+  }
   const UP: P3 = [0, 0, 1]
   const props: Array<Prop> = []
   const [a, c, b, low, high] = [76 * big, 92 * big, 178 * big, 46, 78]
@@ -23,7 +26,7 @@ export const benchTour = (
   const used = new Set<string>()
   const choose = (...names: Array<string>) => {
     const left = names.filter((n) => !used.has(n))
-    const name = left[Math.floor(random() * left.length)]
+    const name = left[Math.floor(random() * left.length)]!
     used.add(name)
     return name
   }
@@ -37,15 +40,21 @@ export const benchTour = (
     w: number,
   ) => {
     const len = d1 - d0
-    const Q = (d: number, side = 0, z = bench, r?: number): [number, number, number, number?] =>
-      [...at(d, side), z, ...(r ? [r] : [])] as [number, number, number, number?]
+    const Q = (d: number, side = 0, z = bench, r?: number): [number, number, number, number?] => {
+      const [x, y] = at(d, side)
+      return r !== undefined && r !== 0 ? [x, y, z, r] : [x, y, z]
+    }
+    const Q3 = (d: number, side = 0, z = bench): P3 => {
+      const [x, y] = at(d, side)
+      return [x, y, z]
+    }
     if (what === 'Nut Slalom' || what === 'Rook Slalom') {
       const nuts = what === 'Nut Slalom'
       const steps = nuts ? 5 : 4
       const pts = [Q(d0)]
       for (let k = 1; k <= steps; k++) {
         const d = d0 + (len * k) / (steps + 1)
-        const side = k % 2 ? 1 : -1
+        const side = k % 2 !== 0 ? 1 : -1
         pts.push(Q(d, side * 5))
         props.push(
           nuts
@@ -69,8 +78,10 @@ export const benchTour = (
       for (let k = 0; k < waves; k++) {
         const d = d0 + 12 + pitch * (k + 0.5)
         props.push({ kind: 'hexkey', at: at(d, -15), turn: angle, r: 1.7 })
-        via.push({ p: Q(d, 0, bench + 5.4).slice(0, 3) as P3, w })
-        if (k < waves - 1) via.push({ p: Q(d + pitch / 2, 0, bench + 0.8).slice(0, 3) as P3, w })
+        via.push({ p: Q3(d, 0, bench + 5.4), w })
+        if (k < waves - 1) {
+          via.push({ p: Q3(d + pitch / 2, 0, bench + 0.8), w })
+        }
       }
       runs.push({ up: UP, pts: [Q(d0), Q(d0 + 5)], w })
       runs.push({ up: UP, name: 'Washboard', note: `${waves} x 4 MM A/F`, via, pts: [Q(d1 - 5), Q(d1)], w })
@@ -123,19 +134,24 @@ export const benchTour = (
   const loops = twin ? [-a * 0.42, c * 0.3] : [-a * 0.1]
   const drift = twin ? 9.5 : 10
   let top = b
-  runs.push({ up: UP, pts: [P(-a, b - 24), P(-a, b, bench, 18), P(loops[0] - 34, b), P(loops[0], b)], w: 4.6 })
+  runs.push({ up: UP, pts: [P(-a, b - 24), P(-a, b, bench, 18), P(loops[0]! - 34, b), P(loops[0]!, b)], w: 4.6 })
   loops.forEach((u, q) => {
     const from = top
     runs.push({
       up: UP,
       w: 4.4,
-      ...(q ? {} : { name: twin ? 'Loop the Loop' : 'Loop the Hose', note: twin ? '2 x LOC-LINE' : 'LOC-LINE 1/2' }),
+      ...(q !== 0
+        ? {}
+        : { name: twin ? 'Loop the Loop' : 'Loop the Hose', note: twin ? '2 x LOC-LINE' : 'LOC-LINE 1/2' }),
       via: Array.from({ length: 7 }, (_, k) => {
         const f = ((k + 1) * Math.PI) / 4
         const p = P(u + R * Math.sin(f), from - (drift * (k + 1)) / 8, bench + R * (1 - Math.cos(f)))
-        return { p: [p[0], p[1], p[2]] as P3, up: [-Math.sin(f) * ru[0], -Math.sin(f) * ru[1], Math.cos(f)] as P3 }
+        return {
+          p: [p[0], p[1], p[2]] satisfies P3,
+          up: [-Math.sin(f) * ru[0], -Math.sin(f) * ru[1], Math.cos(f)] satisfies P3,
+        }
       }),
-      pts: [P(u, from - drift), q === loops.length - 1 ? P(c - 22, from - drift) : P(loops[q + 1], from - drift)],
+      pts: [P(u, from - drift), q === loops.length - 1 ? P(c - 22, from - drift) : P(loops[q + 1]!, from - drift)],
     })
     top -= drift
   })
@@ -159,20 +175,20 @@ export const benchTour = (
   })
   // Inside the ring: something to drink.
   const room = Math.min(top - high, a + c) / 2 - 14
-  if (room > 47)
+  if (room > 47) {
     props.push({ kind: 'mug', at: place((c - a) / 2 - 6, (top + high) / 2 - 2), r: 41, h: 95, turn: random() * 6 })
-  else {
-    runs[runs.length - 1].name = 'Collet Corner'
-    runs[runs.length - 1].note = 'ER16'
+  } else {
+    runs[runs.length - 1]!.name = 'Collet Corner'
+    runs[runs.length - 1]!.note = 'ER16'
     props.push({ kind: 'holder', at: place((c - a) / 2, (top + high) / 2), r: 5, long: 62 })
   }
   const hazards: Array<HazardPlan> = [
-    { kind: 'mill', sign: runs[runs.length - 1].name!, at: 24 + (c - gap) * 0.45 },
+    { kind: 'mill', sign: must(runs[runs.length - 1]!.name, 'name'), at: 24 + (c - gap) * 0.45 },
     { kind: 'ball', sign: 'Bench Level', at: low + 26, long: a - 40, speed: 24 },
   ]
   // Round the loops instead of through them.
-  const l0 = loops[0]
-  const l1 = loops[loops.length - 1]
+  const l0 = loops[0]!
+  const l1 = loops[loops.length - 1]!
   const forks: Array<ForkPlan> = [
     {
       taken: 0.35,

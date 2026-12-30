@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -205,7 +206,9 @@ export class Life {
   private noise = 2
   private next = 1
   people = 0
-  constructor(readonly g: Build) {
+  readonly g: Build
+  constructor(g: Build) {
+    this.g = g
     const { world } = g.stage
     this.cast = new Cast(this.group, matter(world.u, { value: new Vector4() }, true))
     this.crowd = new Crowd(world.u, this.group, 0.11)
@@ -243,9 +246,9 @@ export class Life {
       return i
     }
     const link = (a: number, b: number) => {
-      if (a !== b && !nodes[a].next.includes(b)) {
-        nodes[a].next.push(b)
-        nodes[b].next.push(a)
+      if (a !== b && !nodes[a]!.next.includes(b)) {
+        nodes[a]!.next.push(b)
+        nodes[b]!.next.push(a)
       }
     }
     const close = (x: number, y: number, z: number, r: number, not = -1) => {
@@ -255,7 +258,7 @@ export class Life {
       for (let i = -n; i <= n; i++)
         for (let j = -n; j <= n; j++)
           for (const k of grid.get(cell(x + i, y + j)) ?? []) {
-            const q = nodes[k]
+            const q = nodes[k]!
             if (q.way === not || Math.abs(q.z - z) > 0.9) continue
             const e = Math.hypot(q.x - x, q.y - y)
             if (e < d) {
@@ -279,7 +282,7 @@ export class Life {
       let last = -1
       for (const s of c.stretches) {
         if (s.kind === 'zigzag') {
-          const up = c.steps[s.to].z > c.steps[s.from].z
+          const up = c.steps[s.to]!.z > c.steps[s.from]!.z
           let l = (climbs.get(w.id) ?? []).filter((m) => m.more === s.from)
           if (!up) l = [...l].reverse()
           for (const m of l) {
@@ -290,13 +293,13 @@ export class Life {
           continue
         }
         for (let i = s.from; i <= s.to; i += i === s.to ? 1 : Math.min(2, s.to - i)) {
-          const q = c.steps[i]
+          const q = c.steps[i]!
           const in2 = q.in >= 0 && !c.through.some((t) => t.id === q.in)
-          if (in2 || !(c.walk[i] > -Infinity)) {
+          if (in2 || !(c.walk[i]! > -Infinity)) {
             last = -1
             continue
           }
-          const k = node(q.x, q.y, c.walk[i], w.id)
+          const k = node(q.x, q.y, c.walk[i]!, w.id)
           if (last >= 0) link(last, k)
           last = k
         }
@@ -305,14 +308,19 @@ export class Life {
     // Where two of them meet.
     for (let i = 0; i < nodes.length; i++) {
       if (i % 160 === 159) yield
-      const n = nodes[i]
+      const n = nodes[i]!
       const k = close(n.x, n.y, n.z, 0.55, n.way)
       if (k >= 0) link(i, k)
     }
     yield
     const works: Array<Mark> = []
     const ducks: Array<Mark> = []
-    const [perch, ridge, moor, ships, hens, smoke]: Array<Array<Mark>> = [[], [], [], [], [], []]
+    const perch: Array<Mark> = []
+    const ridge: Array<Mark> = []
+    const moor: Array<Mark> = []
+    const ships: Array<Mark> = []
+    const hens: Array<Mark> = []
+    const smoke: Array<Mark> = []
     const beams: Array<Mark> = []
     for (const p of parts)
       for (const m of p.marks) {
@@ -400,7 +408,7 @@ export class Life {
           spray: { drift: [0, 0, 0.3], size: 0.2, life: 0.9, color: '#eef7fa', n: 7 },
         }
         this.smoke = puffs(
-          smoke.map((m) => ({ at: m.at, ...sort[m.kind] })),
+          smoke.map((m) => ({ at: m.at, ...must(sort[m.kind], 'smoke kind') })),
           this.g.stage.world.u,
         )
         this.group.add(this.smoke)
@@ -422,7 +430,7 @@ export class Life {
     this.cats = all
       .filter((m) => dice(m, 1) < 0.17)
       .slice(0, 26)
-      .map((m) => ({ m, hue: CATS[Math.floor(dice(m, 2) * CATS.length)], seed: dice(m, 3) }))
+      .map((m) => ({ m, hue: CATS[Math.floor(dice(m, 2) * CATS.length)]!, seed: dice(m, 3) }))
     const free = all.filter((m) => dice(m, 1) >= 0.17 && dice(m, 4) < 0.5)
     const kept = new Map(this.birds.map((b) => [spotKey(b.home, b.seed), b]))
     this.birds = free
@@ -478,7 +486,7 @@ export class Life {
             y: m.at[1],
             z: w,
             dir: m.dir,
-            hue: HUES[Math.floor(dice(m, 1) * HUES.length)],
+            hue: HUES[Math.floor(dice(m, 1) * HUES.length)]!,
             seed: dice(m, 2),
             home: [m.at[0], m.at[1], w, m.dir] as [number, number, number, number],
             to: null,
@@ -504,7 +512,7 @@ export class Life {
             wait: dice(m, i + 5) * 3,
             tx: x,
             ty: y,
-            hue: ['#f4efe4', '#b4622f', '#f4efe4', '#5a3a28'][i],
+            hue: ['#f4efe4', '#b4622f', '#f4efe4', '#5a3a28'][i]!,
             peck: 0,
             step: 0,
           }
@@ -526,11 +534,11 @@ export class Life {
     }
     while (this.wagons.length < want) {
       const s = Math.floor(Math.random() * long)
-      const n = this.nodes[s]
+      const n = this.nodes[s]!
       this.wagons.push({
         path: [s],
         at: 0,
-        hue: HORSES[Math.floor(Math.random() * HORSES.length)],
+        hue: HORSES[Math.floor(Math.random() * HORSES.length)]!,
         x: n.x,
         y: n.y,
         z: n.z,
@@ -588,7 +596,7 @@ export class Life {
           kind: role,
           who,
           size,
-          pace: (child ? 0.5 : CASTS[who.cast].look.old ? 0.28 : 0.4) + Math.random() * 0.12,
+          pace: (child ? 0.5 : CASTS[who.cast]!.look.old ? 0.28 : 0.4) + Math.random() * 0.12,
           x: 0,
           y: 0,
           z: 0,
@@ -612,7 +620,7 @@ export class Life {
         })
         // Moved in just now: out of the door, and a wave.
         if (this.eager && k < 3) {
-          const f = this.folk[this.folk.length - 1]
+          const f = this.folk[this.folk.length - 1]!
           f.wait = 0.15 + k * 0.4
           f.glad = 3.4
         }
@@ -624,9 +632,9 @@ export class Life {
     if (from === to) return [from]
     const [prev, open] = [new Map<number, number>([[from, -1]]), [from]]
     for (let i = 0; i < open.length && i < 4000; i++) {
-      const n = open[i]
+      const n = open[i]!
       if (n === to) break
-      for (const k of this.nodes[n].next)
+      for (const k of this.nodes[n]!.next)
         if (!prev.has(k)) {
           prev.set(k, n)
           open.push(k)
@@ -666,7 +674,7 @@ export class Life {
         const h = list.findIndex((d) => d.item === f.home)
         if (h >= 0) k = h
       }
-      const d = list[k]
+      const d = list[k]!
       if (d.node < 0 || (d.node === from && t < 4)) continue
       const w = this.route(from, d.node)
       if (!w || w.length > 110) continue
@@ -778,7 +786,7 @@ export class Life {
       ty = d.y
       tz = d.z - (f.to === 'sit' ? SEAT : 0)
     } else {
-      const n = this.nodes[f.way[f.at]]
+      const n = this.nodes[f.way[f.at]!]
       if (!n) {
         f.mode = 'roam'
         f.at = 0
@@ -786,8 +794,8 @@ export class Life {
         return
       }
       // Everybody keeps to their side.
-      const m = this.nodes[f.way[Math.min(f.way.length - 1, f.at + 1)]] ?? n
-      const p = this.nodes[f.way[Math.max(0, f.at - 1)]] ?? n
+      const m = this.nodes[f.way[Math.min(f.way.length - 1, f.at + 1)]!] ?? n
+      const p = this.nodes[f.way[Math.max(0, f.at - 1)]!] ?? n
       const [ax, ay] = [m.x - p.x, m.y - p.y]
       const l = Math.hypot(ax, ay) || 1
       const s = 0.1 + Math.abs(f.side) * 0.4
@@ -941,7 +949,7 @@ export class Life {
                 ? 'wave'
                 : f.does
               : 'stand'
-      const old = CASTS[who.cast].look.old
+      const old = CASTS[who.cast]!.look.old
       who.go(dt, now, f.step, glad ? 0 : f.v, f.dir, still, small ? 'run' : old ? 'old' : 'brisk')
       who.grown = f.show
       const hop = joy
@@ -1077,7 +1085,7 @@ export class Life {
           m[2] + 0.35 + Math.sin(a * 3.1) * 0.16,
           a + 1.57,
           1.3,
-          HUES[(i * 5) % HUES.length],
+          HUES[(i * 5) % HUES.length]!,
           now * 19 + i,
           1.1,
         )
@@ -1095,7 +1103,7 @@ export class Life {
     const biome = this.g.land.biome(x, y)
     return Someone.of(
       id,
-      villager(id, kind, small, HUES[Math.floor(Math.random() * HUES.length)], biome === 'alps' || biome === 'tundra'),
+      villager(id, kind, small, HUES[Math.floor(Math.random() * HUES.length)]!, biome === 'alps' || biome === 'tundra'),
       tall,
     )
   }
@@ -1217,13 +1225,13 @@ export class Life {
     return true
   }
   private wagon(w: Wagon, dt: number) {
-    const n = this.nodes[w.path[w.at]]
+    const n = this.nodes[w.path[w.at]!]
     w.go = false
     if (!n || w.at >= w.path.length - 1) {
       w.wait -= dt
       if (w.wait < 0 && this.nodes.length) {
         w.wait = 2 + Math.random() * 5
-        const from = w.path[w.path.length - 1]
+        const from = w.path[w.path.length - 1]!
         const good = this.doors.filter(
           (d) =>
             d.node >= 0 &&
@@ -1231,17 +1239,21 @@ export class Life {
         )
         const to =
           good.length && Math.random() < 0.7
-            ? good[Math.floor(Math.random() * good.length)].node
+            ? good[Math.floor(Math.random() * good.length)]!.node
             : Math.floor(Math.random() * this.nodes.length)
         const r = this.nodes[from] && this.route(from, to)
         // Stairs are for feet.
-        if (r && r.length > 5 && !r.some((k, i) => i > 0 && Math.abs(this.nodes[k].z - this.nodes[r[i - 1]].z) > 0.3)) {
+        if (
+          r &&
+          r.length > 5 &&
+          !r.some((k, i) => i > 0 && Math.abs(this.nodes[k]!.z - this.nodes[r[i - 1]!]!.z) > 0.3)
+        ) {
           w.path = r
           w.at = 0
         }
       }
     } else {
-      const m = this.nodes[w.path[w.at + 1]]
+      const m = this.nodes[w.path[w.at + 1]!]!
       const [dx, dy] = [m.x - w.x, m.y - w.y]
       const d = Math.hypot(dx, dy)
       const v = 0.62 * dt
@@ -1265,7 +1277,7 @@ export class Life {
       w.z - lift * 0.32,
       w.dir,
       1,
-      HUES[Math.floor(w.seed * HUES.length)],
+      HUES[Math.floor(w.seed * HUES.length)]!,
       w.roll,
       0,
       0,
@@ -1356,7 +1368,7 @@ const beam = () => {
         [0, 1],
         [1, -1],
         [1, 1],
-      ]) {
+      ] as const) {
         const w = (0.1 + t * 1.7) * e
         p.push(s * t * L, flat ? 0 : w, flat ? w : 0)
         u.push(t, e)

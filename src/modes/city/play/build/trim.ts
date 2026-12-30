@@ -146,8 +146,8 @@ export const windowAt = (
   if (o.box) {
     k.piece(`${name}f`, u, -0.09, v - 0.06, (o.delay ?? 0) + 0.12)
     k.of(M.plank, d.beam).box(u, -0.095, v - 0.125, w + 0.06, 0.1, 0.085)
-    const c = FLOWERS[Math.floor(s * 97) % FLOWERS.length]
-    const e = FLOWERS[Math.floor(s * 31) % FLOWERS.length]
+    const c = FLOWERS[Math.floor(s * 97) % FLOWERS.length]!
+    const e = FLOWERS[Math.floor(s * 31) % FLOWERS.length]!
     k.leaves(u, -0.1, v - 0.03, w / 2 + 0.03, 0.07, 0.055, 26, 0.055, s * 90, d.green)
     k.leaves(u, -0.115, v - 0.005, w / 2 + 0.02, 0.07, 0.05, 15, 0.042, s * 70, [c, c, e], M.petal)
     k.leaves(u, -0.155, v - 0.09, w / 2, 0.02, 0.06, 10, 0.045, s * 50, [...d.green, c])
@@ -163,7 +163,7 @@ export const doorAt = (
   o: { w?: number; h?: number; drop?: number; porch?: 'none' | 'hood' | 'posts'; top?: [Code, string] } = {},
 ) => {
   const [w, h] = [o.w ?? 0.36, o.h ?? 0.66]
-  const c = DOORS[Math.floor(hash(d.seed, 77) * DOORS.length)]
+  const c = DOORS[Math.floor(hash(d.seed, 77) * DOORS.length)]!
   const arch = hash(d.seed, 78) < 0.45
   k.piece(name, u, -0.02, v, 0.1)
   k.of(d.stone ? M.ashlar : M.wood, d.stone ? d.trim : d.beam)
@@ -258,7 +258,7 @@ export const doorAt = (
     const rise = wide * 0.75
     k.of(code === M.thatch ? M.thatch : M.roof, color)
     for (const s of [-1, 1]) {
-      const [a, b, c2, e]: Array<V3> =
+      const [a, b, c2, e]: [V3, V3, V3, V3] =
         s > 0
           ? [
               [u + wide + 0.05, -far - 0.05, top],
@@ -320,7 +320,7 @@ export const bulbs = (k: Mason, name: string, a: V3, b: V3, late = 0.4) => {
     k.of(M.metal, '#3b332c').bar(at(q / m), at((q + 1) / m), 0.012)
     if (q) {
       const p = at(q / m)
-      k.of(M.lamp, hues[q % 3]).lathe(
+      k.of(M.lamp, hues[q % 3]!).lathe(
         p[0],
         p[1],
         p[2] - 0.075,
@@ -384,7 +384,7 @@ export const crate = (k: Mason, x: number, y: number, z: number, s = 0.2, turn =
       [1, -1],
       [1, 1],
       [-1, 1],
-    ])
+    ] as const)
       k.box((a * s) / 2, (b * s) / 2, 0, 0.022, 0.022, s * 0.93)
   })
 /** How high one sits. */
@@ -401,7 +401,7 @@ export const bench = (k: Mason, x: number, y: number, z: number, turn: number, w
       k.box((s * w) / 2.4, 0.01, 0, 0.024, 0.16, SEAT - 0.02).box((s * w) / 2.4, 0.09, 0, 0.024, 0.024, 0.255)
   })
 export const pot = (k: Mason, x: number, y: number, z: number, s: number, seed: number, green: Array<string>) => {
-  k.of(M.paint, ['#b5623c', '#a8583a', '#c9a98a', '#6f8a94'][Math.floor(seed * 7) % 4]).lathe(
+  k.of(M.paint, ['#b5623c', '#a8583a', '#c9a98a', '#6f8a94'][Math.floor(seed * 7) % 4]!).lathe(
     x,
     y,
     z,
@@ -428,7 +428,7 @@ export const pot = (k: Mason, x: number, y: number, z: number, s: number, seed: 
       16,
       0.05 * s,
       seed * 20,
-      [FLOWERS[Math.floor(seed * 13) % FLOWERS.length]],
+      [FLOWERS[Math.floor(seed * 13) % FLOWERS.length]!],
       M.petal,
     )
   }

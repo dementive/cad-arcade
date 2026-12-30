@@ -37,7 +37,7 @@ const BOARDS = ['#8d6a48', '#a3805a', '#6f5a48', '#9a4a38', '#54708a', '#7d8f6a'
 const LOGS = ['#8a633f', '#7a5638', '#9b7750']
 export const wallColor = (l: Look) => {
   const list = { timber: PLASTERS, plaster: PLASTERS, stone: STONES, brick: BRICKS, plank: BOARDS, log: LOGS }[l.wall]
-  return list[l.tint % list.length]
+  return list[l.tint % list.length]!
 }
 const TOPC: Record<Top, Array<string>> = {
   tile: ['#b4573a', '#a24a36', '#c97f4a', '#8f4a3c', '#cf9a58', '#a8623f', '#7d4038'],
@@ -48,7 +48,7 @@ const TOPC: Record<Top, Array<string>> = {
 }
 export const topColor = (l: Look) => {
   const list = TOPC[l.top]
-  return list[l.hue % list.length]
+  return list[l.hue % list.length]!
 }
 export const TRIMS = ['#efe6d2', '#5b4331', '#f2ece0', '#3f5a52', '#7a3b2e', '#e3cf9f']
 export const DOORS = ['#2f6b66', '#9c3a2c', '#345a86', '#c08a2e', '#5a7a3e', '#6d3f5e', '#c4562f', '#2c4a4a']
@@ -180,9 +180,9 @@ export const lookFor = (b: Biome, seed: number): Look => {
   // Now and then somebody has moved here and builds as at home.
   const h =
     hash(seed, 6) < 0.14
-      ? HOUSES[(['downtown', 'autumn', 'coast', 'highland', 'blossom'] as const)[Math.floor(hash(seed, 7) * 5)]]
+      ? HOUSES[(['downtown', 'autumn', 'coast', 'highland', 'blossom'] as const)[Math.floor(hash(seed, 7) * 5)]!]
       : HOUSES[b]
-  const pick = <T>(l: ReadonlyArray<T>, k: number) => l[Math.floor(hash(seed, k) * l.length)]
+  const pick = <T>(l: ReadonlyArray<T>, k: number) => l[Math.floor(hash(seed, k) * l.length)]!
   return {
     wall: pick(h.walls, 1),
     top: pick(h.tops, 2),

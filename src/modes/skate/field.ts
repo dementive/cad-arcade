@@ -1,3 +1,4 @@
+import { must, or } from '../../core/must'
 import { DoubleSide, Ray, Vector3 } from 'three'
 import type { Part } from '../../core/part'
 import { PAD, RING, type Survey } from './survey'
@@ -17,13 +18,18 @@ export class Field {
   /** The same with the poured bowl, and the radius of the ball that was rolled round it, per column. */
   open!: Float32Array
   radius!: Float32Array
-  constructor(
-    readonly nx: number,
-    readonly ny: number,
-    readonly nz: number,
-    readonly cell: number,
-    readonly origin: Vector3,
-  ) {}
+  readonly nx: number
+  readonly ny: number
+  readonly nz: number
+  readonly cell: number
+  readonly origin: Vector3
+  constructor(nx: number, ny: number, nz: number, cell: number, origin: Vector3) {
+    this.nx = nx
+    this.ny = ny
+    this.nz = nz
+    this.cell = cell
+    this.origin = origin
+  }
 
   private look(data: Float32Array, x: number, y: number, z: number) {
     const { nx, ny, nz } = this
@@ -41,10 +47,10 @@ export class Field {
     const tz = fz - iz
     const i = ix + nx * (iy + ny * iz)
     const p = nx * ny
-    const a = data[i] + (data[i + 1] - data[i]) * tx
-    const b = data[i + nx] + (data[i + nx + 1] - data[i + nx]) * tx
-    const c = data[i + p] + (data[i + p + 1] - data[i + p]) * tx
-    const d = data[i + p + nx] + (data[i + p + nx + 1] - data[i + p + nx]) * tx
+    const a = data[i]! + (data[i + 1]! - data[i]!) * tx
+    const b = data[i + nx]! + (data[i + nx + 1]! - data[i + nx]!) * tx
+    const c = data[i + p]! + (data[i + p + 1]! - data[i + p]!) * tx
+    const d = data[i + p + nx]! + (data[i + p + nx + 1]! - data[i + p + nx]!) * tx
     const ab = a + (b - a) * ty
     return ab + (c + (d - c) * ty - ab) * tz
   }
@@ -100,16 +106,21 @@ const transitions = (
     for (let x = 1; x < nx - 1; x++) {
       const i = x + nx * y
       let up = 0
-      for (const o of [1, -1, nx, -nx])
-        if (heights[i + o] - heights[i] > 0.5) up = Math.max(up, heights[i + o] - heights[i])
-      if (!up) continue
+      for (const o of [1, -1, nx, -nx]) {
+        if (heights[i + o]! - heights[i]! > 0.5) {
+          up = Math.max(up, heights[i + o]! - heights[i]!)
+        }
+      }
+      if (up === 0) {
+        continue
+      }
       // A rounded or chamfered top takes a few columns to get there.
       for (const [dx, dy] of [
         [1, 0],
         [-1, 0],
         [0, 1],
         [0, -1],
-      ]) {
+      ] as const) {
         for (let s = 2; s <= 4; s++) {
           const X = x + dx * s
           const Y = y + dy * s
@@ -118,10 +129,11 @@ const transitions = (
             Y >= 0 &&
             X < nx &&
             Y < ny &&
-            heights[X + nx * Y] - heights[i] > up &&
-            heights[x + dx + nx * (y + dy)] - heights[i] > 0.5
-          )
-            up = heights[X + nx * Y] - heights[i]
+            heights[X + nx * Y]! - heights[i]! > up &&
+            heights[x + dx + nx * (y + dy)]! - heights[i]! > 0.5
+          ) {
+            up = heights[X + nx * Y]! - heights[i]!
+          }
         }
       }
       wall[i] = cell / 2
@@ -131,19 +143,25 @@ const transitions = (
     }
   }
   const order: Array<number> = [...ring]
-  for (let n = 0; n < reach && ring.length; n++) {
+  for (let n = 0; n < reach && ring.length !== 0; n++) {
     const next: Array<number> = []
     for (const i of ring) {
       for (let b = -1; b <= 1; b++) {
         for (let a = -1; a <= 1; a++) {
           const j = i + a + nx * b
-          if (j < 0 || j >= plane || j === i || Math.abs(heights[j] - heights[i]) > 0.5) continue
-          const f = foot[i]
+          if (j < 0 || j >= plane || j === i || Math.abs(heights[j]! - heights[i]!) > 0.5) {
+            continue
+          }
+          const f = foot[i]!
           const d = cell * (0.5 + Math.hypot((j % nx) - (f % nx), ((j / nx) | 0) - ((f / nx) | 0)))
-          if (d >= wall[j] - 1e-3) continue
-          if (wall[j] >= far) order.push(j)
+          if (d >= wall[j]! - 1e-3) {
+            continue
+          }
+          if (wall[j]! >= far) {
+            order.push(j)
+          }
           wall[j] = d
-          rise[j] = rise[f]
+          rise[j] = rise[f]!
           foot[j] = f
           next.push(j)
         }
@@ -154,47 +172,57 @@ const transitions = (
   // The widest disc that covers each column: half the width of the room it is in.
   const half = new Float32Array(plane)
   for (const i of order) {
-    const r = Math.ceil(wall[i] / cell)
+    const r = Math.ceil(wall[i]! / cell)
     // Only discs that are widest where they are.
     if (
-      wall[i + 1] > wall[i] + 0.7 * cell ||
-      wall[i - 1] > wall[i] + 0.7 * cell ||
-      wall[i + nx] > wall[i] + 0.7 * cell ||
-      wall[i - nx] > wall[i] + 0.7 * cell
-    )
+      wall[i + 1]! > wall[i]! + 0.7 * cell ||
+      wall[i - 1]! > wall[i]! + 0.7 * cell ||
+      wall[i + nx]! > wall[i]! + 0.7 * cell ||
+      wall[i - nx]! > wall[i]! + 0.7 * cell
+    ) {
       continue
+    }
     const x = i % nx
     const y = (i / nx) | 0
     for (let b = Math.max(-r, -y); b <= Math.min(r, ny - 1 - y); b++) {
       for (let a = Math.max(-r, -x); a <= Math.min(r, nx - 1 - x); a++) {
-        if (cell * Math.hypot(a, b) <= wall[i]) half[i + a + nx * b] = Math.max(half[i + a + nx * b], wall[i])
+        if (cell * Math.hypot(a, b) <= wall[i]!) {
+          half[i + a + nx * b] = Math.max(half[i + a + nx * b]!, wall[i]!)
+        }
       }
     }
   }
   let radius = new Float32Array(plane)
   const plug = new Uint8Array(plane)
   for (let i = 0; i < plane; i++) {
-    const t = Math.min(1, Math.max(0, (toDrop[i] - 4) / 8))
+    const t = Math.min(1, Math.max(0, (toDrop[i]! - 4) / 8))
     const ledge = 1.6 + (most - 1.6) * t * t * (3 - 2 * t)
     let r = most
-    if (wall[i] < far) {
-      const h = rise[i]
-      const room = half[i] || far
-      if (h > 1.5 && (room < 2.6 || (h > 2.2 * room && room < 9))) plug[i] = 1
-      else r = Math.min(h < 2.4 ? 1.3 : Math.max(1.3, h * 0.96), Math.max(1.3, room * 0.72))
+    if (wall[i]! < far) {
+      const h = rise[i]!
+      const room = (half[i] ?? 0) !== 0 ? half[i]! : far
+      if (h > 1.5 && (room < 2.6 || (h > 2.2 * room && room < 9))) {
+        plug[i] = 1
+      } else {
+        r = Math.min(h < 2.4 ? 1.3 : Math.max(1.3, h * 0.96), Math.max(1.3, room * 0.72))
+      }
     }
-    radius[i] = plug[i] ? most : Math.min(r, ledge, most)
+    radius[i] = (plug[i] ?? 0) !== 0 ? most : Math.min(r, ledge, most)
   }
   // From one wall to the next without a step.
   for (let pass = 0; pass < 6; pass++) {
     const to = new Float32Array(radius)
     for (let i = nx; i < plane - nx; i++) {
-      if (plug[i]) continue
-      let sum = radius[i] * 2
+      if ((plug[i] ?? 0) !== 0) {
+        continue
+      }
+      let sum = radius[i]! * 2
       let n = 2
       for (const o of [1, -1, nx, -nx]) {
-        if (plug[i + o] || Math.abs(heights[i + o] - heights[i]) > 0.5) continue
-        sum += radius[i + o]
+        if ((plug[i + o] ?? 0) !== 0 || Math.abs(heights[i + o]! - heights[i]!) > 0.5) {
+          continue
+        }
+        sum += radius[i + o]!
         n++
       }
       to[i] = sum / n
@@ -211,27 +239,35 @@ const skin = (solid: Uint8Array, nx: number, ny: number, nz: number) => {
   // One wider along x, then along y, then along z.
   const a = new Uint8Array(count)
   const b = new Uint8Array(count)
-  for (let row = 0; row < count; row += nx)
-    for (let i = row; i < row + nx; i++)
-      a[i] = solid[i] | (i > row ? solid[i - 1] : 0) | (i < row + nx - 1 ? solid[i + 1] : 0)
-  for (let z = 0; z < count; z += plane)
-    for (let i = z; i < z + plane; i++)
-      b[i] = a[i] | (i >= z + nx ? a[i - nx] : 0) | (i < z + plane - nx ? a[i + nx] : 0)
-  for (let i = 0; i < count; i++)
-    a[i] = solid[i] ? 0 : b[i] | (i >= plane ? b[i - plane] : 0) | (i < count - plane ? b[i + plane] : 0)
-  for (let i = 0; i < count; i++)
+  for (let row = 0; row < count; row += nx) {
+    for (let i = row; i < row + nx; i++) {
+      a[i] = solid[i]! | (i > row ? solid[i - 1]! : 0) | (i < row + nx - 1 ? solid[i + 1]! : 0)
+    }
+  }
+  for (let z = 0; z < count; z += plane) {
+    for (let i = z; i < z + plane; i++) {
+      b[i] = a[i]! | (i >= z + nx ? a[i - nx]! : 0) | (i < z + plane - nx ? a[i + nx]! : 0)
+    }
+  }
+  for (let i = 0; i < count; i++) {
+    a[i] =
+      (solid[i] ?? 0) !== 0 ? 0 : b[i]! | (i >= plane ? b[i - plane]! : 0) | (i < count - plane ? b[i + plane]! : 0)
+  }
+  for (let i = 0; i < count; i++) {
     if (
-      solid[i] &&
+      (solid[i] ?? 0) !== 0 &&
       !(
-        solid[i - 1] &&
-        solid[i + 1] &&
-        solid[i - nx] &&
-        solid[i + nx] &&
-        (i < plane || solid[i - plane]) &&
-        (i >= count - plane || solid[i + plane])
+        (solid[i - 1] ?? 0) !== 0 &&
+        (solid[i + 1] ?? 0) !== 0 &&
+        (solid[i - nx] ?? 0) !== 0 &&
+        (solid[i + nx] ?? 0) !== 0 &&
+        (i < plane || (solid[i - plane] ?? 0) !== 0) &&
+        (i >= count - plane || (solid[i + plane] ?? 0) !== 0)
       )
-    )
+    ) {
       a[i] = 1
+    }
+  }
   return a
 }
 
@@ -262,22 +298,22 @@ const measure = async (
       since = performance.now()
     }
     for (let i = 0; i < 9; i += 3) {
-      stack[i] = position[t + i] * k - origin.x
-      stack[i + 1] = position[t + i + 1] * k - origin.y
-      stack[i + 2] = position[t + i + 2] * k - origin.z
+      stack[i] = position[t + i]! * k - origin.x
+      stack[i + 1] = position[t + i + 1]! * k - origin.y
+      stack[i + 2] = position[t + i + 2]! * k - origin.z
     }
     let top = 9
     while (top > 0) {
       top -= 9
-      const ax = stack[top],
-        ay = stack[top + 1],
-        az = stack[top + 2]
-      const bx = stack[top + 3],
-        by = stack[top + 4],
-        bz = stack[top + 5]
-      const cx = stack[top + 6],
-        cy = stack[top + 7],
-        cz = stack[top + 8]
+      const ax = stack[top]!,
+        ay = stack[top + 1]!,
+        az = stack[top + 2]!
+      const bx = stack[top + 3]!,
+        by = stack[top + 4]!,
+        bz = stack[top + 5]!
+      const cx = stack[top + 6]!,
+        cy = stack[top + 7]!,
+        cz = stack[top + 8]!
       const abx = bx - ax,
         aby = by - ay,
         abz = bz - az
@@ -314,7 +350,7 @@ const measure = async (
       let mx = aby * acz - abz * acy,
         my = abz * acx - abx * acz,
         mz = abx * acy - aby * acx
-      const length = Math.sqrt(mx * mx + my * my + mz * mz) || 1
+      const length = or(Math.sqrt(mx * mx + my * my + mz * mz), 1)
       mx /= length
       my /= length
       mz /= length
@@ -324,13 +360,17 @@ const measure = async (
           const Y = y * cell
           let i = x0 + nx * (y + ny * z)
           for (let x = x0; x <= x1; x++, i++) {
-            if (near[i] === 0) continue
+            if (near[i] === 0) {
+              continue
+            }
             const apx = x * cell - ax,
               apy = Y - ay,
               apz = Z - az
             const off = apx * mx + apy * my + apz * mz
-            const best = dist[i]
-            if (off >= best || -off >= best) continue
+            const best = dist[i]!
+            if (off >= best || -off >= best) {
+              continue
+            }
             // The nearest point of the triangle, as `a + v ab + w ac`.
             const d1 = abx * apx + aby * apy + abz * apz
             const d2 = acx * apx + acy * apy + acz * apz
@@ -340,16 +380,21 @@ const measure = async (
               d6 = d2 - ac
             let v = 0,
               w = 0
-            if (d1 <= 0 && d2 <= 0) v = w = 0
-            else if (d3 >= 0 && d4 <= d3) v = 1
-            else if (d6 >= 0 && d5 <= d6) w = 1
-            else {
+            if (d1 <= 0 && d2 <= 0) {
+              v = w = 0
+            } else if (d3 >= 0 && d4 <= d3) {
+              v = 1
+            } else if (d6 >= 0 && d5 <= d6) {
+              w = 1
+            } else {
               const vc = d1 * d4 - d3 * d2
               const vb = d5 * d2 - d1 * d6
               const va = d3 * d6 - d5 * d4
-              if (vc <= 0 && d1 >= 0 && d3 <= 0) v = d1 / (d1 - d3)
-              else if (vb <= 0 && d2 >= 0 && d6 <= 0) w = d2 / (d2 - d6)
-              else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+              if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+                v = d1 / (d1 - d3)
+              } else if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+                w = d2 / (d2 - d6)
+              } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
                 w = (d4 - d3) / (d4 - d3 + (d5 - d6))
                 v = 1 - w
               } else {
@@ -365,7 +410,9 @@ const measure = async (
               dy = apy - qy,
               dz = apz - qz
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
-            if (d >= best || d > reach) continue
+            if (d >= best || d > reach) {
+              continue
+            }
             dist[i] = d
             px[i] = ax + qx + origin.x
             py[i] = ay + qy + origin.y
@@ -421,20 +468,26 @@ export const buildField = async (
     for (let x = 0; x < nx; x++) {
       const X = (origin.x + x * cell) / k + 1.3e-3
       const Y = (origin.y + y * cell) / k + 1.7e-3
-      if (X < part.min.x || X > part.max.x || Y < part.min.y || Y > part.max.y) continue
+      if (X < part.min.x || X > part.max.x || Y < part.min.y || Y > part.max.y) {
+        continue
+      }
       ray.origin.set(X, Y, part.min.z - 1)
       const hits = part.bvh.raycast(ray, DoubleSide).sort((a, b) => a.distance - b.distance)
       let depth = 0
       let from = 0
       for (const hit of hits) {
         const z = (hit.distance + part.min.z - 1) * k
-        if (hit.face!.normal.z < 0) {
-          if (depth++ === 0) from = z
+        if (must(hit.face, 'face').normal.z < 0) {
+          if (depth++ === 0) {
+            from = z
+          }
         } else if (depth > 0 && --depth === 0) {
           heights[x + nx * y] = Math.max(groundZ, z)
           const a = Math.max(0, Math.ceil((from - origin.z) / cell))
           const b = Math.min(nz - 1, Math.floor((z - origin.z) / cell))
-          for (let i = a; i <= b; i++) solid[x + nx * (y + ny * i)] = 1
+          for (let i = a; i <= b; i++) {
+            solid[x + nx * (y + ny * i)] = 1
+          }
         }
       }
     }
@@ -454,8 +507,10 @@ export const buildField = async (
   const p = new Vector3()
   const hit = { point: new Vector3(), distance: 0, faceIndex: 0 }
   for (let i = 0; i < count; i++) {
-    if (!near[i]) continue
-    if (bare[i] >= far) {
+    if ((near[i] ?? 0) === 0) {
+      continue
+    }
+    if (bare[i]! >= far) {
       // A broken part, with nothing where there should be a wall.
       part.bvh.closestPointToPoint(
         p
@@ -468,15 +523,24 @@ export const buildField = async (
       py[i] = hit.point.y * k
       pz[i] = hit.point.z * k
     }
-    if (solid[i]) bare[i] = -bare[i]
+    if ((solid[i] ?? 0) !== 0) {
+      bare[i] = -bare[i]!
+    }
   }
   progress(0.5)
   await breathe()
 
   // ...then carried outward with the point they were measured to.
   const steps: Array<[number, number, number]> = []
-  for (let c = -1; c <= 0; c++)
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (c * 9 + b * 3 + a < 0) steps.push([a, b, c])
+  for (let c = -1; c <= 0; c++) {
+    for (let b = -1; b <= 1; b++) {
+      for (let a = -1; a <= 1; a++) {
+        if (c * 9 + b * 3 + a < 0) {
+          steps.push([a, b, c])
+        }
+      }
+    }
+  }
   const offsets = (dir: number) => Int32Array.from(steps, ([a, b, c]) => dir * (a + nx * (b + ny * c)))
   // The two sweeps below are the same walk written out twice: called through a function they take three times as long.
   for (const dir of [1, -1]) {
@@ -489,27 +553,33 @@ export const buildField = async (
         const Y = origin.y + y * cell
         let i = (dir > 0 ? 1 : nx - 2) + nx * (y + ny * z)
         for (let xx = 1; xx < nx - 1; xx++, i += dir) {
-          if (solid[i] === 1) continue
+          if (solid[i] === 1) {
+            continue
+          }
           const X = origin.x + (dir > 0 ? xx : nx - 1 - xx) * cell
-          let best = bare[i]
+          let best = bare[i]!
           let from = -1
           for (let s = 0; s < 13; s++) {
-            const j = i + to[s]
-            if (bare[j] >= far) continue
-            const dx = X - px[j]
-            const dy = Y - py[j]
-            const dz = Z - pz[j]
+            const j = i + to[s]!
+            if (bare[j]! >= far) {
+              continue
+            }
+            const dx = X - px[j]!
+            const dy = Y - py[j]!
+            const dz = Z - pz[j]!
             const d = dx * dx + dy * dy + dz * dz
             if (d < best * best) {
               best = Math.fround(Math.sqrt(d))
               from = j
             }
           }
-          if (from < 0) continue
+          if (from < 0) {
+            continue
+          }
           bare[i] = best
-          px[i] = px[from]
-          py[i] = py[from]
-          pz[i] = pz[from]
+          px[i] = px[from]!
+          py[i] = py[from]!
+          pz[i] = pz[from]!
         }
       }
     }
@@ -518,8 +588,9 @@ export const buildField = async (
   }
   for (let z = 0; z < nz; z++) {
     const up = origin.z + z * cell - groundZ
-    for (let i = z * plane; i < (z + 1) * plane; i++)
-      bare[i] = solid[i] ? (bare[i] >= far ? -2 : bare[i]) : Math.min(bare[i], up)
+    for (let i = z * plane; i < (z + 1) * plane; i++) {
+      bare[i] = (solid[i] ?? 0) !== 0 ? (bare[i]! >= far ? -2 : bare[i]!) : Math.min(bare[i]!, up)
+    }
   }
 
   // The furniture is part of the part from here on.
@@ -530,7 +601,9 @@ export const buildField = async (
       const dz = Math.max(min.z - Z, Z - max.z, 0)
       // Nothing is further from something solid than from the ground, so only what is nearer than that can change.
       const up = Z - groundZ
-      if (up <= 0 || dz >= up) continue
+      if (up <= 0 || dz >= up) {
+        continue
+      }
       const wide = Math.sqrt(up * up - dz * dz)
       const [x0, x1] = [
         Math.max(0, Math.ceil((min.x - wide - origin.x) / cell)),
@@ -545,21 +618,29 @@ export const buildField = async (
         const dy = Math.max(min.y - Y, Y - max.y, 0)
         for (let x = x0; x <= x1; x++) {
           const i = x + nx * (y + ny * z)
-          const was = bare[i]
-          if (was <= 0) continue
+          const was = bare[i]!
+          if (was <= 0) {
+            continue
+          }
           const X = origin.x + x * cell
           const dx = Math.max(min.x - X, X - max.x, 0)
-          if (dx * dx + dy * dy + dz * dz >= was * was) continue
+          if (dx * dx + dy * dy + dz * dz >= was * was) {
+            continue
+          }
           const d = piece.sdf(X, Y, Z)
-          if (d >= was) continue
+          if (d >= was) {
+            continue
+          }
           bare[i] = d
-          if (d < 0) solid[i] = 1
+          if (d < 0) {
+            solid[i] = 1
+          }
         }
       }
     }
     for (let y = Math.max(0, Math.ceil((min.y - origin.y) / cell)); y < ny && origin.y + y * cell <= max.y; y++) {
       for (let x = Math.max(0, Math.ceil((min.x - origin.x) / cell)); x < nx && origin.x + x * cell <= max.x; x++) {
-        heights[x + nx * y] = Math.max(heights[x + nx * y], piece.top(origin.x + x * cell, origin.y + y * cell))
+        heights[x + nx * y] = Math.max(heights[x + nx * y]!, piece.top(origin.x + x * cell, origin.y + y * cell))
       }
     }
   }
@@ -570,13 +651,17 @@ export const buildField = async (
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) {
         const s = insideRing(origin.x + x * cell, origin.y + y * cell)
-        if (s <= 0) heights[x + nx * y] = ringTop
+        if (s <= 0) {
+          heights[x + nx * y] = ringTop
+        }
         for (let z = 0; z < nz; z++) {
           const h = origin.z + z * cell - ringTop
           const d = s > 0 ? (h <= 0 ? s : Math.hypot(s, h)) : h > 0 ? h : Math.max(s, h)
           const i = x + nx * (y + ny * z)
-          if (d <= 0 && !solid[i]) solid[i] = 1
-          open[i] = Math.min(open[i], d)
+          if (d <= 0 && (solid[i] ?? 0) === 0) {
+            solid[i] = 1
+          }
+          open[i] = Math.min(open[i]!, d)
         }
       }
     }
@@ -587,30 +672,38 @@ export const buildField = async (
   const queue: Array<number> = []
   const around = [1, -1, nx, -nx]
   for (let i = nx + 1; i < plane - nx - 1; i++) {
-    if (around.some((o) => heights[i + o] < heights[i] - 3)) {
+    if (around.some((o) => heights[i + o]! < heights[i]! - 3)) {
       toDrop[i] = 0
       queue.push(i)
     }
   }
   for (let q = 0; q < queue.length; q++) {
-    const i = queue[q]
-    if (toDrop[i] > 16) continue
+    const i = queue[q]!
+    if (toDrop[i]! > 16) {
+      continue
+    }
     for (const o of around) {
       const j = i + o
-      if (j < 0 || j >= plane || Math.abs(heights[j] - heights[i]) > 1.5 || toDrop[j] <= toDrop[i] + cell) continue
-      toDrop[j] = toDrop[i] + cell
+      if (j < 0 || j >= plane || Math.abs(heights[j]! - heights[i]!) > 1.5 || toDrop[j]! <= toDrop[i]! + cell) {
+        continue
+      }
+      toDrop[j] = toDrop[i]! + cell
       queue.push(j)
     }
   }
   const radius = transitions(heights, toDrop, nx, ny, cell, bigR)
   // Low furniture keeps its corners: nobody wants a ledge with a skirt.
   for (const piece of pieces) {
-    if (piece.max.z - piece.min.z > 9 && piece.name !== 'Setup Wedge') continue
+    if (piece.max.z - piece.min.z > 9 && piece.name !== 'Setup Wedge') {
+      continue
+    }
     for (let i = 0; i < plane; i++) {
       const X = origin.x + (i % nx) * cell
       const Y = origin.y + ((i / nx) | 0) * cell
       const d = Math.hypot(Math.max(piece.min.x - X, X - piece.max.x, 0), Math.max(piece.min.y - Y, Y - piece.max.y, 0))
-      if (d < 12) radius[i] = Math.min(radius[i], 1.3 + Math.max(0, d - 5) * 0.67)
+      if (d < 12) {
+        radius[i] = Math.min(radius[i]!, 1.3 + Math.max(0, d - 5) * 0.67)
+      }
     }
   }
 
@@ -620,8 +713,8 @@ export const buildField = async (
   const sx = Int16Array.from({ length: plane }, (_, i) => i % nx)
   const sy = Int16Array.from({ length: plane }, (_, i) => (i / nx) | 0)
   for (let i = 0; i < count; i++) {
-    if (!solid[i] && open[i] >= radius[i % plane]) {
-      data[i] = open[i]
+    if ((solid[i] ?? 0) === 0 && open[i]! >= radius[i % plane]!) {
+      data[i] = open[i]!
       seed[i] = i
     }
   }
@@ -633,24 +726,30 @@ export const buildField = async (
         const y = dir > 0 ? yy : ny - 1 - yy
         let i = (dir > 0 ? 1 : nx - 2) + nx * (y + ny * z)
         for (let xx = 1; xx < nx - 1; xx++, i += dir) {
-          let own = seed[i]
-          if (own === i) continue
+          let own = seed[i]!
+          if (own === i) {
+            continue
+          }
           const x = dir > 0 ? xx : nx - 1 - xx
-          let best = data[i]
+          let best = data[i]!
           const was = own
           for (let k = 0; k < 13; k++) {
-            const s = seed[i + to[k]]
-            if (s < 0 || own === s) continue
-            const dx = sx[s % plane] - x
-            const dy = sy[s % plane] - y
+            const s = seed[i + to[k]!]!
+            if (s < 0 || own === s) {
+              continue
+            }
+            const dx = sx[s % plane]! - x
+            const dy = sy[s % plane]! - y
             const dz = ((s / plane) | 0) - z
-            const value = open[s] - cell * Math.sqrt(dx * dx + dy * dy + dz * dz)
+            const value = open[s]! - cell * Math.sqrt(dx * dx + dy * dy + dz * dz)
             if (value > best) {
               best = Math.fround(value)
               own = s
             }
           }
-          if (own === was) continue
+          if (own === was) {
+            continue
+          }
           data[i] = best
           seed[i] = own
         }
@@ -663,11 +762,13 @@ export const buildField = async (
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) {
-        if (x > 0 && y > 0 && z > 0 && x < nx - 1 && y < ny - 1 && z < nz - 1) continue
+        if (x > 0 && y > 0 && z > 0 && x < nx - 1 && y < ny - 1 && z < nz - 1) {
+          continue
+        }
         const inner =
           Math.min(nx - 2, Math.max(1, x)) +
           nx * (Math.min(ny - 2, Math.max(1, y)) + ny * Math.min(nz - 2, Math.max(1, z)))
-        data[x + nx * (y + ny * z)] = data[inner]
+        data[x + nx * (y + ny * z)] = data[inner]!
       }
     }
   }
@@ -675,7 +776,9 @@ export const buildField = async (
   let from = data
   for (const o of [1, nx, plane]) {
     const to = new Float32Array(from)
-    for (let i = plane; i < count - plane; i++) to[i] = from[i] * 0.5 + (from[i - o] + from[i + o]) * 0.25
+    for (let i = plane; i < count - plane; i++) {
+      to[i] = from[i]! * 0.5 + (from[i - o]! + from[i + o]!) * 0.25
+    }
     from = to
   }
   field.data = from
@@ -702,7 +805,7 @@ export const buildField = async (
           .setZ(ringTop),
       )
     }
-    lip[96] = lip[0]
+    lip[96] = lip[0]!
   }
   return { field, heights, toDrop, lip }
 }

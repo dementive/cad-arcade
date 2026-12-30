@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import { type Track } from '../sim/geom'
+import type { Track } from '../sim/geom'
 import type { Here } from './here'
 
 /**
@@ -18,17 +18,25 @@ export const closeStreet = (h: Here, track: Track, reach = 2) => {
   let shut = false
   return {
     shut() {
-      if (shut) return
+      if (shut) {
+        return
+      }
       shut = true
-      for (const l of mine) l.shut = true
+      for (const l of mine) {
+        l.shut = true
+      }
       net.shutChanged()
       cars.detour()
     },
     /** Those on the street that are far from the eye. */
     clear(eye: Vector3, far = 25) {
       for (const v of cars.list) {
-        if ((v.state !== 'lane' && v.state !== 'wait' && v.state !== 'move') || v.leave.length || v.z < -99) continue
-        if (Math.hypot(v.x - eye.x, v.y - eye.y, v.z - eye.z) < far || track.nearest(v.x, v.y).d > reach) continue
+        if ((v.state !== 'lane' && v.state !== 'wait' && v.state !== 'move') || v.leave.length !== 0 || v.z < -99) {
+          continue
+        }
+        if (Math.hypot(v.x - eye.x, v.y - eye.y, v.z - eye.z) < far || track.nearest(v.x, v.y).d > reach) {
+          continue
+        }
         cars.leaveAll(v)
         v.state = 'off'
         v.route = []
@@ -36,9 +44,13 @@ export const closeStreet = (h: Here, track: Track, reach = 2) => {
       }
     },
     open() {
-      if (!shut) return
+      if (!shut) {
+        return
+      }
       shut = false
-      for (const l of mine) l.shut = false
+      for (const l of mine) {
+        l.shut = false
+      }
       net.shutChanged()
       cars.detour()
     },

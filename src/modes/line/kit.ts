@@ -45,7 +45,7 @@ export const SPECTRUM = palette
 const dressed = (m: MeshStandardMaterial, shimmer: number, rim: number, bands = 1.4, wear = 0) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uClock = clock
-    if (wear) {
+    if (wear !== 0) {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vObj;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;')
@@ -53,13 +53,13 @@ const dressed = (m: MeshStandardMaterial, shimmer: number, rim: number, bands = 
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform float uClock;\n${wear ? 'varying vec3 vObj;\n' : ''}${palette}`,
+        `#include <common>\nuniform float uClock;\n${wear !== 0 ? 'varying vec3 vObj;\n' : ''}${palette}`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         ${
-          wear
+          wear !== 0
             ? `float nvH = fract(sin(dot(floor(vObj * 34.), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         roughnessFactor = clamp(roughnessFactor + (nvH - .5) * ${(wear * 0.3).toFixed(2)}, .06, 1.);`
             : ''
@@ -73,7 +73,7 @@ const dressed = (m: MeshStandardMaterial, shimmer: number, rim: number, bands = 
         outgoingLight = mix(outgoingLight, outgoingLight * (.35 + 1.3 * film) + film * .10, ${shimmer.toFixed(2)});
         outgoingLight += (diffuseColor.rgb * .7 + .3) * pow(1. - nvK, 2.6) * ${rim.toFixed(2)};
         ${
-          wear
+          wear !== 0
             ? `float edgeW = smoothstep(.45, 1.1, length(fwidth(normal))); // Real edges only: a small round barrel is no edge.
         float speck = fract(sin(dot(floor(vObj * 90.), vec3(31.7, 12.1, 71.3))) * 24634.63);
         outgoingLight += (diffuseColor.rgb * .9 + .14) * edgeW * ${(wear * 0.3).toFixed(2)};
@@ -123,26 +123,31 @@ export const tesseract = (size: number, thick: number) => {
   const c: Array<number> = []
   const index: Array<number> = []
   let base = 0
-  for (let i = 0; i < 16; i++)
+  for (let i = 0; i < 16; i++) {
     for (let k = 0; k < 4; k++) {
       const j = i ^ (1 << k)
-      if (j < i) continue
-      const p = (m: number) => [0, 1, 2, 3].map((q) => ((m >> q) & 1 ? 1 : -1))
-      for (let e = 0; e < 2; e++)
+      if (j < i) {
+        continue
+      }
+      const p = (m: number) => [0, 1, 2, 3].map((q) => (((m >> q) & 1) !== 0 ? 1 : -1))
+      for (let e = 0; e < 2; e++) {
         for (let q = 0; q < 4; q++) {
-          a.push(...p(e ? j : i))
-          b.push(...p(e ? i : j))
-          c.push((q & 1 ? 1 : -1) * (e ? -1 : 1), q & 2 ? 1 : -1, k)
+          a.push(...p(e !== 0 ? j : i))
+          b.push(...p(e !== 0 ? i : j))
+          c.push(((q & 1) !== 0 ? 1 : -1) * (e !== 0 ? -1 : 1), (q & 2) !== 0 ? 1 : -1, k)
         }
+      }
       for (const [x, y] of [
         [0, 1],
         [1, 3],
         [3, 2],
         [2, 0],
-      ])
+      ] as const) {
         index.push(base + x, base + 4 + x, base + y, base + y, base + 4 + x, base + 4 + y)
+      }
       base += 8
     }
+  }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array((a.length / 4) * 3), 3))
   g.setAttribute('p4', new BufferAttribute(new Float32Array(a), 4))
@@ -170,7 +175,7 @@ export const tesseract = (size: number, thick: number) => {
 export const detail = { k: 1 }
 const cut = (n: number, least = 5) => Math.max(least, Math.round(n * detail.k))
 export const box = (w: number, d: number, h: number, r = 0) =>
-  r && detail.k > 0.5 ? new RoundedBoxGeometry(w, d, h, detail.k < 1 ? 1 : 3, r) : new BoxGeometry(w, d, h)
+  r !== 0 && detail.k > 0.5 ? new RoundedBoxGeometry(w, d, h, detail.k < 1 ? 1 : 3, r) : new BoxGeometry(w, d, h)
 /** Upright. */
 export const rod = (r: number, h: number, top = r, n = 20) =>
   new CylinderGeometry(top, r, h, cut(n)).rotateX(Math.PI / 2)
@@ -202,14 +207,14 @@ export const wire = (points: Array<XYZ>, r: number, n = 40, closed = false) =>
     closed,
   )
 
-const _x = V()
-const _y = V()
-const _m = new Matrix4()
+const x_ = V()
+const y_ = V()
+const m_ = new Matrix4()
 /** Turns z to `up` and x to `ahead`. */
 export const stand = (up: Vector3, ahead: Vector3, q = new Quaternion()) => {
-  _y.crossVectors(up, ahead).normalize()
-  _x.crossVectors(_y, up).normalize()
-  return q.setFromRotationMatrix(_m.makeBasis(_x, _y, up))
+  y_.crossVectors(up, ahead).normalize()
+  x_.crossVectors(y_, up).normalize()
+  return q.setFromRotationMatrix(m_.makeBasis(x_, y_, up))
 }
 export const HUES = ['#ff4d6d', '#ff9f1c', '#ffe14d', '#3dff9e', '#2ee6ff', '#5b7bff', '#c65bff', '#ff5bd1'].map(
   (c) => new Color(c),

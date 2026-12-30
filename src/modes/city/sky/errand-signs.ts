@@ -57,12 +57,14 @@ export const dots = (text: string) => {
       continue
     }
     let wide = 0
-    for (let r = 0; r < 5; r++)
-      for (let b = 0; b < 4; b++)
-        if ((parseInt(g[r], 16) >> (3 - b)) & 1) {
+    for (let r = 0; r < 5; r++) {
+      for (let b = 0; b < 4; b++) {
+        if (((parseInt(g[r]!, 16) >> (3 - b)) & 1) !== 0) {
           out.push([x + b, r])
           wide = Math.max(wide, b)
         }
+      }
+    }
     x += Math.max(wide, 1) + 2
   }
   return { out, wide: x - 2 }
@@ -133,7 +135,7 @@ export const PICTURES: Array<{ of: () => Array<P2>; color: string }> = [
         [x + 0.5, y + 0.5],
       ])
       return Array.from({ length: COUNT }, (_, i) => {
-        const p = d[i % d.length]
+        const p = d[i % d.length]!
         return [(p[0] - 4.4) / 4.6, (2.2 - p[1]) / 4.6]
       })
     },
@@ -144,7 +146,7 @@ export const PICTURES: Array<{ of: () => Array<P2>; color: string }> = [
       Array.from({ length: COUNT }, (_, i) => {
         const [k, s] = [Math.floor(i / 2) / (COUNT / 2), i % 2]
         const a = k * 4 * PI + s * PI
-        return [Math.sin(a) * 0.42, k * 2 - 1] as P2
+        return [Math.sin(a) * 0.42, k * 2 - 1] satisfies P2
       }),
   },
 ]

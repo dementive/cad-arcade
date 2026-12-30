@@ -35,7 +35,9 @@ export const puff = (f: number, sec = 0.1, vol = 0.2, type: BiquadFilterType = '
   const n = Math.ceil(ctx.sampleRate * sec)
   const b = ctx.createBuffer(1, n, ctx.sampleRate)
   const d = b.getChannelData(0)
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+  for (let i = 0; i < n; i++) {
+    d[i] = Math.random() * 2 - 1
+  }
   const s = ctx.createBufferSource()
   s.buffer = b
   const w = ctx.createBiquadFilter()

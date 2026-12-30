@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import { PauseButton } from '../../core/Pause'
 import { useEffect, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
@@ -5,7 +6,7 @@ import type { Notice } from '../../core/notice'
 import { HUE } from './arms'
 import { alienPicture, armPicture } from './pictures'
 import { left, type Progress } from './save'
-import { type Arm, type Perk, type Sim, type Stand } from './sim'
+import type { Arm, Perk, Sim, Stand } from './sim'
 import { type AlienId, ARMS, type ArmId, KINDS, STATS, type Tier, WAVES, waveOf } from './tables'
 import { ALIEN, CARDS, FINAL, JOB, PLAIN, SHORT, SPECS } from './words'
 import type { World } from './world'
@@ -18,7 +19,7 @@ export const money = (n: number) => `$${Math.floor(n).toLocaleString('en-US')}`
 const before = (tier: Tier) => (tier > 3 ? 3 : tier - 1)
 /** What this level bolts on that the one before had not. */
 const added = (id: ArmId, tier: Tier) =>
-  SPECS[id][tier].kit.filter(([t]) => !tier || !SPECS[id][before(tier)].kit.some(([q]) => q === t))
+  SPECS[id][tier].kit.filter(([t]) => tier === 0 || !SPECS[id][before(tier)]!.kit.some(([q]) => q === t))
 
 const Next = ({ n }: { n: number }) => (
   <div className="next">
@@ -69,29 +70,30 @@ const Sheet = ({
   onSell,
   onClose,
 }: { sim: Sim; arm: Arm; shell: HudProps['sheet'] } & Pick<HudProps, 'onUpgrade' | 'onSell' | 'onClose'>) => {
+  'use no memo' // reads the live game while drawing
   const { id, tier } = arm
   const next = sim.nextOf(arm)
   return (
-    <aside className="arm" ref={shell} style={{ '--c': HUE[id] } as React.CSSProperties}>
+    <aside className="arm" ref={shell} style={{ '--c': HUE[id] }}>
       <header>
         <img src={armPicture(id, tier)} alt="" />
         <div>
           <h2>{tier > 3 ? FINAL[id][tier - 4] : SHORT[id]}</h2>
           <small>{tier > 3 ? 'Final form' : `Level ${tier + 1} of 4`}</small>
         </div>
-        <button className="x" onClick={onClose} aria-label="Close">
+        <button type="button" className="x" onClick={onClose} aria-label="Close">
           <Icon n="x" tone="white" size={20} />
         </button>
       </header>
       {next.length > 0 ? (
         <div className="ups">
           {next.map((to, i) => {
-            const cost = STATS[id][to].cost
+            const cost = STATS[id][to]!.cost
             return (
-              <button key={to} disabled={sim.cash < cost} onClick={() => onUpgrade(arm, to)}>
+              <button type="button" key={to} disabled={sim.cash < cost} onClick={() => onUpgrade(arm, to)}>
                 <i>{to > 3 ? FINAL[id][to - 4] : 'Upgrade'}</i>
                 <u>
-                  <kbd>{i ? 'Shift E' : 'E'}</kbd>
+                  <kbd>{i !== 0 ? 'Shift E' : 'E'}</kbd>
                   <b>{money(cost)}</b>
                 </u>
                 {to > 3 && <small className="does">{PLAIN[id][to]}</small>}
@@ -109,7 +111,7 @@ const Sheet = ({
       ) : (
         <p className="maxed">Fully upgraded</p>
       )}
-      <button className="sell" onClick={() => onSell(arm)}>
+      <button type="button" className="sell" onClick={() => onSell(arm)}>
         Sell <b>{money(sim.refund(arm))}</b> <kbd>⌫</kbd>
       </button>
     </aside>
@@ -117,7 +119,8 @@ const Sheet = ({
 }
 
 export const Hud = (p: HudProps) => {
-  const world = p.table.world!
+  'use no memo' // reads the live game while drawing
+  const world = must(p.table.world, 'world')
   const { sim } = world
   const [hover, setHover] = useState<ArmId | null>(null)
   const [sure, setSure] = useState(false)
@@ -201,10 +204,11 @@ export const Hud = (p: HudProps) => {
           const gift = sim.gifts.includes(id)
           return (
             <button
+              type="button"
               key={id}
               data-on={world.hand === id}
               data-poor={sim.cash < price}
-              style={{ '--c': HUE[id] } as React.CSSProperties}
+              style={{ '--c': HUE[id] }}
               onMouseEnter={() => setHover(id)}
               onMouseLeave={() => setHover(null)}
               onClick={() => p.onCard(id)}
@@ -213,15 +217,15 @@ export const Hud = (p: HudProps) => {
               <img src={armPicture(id, 0)} alt={SHORT[id]} />
               <span className="job">{JOB[id]}</span>
               <strong>
-                {!price && gift && <Icon n="gift" size={20} />}
-                {price ? money(price) : gift ? 'GIFT' : 'FREE'}
+                {price === 0 && gift && <Icon n="gift" size={20} />}
+                {price !== 0 ? money(price) : gift ? 'GIFT' : 'FREE'}
               </strong>
             </button>
           )
         })}
       </div>
       {shown && !arm && (
-        <div className="tip" style={{ '--c': HUE[shown] } as React.CSSProperties}>
+        <div className="tip" style={{ '--c': HUE[shown] }}>
           <b>{SHORT[shown]}</b>
           <p>{PLAIN[shown][0]}</p>
           {spot && <small>Covers {Math.round(cover(sim, shown, spot))}% of the road</small>}
@@ -231,13 +235,19 @@ export const Hud = (p: HudProps) => {
       <div className="go">
         <div className="tools">
           {sim.yesterdays > 0 && sim.aliens.length > 0 && (
-            <button className="gold" onClick={p.onTuesday} title="Time reversal: the road goes back ten seconds (T)">
+            <button
+              type="button"
+              className="gold"
+              onClick={p.onTuesday}
+              title="Time reversal: the road goes back ten seconds (T)"
+            >
               <Icon n="clock-counter-clockwise" tone="#ff7a3d" move="turn" size={24} className="on-paper" />
               <kbd>T</kbd>
             </button>
           )}
           {back && (
             <button
+              type="button"
               className="flip"
               data-alert={p.danger > 0}
               onClick={p.onFlip}
@@ -256,7 +266,7 @@ export const Hud = (p: HudProps) => {
         {sim.canCall && !sim.busy && (
           <div className="wavebox" data-pulse={p.glow === 'go'}>
             <Next n={sim.wave + 1} />
-            <button className="call" onClick={p.onCall}>
+            <button type="button" className="call" onClick={p.onCall}>
               <Icon n="flying-saucer" tone="green" move="rock" size={30} always={sim.wave === 0} />
               {sim.wave === 0 ? 'Start wave 1' : `Wave ${sim.wave + 1}`}
               <kbd>Space</kbd>
@@ -265,12 +275,12 @@ export const Hud = (p: HudProps) => {
         )}
         {sim.busy && (
           <div className="row">
-            <button className="speed" onClick={p.onSpeed} title="Speed (Q)">
+            <button type="button" className="speed" onClick={p.onSpeed} title="Speed (Q)">
               {world.speed}×<kbd>Q</kbd>
             </button>
             {sim.canCall && (
-              <button className="call early" onClick={p.onCall}>
-                Call early{sim.early ? ` +${money(sim.early)}` : ''}
+              <button type="button" className="call early" onClick={p.onCall}>
+                Call early{sim.early !== 0 ? ` +${money(sim.early)}` : ''}
                 <kbd>Space</kbd>
               </button>
             )}
@@ -278,22 +288,23 @@ export const Hud = (p: HudProps) => {
         )}
       </div>
       {world.paused && (
-        <div className="paused" onClick={p.onPause}>
-          <div className="panel" onClick={(e) => e.stopPropagation()}>
+        <div className="paused" role="presentation" onClick={p.onPause}>
+          <div className="panel" role="presentation" onClick={(e) => e.stopPropagation()}>
             <h2>Paused</h2>
             <Keys all />
             <div className="row">
-              <button className="start" onClick={p.onPause}>
+              <button type="button" className="start" onClick={p.onPause}>
                 Resume <kbd>Esc</kbd>
               </button>
               <button
+                type="button"
                 className="more"
                 onBlur={() => setSure(false)}
                 onClick={() => (sure ? p.onRestart() : setSure(true))}
               >
                 {sure ? 'Really? This game is lost' : 'Restart'}
               </button>
-              <button className="more" onClick={p.onMusic}>
+              <button type="button" className="more" onClick={p.onMusic}>
                 <Icon n="music-notes" tone="violet" size={20} />
                 Music {p.music ? 'on' : 'off'} <kbd>M</kbd>
               </button>
@@ -308,7 +319,11 @@ const cover = (sim: Sim, id: ArmId, at: Stand) => {
   const { dist, air } = at
   const r = sim.rangeOf(id, 0, at)
   let n = 0
-  for (let i = 0; i < sim.ground.count; i++) if ((id === 'needle' ? air : dist)[i] <= r) n++
+  for (let i = 0; i < sim.ground.count; i++) {
+    if ((id === 'needle' ? air : dist)[i]! <= r) {
+      n++
+    }
+  }
   return (100 * n) / sim.ground.count
 }
 
@@ -324,11 +339,13 @@ const DOT: Record<AlienId, string> = {
 }
 /** The road as one thin line with everybody on it. Dark where you cannot see it from here. */
 export const drawStrip = (c: HTMLCanvasElement, world: World) => {
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   const { width: W, height: H } = c
   const { sim, seen, route } = world
   g.clearRect(0, 0, W, H)
-  if (!sim.aliens.length) return
+  if (sim.aliens.length === 0) {
+    return
+  }
   const [x0, x1, y] = [16, W - 16, H * 0.5]
   const at = (s: number) => x0 + ((x1 - x0) * s) / route.length
   g.lineCap = 'round'
@@ -344,13 +361,15 @@ export const drawStrip = (c: HTMLCanvasElement, world: World) => {
   grad.addColorStop(1, '#ff4d22')
   g.lineCap = 'butt'
   for (const lit of [0, 1]) {
-    g.strokeStyle = lit ? grad : '#38406a'
-    g.lineWidth = lit ? 6 : 4
-    g.setLineDash(lit ? [] : [6, 5])
+    g.strokeStyle = lit !== 0 ? grad : '#38406a'
+    g.lineWidth = lit !== 0 ? 6 : 4
+    g.setLineDash(lit !== 0 ? [] : [6, 5])
     let from = -1
     for (let i = 0; i <= route.count; i++) {
       const on = i < route.count && seen[i] === lit
-      if (on && from < 0) from = i
+      if (on && from < 0) {
+        from = i
+      }
       if (!on && from >= 0) {
         g.beginPath()
         g.moveTo(at(from * 0.25), y)
@@ -362,7 +381,7 @@ export const drawStrip = (c: HTMLCanvasElement, world: World) => {
   }
   g.setLineDash([])
   for (const a of sim.aliens) {
-    const hidden = !seen[Math.min(route.count - 1, Math.round(a.s * 4))]
+    const hidden = (seen[Math.min(route.count - 1, Math.round(a.s * 4))] ?? 0) === 0
     const r = a.k.boss ? 9 : a.kind === 'bit' ? 3.5 : 5.5
     g.beginPath()
     g.arc(at(a.s), y, r, 0, 7)
@@ -386,7 +405,7 @@ export const Stars = ({ n, of = 5 }: { n: number; of?: number }) => (
         n="star"
         tone={i < n ? 'gold' : '#ffffff18'}
         className={i < n ? 'on' : 'off'}
-        style={{ '--i': i } as React.CSSProperties}
+        style={{ '--i': i }}
       />
     ))}
   </span>
@@ -420,6 +439,7 @@ export const Shelf = ({ progress, onBuy }: { progress: Progress; onBuy: (id: Per
           const got = progress.bought.includes(c.id)
           return (
             <button
+              type="button"
               key={c.id}
               data-got={got}
               disabled={!got && have < c.stars}

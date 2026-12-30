@@ -2,6 +2,8 @@
  * Bark, one picture for each kind, that goes on for ever both ways: how bright (red), how deep in a crack (green), and which way it leans (blue, alpha).
  * u runs round the stem, v up it.
  */
+import { keysOf } from '../../../core/must'
+
 export const BARK = 256
 const N = BARK
 const hash = (x: number, y: number, s: number) => {
@@ -13,7 +15,7 @@ const hash = (x: number, y: number, s: number) => {
 const noise = (u: number, v: number, a: number, b: number, s = 0) => {
   const [x, y] = [u * a, v * b]
   const [i, j] = [Math.floor(x), Math.floor(y)]
-  const [f, g] = [x - i, y - j].map((t) => t * t * (3 - 2 * t))
+  const [f = 0, g = 0] = [x - i, y - j].map((t) => t * t * (3 - 2 * t))
   const h = (p: number, q: number) => hash(((p % a) + a) % a, ((q % b) + b) % b, s)
   return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
 }
@@ -28,7 +30,7 @@ const cells = (u: number, v: number, a: number, b: number, s: number): [number, 
   const [x, y] = [u * a, v * b]
   const [i, j] = [Math.floor(x), Math.floor(y)]
   let [d1, d2, id] = [9, 9, 0]
-  for (let p = -1; p < 2; p++)
+  for (let p = -1; p < 2; p++) {
     for (let q = -1; q < 2; q++) {
       const [m, n] = [(((i + p) % a) + a) % a, (((j + q) % b) + b) % b]
       const d = Math.hypot(i + p + 0.1 + 0.8 * hash(m, n, s) - x, j + q + 0.1 + 0.8 * hash(m, n, s + 9) - y)
@@ -36,8 +38,11 @@ const cells = (u: number, v: number, a: number, b: number, s: number): [number, 
         d2 = d1
         d1 = d
         id = hash(m, n, s + 5)
-      } else if (d < d2) d2 = d
+      } else if (d < d2) {
+        d2 = d
+      }
     }
+  }
   return [d2 - d1, id]
 }
 type Look = (u: number, v: number) => [height: number, tone: number]
@@ -120,23 +125,26 @@ const LOOKS = {
   },
 } satisfies Record<string, Look>
 export type BarkName = keyof typeof LOOKS
-export const BARKS = Object.keys(LOOKS) as Array<BarkName>
+export const BARKS = keysOf(LOOKS)
 
 /** Writes the picture of one kind of bark into its layer. */
 export const drawBark = (data: Uint8Array, name: BarkName) => {
   const [h, tone] = [new Float32Array(N * N), new Float32Array(N * N)]
-  for (let i = 0; i < N * N; i++) [h[i], tone[i]] = LOOKS[name]((i % N) / N, Math.floor(i / N) / N)
+  for (let i = 0; i < N * N; i++) {
+    ;[h[i], tone[i]] = LOOKS[name]((i % N) / N, Math.floor(i / N) / N)
+  }
   const l = BARKS.indexOf(name) * N * N * 4
-  for (let y = 0; y < N; y++)
+  for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const i = x + N * y
-      const dx = (h[((x + 1) % N) + N * y] - h[((x + N - 1) % N) + N * y]) * 5
-      const dy = (h[x + N * ((y + 1) % N)] - h[x + N * ((y + N - 1) % N)]) * 5
+      const dx = (h[((x + 1) % N) + N * y]! - h[((x + N - 1) % N) + N * y]!) * 5
+      const dy = (h[x + N * ((y + 1) % N)]! - h[x + N * ((y + N - 1) % N)]!) * 5
       const n = Math.hypot(dx, dy, 1)
       const o = l + i * 4
-      data[o] = Math.min(1, tone[i] / 1.3) * 255
-      data[o + 1] = Math.min(1, 0.35 + h[i] * 0.8) * 255
+      data[o] = Math.min(1, tone[i]! / 1.3) * 255
+      data[o + 1] = Math.min(1, 0.35 + h[i]! * 0.8) * 255
       data[o + 2] = (0.5 - dx / n / 2) * 255
       data[o + 3] = (0.5 - dy / n / 2) * 255
     }
+  }
 }

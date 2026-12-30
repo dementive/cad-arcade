@@ -1,5 +1,6 @@
 /** The later jobs: gunners, escorts, duels, raids on ships and the last fight of all. */
 
+import { must } from '../../../../core/must'
 import { PLANES } from './hangar-planes'
 import {
   type Script,
@@ -15,14 +16,14 @@ import {
   rework,
   flagship,
 } from './jobs-kit'
-import { type Pirates } from './pirates'
-import { type Friend, type Zone } from './pirates-kept'
+import type { Pirates } from './pirates'
+import type { Friend, Zone } from './pirates-kept'
 import { Airship } from './ships'
-import { type Wing } from './wing'
+import type { Wing } from './wing'
 import { turnTo, clamp } from './wings'
 import { Vector3, type Group } from 'three'
 
-const _v = new Vector3()
+const v_ = new Vector3()
 
 // ---------------------------------------------------------------- 5
 
@@ -35,7 +36,9 @@ export function* gunner(p: Pirates): Script {
     ...f,
     hurt(n) {
       home.hp -= n
-      if (home.hp <= 0) this.alive = false
+      if (home.hp <= 0) {
+        this.alive = false
+      }
     },
   }
   p.friends.push(live)
@@ -47,14 +50,14 @@ export function* gunner(p: Pirates): Script {
   let next = 1.2
   let n = 0
   const list: Array<Wing> = []
-  while (p.clock! > 0) {
-    home.hulk.outside(_v.set(9.4, 0, 1.2), live.p)
+  while (p.clock > 0) {
+    home.hulk.outside(v_.set(9.4, 0, 1.2), live.p)
     p.title = `Good Enough ${share(home)}`
     if (!live.alive) {
       p.why = 'Not good enough'
       return false
     }
-    if ((next -= p.dt) < 0 && p.clock! > 7) {
+    if ((next -= p.dt) < 0 && p.clock > 7) {
       n++
       next = Math.max(3.4, 6.4 - n * 0.3)
       // All from ahead: a gun has one side.
@@ -64,7 +67,7 @@ export function* gunner(p: Pirates): Script {
         home.p.y + Math.sin(a) * 46,
         home.p.z + 4 - Math.random() * 14,
       )
-      if (n % 3 === 2)
+      if (n % 3 === 2) {
         list.push(
           ...p.wave(1 + Math.floor(n / 5), home.p, {
             skill: 0.3,
@@ -74,8 +77,8 @@ export function* gunner(p: Pirates): Script {
             mind: { do: 'hunt', who: () => live },
           }),
         )
-      else
-        for (let i = 0; i < 2 + Math.floor(n / 4); i++)
+      } else {
+        for (let i = 0; i < 2 + Math.floor(n / 4); i++) {
           p.drone(
             p.air.chart.freeAt(
               from.clone().add(new Vector3(Math.sin(i * 2) * 6, Math.cos(i * 2) * 6, i * 1.5)),
@@ -86,6 +89,8 @@ export function* gunner(p: Pirates): Script {
             8 + n * 0.25,
             7,
           )
+        }
+      }
     }
     const near = [...p.drones.filter((d) => d.alive), ...alive(list)]
       .filter((d) => Math.abs(turnTo(home.yaw, Math.atan2(d.p.y - live.p.y, d.p.x - live.p.x))) < 1.8)
@@ -95,7 +100,9 @@ export function* gunner(p: Pirates): Script {
   }
   p.say('Cap’n Ream', 'Tea was good.')
   yield* wait(p, 0.7)
-  if (p.gunner) p.gunner.visible = false
+  if (p.gunner) {
+    p.gunner.visible = false
+  }
   return true
 }
 
@@ -105,10 +112,12 @@ export function* escort(p: Pirates): Script {
   const ship = new Airship(p.air, freight(), false)
   const [a, b] = [sky(p, 2.7, 1.05, 12, 5), sky(p, 2.7 + Math.PI, 1.05, 12, 5)]
   const way = p.air.chart.way(a, b, 4) ?? [a, b]
-  ship.put(a, Math.atan2(way[1].y - a.y, way[1].x - a.x))
+  ship.put(a, Math.atan2(way[1]!.y - a.y, way[1]!.x - a.x))
   ship.path = way.slice(1)
   let long = 0
-  for (let i = 1; i < way.length; i++) long += way[i].distanceTo(way[i - 1])
+  for (let i = 1; i < way.length; i++) {
+    long += way[i]!.distanceTo(way[i - 1]!)
+  }
   ship.speed = long / 78
   p.ships.push(ship)
   const f = friendOf(ship, 2.4, 110)
@@ -129,8 +138,8 @@ export function* escort(p: Pirates): Script {
       ship.sinking = 0.01
       return false
     }
-    if (n < waves.length && done > waves[n][0]) {
-      const [, k, skill] = waves[n++]
+    if (n < waves.length && done > waves[n]![0]) {
+      const [, k, skill] = waves[n++]!
       const w = p.wave(k, ship.p, {
         skill,
         hp: 17,
@@ -140,8 +149,12 @@ export function* escort(p: Pirates): Script {
         q.mind = { do: 'hunt', who: () => (i === 0 && p.prey && q.p.distanceTo(p.me.p) < 36 ? p.prey : f) }
       })
       foes.push(...w)
-      if (n === 2) for (let i = 0; i < 4; i++) p.drone(sky(p, i, 0.7, 10), () => f, 7, 8)
-      p.say('Freight', ['Company!', 'More company. We did not bake enough.', 'Is it always like this?'][n - 1])
+      if (n === 2) {
+        for (let i = 0; i < 4; i++) {
+          p.drone(sky(p, i, 0.7, 10), () => f, 7, 8)
+        }
+      }
+      p.say('Freight', ['Company!', 'More company. We did not bake enough.', 'Is it always like this?'][n - 1]!)
       p.air.tones.alarm()
     }
     const near = [...alive(foes), ...p.drones.filter((d) => d.alive)].sort((x, y) => p.handy(x.p) - p.handy(y.p))[0]
@@ -166,19 +179,19 @@ export function* ace(p: Pirates, w: Wing, title: string, lines: Array<string>, o
     const k = w.hp / w.max
     p.title = `${title} ${Math.max(0, Math.round(k * 100))}%`
     p.aim = { p: w.p, text: '', kind: 'shoot' }
-    if (said < marks.length && k < marks[said]) {
-      p.say(title, lines[said])
+    if (said < marks.length && k < marks[said]!) {
+      p.say(title, lines[said]!)
       said++
       // Off through the nearest narrow place, and catch me if you can.
       const z = p.zones.filter((q) => q.r > 1.05).sort((a, b) => a.at.distanceTo(w.p) - b.at.distanceTo(w.p))[0]
       if (z && run++ < (o.runs ?? 2)) {
         const line =
-          z.path[0].distanceTo(w.p) < z.path[z.path.length - 1].distanceTo(w.p) ? z.path : [...z.path].reverse()
-        const to = p.air.chart.way(w.p, line[0], 1.2)
+          z.path[0]!.distanceTo(w.p) < z.path[z.path.length - 1]!.distanceTo(w.p) ? z.path : [...z.path].reverse()
+        const to = p.air.chart.way(w.p, line[0]!, 1.2)
         if (to) {
           w.mind = {
             do: 'path',
-            path: [...to, ...line.filter((_, i) => i % 5 === 0), line[line.length - 1]],
+            path: [...to, ...line.filter((_, i) => i % 5 === 0), line[line.length - 1]!],
             done: () => {
               secs = 0
             },
@@ -188,11 +201,17 @@ export function* ace(p: Pirates, w: Wing, title: string, lines: Array<string>, o
         }
       }
     }
-    if (secs > 0 && (secs -= p.dt) <= 0) w.mind = { do: 'hunt', who: () => p.prey }
+    if (secs > 0 && (secs -= p.dt) <= 0) {
+      w.mind = { do: 'hunt', who: () => p.prey }
+    }
     // Too far to follow: it waits for you.
     far = w.p.distanceTo(p.me.p) > 58 ? far + p.dt : 0
-    if (far > 2.5) secs = 0
-    if (w.mind.do === 'path' && secs <= 0) w.mind = { do: 'hunt', who: () => p.prey }
+    if (far > 2.5) {
+      secs = 0
+    }
+    if (w.mind.do === 'path' && secs <= 0) {
+      w.mind = { do: 'hunt', who: () => p.prey }
+    }
     yield
   }
   return true
@@ -208,8 +227,9 @@ export function* duel(p: Pirates): Script {
   })
   p.say('Baron von Backlash', 'En garde! There is a little play in my rudder. It is on purpose.')
   yield* wait(p, 0.6)
-  if (!(yield* ace(p, w, 'Baron von Backlash', ['A scratch! It will buff out.', 'Follow me, if you fit.'])))
+  if (!(yield* ace(p, w, 'Baron von Backlash', ['A scratch! It will buff out.', 'Follow me, if you fit.']))) {
     return false
+  }
   p.say('Baron von Backlash', 'I had... too much... play.')
   yield* wait(p, 1.6)
   return true
@@ -227,7 +247,7 @@ export function* steal(p: Pirates): Script {
   const model = p.air.mesh(PLANES.sink('#3c3f4a', '#d8432f', 1).body)
   model.position.set(0, 0, -0.9)
   prize.add(model)
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 4; i++) {
     p.drone(
       p.air.chart.freeAt(
         new Vector3(at.x + Math.cos(i * 1.6) * 12, at.y + Math.sin(i * 1.6) * 12, at.z + 3),
@@ -237,11 +257,12 @@ export function* steal(p: Pirates): Script {
       () => p.prey,
       6,
     )
+  }
   p.say('Dot', 'They have something nice in there. Knock first.')
   const guns = ship.left('gun').length
-  for (let left = ship.left('gun'); left.length; left = ship.left('gun')) {
+  for (let left = ship.left('gun'); left.length !== 0; left = ship.left('gun')) {
     p.title = `Guns ${guns - left.length} of ${guns}`
-    p.aim = { p: left.sort((a, b) => p.handy(a.p) - p.handy(b.p))[0].p, text: '', kind: 'shoot' }
+    p.aim = { p: left.sort((a, b) => p.handy(a.p) - p.handy(b.p))[0]!.p, text: '', kind: 'shoot' }
     yield
   }
   ship.openUp()
@@ -268,9 +289,11 @@ export function* steal(p: Pirates): Script {
   while (p.me.p.distanceTo(p.home.p) > 10 || p.down > 0) {
     p.title = 'Bring it home'
     p.aim = { p: p.home.p, text: 'Good Enough', kind: 'fly' }
-    if (p.clock! <= 0) {
+    if (p.clock <= 0) {
       p.why = 'They want it back, and got it'
-      if (!p.kept.own.includes('sink')) p.swap(p.kept.plane)
+      if (!p.kept.own.includes('sink')) {
+        p.swap(p.kept.plane)
+      }
       return false
     }
     yield
@@ -305,7 +328,7 @@ export function* courier(p: Pirates): Script {
     w.haste = clamp((p.me.body.engine.cruise / 15.5) * (d < 8 ? 1.16 : d < 16 ? 1.02 : d < 30 ? 0.9 : 0.74), 0.6, 1.7)
     p.title = `Magnet ${Math.round(k * 100)}%`
     p.aim = { p: w.p, text: close ? '' : `${Math.round(d)}`, kind: 'near' }
-    if (close && Math.random() < p.dt * 12)
+    if (close && Math.random() < p.dt * 12) {
       p.air.fx.glow(
         w.p,
         { x: (p.me.p.x - w.p.x) * 2, y: (p.me.p.y - w.p.y) * 2, z: (p.me.p.z - w.p.z) * 2 },
@@ -314,14 +337,17 @@ export function* courier(p: Pirates): Script {
         0.45,
         2.4,
       )
+    }
     if (k > (got + 1) / 4 && got < 3) {
       got++
       p.air.tones.magnet(true)
       p.reward(60, w.p)
-      p.air.board.pop(['Title block', 'Section A–A', 'Tolerance table'][got - 1], '', 'good')
-      if (got === 2) p.say('Courier', 'Those are signed out! You need a form!')
+      p.air.board.pop(['Title block', 'Section A–A', 'Tolerance table'][got - 1]!, '', 'good')
+      if (got === 2) {
+        p.say('Courier', 'Those are signed out! You need a form!')
+      }
     }
-    if (p.clock! <= 0) {
+    if (p.clock <= 0) {
       p.why = 'Delivered. To them'
       return false
     }
@@ -353,12 +379,16 @@ export function* ship(
   }
   for (const kind of ['gun', 'engine'] as const) {
     const all = s.bits.filter((b) => b.kind === kind).length
-    if (kind === 'engine') p.say('Cap’n Ream', 'Guns are off. Now the engines.')
+    if (kind === 'engine') {
+      p.say('Cap’n Ream', 'Guns are off. Now the engines.')
+    }
     for (;;) {
       const left = s.left(kind)
-      if (!left.length) break
+      if (left.length === 0) {
+        break
+      }
       p.title = `${name}: ${kind === 'gun' ? 'guns' : 'engines'} ${all - left.length} of ${all}`
-      const near = left.sort((a, b) => p.handy(a.p) - p.handy(b.p))[0]
+      const near = left.sort((a, b) => p.handy(a.p) - p.handy(b.p))[0]!
       p.aim = { p: near.p, text: '', kind: 'shoot' }
       more()
       yield
@@ -377,11 +407,11 @@ export function* ship(
       return true
     }
     const far = p.me.p.distanceTo(s.p)
-    const g = s.hangar!
+    const g = must(s.hangar, 'hangar')
     // First in front of it, then in.
-    s.hulk.inside(p.me.p, _v)
+    s.hulk.inside(p.me.p, v_)
     const lined =
-      Math.abs(_v.x) > g.to && Math.abs(_v.y) < Math.abs(_v.x) * 0.3 && Math.abs(_v.z) < Math.abs(_v.x) * 0.3
+      Math.abs(v_.x) > g.to && Math.abs(v_.y) < Math.abs(v_.x) * 0.3 && Math.abs(v_.z) < Math.abs(v_.x) * 0.3
     at.copy(lined || far < g.to ? s.p : s.mouth(p.me.p, 15))
     p.title = `${name}: through the hangar`
     p.aim = { p: at, text: 'Through here', kind: 'fly' }
@@ -398,7 +428,7 @@ export function* blow(p: Pirates, s: Airship): Generator<void, void> {
   s.sinking = 0.01
   for (let i = 0; i < 9; i++) {
     fx.boom(
-      _v
+      v_
         .copy(s.p)
         .add(
           new Vector3((Math.random() - 0.5) * s.big.long * 0.7, (Math.random() - 0.5) * 5, Math.random() * s.r * 1.6),
@@ -418,7 +448,9 @@ export function* cruiser(p: Pirates): Script {
   s.speed = 1.6
   p.ships.push(s)
   p.say('Cap’n Ream', 'The Rework. She has been through it before. Send her back.')
-  if (!(yield* ship(p, s, 'The Rework', { waves: 2, skill: 0.35, kinds: ['burr'] }))) return false
+  if (!(yield* ship(p, s, 'The Rework', { waves: 2, skill: 0.35, kinds: ['burr'] }))) {
+    return false
+  }
   yield* blow(p, s)
   p.reward(300)
   yield* wait(p, 1.4)
@@ -429,12 +461,14 @@ export function* cruiser(p: Pirates): Script {
 
 export function* claims(p: Pirates): Script {
   // All over the part, not all in one corner.
-  const zones: Array<Zone> = [p.zones[0]]
+  const zones: Array<Zone> = [p.zones[0]!]
   while (zones.length < Math.min(9, p.zones.length)) {
     const far = (z: Zone) => Math.min(...zones.map((q) => q.at.distanceTo(z.at)))
-    zones.push(p.zones.filter((z) => !zones.includes(z)).sort((a, b) => far(b) - far(a))[0])
+    zones.push(p.zones.filter((z) => !zones.includes(z)).sort((a, b) => far(b) - far(a))[0]!)
   }
-  if (zones.length % 2 === 0) zones.pop()
+  if (zones.length % 2 === 0) {
+    zones.pop()
+  }
   const need = Math.ceil(zones.length / 2)
   const mine = new Set<Zone>()
   const hers = new Set<Zone>()
@@ -453,21 +487,24 @@ export function* claims(p: Pirates): Script {
       p.air.board.pop('Yours', z.name, 'big good')
     }
   }
-  let goal: Zone | null = null
+  const aim: { goal: Zone | null } = { goal: null }
   const plan = () => {
     const left = zones.filter((z) => !mine.has(z) && !hers.has(z))
-    goal = left.sort((a, b) => a.at.distanceTo(w.p) - b.at.distanceTo(w.p))[left.length > 3 ? 1 : 0] ?? null
-    if (!goal) return
+    const goal = left.sort((a, b) => a.at.distanceTo(w.p) - b.at.distanceTo(w.p))[left.length > 3 ? 1 : 0] ?? null
+    aim.goal = goal
+    if (!goal) {
+      return
+    }
     const line =
-      goal.path[0].distanceTo(w.p) < goal.path[goal.path.length - 1].distanceTo(w.p)
+      goal.path[0]!.distanceTo(w.p) < goal.path[goal.path.length - 1]!.distanceTo(w.p)
         ? goal.path
         : [...goal.path].reverse()
     w.mind = {
       do: 'path',
       path: [
-        ...(p.air.chart.way(w.p, line[0], 1.3) ?? [w.p.clone()]),
+        ...(p.air.chart.way(w.p, line[0]!, 1.3) ?? [w.p.clone()]),
         ...line.filter((_, i) => i % 4 === 0),
-        line[line.length - 1],
+        line[line.length - 1]!,
       ],
       done: plan,
     }
@@ -477,16 +514,18 @@ export function* claims(p: Pirates): Script {
   try {
     while (mine.size < need && hers.size < need) {
       w.haste = clamp((p.me.body.engine.cruise / 18.5) * (0.98 + (mine.size - hers.size) * 0.09), 0.6, 1.7)
-      if (goal && (goal as Zone).at.distanceTo(w.p) < (goal as Zone).r + 3) {
-        const z = goal as Zone
+      const z = aim.goal
+      if (z && z.at.distanceTo(w.p) < z.r + 3) {
         if (!mine.has(z)) {
           hers.add(z)
           p.air.board.pop('Hers', z.name, 'bad')
           p.air.tones.no()
         }
-        goal = null
+        aim.goal = null
       }
-      if (goal && mine.has(goal)) plan()
+      if (aim.goal && mine.has(aim.goal)) {
+        plan()
+      }
       p.title = `You ${mine.size}, Lady Runout ${hers.size}, first to ${need}`
       const next = zones
         .filter((z) => !mine.has(z) && !hers.has(z))
@@ -495,9 +534,9 @@ export function* claims(p: Pirates): Script {
       if (next[0]) {
         const z = next[0]
         const m =
-          z.path[0].distanceTo(p.me.p) < z.path[z.path.length - 1].distanceTo(p.me.p)
-            ? z.path[Math.max(0, z.mid - 9)]
-            : z.path[Math.min(z.path.length - 1, z.mid + 9)]
+          z.path[0]!.distanceTo(p.me.p) < z.path[z.path.length - 1]!.distanceTo(p.me.p)
+            ? z.path[Math.max(0, z.mid - 9)]!
+            : z.path[Math.min(z.path.length - 1, z.mid + 9)]!
         const lined = z.at.distanceTo(p.me.p) < m.distanceTo(p.me.p) + 3 || m.distanceTo(p.me.p) < 4
         p.aim = { p: lined ? z.at : m, text: `${z.name} · ${z.size}`, kind: 'fly' }
       }
@@ -528,8 +567,9 @@ export function* stack(p: Pirates): Script {
   p.air.tones.alarm()
   p.say('Dot', 'That is not one airship. That is three, added up.')
   p.say('Admiral Plus-Minus', 'Every one of my errors is within limits!')
-  if (!(yield* ship(p, s, 'Tolerance Stack', { waves: 4, skill: 0.45, kinds: ['burr', 'chamfer', 'endmill'] })))
+  if (!(yield* ship(p, s, 'Tolerance Stack', { waves: 4, skill: 0.45, kinds: ['burr', 'chamfer', 'endmill'] }))) {
     return false
+  }
   // What stands in there is worth more than the ship.
   const fresh = !p.kept.own.includes('rapid')
   p.swap('rapid')
@@ -539,7 +579,7 @@ export function* stack(p: Pirates): Script {
   p.hint('[Shift] rapid', 5)
   yield* blow(p, s)
   p.say('Admiral Plus-Minus', 'My stack! My beautiful stack! You will never catch me!')
-  const from = p.air.chart.freeAt(_v.copy(p.me.p).addScaledVector(p.me.body.fwd, 34), 3, new Vector3())
+  const from = p.air.chart.freeAt(v_.copy(p.me.p).addScaledVector(p.me.body.fwd, 34), 3, new Vector3())
   const w = p.foe('sink', from, p.me.body.yaw, {
     hp: 150,
     skill: 0.6,
@@ -549,7 +589,9 @@ export function* stack(p: Pirates): Script {
     size: 1.15,
   })
   w.body.engine = { ...w.body.engine, cruise: 21, top: 34, turn: 2.4 }
-  if (!(yield* ace(p, w, 'Admiral Plus-Minus', ['Plus! I meant plus!', 'Minus! Minus!'], { runs: 2 }))) return false
+  if (!(yield* ace(p, w, 'Admiral Plus-Minus', ['Plus! I meant plus!', 'Minus! Minus!'], { runs: 2 }))) {
+    return false
+  }
   p.air.linger(1, 0.35)
   p.say('Admiral Plus-Minus', 'It was... on the drawing...')
   p.kept.won = true
@@ -558,11 +600,11 @@ export function* stack(p: Pirates): Script {
   p.aim = null
   const { fx, tones } = p.air
   for (let i = 0; i < 16; i++) {
-    const q = _v
+    const q = v_
       .copy(p.me.p)
       .addScaledVector(p.me.body.fwd, 24)
       .add(new Vector3((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34, Math.random() * 10))
-    const color = ['#ff8a2a', '#6fb7ff', '#ffd257', '#ff5f6d', '#7df0a0'][i % 5]
+    const color = ['#ff8a2a', '#6fb7ff', '#ffd257', '#ff5f6d', '#7df0a0'][i % 5]!
     fx.glow(q, { x: 0, y: 0, z: 0 }, color, 7, 0.5, 4)
     for (let k = 0; k < 42; k++) {
       const a = Math.random() * 6.28
@@ -579,7 +621,9 @@ export function* stack(p: Pirates): Script {
       )
     }
     tones.boom(0.35)
-    if (i % 3 === 0) tones.cheer(1)
+    if (i % 3 === 0) {
+      tones.cheer(1)
+    }
     yield* wait(p, 0.3)
   }
   p.air.board.pop('Sky deburred', 'Good enough', 'big good')

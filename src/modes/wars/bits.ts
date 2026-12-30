@@ -1,3 +1,5 @@
+import { must } from '../../core/must'
+import { floatsOf } from './maths'
 import { type BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, type Material, type Vector3 } from 'three'
 
 /* Sparks, dust and swarf, drawn all at once. */
@@ -5,7 +7,9 @@ import { type BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, type Mater
 const known = new Map<string, Color>()
 const colorOf = (c: string) => {
   let k = known.get(c)
-  if (!k) known.set(c, (k = new Color(c)))
+  if (!k) {
+    known.set(c, (k = new Color(c)))
+  }
   return k
 }
 const N = 12
@@ -14,19 +18,17 @@ const N = 12
 export class Bits {
   readonly mesh: InstancedMesh
   /** x y z, vx vy vz, gravity x y z, life, its full life, size. */
-  private d: Float32Array
+  private readonly d: Float32Array
   private n = 0
-  constructor(
-    geometry: BufferGeometry,
-    material: Material,
-    readonly room: number,
-  ) {
+  readonly room: number
+  constructor(geometry: BufferGeometry, material: Material, room: number) {
+    this.room = room
     this.d = new Float32Array(room * N)
     this.mesh = new InstancedMesh(geometry, material, room)
     this.mesh.frustumCulled = false
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.setColorAt(0, colorOf('#ffffff'))
-    this.mesh.instanceColor!.setUsage(DynamicDrawUsage)
+    must(this.mesh.instanceColor, 'instanceColor').setUsage(DynamicDrawUsage)
     this.mesh.count = 0
     this.mesh.visible = false
   }
@@ -51,36 +53,40 @@ export class Bits {
   }
   update(dt: number) {
     const { d, mesh } = this
-    const m = mesh.instanceMatrix.array as Float32Array
-    const c = mesh.instanceColor!.array as Float32Array
+    const m = floatsOf(mesh.instanceMatrix)
+    const c = floatsOf(must(mesh.instanceColor, 'instanceColor'))
     for (let i = 0; i < this.n; i++) {
-      let o = i * N
-      if ((d[o + 9] -= dt) <= 0) {
+      const o = i * N
+      if ((d[o + 9]! -= dt) <= 0) {
         // The last one takes its place.
         const last = --this.n
-        if (last === i) break
+        if (last === i) {
+          break
+        }
         d.copyWithin(o, last * N, last * N + N)
         c.copyWithin(i * 3, last * 3, last * 3 + 3)
         i--
         continue
       }
-      d[o + 3] += d[o + 6] * dt
-      d[o + 5] += d[o + 8] * dt
-      d[o] += d[o + 3] * dt
-      d[o + 1] += d[o + 4] * dt
-      d[o + 2] += d[o + 5] * dt
-      const s = (d[o + 9] / d[o + 10]) * d[o + 11]
+      d[o + 3]! += d[o + 6]! * dt
+      d[o + 5]! += d[o + 8]! * dt
+      d[o]! += d[o + 3]! * dt
+      d[o + 1]! += d[o + 4]! * dt
+      d[o + 2]! += d[o + 5]! * dt
+      const s = (d[o + 9]! / d[o + 10]!) * d[o + 11]!
       const q = i * 16
       m[q] = m[q + 5] = m[q + 10] = s
-      m[q + 12] = d[o]
-      m[q + 13] = d[o + 1]
-      m[q + 14] = d[o + 2]
+      m[q + 12] = d[o]!
+      m[q + 13] = d[o + 1]!
+      m[q + 14] = d[o + 2]!
       m[q + 15] = 1
     }
     mesh.count = this.n
     mesh.visible = this.n > 0
-    if (!this.n) return
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) {
+    if (this.n === 0) {
+      return
+    }
+    for (const a of [mesh.instanceMatrix, must(mesh.instanceColor, 'instanceColor')]) {
       a.clearUpdateRanges()
       a.addUpdateRange(0, this.n * a.itemSize)
       a.needsUpdate = true

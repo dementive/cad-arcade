@@ -36,7 +36,7 @@ export const dog = (coat: string, chest: string) => {
   for (const [mk, ln] of [
     [front, 0.065],
     [hind, 0.068],
-  ] as Array<[Mk, number]>)
+  ] satisfies Array<[Mk, number]>) {
     for (const s of [-1, 1]) {
       mk.rod([0, s * 0.02, 0], [0.004, s * 0.021, -ln * 0.55], 0.0105, coat, 0.0085, 0, 6)
       mk.rod([0.004, s * 0.021, -ln * 0.55], [mk === front ? 0.006 : -0.004, s * 0.021, -ln], 0.0075, coat, 0.006, 0, 6)
@@ -52,6 +52,7 @@ export const dog = (coat: string, chest: string) => {
         6,
       )
     }
+  }
   return { body: body.geometry(), front: front.geometry(), hind: hind.geometry() }
 }
 
@@ -65,7 +66,9 @@ const picnic: Scene = {
     // The basket, lid thrown open, and what came out of it.
     mk.at(-0.1, 0.1, 0.007, 0.5, () => {
       mk.box(0, 0, 0, 0.08, 0.055, 0.04, wk, 0, 0.005)
-      for (let i = 0; i < 5; i++) mk.box(0, 0, 0.006 + i * 0.007, 0.0825, 0.0575, 0.002, hue(wk, '#3a2410', 0.35), 0, 0)
+      for (let i = 0; i < 5; i++) {
+        mk.box(0, 0, 0.006 + i * 0.007, 0.0825, 0.0575, 0.002, hue(wk, '#3a2410', 0.35), 0, 0)
+      }
       mk.plank([0, 0.027, 0.04], [0, 0.04, 0.085], 0.078, 0.003, wk, 0, 0.001)
       mk.plank([0, -0.027, 0.04], [0, -0.04, 0.085], 0.078, 0.003, wk, 0, 0.001)
       mk.tube(
@@ -123,7 +126,7 @@ const picnic: Scene = {
       0,
       12,
     )
-    for (const x of [0.012, 0.038])
+    for (const x of [0.012, 0.038]) {
       mk.lathe(
         x,
         -0.12,
@@ -143,12 +146,13 @@ const picnic: Scene = {
         0,
         10,
       )
+    }
     // Plates with a sandwich, an apple, grapes and cheese; a baguette.
     mk.cyl(0.04, 0.0, 0.006, 0.027, 0.004, C.white, 0.025, 0, 14)
     for (const [dx, dy] of [
       [-0.008, -0.006],
       [0.006, 0.01],
-    ]) {
+    ] as const) {
       mk.plank([0.04 + dx - 0.012, dy, 0.014], [0.04 + dx + 0.012, dy, 0.014], 0.022, 0.006, '#d8b074', 0, 0.002)
       mk.plank([0.04 + dx - 0.012, dy, 0.0185], [0.04 + dx + 0.012, dy, 0.0185], 0.021, 0.003, '#d27c78', 0, 0.001)
       mk.plank([0.04 + dx - 0.012, dy, 0.021], [0.04 + dx + 0.012, dy, 0.021], 0.022, 0.003, '#7aa24a', 0, 0.001)
@@ -159,11 +163,11 @@ const picnic: Scene = {
       [-0.01, 0.0, '#c3312b'],
       [0.012, 0.004, '#8fb23c'],
       [0.0, -0.014, '#c3312b'],
-    ] as Array<[number, number, string]>) {
+    ] satisfies Array<[number, number, string]>) {
       mk.ball(-0.08 + dx, -0.04 + dy, 0.0185, 0.0105, 0.0105, 0.0095, c, 0, 8)
       mk.rod([-0.08 + dx, -0.04 + dy, 0.027], [-0.08 + dx + 0.002, -0.04 + dy, 0.032], 0.0008, '#4a3320')
     }
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 9; i++) {
       mk.ball(
         -0.07 + ((i % 3) - 1) * 0.006 + 0.1,
         -0.1 + Math.floor(i / 3) * 0.006,
@@ -175,6 +179,7 @@ const picnic: Scene = {
         0,
         5,
       )
+    }
     mk.rod([0.09, -0.12, 0.013], [0.155, -0.08, 0.016], 0.0095, '#c9964e', 0.0085, 0, 8)
     mk.prism(
       [
@@ -336,7 +341,7 @@ const yoga: Scene = {
   id: 'yoga',
   r: 1.0,
   hours: [5.0, 9.6],
-  make: (rnd) => {
+  make: (_rnd) => {
     const mk = new Mk()
     const mats = ['#2f8f83', '#d8683a', '#7a5ab0', '#e0b43a', '#3f78b8']
     const spots: Array<[number, number, number]> = [
@@ -347,10 +352,10 @@ const yoga: Scene = {
       [-0.05, 0.46, 0],
     ]
     spots.forEach(([x, y], i) => {
-      mk.box(x, y, 0, 0.36, 0.125, 0.006, mats[i % 5], 0, 0.0025)
+      mk.box(x, y, 0, 0.36, 0.125, 0.006, mats[i % 5]!, 0, 0.0025)
       // A roll at the head end, a stripe along the edge.
-      mk.rod([x - 0.178, y - 0.06, 0.006], [x - 0.178, y + 0.06, 0.006], 0.004, hue(mats[i % 5], '#000', 0.2))
-      mk.box(x + 0.02, y + 0.052, 0.0062, 0.3, 0.006, 0.0004, hue(mats[i % 5], '#fff', 0.35), 0, 0)
+      mk.rod([x - 0.178, y - 0.06, 0.006], [x - 0.178, y + 0.06, 0.006], 0.004, hue(mats[i % 5]!, '#000', 0.2))
+      mk.box(x + 0.02, y + 0.052, 0.0062, 0.3, 0.006, 0.0004, hue(mats[i % 5]!, '#fff', 0.35), 0, 0)
     })
     // The teacher's mat, across the end.
     mk.box(0.62, 0.0, 0, 0.125, 0.36, 0.006, '#9c4a5a', 0, 0.0025)
@@ -359,7 +364,7 @@ const yoga: Scene = {
       [-0.27, -0.46, '#8cc7d6'],
       [-0.27, -0.2, '#e8e8e0'],
       [-0.27, 0.25, '#7ea66a'],
-    ] as Array<[number, number, string]>) {
+    ] satisfies Array<[number, number, string]>) {
       mk.cyl(x, y, 0, 0.0085, 0.05, c, 0.0085, 0, 9)
       mk.cyl(x, y, 0.05, 0.005, 0.01, C.dark, 0.0045, 0, 8)
     }
@@ -369,7 +374,9 @@ const yoga: Scene = {
     mk.ball(0.7, -0.28, 0.022, 0.003, 0.003, 0.003, '#8cf0c0', 2, 5)
     mk.ball(-0.28, 0.5, 0.028, 0.032, 0.022, 0.026, '#9a6b3c', 0, 8)
     mk.rod([-0.28, 0.5, 0.05], [-0.28, 0.5, 0.06], 0.012, '#5c3d24')
-    for (const s of [-1, 1]) mk.box(0.36, s * 0.08, 0.0, 0.03, 0.012, 0.004, '#c9a05a', 0, 0.001)
+    for (const s of [-1, 1]) {
+      mk.box(0.36, s * 0.08, 0.0, 0.03, 0.012, 0.004, '#c9a05a', 0, 0.001)
+    }
     bush(mk, 0.4, -0.68, 0.07, C.leaf, 5, 1)
     bush(mk, -0.52, 0.66, 0.06, C.leaf, 4, 5)
     flowers(mk, 0.95, 0.3, 0.07, 8, ['#f4efe0', '#e8b84a'], 0.04)
@@ -379,12 +386,11 @@ const yoga: Scene = {
       x,
       y,
       h: 0,
-      does: poses[i],
-      ink: { top: tops[i], legs: '#26262e' },
-      who: i % 2 ? 'she' : undefined,
+      does: poses[i]!,
+      ink: { top: tops[i]!, legs: '#26262e' },
+      who: i % 2 !== 0 ? 'she' : undefined,
     }))
     people.push({ x: 0.62, y: 0.0, h: Math.PI, does: 'talk', ink: { top: '#c0505a', legs: '#222' }, who: 'she' })
-    void rnd
     return {
       mk,
       people,

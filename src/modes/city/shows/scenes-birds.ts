@@ -1,5 +1,4 @@
-import type { BufferGeometry, Mesh } from 'three'
-import { C, hue, Mk, type Piece, place } from './scenes-kit'
+import { hue, Mk, type Piece, place } from './scenes-kit'
 
 /** Pigeons: standing, with the wings up, and with the wings down. Feet at z = 0, beak along +x, 0.07 long. */
 const shapes = () => {
@@ -11,10 +10,14 @@ const shapes = () => {
     mk.ball(0.03, 0, 0.04, 0.014, 0.0165, 0.012, s, 0, 7)
     mk.ball(0.047, 0, 0.056, 0.011, 0.01, 0.0105, hue(g, '#aab0b8', 0.2), 0, 8)
     mk.plank([0.055, 0, 0.056], [0.066, 0, 0.0545], 0.004, 0.003, '#d8cdb8', 0, 0.0008)
-    for (const k of [-1, 1]) mk.ball(0.052, k * 0.0085, 0.0585, 0.0023, 0.0015, 0.0023, '#e07a2a', 0, 4)
+    for (const k of [-1, 1]) {
+      mk.ball(0.052, k * 0.0085, 0.0585, 0.0023, 0.0015, 0.0023, '#e07a2a', 0, 4)
+    }
     mk.plank([-0.03, 0, 0.034], [-0.07, 0, 0.026], 0.016, 0.003, d, 0, 0.001)
-    if (!wing) {
-      for (const k of [-1, 1]) mk.ball(-0.006, k * 0.0185, 0.036, 0.03, 0.005, 0.014, d, 0, 8)
+    if (wing === 0) {
+      for (const k of [-1, 1]) {
+        mk.ball(-0.006, k * 0.0185, 0.036, 0.03, 0.005, 0.014, d, 0, 8)
+      }
       for (const k of [-1, 1]) {
         mk.rod([0.0, k * 0.007, 0.018], [0.002, k * 0.007, 0.0], 0.0013, '#c06a6a', 0.001, 0, 4)
         mk.plank([0.002, k * 0.007, 0.001], [0.012, k * 0.007, 0.001], 0.003, 0.0012, '#c06a6a')
@@ -25,8 +28,9 @@ const shapes = () => {
         mk.plank([-0.004, k * 0.016, 0.038], [-0.012, k * 0.075, 0.038 + up], 0.038, 0.003, d, 0, 0.001)
         mk.plank([-0.012, k * 0.075, 0.038 + up], [-0.02, k * 0.1, 0.038 + up * 1.5], 0.024, 0.002, g, 0, 0.0008)
       }
-      for (const k of [-1, 1])
+      for (const k of [-1, 1]) {
         mk.rod([0.0, k * 0.007, 0.018], [-0.01, k * 0.007, 0.006], 0.0012, '#c06a6a', 0.001, 0, 4)
+      }
     }
     return mk.geometry()
   }
@@ -67,13 +71,16 @@ export const pigeons = (n: number, cx: number, cy: number, radius: number, seed:
   return birds.map((b, i): Piece => ({
     geo: G.stand,
     at: [b.x, b.y, ground],
-    run: (o, t) => {
-      const m = o as Mesh
+    run: (m, t) => {
       const now = t.time
-      if (i === 0 && now > scare + 0.5) scare = now + 14 + rnd() * 22
+      if (i === 0 && now > scare + 0.5) {
+        scare = now + 14 + rnd() * 22
+      }
       if (b.last === 0) {
         b.last = now
-        if (scare > 1e8) scare = now + 6 + rnd() * 10
+        if (scare > 1e8) {
+          scare = now + 6 + rnd() * 10
+        }
       }
       const dt = Math.min(0.1, Math.max(0, now - b.last))
       b.last = now
@@ -115,7 +122,7 @@ export const pigeons = (n: number, cx: number, cy: number, radius: number, seed:
           }
           const pecking = !walking ? Math.max(0, Math.sin(q * 5.2 + i)) : 0
           place(
-            o,
+            m,
             b.x,
             b.y,
             ground + 0.0 + (walking ? 0.002 * Math.abs(Math.sin(now * 9 + i)) : 0),
@@ -123,7 +130,9 @@ export const pigeons = (n: number, cx: number, cy: number, radius: number, seed:
             0.55 * pecking * pecking,
             0,
           )
-          if (m.geometry !== G.stand) m.geometry = G.stand
+          if (m.geometry !== G.stand) {
+            m.geometry = G.stand
+          }
         }
       }
       if (b.mode === 1) {
@@ -136,8 +145,10 @@ export const pigeons = (n: number, cx: number, cy: number, radius: number, seed:
         b.y = y
         const flap = u < 0.85 ? Math.sin(now * 38 + i) > 0 : u > 0.93
         const g = u > 0.97 ? G.stand : flap ? G.up : G.down
-        if (m.geometry !== g) m.geometry = g
-        place(o, x, y, z, b.yaw, u < 0.2 ? -0.5 : u > 0.8 ? 0.4 : 0, 0)
+        if (m.geometry !== g) {
+          m.geometry = g
+        }
+        place(m, x, y, z, b.yaw, u < 0.2 ? -0.5 : u > 0.8 ? 0.4 : 0, 0)
         if (u >= 1) {
           b.mode = 0
           b.tx = b.x
@@ -148,5 +159,3 @@ export const pigeons = (n: number, cx: number, cy: number, radius: number, seed:
     },
   }))
 }
-void C
-void (null as unknown as BufferGeometry)

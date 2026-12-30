@@ -1,7 +1,7 @@
 /** The size and outline of a house: floors, eaves, gables, and where the roof is over a place. */
 
 import type { Item } from './item'
-import { type V3, type Mason } from './mason'
+import type { V3, Mason } from './mason'
 
 export const STOREY = 0.98
 export const EAVE = 0.2
@@ -58,6 +58,6 @@ export const UP: V3 = [0, 0, 1]
 
 /** Into the axes of one of the walls: along it to the right, into it, up. */
 export const onSide = (k: Mason, side: number, half: number, fn: () => void) => {
-  const [a, b] = FRAMES[side]
+  const [a, b] = FRAMES[side]!
   k.on([-b[0] * half, -b[1] * half, 0], a, b, UP, fn)
 }

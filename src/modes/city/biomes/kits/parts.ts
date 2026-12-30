@@ -23,18 +23,18 @@ interface Shine {
 }
 export interface Model extends Thing {
   /** The room it needs across and deep, front to -y. Only what stands in a plot says so. */
-  w?: number
-  d?: number
+  w?: number | undefined
+  d?: number | undefined
   shine?: Array<Shine>
 }
 
 type Draw = (k: Kit, rng: Rng) => void
 interface More {
-  most?: number
+  most?: number | undefined
   shine?: Array<[number, number, number, number]>
-  w?: number
-  d?: number
-  /** A crown that signs should keep out of. */ crown?: number
+  w?: number | undefined
+  d?: number | undefined
+  /** A crown that signs should keep out of. */ crown?: number | undefined
 }
 /** One model. `r` is the room it needs round its middle and `h` how tall it is, both as drawn. */
 export const thing = (
@@ -51,14 +51,27 @@ export const thing = (
   r,
   h,
   weight,
-  ...(more.most && { most: more.most }),
-  ...(more.w && { w: more.w, d: more.d }),
+  ...(more.most !== undefined && more.most !== 0 ? { most: more.most } : {}),
+  ...(more.w !== undefined && more.w !== 0 ? { w: more.w, d: more.d } : {}),
   ...(more.shine && { shine: more.shine.map(([x, y, z, a]) => ({ x, y, z, a })) }),
   put: (k, x, y, z, angle, scale, rng) => {
-    if (more.crown) k.trees.push([x, y, more.crown * scale])
+    const crown = more.crown ?? 0
+    if (crown !== 0) {
+      k.trees.push([x, y, crown * scale])
+    }
     // Whatever grows on a slope sits a little lower than it is drawn: on the low side the ground falls away from under it.
-    k.at(x, y, on === 'slope' ? z - Math.min(0.05, r * 0.14, h * 0.14) * scale : z, angle, rng.next(), undefined, scale)
-    draw(k, rng)
+    draw(
+      k.at(
+        x,
+        y,
+        on === 'slope' ? z - Math.min(0.05, r * 0.14, h * 0.14) * scale : z,
+        angle,
+        rng.next(),
+        undefined,
+        scale,
+      ),
+      rng,
+    )
   },
 })
 export const tree = (
@@ -144,7 +157,9 @@ export const around = (n: number, r: number, fn: (x: number, y: number, a: numbe
   }
 }
 export const row = (n: number, wide: number, fn: (x: number, i: number) => void) => {
-  for (let i = 0; i < n; i++) fn(n > 1 ? (i / (n - 1) - 0.5) * wide : 0, i)
+  for (let i = 0; i < n; i++) {
+    fn(n > 1 ? (i / (n - 1) - 0.5) * wide : 0, i)
+  }
 }
 export const corners = (w: number, d: number, fn: (x: number, y: number) => void) => {
   for (const [a, b] of [
@@ -152,8 +167,9 @@ export const corners = (w: number, d: number, fn: (x: number, y: number) => void
     [1, -1],
     [1, 1],
     [-1, 1],
-  ])
+  ] as const) {
     fn((a * w) / 2, (b * d) / 2)
+  }
 }
 
 // ---------------------------------------------------------------- pieces
@@ -202,14 +218,14 @@ export const door = (k: Kit, x: number, y: number, z: number, c: string, w = 0.2
 /** A window that lights up at night. */
 export const pane = (k: Kit, x: number, y: number, z: number, w = 0.16, h = 0.17, frame = '#e9e2d2', turn = 0) =>
   k
-    .put('box', x, y, z - 0.015, turn ? 0.03 : w + 0.04, turn ? w + 0.04 : 0.03, h + 0.03, frame, SMOOTH)
+    .put('box', x, y, z - 0.015, turn !== 0 ? 0.03 : w + 0.04, turn !== 0 ? w + 0.04 : 0.03, h + 0.03, frame, SMOOTH)
     .put(
       'box',
-      x + (turn ? Math.sign(turn) * 0.008 : 0),
-      y - (turn ? 0 : 0.008),
+      x + (turn !== 0 ? Math.sign(turn) * 0.008 : 0),
+      y - (turn !== 0 ? 0 : 0.008),
       z,
-      turn ? 0.03 : w,
-      turn ? w : 0.03,
+      turn !== 0 ? 0.03 : w,
+      turn !== 0 ? w : 0.03,
       h,
       '#f0b860',
       LIT,
@@ -224,7 +240,9 @@ export const steps = (
   c: string,
   style: Style = SMOOTH,
 ) => {
-  for (let i = 0; i < n; i++) k.put('box', x, y - 0.05 - i * 0.09, -0.3, w, 0.1, 0.3 + z * (1 - i / n), c, style)
+  for (let i = 0; i < n; i++) {
+    k.put('box', x, y - 0.05 - i * 0.09, -0.3, w, 0.1, 0.3 + z * (1 - i / n), c, style)
+  }
 }
 /** A sagging line between two points, in a few straight bits. */
 export const rope = (
@@ -242,8 +260,14 @@ export const rope = (
     a[1] + (b[1] - a[1]) * u,
     a[2] + (b[2] - a[2]) * u - drop * 4 * u * (1 - u),
   ]
-  for (let i = 0; i < n; i++) k.bar('box', at(i / n), at((i + 1) / n), t, c)
-  if (each) for (let i = 1; i < n; i++) each(...at(i / n), i)
+  for (let i = 0; i < n; i++) {
+    k.bar('box', at(i / n), at((i + 1) / n), t, c)
+  }
+  if (each) {
+    for (let i = 1; i < n; i++) {
+      each(...at(i / n), i)
+    }
+  }
 }
 export const barrel = (k: Kit, x: number, y: number, z: number, s = 0.16, c = '#8a6038') =>
   k
@@ -277,7 +301,7 @@ export const board = (
 ) => {
   k.put('box', x, y, z, w, 0.03, h, c, style, turn)
   const n = Math.max(2, Math.round(w / 0.07))
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     if ((i * 7) % 5 !== 3) {
       const u = ((i + 0.5) / n - 0.5) * w * 0.84
       k.put(
@@ -293,6 +317,7 @@ export const board = (
         turn,
       )
     }
+  }
 }
 
 /** Round walls: `face` for a `drum`. */
@@ -350,7 +375,7 @@ export const gable = (
 }
 /** A fire: logs, and a flame that is lit by day as well. */
 export const fire = (k: Kit, x: number, y: number, z: number, s = 0.2) => {
-  for (const a of [0.3, 1.4, 2.5])
+  for (const a of [0.3, 1.4, 2.5]) {
     k.put(
       'cyl',
       x - Math.cos(a) * s * 0.5,
@@ -363,6 +388,7 @@ export const fire = (k: Kit, x: number, y: number, z: number, s = 0.2) => {
       MATTE,
       turned(a).multiply(ALONG),
     )
+  }
   k.put('cone', x, y, z + s * 0.1, s * 0.5, s * 0.5, s * 0.9, '#ff8a2a', lamp(4.5, 0.9)).put(
     'cone',
     x + s * 0.1,
@@ -389,7 +415,7 @@ export const chimney = (
 /** Somebody carved or cast in one color, `s` tall. */
 export const statue = (k: Kit, x: number, y: number, z: number, s: number, c: string, style: Style = SMOOTH, a = 0) => {
   const [u, v] = [Math.cos(a), Math.sin(a)]
-  for (const q of [-1, 1])
+  for (const q of [-1, 1]) {
     k.put('cyl', x + u * q * s * 0.07, y + v * q * s * 0.07, z, s * 0.12, s * 0.12, s * 0.46, c, style).put(
       'cyl',
       x + u * q * s * 0.19,
@@ -401,6 +427,7 @@ export const statue = (k: Kit, x: number, y: number, z: number, s: number, c: st
       c,
       style,
     )
+  }
   k.put('taper', x, y, z + s * 0.8, s * 0.36, s * 0.22, -s * 0.38, c, style, a).put(
     'ball',
     x,
@@ -425,11 +452,16 @@ export const someone = (
   legs?: string,
   skin?: string,
   s = 1,
-) => k.person(up ? 'cheer' : 'stand', x, y, z, a - Math.PI / 2, shirt, { size: s * 1.1, legs, skin })
+) =>
+  k.person(up ? 'cheer' : 'stand', x, y, z, a - Math.PI / 2, shirt, {
+    size: s * 1.1,
+    ...(legs !== undefined && { legs }),
+    ...(skin !== undefined && { skin }),
+  })
 /** Logs on a heap, along x. */
 export const logs = (k: Kit, x: number, y: number, z: number, l: number, t: number, rows: number, c = '#8a6a48') => {
-  for (let j = 0; j < rows; j++)
-    for (let i = 0; i < rows - j; i++)
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < rows - j; i++) {
       k.put(
         'cyl',
         x - l / 2,
@@ -438,10 +470,12 @@ export const logs = (k: Kit, x: number, y: number, z: number, l: number, t: numb
         t,
         t,
         l,
-        i % 2 ? c : '#9a7850',
+        i % 2 !== 0 ? c : '#9a7850',
         MATTE,
         ALONG,
       )
+    }
+  }
 }
 /** A row of flowers in a box, for under a window. */
 export const flowerBox = (k: Kit, x: number, y: number, z: number, w: number, c: string, wood = '#6b4a30') => {

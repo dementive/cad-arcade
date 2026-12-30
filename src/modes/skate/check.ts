@@ -1,5 +1,6 @@
 // Measures how the skating feels, in metres and seconds, by scripted riding in the feel lab. Run from `scripts/skate-check.mjs`; nothing in the game imports it.
 
+import { must } from '../../core/must'
 import { Vector3 } from 'three'
 import { Bot } from './bot'
 import { Clock, STEP, Tape, Timeline } from './clock'
@@ -29,7 +30,7 @@ class Run {
   constructor(park: Park, k: Feel, station: string, speed: number, seed = 1) {
     this.sim = makeSim(park, undefined, k)
     this.sim.reset(seed)
-    const at = park.stations!.find((s) => s.name === station)!
+    const at = must(must(park.stations, 'stations').find((s) => s.name === station))
     this.sim.place(at.p, at.direction)
     this.sim.v.copy(at.direction).multiplyScalar(speed * M)
   }
@@ -48,7 +49,9 @@ class Run {
   until(done: () => boolean, hold: Hold | (() => Hold) = {}, most = 12) {
     for (const end = this.t + most; this.t < end;) {
       this.step(typeof hold === 'function' ? hold() : hold)
-      if (done()) return true
+      if (done()) {
+        return true
+      }
     }
     return false
   }
@@ -71,7 +74,9 @@ class Run {
     let spin = 0
     this.until(() => {
       top = Math.max(top, this.height)
-      if (this.air) spin = this.sim.spin
+      if (this.air) {
+        spin = this.sim.spin
+      }
       return !this.air
     }, hold)
     return {
@@ -97,8 +102,7 @@ class Run {
   /** Straight into the air at a height, for tests that are about coming down. */
   drop(height: number, down: number, turned = 0) {
     const { sim } = this
-    const inner = sim as unknown as { launch(vert: boolean): void }
-    inner.launch(false)
+    sim.launch(false)
     sim.p.z += height * M
     sim.v.z = -down * M
     sim.nose.applyAxisAngle(new Vector3(0, 0, 1), turned / (180 / Math.PI))
@@ -116,7 +120,7 @@ const speedRows = (park: Park, k: Feel): Array<Row> => {
       top = Math.max(top, r.speed)
       seen.push([r.t, r.speed])
     })
-    return { top, time: seen.find(([, v]) => v >= top * 0.95)![0] }
+    return { top, time: must(seen.find(([, v]) => v >= top * 0.95))[0] }
   }
   for (const [id, what, hold] of [
     ['cruise', 'hands off', {}],
@@ -194,18 +198,24 @@ const pipe = (park: Park, k: Feel, speed: number, hold: { pop: boolean; air?: Ho
       return r.air || (r.sim.v.z < 0 && r.height < 2.9 && r.t > 0.2)
     },
     () => {
-      if (hold.pop && r.height > lip - 0.35) released = true
+      if (hold.pop && r.height > lip - 0.35) {
+        released = true
+      }
       return { jump: hold.pop && !released }
     },
   )
-  if (!r.air) return { left: false, top, height: 0, time: 0, spin: 0, ok: true, entry: 0, bottom: 0 }
+  if (!r.air) {
+    return { left: false, top, height: 0, time: 0, spin: 0, ok: true, entry: 0, bottom: 0 }
+  }
   const from = Math.max(lip, r.height)
   const start = r.t
   let high = 0
   let spin = 0
   r.until(() => {
     high = Math.max(high, r.height)
-    if (r.air) spin = r.sim.spin
+    if (r.air) {
+      spin = r.sim.spin
+    }
     return !r.air
   }, hold.air ?? {})
   const time = r.t - start
@@ -244,7 +254,7 @@ const pipeRows = (park: Park, k: Feel): Array<Row> => {
           id: `${id}.bottom`,
           what: `speed back at the bottom, from ${v}`,
           unit: 'm/s',
-          value: f.bottom ? round(f.bottom) : '-',
+          value: f.bottom !== 0 ? round(f.bottom) : '-',
         },
       )
     }
@@ -259,23 +269,23 @@ const rides = (park: Park, k: Feel, pump: boolean) => {
   const middle = -39 * M
   let side = Math.sign(r.sim.p.x - middle)
   let highest = 0
-  let deck = false
+  const seen = { deck: false }
   r.until(
     () => {
       const x = r.sim.p.x / M
-      deck ||= r.sim.mode === 'ride' && (x < -50.6 || x > -27.4)
+      seen.deck ||= r.sim.mode === 'ride' && (x < -50.6 || x > -27.4)
       highest = Math.max(highest, r.height)
       const now = Math.sign(r.sim.p.x - middle)
       if (now !== side && r.sim.mode === 'ride' && r.height < 0.3) {
         side = now
         crossing.push(r.speed)
       }
-      return crossing.length >= 11 || deck || r.sim.mode === 'bail'
+      return crossing.length >= 11 || seen.deck || r.sim.mode === 'bail'
     },
     () => ({ jump: pump && r.sim.normal.z < 0.8 && r.sim.v.z > 0 && r.sim.mode === 'ride' }),
     60,
   )
-  return { crossing, highest, end: r.sim.mode === 'bail' ? 'fell' : deck ? 'on the deck' : 'stopped' }
+  return { crossing, highest, end: r.sim.mode === 'bail' ? 'fell' : seen.deck ? 'on the deck' : 'stopped' }
 }
 const energyRows = (park: Park, k: Feel): Array<Row> => {
   const quiet = { ...k, push: 0, pushStart: 0 }
@@ -292,7 +302,7 @@ const energyRows = (park: Park, k: Feel): Array<Row> => {
         id: `energy.${id}`,
         what: `Energy left after ten rides, ${how}`,
         unit: '%',
-        value: n >= 10 ? round((crossing[10] / crossing[0]) ** 2 * 100, 0) : `${end} after ${Math.max(0, n)}`,
+        value: n >= 10 ? round((crossing[10]! / crossing[0]!) ** 2 * 100, 0) : `${end} after ${Math.max(0, n)}`,
       },
       { id: `energy.${id}.top`, what: 'highest point', unit: 'm', value: round(highest) },
     )
@@ -314,8 +324,11 @@ const spinRows = (park: Park, k: Feel): Array<Row> => {
     const r = new Run(park, k, 'Flat', 10).for(0.1).ollie(1)
     const until = r.t + (b.time * i) / tries
     const f = r.fly(() => ({ x: r.t < until ? 1 : 0 }))
-    if (!f.ok) falls++
-    else worst = Math.max(worst, f.off)
+    if (!f.ok) {
+      falls++
+    } else {
+      worst = Math.max(worst, f.off)
+    }
   }
   return [
     { id: 'spin.tap', what: 'Spin in a tapped ollie, held all the way', unit: 'deg', value: round(a.spin, 0) },
@@ -343,7 +356,11 @@ const landingRows = (park: Park, k: Feel): Array<Row> => {
   }
   const most = (fine: (x: string) => boolean, speed?: number) => {
     let last = 0
-    for (let d = 0; d <= 90; d++) if (fine(come(d, speed))) last = d
+    for (let d = 0; d <= 90; d++) {
+      if (fine(come(d, speed))) {
+        last = d
+      }
+    }
     return last
   }
   // The latest press of flip that still lands.
@@ -354,12 +371,14 @@ const landingRows = (park: Park, k: Feel): Array<Row> => {
   for (let t = 0.02; t < flight; t += 0.02) {
     const r = new Run(park, k, 'Flat', 10).for(0.1).ollie(1)
     const press = r.t + t
-    let flipped = false
+    const seen = { flipped: false }
     const f = r.fly(() => {
-      flipped ||= !!r.sim.flip
+      seen.flipped ||= !!r.sim.flip
       return { flip: r.t >= press && r.t < press + 0.05 }
     })
-    if (!flipped) continue
+    if (!seen.flipped) {
+      continue
+    }
     tries++
     if (f.ok) {
       lands++
@@ -384,7 +403,7 @@ const landingRows = (park: Park, k: Feel): Array<Row> => {
       id: 'land.flip.misses',
       what: 'Kickflips started at any moment of it that fail',
       unit: '%',
-      value: tries ? round((1 - lands / tries) * 100, 0) : '-',
+      value: tries !== 0 ? round((1 - lands / tries) * 100, 0) : '-',
     },
   ]
 }
@@ -398,8 +417,12 @@ const trickRows = (park: Park, k: Feel): Array<Row> => {
     let to = -1
     r.until(
       () => {
-        if (r.sim.flip && from < 0) from = r.t
-        if (!r.sim.flip && from >= 0 && to < 0) to = r.t
+        if (r.sim.flip && from < 0) {
+          from = r.t
+        }
+        if (!r.sim.flip && from >= 0 && to < 0) {
+          to = r.t
+        }
         return !r.air || to >= 0
       },
       () => ({ flip: r.t - pressed < 0.05 }),
@@ -420,15 +443,17 @@ const trickRows = (park: Park, k: Feel): Array<Row> => {
   let held = 0
   grab.until(
     () => {
-      if (grab.sim.grab) held += STEP
+      if (grab.sim.grab) {
+        held += STEP
+      }
       return !grab.air
     },
     () => ({ grab: grab.sim.modeTime < 0.2 }),
   )
   const tap = new Run(park, k, 'Flat', 10).for(0.1).ollie(1)
-  let over = false
+  const seen = { over: false }
   const somersault = tap.fly(() => {
-    over ||= !!tap.sim.body
+    seen.over ||= !!tap.sim.body
     return { y: tap.sim.modeTime < 0.05 ? 1 : 0 }
   })
   const down = new Run(park, k, 'Flat', 10)
@@ -444,7 +469,7 @@ const trickRows = (park: Park, k: Feel): Array<Row> => {
       id: 'body.tap',
       what: 'Tapping forward in a full ollie',
       unit: '',
-      value: over ? `somersault, ${somersault.ok ? 'landed' : 'bailed'}` : 'nothing',
+      value: seen.over ? `somersault, ${somersault.ok ? 'landed' : 'bailed'}` : 'nothing',
     },
     { id: 'bail.time', what: 'Time lost to a fall, hands off', unit: 's', value: round(down.t - lay) },
   ]
@@ -473,11 +498,19 @@ const grindRows = (park: Park, k: Feel): Array<Row> => {
   }
   const furthest = (test: (x: number) => boolean) => {
     let last = 0
-    for (let x = 0; x < 4; x += 0.02) if (test(x)) last = x
+    for (let x = 0; x < 4; x += 0.02) {
+      if (test(x)) {
+        last = x
+      }
+    }
     return round(last)
   }
   let steepest = 0
-  for (let d = 0; d <= 90; d += 5) if (caught(0, 0.1, -1, (d * Math.PI) / 180)) steepest = d
+  for (let d = 0; d <= 90; d += 5) {
+    if (caught(0, 0.1, -1, (d * Math.PI) / 180)) {
+      steepest = d
+    }
+  }
   /** How long it lasts, hands off or with a player 0.2 s behind the meter. */
   const last = (manual: boolean, plays: boolean) =>
     mean(
@@ -485,8 +518,9 @@ const grindRows = (park: Park, k: Feel): Array<Row> => {
         const r = new Run(long, k, 'Flat', 10, seed + 1)
         const { sim } = r
         r.for(0.05)
-        if (manual) r.step({ manual: true })
-        else {
+        if (manual) {
+          r.step({ manual: true })
+        } else {
           r.drop(height + 0.05, 0.5)
           r.for(3 / HZ, { grind: true })
         }
@@ -505,7 +539,7 @@ const grindRows = (park: Park, k: Feel): Array<Row> => {
             seen.push(sim.balance)
             // What the meter showed a fifth of a second ago, and which way it was going.
             const i = seen.length - Math.round(0.2 * HZ)
-            const was = plays && i > 12 ? seen[i] + ((seen[i] - seen[i - 12]) / 0.05) * 0.4 : 0
+            const was = plays && i > 12 ? seen[i]! + ((seen[i]! - seen[i - 12]!) / 0.05) * 0.4 : 0
             const push = Math.abs(was) > 0.08 ? Math.sign(was) : 0
             return manual ? { manual: true, y: push } : { x: -push }
           },
@@ -578,7 +612,7 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     out[`ollie.air_time.${name}`] = f.time
   }
   for (let c = 0.05; c < 1; c += 0.01) {
-    if (flat().for(0.1).ollie(c).sim.v.z / M > out['ollie.launch_speed.full'] * 0.995) {
+    if (flat().for(0.1).ollie(c).sim.v.z / M > out['ollie.launch_speed.full']! * 0.995) {
       out['ollie.charge_time_full'] = c
       break
     }
@@ -591,7 +625,9 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     r.until(() => r.air, { jump: true }, 2)
     r.for(late, { jump: true })
     r.step()
-    if (r.air && r.sim.v.z > 0) out['ollie.late_window'] = late
+    if (r.air && r.sim.v.z > 0) {
+      out['ollie.late_window'] = late
+    }
   }
   const fall = flat().drop(5, 0)
   fall.for(0.05)
@@ -611,7 +647,7 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     const seen: Array<[number, number, number]> = []
     r.for(4.5, hold, () => seen.push([r.t, r.speed, (r.sim.p.x - from) / M]))
     const most = Math.max(...seen.map((x) => x[1]))
-    const [t, , d] = seen.find((x) => x[1] >= most * 0.97)!
+    const [t, , d] = must(seen.find((x) => x[1] >= most * 0.97))
     return { most, t, d }
   }
   const stand = top({})
@@ -646,7 +682,9 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     let full = 0
     r.for(0.5, { x: -1, y }, () => {
       r.sim.v.setLength(v * M)
-      if (!full && r.sim.turnRate >= (y ? k.turnTight : k.turn) * 0.98) full = r.t
+      if (full === 0 && r.sim.turnRate >= (y !== 0 ? k.turnTight : k.turn) * 0.98) {
+        full = r.t
+      }
     })
     return { rate: deg(r.sim.turnRate), full, radius: (v * M) / r.sim.turnRate / M }
   }
@@ -674,22 +712,25 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
   out['spin.flat_full_ollie.shoulder'] = flat().for(0.1).ollie(1).fly({ spin: 1 }).spin
 
   for (const part of ['top', 'three_quarter', 'half']) {
-    const speed = entry[part]
+    const speed = entry[part]!
     out[`quarter3m.${part}.entry_speed`] = speed
     for (const pop of [true, false]) {
       const go = (spin: Hold) => {
         const r = new Run(park, k, '3 m quarter', speed)
         r.sim.p.x = -46.5 * M
-        let lip = 0
         let high = 0
         let turned = 0
         const hold = () => ({ jump: !pop || r.height < 2.2, ...(r.height > 2.1 && r.t < 9 ? spin : {}) })
-        if (!r.until(() => r.air || r.sim.v.z < -1, hold, 4) || !r.air) return null
-        lip = r.sim.v.z / M
+        if (!r.until(() => r.air || r.sim.v.z < -1, hold, 4) || !r.air) {
+          return null
+        }
+        const lip = r.sim.v.z / M
         const start = r.t
         r.until(() => {
           high = Math.max(high, r.height - 3)
-          if (r.air) turned = r.sim.spin
+          if (r.air) {
+            turned = r.sim.spin
+          }
           return !r.air
         }, hold)
         const time = r.t - start
@@ -698,9 +739,13 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
         return { lip, high, time, turned: Math.abs(deg(turned)), back, bottom: r.speed }
       }
       const f = go({})
-      if (!f) continue
+      if (!f) {
+        continue
+      }
       const id = `quarter3m.${part}.${pop ? '' : 'no_'}ollie`
-      if (!pop) out[`quarter3m.${part}.lip_speed`] = f.lip
+      if (!pop) {
+        out[`quarter3m.${part}.lip_speed`] = f.lip
+      }
       out[`${id}.height_over_lip`] = f.high
       out[`${id}.air_time`] = f.time
       out[`${id}.spin_direction`] = go({ x: 1 })?.turned ?? 0
@@ -715,9 +760,19 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     r.until(() => !r.air, {}, 1)
     return r
   }
-  for (let v = 5; v < 14; v += 0.1) if (land(v, 80).sim.mode !== 'bail') out['landing.yaw_ok_any_speed'] = v
-  for (let d = 0; d <= 90; d++) if (land(10, d).sim.mode !== 'bail') out['landing.yaw_limit'] = d
-  for (const d of [0, 30, 45, 60]) out[`landing.speed_kept.at_${d}_deg`] = land(10, d).speed / 10
+  for (let v = 5; v < 14; v += 0.1) {
+    if (land(v, 80).sim.mode !== 'bail') {
+      out['landing.yaw_ok_any_speed'] = v
+    }
+  }
+  for (let d = 0; d <= 90; d++) {
+    if (land(10, d).sim.mode !== 'bail') {
+      out['landing.yaw_limit'] = d
+    }
+  }
+  for (const d of [0, 30, 45, 60]) {
+    out[`landing.speed_kept.at_${d}_deg`] = land(10, d).speed / 10
+  }
   out['landing.combo_speed_bonus.per_100_base_points'] = (k.boostPer / M) * 3
   out['landing.combo_speed_bonus.max'] = k.boostMost / M
 
@@ -730,7 +785,11 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     r.for(3 / HZ, { grind: true })
     return r
   }
-  for (let x = 0; x < 2; x += 0.02) if (onto(x).sim.mode === 'grind') out['grind.reach'] = Math.hypot(x, 0.35)
+  for (let x = 0; x < 2; x += 0.02) {
+    if (onto(x).sim.mode === 'grind') {
+      out['grind.reach'] = Math.hypot(x, 0.35)
+    }
+  }
   const boosted = new Run(long, k, 'Flat', 8)
   boosted.for(0.05).drop(1.05, 0.5)
   const before = Math.abs(boosted.sim.v.x) / M
@@ -741,16 +800,17 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
   slow.for(0.6)
   out['grind.min_speed_flat'] = slow.speed
   for (let bend = 5; bend <= 90; bend++) {
-    const [a, b] = long.rails[0].points
+    const a = long.rails[0]!.points[0]!
     const corner = new Vector3(-42 * M, a.y, a.z)
     const off = (bend * Math.PI) / 180
     const c = corner.clone().add(new Vector3(Math.cos(off), Math.sin(off), 0).multiplyScalar(12 * M))
     const d1 = a.distanceTo(corner)
-    const rail: Rail = { ...long.rails[0], points: [a, corner, c], at: [0, d1, d1 + 12 * M], length: d1 + 12 * M }
-    void b
+    const rail: Rail = { ...long.rails[0]!, points: [a, corner, c], at: [0, d1, d1 + 12 * M], length: d1 + 12 * M }
     const r = onto(0, 10, { ...long, rails: [rail] })
     r.until(() => r.sim.mode !== 'grind' || r.sim.railD > d1 + 2 * M, {}, 2)
-    if (r.sim.mode === 'grind') out['grind.max_corner'] = bend
+    if (r.sim.mode === 'grind') {
+      out['grind.max_corner'] = bend
+    }
   }
   out['grind.regrind_lockout'] = k.railAgain
   const lasts = Array.from({ length: 60 }, (_, seed) => {
@@ -771,7 +831,9 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     )
     return r.t - start
   }).sort((a, b) => a - b)
-  for (const p of [10, 50, 90]) out[`grind.balance_time_no_input.p${p}`] = lasts[Math.floor((p / 100) * 59)]
+  for (const p of [10, 50, 90]) {
+    out[`grind.balance_time_no_input.p${p}`] = lasts[Math.floor((p / 100) * 59)]!
+  }
 
   const flipping = (x: number, y: number) => {
     const r = flat().for(0.1).ollie(1)
@@ -791,7 +853,9 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
   let holds = 0
   grab.until(
     () => {
-      if (grab.sim.grab) holds += STEP
+      if (grab.sim.grab) {
+        holds += STEP
+      }
       return !grab.air
     },
     () => ({ grab: grab.sim.modeTime < 0.12 }),
@@ -808,7 +872,9 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
     r.sim.p.y = (-29 - 0.8 * Math.tan(((90 - a) * Math.PI) / 180)) * M
     r.drop(3.5, 0)
     r.until(() => !r.air || r.sim.locked > 0, { grind: true }, 1.5)
-    if (r.sim.wallriding) out['wallride.max_angle_from_wall'] = a
+    if (r.sim.wallriding) {
+      out['wallride.max_angle_from_wall'] = a
+    }
   }
   // Our tricks are worth three times theirs.
   out['special.fill'] = METER / 3
@@ -835,13 +901,17 @@ export const sameEveryTime = (park: Park, k: Feel) => {
     tape.push(input)
     const last = presses[presses.length - 1]
     // A hair before the step it belongs to.
-    if (!last || JSON.stringify(last.input) !== JSON.stringify(input)) presses.push({ at: (i + 0.5) * STEP, input })
+    if (!last || JSON.stringify(last.input) !== JSON.stringify(input)) {
+      presses.push({ at: (i + 0.5) * STEP, input })
+    }
     played.step(STEP, input)
   }
   const end = where(played)
   const again = start(7)
-  const copy = Tape.from(JSON.parse(JSON.stringify(tape)))
-  for (const input of copy) again.step(STEP, input)
+  const copy = Tape.parse(JSON.stringify(tape))
+  for (const input of copy) {
+    again.step(STEP, input)
+  }
   const rate = (frame: (i: number) => number) => {
     const sim = start(7)
     const line = new Timeline()
@@ -852,9 +922,13 @@ export const sameEveryTime = (park: Park, k: Feel) => {
     for (let i = 0; steps < 60 * HZ; i++) {
       const dt = frame(i)
       now += dt
-      while (next < presses.length && presses[next].at <= now) line.push(presses[next].at, presses[next++].input)
+      while (next < presses.length && presses[next]!.at <= now) {
+        line.push(presses[next]!.at, presses[next++]!.input)
+      }
       clock.advance(now, dt, 1, (at) => {
-        if (steps++ < 60 * HZ) sim.step(STEP, line.read(at))
+        if (steps++ < 60 * HZ) {
+          sim.step(STEP, line.read(at))
+        }
       })
     }
     return where(sim) === end

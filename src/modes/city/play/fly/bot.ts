@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { Vector3 } from 'three'
 import type { Paperplane } from './paper'
 import type { Pirates } from './pirates'
@@ -5,30 +6,33 @@ import { SHOP } from './paper'
 import { clamp, turnTo } from './wings'
 
 /* Hands for testing: they steer like somebody would, with the stick only, and buy what they can. Never loaded in play; scripts/fly-play.mjs brings them. */
-const _v = new Vector3()
+const v_ = new Vector3()
 const DOWN = new Vector3(0, 0, -1)
 /** Stick towards a point. */
 export const towards = (b: { p: Vector3; yaw: number; pitch: number }, to: Vector3, gain = 1.9) => {
-  _v.subVectors(to, b.p)
+  v_.subVectors(to, b.p)
   return {
-    x: clamp(-turnTo(b.yaw, Math.atan2(_v.y, _v.x)) * gain, -1, 1),
-    rise: Math.atan2(_v.z, Math.hypot(_v.x, _v.y)),
+    x: clamp(-turnTo(b.yaw, Math.atan2(v_.y, v_.x)) * gain, -1, 1),
+    rise: Math.atan2(v_.z, Math.hypot(v_.x, v_.y)),
   }
 }
 
 /** How far along a way to look, seen from here. */
 export const along = (way: Array<Vector3>, p: Vector3, i: number, ahead: number) => {
-  while (i < way.length - 1 && way[i].distanceTo(p) < ahead) i++
+  while (i < way.length - 1 && way[i]!.distanceTo(p) < ahead) {
+    i++
+  }
   // Past it already: the next one, no turning back.
-  for (let k = Math.min(way.length - 1, i + 6); k > i; k--)
-    if (way[k].distanceTo(p) < way[i].distanceTo(p)) {
+  for (let k = Math.min(way.length - 1, i + 6); k > i; k--) {
+    if (way[k]!.distanceTo(p) < way[i]!.distanceTo(p)) {
       i = k
       break
     }
+  }
   return i
 }
 
-const press = (code: string) => ({ code, preventDefault() {} }) as unknown as KeyboardEvent
+const press = (code: string) => new KeyboardEvent('keydown', { code })
 
 export class PaperBot {
   private way: Array<Vector3> | null = null
@@ -56,32 +60,38 @@ export class PaperBot {
   private after: Vector3 | null = null
   private up = 0
   private tour: { path: Array<Vector3> } | null = null
-  private been = new Set<unknown>()
+  private readonly been = new Set<unknown>()
   private leg = 0
   /** `skill` 0 to 1: how well it reads the air. */
-  constructor(
-    readonly g: Paperplane,
-    readonly skill = 0.8,
-  ) {}
+  readonly g: Paperplane
+  readonly skill: number
+  constructor(g: Paperplane, skill = 0.8) {
+    this.g = g
+    this.skill = skill
+  }
   /** What it is after: the nearest lost sheet, or the window. */
   goal() {
     const { g } = this
     // Every other throw it goes for the narrow places and what lies in them.
-    if (this.log.length % 2 === 1 && g.air.chart.gaps.length && !(g.window && !g.kept.done)) {
+    if (this.log.length % 2 === 1 && g.air.chart.gaps.length !== 0 && !(g.window && !g.kept.done)) {
       const { p } = g.plane
       const t = this.tour
       if (t && g.state === 'fly') {
-        const end = t.path[t.path.length - 1]
-        if (this.leg === 0 && p.distanceTo(t.path[0]) < 2.6) {
+        const end = t.path[t.path.length - 1]!
+        if (this.leg === 0 && p.distanceTo(t.path[0]!) < 2.6) {
           this.leg = 1
           this.next = 0
         }
         if (this.leg === 1 && p.distanceTo(end) < 2.6) {
           this.been.add(t)
           this.tour = null
-        } else return this.leg ? end : t.path[0]
+        } else {
+          return this.leg !== 0 ? end : t.path[0]
+        }
       }
-      if (g.state === 'aim') this.been.clear()
+      if (g.state === 'aim') {
+        this.been.clear()
+      }
       const can = g.air.chart.gaps
         .filter((q) => q.r > 0.7 && !this.been.has(q))
         .map((q) => ({ q, d: Math.hypot(q.at.x - p.x, q.at.y - p.y), low: p.z - q.at.z }))
@@ -90,14 +100,15 @@ export class PaperBot {
       const n = can[g.state === 'aim' ? Math.floor(this.log.length / 2) % Math.max(1, Math.min(5, can.length)) : 0]?.q
       if (n) {
         this.leg = 0
-        const turned = n.path[0].distanceTo(p) > n.path[n.path.length - 1].distanceTo(p)
+        const turned = n.path[0]!.distanceTo(p) > n.path[n.path.length - 1]!.distanceTo(p)
         this.tour = { path: turned ? [...n.path].reverse() : n.path }
         this.been.add(n)
         return this.tour.path[0]
       }
     }
-    if (g.window && !g.kept.done)
+    if (g.window && !g.kept.done) {
       return g.window.at.clone().add(new Vector3(Math.cos(g.window.yaw) * 0.2, Math.sin(g.window.yaw) * 0.2, 0))
+    }
     const near = g.lost
       .filter((l) => !l.got && l.set <= g.stage)
       .sort((a, b) => a.at.distanceTo(g.plane.p) - b.at.distanceTo(g.plane.p))
@@ -105,11 +116,15 @@ export class PaperBot {
     const best =
       near[
         g.state === 'aim' || this.pick === undefined
-          ? (this.pick = near.length ? Math.floor(this.failed / 2) % near.length : 0)
+          ? (this.pick = near.length !== 0 ? Math.floor(this.failed / 2) % near.length : 0)
           : 0
       ]?.at ?? null
-    if (g.state === 'aim') this.after = best
-    if (g.state === 'fly' && this.after && near.some((l) => l.at === this.after)) return this.after
+    if (g.state === 'aim') {
+      this.after = best
+    }
+    if (g.state === 'fly' && this.after && near.some((l) => l.at === this.after)) {
+      return this.after
+    }
     return best
   }
   step(dt: number) {
@@ -126,7 +141,7 @@ export class PaperBot {
       // From the roof that is nearest to it, as anybody would.
       if (to && this.held === 0) {
         const at = to
-        const best = [...g.open].sort((a, b) => g.places[a].at.distanceTo(at) - g.places[b].at.distanceTo(at))[0]
+        const best = [...g.open].sort((a, b) => g.places[a]!.at.distanceTo(at) - g.places[b]!.at.distanceTo(at))[0]
         const go = g.window && !g.kept.done ? 0 : best
         if (go !== undefined && go !== g.kept.from) {
           g.kept.from = go
@@ -134,12 +149,13 @@ export class PaperBot {
           to = at
         }
       }
-      if (to)
-        (g as unknown as { aimYaw: number }).aimYaw =
-          Math.atan2(to.y - plane.p.y, to.x - plane.p.x) + Math.sin(this.log.length * 2.3) * 0.25
+      if (to) {
+        g.aimYaw = Math.atan2(to.y - plane.p.y, to.x - plane.p.x) + Math.sin(this.log.length * 2.3) * 0.25
+      }
       this.held += dt
-      if (this.held < 0.8) keys.onDown(press('Space'))
-      else {
+      if (this.held < 0.8) {
+        keys.onDown(press('Space'))
+      } else {
         keys.onUp(press('Space'))
         this.held = 0
       }
@@ -147,9 +163,9 @@ export class PaperBot {
     }
     if (g.state === 'done' || g.state === 'won') {
       const { kept, flight: f } = g
-      if (!this.log.length || this.log[this.log.length - 1].throws !== kept.throws) {
+      if (this.log.length === 0 || this.log[this.log.length - 1]!.throws !== kept.throws) {
         this.failed =
-          this.log.length && this.log[this.log.length - 1].sheets === kept.sheets.length ? this.failed + 1 : 0
+          this.log.length !== 0 && this.log[this.log.length - 1]!.sheets === kept.sheets.length ? this.failed + 1 : 0
         this.log.push({
           throws: kept.throws,
           cash: kept.cash,
@@ -165,9 +181,11 @@ export class PaperBot {
         })
         for (;;) {
           const l = SHOP.filter((s) => s.steps[kept[s.id]]).sort(
-            (a, b) => a.steps[kept[a.id]][1] - b.steps[kept[b.id]][1],
+            (a, b) => a.steps[kept[a.id]]![1] - b.steps[kept[b.id]]![1],
           )[0]
-          if (!l || kept.cash < l.steps[kept[l.id]][1] || !g.buy(l.id)) break
+          if (!l || kept.cash < l.steps[kept[l.id]]![1] || !g.buy(l.id)) {
+            break
+          }
         }
       }
       this.held += dt
@@ -178,7 +196,9 @@ export class PaperBot {
       }
       return
     }
-    if (g.state !== 'fly') return
+    if (g.state !== 'fly') {
+      return
+    }
     const to = this.goal()
     const { p } = plane
     const glide = plane.fold.glide * 0.62
@@ -209,7 +229,9 @@ export class PaperBot {
       }
       this.climbing = false
       this.lift = null
-    } else this.climbing = false
+    } else {
+      this.climbing = false
+    }
     if (!to) {
       air.pilot.bot = { x: Math.sin(this.secs * 0.3) * 0.4, y: 0 }
       return
@@ -220,10 +242,12 @@ export class PaperBot {
       this.i = 1
     }
     this.i = along(this.way, p, this.i, 2.4)
-    const s = towards(plane, this.way[this.i], 2.2)
+    const s = towards(plane, this.way[this.i]!, 2.2)
     // Close to the ground nobody dives, unless it is right there.
     const low = air.solid.ray(p, DOWN, 3, 0.16)
-    if (low && p.distanceTo(to) > 5) s.rise = Math.max(s.rise, low.d < 1.4 ? 0.1 : -0.12)
+    if (low && p.distanceTo(to) > 5) {
+      s.rise = Math.max(s.rise, low.d < 1.4 ? 0.1 : -0.12)
+    }
     air.pilot.bot = {
       x: s.x,
       y: clamp(s.rise > -0.05 ? (s.rise + 0.1) * 1.4 : (s.rise + 0.1) / 1.1, -1, plane.v > 7.5 ? 1 : 0.3),
@@ -243,18 +267,20 @@ export class PirateBot {
   private way: Array<Vector3> | null = null
   private i = 0
   private next = 0
-  private goal = new Vector3()
+  private readonly goal = new Vector3()
   private tries = 0
   private off = 0
-  private seen = new Map<string, number>()
+  private readonly seen = new Map<string, number>()
   private lastTitle = ''
   private nearest = 1e9
-  private around = new Vector3()
+  private readonly around = new Vector3()
   private circling = 0
-  constructor(
-    readonly g: Pirates,
-    readonly skill = 0.7,
-  ) {}
+  readonly g: Pirates
+  readonly skill: number
+  constructor(g: Pirates, skill = 0.7) {
+    this.g = g
+    this.skill = skill
+  }
   over(most: number) {
     return this.jobs >= most || this.g.kept.won || this.tries > 5
   }
@@ -278,12 +304,15 @@ export class PirateBot {
   /** What somebody would do with the money: a plane when there is enough for one, else the cheapest. */
   private spend() {
     const { g } = this
-    for (const id of ['fillet', 'chamfer', 'endmill'] as const)
+    for (const id of ['fillet', 'chamfer', 'endmill'] as const) {
       if (!g.kept.own.includes(id) && g.kept.cash > 1.02 * { fillet: 1600, chamfer: 3800, endmill: 6500 }[id]) {
         g.buyPlane(id)
         break
       }
-    for (const id of ['carbide', 'primer', 'coolant'] as const) g.buyTune(id)
+    }
+    for (const id of ['carbide', 'primer', 'coolant'] as const) {
+      g.buyTune(id)
+    }
   }
   step(dt: number) {
     const { g } = this
@@ -298,18 +327,22 @@ export class PirateBot {
       return
     }
     const id = g.job?.id ?? null
-    if (id) this.lastTitle = g.title
+    if (id) {
+      this.lastTitle = g.title
+    }
     if (id !== this.job) {
       if (this.job) {
-        const won = !!g.kept.done[this.job] && (this.seen.get(this.job) ?? 0) < g.kept.done[this.job]
+        const won = !((g.kept.done[this.job] ?? 0) === 0) && (this.seen.get(this.job) ?? 0) < g.kept.done[this.job]!
         this.log.push(
           `${this.job.padEnd(8)} ${won ? 'won ' : 'LOST'} in ${(this.secs - this.since).toFixed(0)} s, down ${g.kept.downs - this.downs}, cash ${this.cash} to ${g.kept.cash}${won ? '' : ` (${this.lastTitle})`}`,
         )
         if (won) {
           this.jobs++
           this.tries = 0
-          this.seen.set(this.job, g.kept.done[this.job])
-        } else this.tries++
+          this.seen.set(this.job, g.kept.done[this.job]!)
+        } else {
+          this.tries++
+        }
         if (won && this.jobs % 2 === 0) {
           this.job = id
           g.dock()
@@ -326,19 +359,29 @@ export class PirateBot {
       this.since = this.secs
       g.finish(false)
       this.log.push(
-        `${id} STUCK (${g.title}) me ${me.p.toArray().map((v) => v.toFixed(0))} aim ${g.aimed.toArray().map((v) => v.toFixed(0))}`,
+        `${id} STUCK (${g.title}) me ${me.p
+          .toArray()
+          .map((v) => v.toFixed(0))
+          .join()} aim ${g.aimed
+          .toArray()
+          .map((v) => v.toFixed(0))
+          .join()}`,
       )
       this.tries += 6
       return
     }
-    if (g.down > 0) return
+    if (g.down > 0) {
+      return
+    }
     if (g.seat) {
       const a = g.aim
-      if (!a) return
+      if (!a) {
+        return
+      }
       const at = g.seat.ship.hulk.outside(g.seat.at, new Vector3())
-      _v.subVectors(g.aimed, at)
-      const x = -turnTo(g.seat.yaw, Math.atan2(_v.y, _v.x))
-      const y = Math.atan2(_v.z, Math.hypot(_v.x, _v.y)) - g.seat.pitch
+      v_.subVectors(g.aimed, at)
+      const x = -turnTo(g.seat.yaw, Math.atan2(v_.y, v_.x))
+      const y = Math.atan2(v_.z, Math.hypot(v_.x, v_.y)) - g.seat.pitch
       air.pilot.bot = { x: clamp(x * 3, -1, 1) * this.skill, y: clamp(y * 3, -1, 1) * this.skill }
       g.trigger = Math.hypot(x, y) < 0.22
       return
@@ -361,27 +404,38 @@ export class PirateBot {
         ...g.others.map((w) => ({ p: w.p, vel: w.vel })),
         ...g.drones.map((q) => ({ p: q.p, vel: q.vel })),
       ].find((w) => w.p.distanceTo(to) < 0.1)
-      if (t?.vel) to.addScaledVector(t.vel, d / 95)
+      if (t?.vel) {
+        to.addScaledVector(t.vel, d / 95)
+      }
       if (this.off > 0) {
         this.off -= dt
-        aim = _u
+        aim = u_
           .copy(me.p)
           .addScaledVector(me.fwd, 20)
           .setZ(Math.max(me.p.z, to.z) + 6)
       } else {
-        if (d < (t ? 5 : 10)) this.off = 1.1
-        const e = Math.acos(clamp(_v.subVectors(to, me.p).normalize().dot(me.fwd), -1, 1))
+        if (d < (t ? 5 : 10)) {
+          this.off = 1.1
+        }
+        const e = Math.acos(clamp(v_.subVectors(to, me.p).normalize().dot(me.fwd), -1, 1))
         g.trigger = e < 0.2 && d < 55
-        if (e < 0.6 && d < 40 && this.skill > 0.4) g.fire()
+        if (e < 0.6 && d < 40 && this.skill > 0.4) {
+          g.fire()
+        }
         g.hurry = d > 34 && g.gas > 0.3
         g.slow = d < 16 && e > 0.5
       }
-    } else g.hurry = d > 26 && g.gas > 0.35 && me.ahead > 20
-    if (kind === 'near') g.hurry = d > 13 && g.gas > 0.1
+    } else {
+      g.hurry = d > 26 && g.gas > 0.35 && me.ahead > 20
+    }
+    if (kind === 'near') {
+      g.hurry = d > 13 && g.gas > 0.1
+    }
     // Somebody behind who shoots: roll.
-    if (this.skill > 0.5 && !me.stunt && air.time - g.me.hitAt < 0.15 && me.ahead > 15 && Math.random() < dt * 6)
+    if (this.skill > 0.5 && !me.stunt && air.time - g.me.hitAt < 0.15 && me.ahead > 15 && Math.random() < dt * 6) {
       g.trick(Math.random() - 0.5, 0)
-    if ((this.next -= dt) < 0 || !this.way || (kind === 'fly' && this.way[this.way.length - 1].distanceTo(aim) > 2)) {
+    }
+    if ((this.next -= dt) < 0 || !this.way || (kind === 'fly' && this.way[this.way.length - 1]!.distanceTo(aim) > 2)) {
       this.next = 0.8
       this.way =
         air.solid.sees(me.p, aim, 0.3) && kind !== 'fly'
@@ -391,10 +445,12 @@ export class PirateBot {
     }
     this.i = along(this.way, me.p, this.i, 4.5)
     const last = this.i >= this.way.length - 1
-    const s = towards(me, last ? aim : this.way[this.i], 2.2)
+    const s = towards(me, last ? aim : this.way[this.i]!, 2.2)
     const turn = -s.x
     // Too close and beside it: once round.
-    if (kind === 'fly' && Math.abs(turn) > 0.7 && d < 14) g.slow = true
+    if (kind === 'fly' && Math.abs(turn) > 0.7 && d < 14) {
+      g.slow = true
+    }
     // Round and round it: straight on for a moment, then again.
     if (kind === 'fly') {
       if (d < this.nearest - 0.5 || to.distanceTo(this.around) > 1) {
@@ -413,18 +469,21 @@ export class PirateBot {
     air.pilot.bot = { x: s.x, y: clamp((s.rise - me.pitch) * 2.4, -1, 1) }
   }
 }
-const _u = new Vector3()
+const u_ = new Vector3()
 
 /** Somebody who never flew before: late by a quarter of a second, overdoes it, looks at the scenery, and points at things because they are pretty. */
 export class Novice {
   secs = 0
   bumps = 0
-  private late: Array<{ x: number; y: number }> = []
-  private to = new Vector3()
+  private readonly late: Array<{ x: number; y: number }> = []
+  private readonly to = new Vector3()
   private left = 0
   private idle = 0
   private n = 5
-  constructor(readonly g: Pirates | Paperplane) {}
+  readonly g: Pirates | Paperplane
+  constructor(g: Pirates | Paperplane) {
+    this.g = g
+  }
   private dice() {
     this.n = (this.n * 16807) % 2147483647
     return this.n / 2147483647
@@ -440,7 +499,7 @@ export class Novice {
       this.idle = this.dice() < 0.25 ? 1.5 : 0
       const x = min.x + (max.x - min.x) * this.dice()
       const y = min.y + (max.y - min.y) * this.dice()
-      const h = air.solid.ray(_v.set(x, y, max.z + 60), DOWN, 400, 0.2)
+      const h = air.solid.ray(v_.set(x, y, max.z + 60), DOWN, 400, 0.2)
       this.to.set(x, y, (h?.z ?? max.z) + 2 + this.dice() * 9)
     }
     this.idle -= dt
@@ -450,7 +509,7 @@ export class Novice {
         ? { x: 0, y: 0 }
         : { x: clamp(s.x * 1.3, -1, 1), y: clamp((s.rise - ('plane' in g ? -0.1 : b.pitch)) * 2.6, -1, 1) }
     this.late.push(want)
-    const now = this.late.length > 15 ? this.late.shift()! : { x: 0, y: 0 }
+    const now = this.late.length > 15 ? must(this.late.shift()) : { x: 0, y: 0 }
     air.pilot.bot = {
       x: clamp(now.x + Math.sin(this.secs * 3.7) * 0.18, -1, 1),
       y: clamp(now.y + Math.sin(this.secs * 2.9 + 1) * 0.15, -1, 1),
@@ -461,7 +520,7 @@ export class Novice {
 /** Somebody who knows only what is on the picture: points at the mark, or follows the arrow at the rim, a third of a second late and a bit too far. */
 export class Rookie {
   secs = 0
-  private late: Array<{ x: number; y: number; fire: boolean }> = []
+  private readonly late: Array<{ x: number; y: number; fire: boolean }> = []
   /** Seconds in the air with somebody to fight, and seconds of those in which nobody was to be seen. */
   fight = 0
   blind = 0
@@ -472,37 +531,45 @@ export class Rookie {
   private pops = 0
   private mx = 0
   private my = 0
-  constructor(
-    readonly g: Pirates,
-    readonly delay = 0.32,
-  ) {}
+  readonly g: Pirates
+  readonly delay: number
+  constructor(g: Pirates, delay = 0.32) {
+    this.g = g
+    this.delay = delay
+  }
   step(dt: number) {
     const { g } = this
     const { air } = g
     this.secs += dt
     const b = g.me.body
     const foes = g.others.filter((w) => w.side === 'foe' && w.alive)
-    if (foes.length && g.down <= 0) {
+    if (foes.length !== 0 && g.down <= 0) {
       this.fight += dt
       const seen = foes.some((w) => {
-        _v.copy(w.p).project(air.stage.camera)
+        v_.copy(w.p).project(air.stage.camera)
         return (
-          Math.abs(_v.x) < 0.95 &&
-          Math.abs(_v.y) < 0.92 &&
-          _v.z < 1 &&
+          Math.abs(v_.x) < 0.95 &&
+          Math.abs(v_.y) < 0.92 &&
+          v_.z < 1 &&
           w.p.distanceTo(b.p) < 90 &&
           air.solid.sees(air.stage.camera.position, w.p, 0.3)
         )
       })
       this.run = seen ? 0 : this.run + dt
-      if (!seen) this.blind += dt
+      if (!seen) {
+        this.blind += dt
+      }
       this.longest = Math.max(this.longest, this.run)
     }
-    if (this.firstHit < 0 && g.hits > 0) this.firstHit = this.secs
+    if (this.firstHit < 0 && g.hits > 0) {
+      this.firstHit = this.secs
+    }
     const dead = g.others.filter((w) => w.side === 'foe' && !w.alive).length
-    if (this.firstKill < 0 && dead > this.pops) this.firstKill = this.secs
+    if (this.firstKill < 0 && dead > this.pops) {
+      this.firstKill = this.secs
+    }
     this.pops = dead
-    const marks = (air.board as unknown as { marks: Map<string, { x: number; y: number; out: boolean }> }).marks
+    const { marks } = air.board
     const m = marks.get('aim') ?? [...marks.entries()].find(([k]) => k[0] === 'j')?.[1]
     const [w, h] = [window.innerWidth, window.innerHeight]
     const full = Math.min(w, h) * 0.4
@@ -510,7 +577,7 @@ export class Rookie {
     if (m) {
       x = ((m.x - w / 2) / full) * 1.15
       y = (-(m.y - h / 2) / full) * 1.15
-      const s = _v.copy(b.p).addScaledVector(b.fwd, 30).project(air.stage.camera)
+      const s = v_.copy(b.p).addScaledVector(b.fwd, 30).project(air.stage.camera)
       fire =
         !m.out &&
         g.aim?.kind === 'shoot' &&
@@ -532,7 +599,7 @@ export class Rookie {
       x += x < 0 ? -0.5 : 0.5
     }
     this.late.push({ x, y, fire })
-    const now = this.late.length > this.delay / dt ? this.late.shift()! : { x: 0, y: 0, fire: false }
+    const now = this.late.length > this.delay / dt ? must(this.late.shift()) : { x: 0, y: 0, fire: false }
     const l = Math.max(1, Math.hypot(now.x, now.y))
     air.pilot.bot = Object.assign(
       { x: now.x / l + Math.sin(this.secs * 3.1) * 0.06, y: now.y / l + Math.sin(this.secs * 2.3 + 1) * 0.06 },

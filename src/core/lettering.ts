@@ -14,13 +14,20 @@ export const fit = (g: Pen, text: string, x: number, y: number, w: number, h: nu
       for (const word of words) {
         const last = lines[lines.length - 1]
         const more = last ? `${last} ${word}` : word
-        if (last && wide(more) > limit) lines.push(word)
-        else lines[lines.length - 1] = more
+        if (last && wide(more) > limit) {
+          lines.push(word)
+        } else {
+          lines[lines.length - 1] = more
+        }
       }
-      if (lines.length <= n) break
+      if (lines.length <= n) {
+        break
+      }
     }
     const size = Math.min((h / lines.length) * 0.94, (100 * w) / Math.max(...lines.map(wide)))
-    if (size > best.size * 1.08) best = { size, lines }
+    if (size > best.size * 1.08) {
+      best = { size, lines }
+    }
   }
   const { size, lines } = best
   g.font = font.replace('$', `${size}px`)

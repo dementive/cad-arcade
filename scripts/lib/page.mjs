@@ -20,7 +20,9 @@ export const chrome = (more = []) =>
     args: ['--use-angle=metal', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...more],
   })
 export const browser = async (which = process.env.BROWSER ?? 'firefox') => {
-  if (which !== 'firefox') return chrome(['--js-flags=--expose-gc'])
+  if (which !== 'firefox') {
+    return chrome(['--js-flags=--expose-gc'])
+  }
   const home = mkdtempSync(join(tmpdir(), 'arcade-ff-'))
   mkdirSync(join(home, 'Library/Application Support'), { recursive: true })
   mkdirSync(join(home, 'Library/Caches'), { recursive: true })
@@ -35,7 +37,9 @@ export const open = async (b, part, { play = '', width = 1440, height = 900, sca
   const seen = new Map()
   const note = (t) => {
     t = t.slice(0, 220)
-    if (!seen.has(t)) console.log('  ERROR', t)
+    if (!seen.has(t)) {
+      console.log('  ERROR', t)
+    }
     seen.set(t, (seen.get(t) ?? 0) + 1)
   }
   page.on('pageerror', (e) => note(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 2).join(' ')))

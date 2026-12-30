@@ -1,4 +1,5 @@
 /** What the town says about the part it is built on: jokes by kind of part, hidden finds and the stories people tell. */
+import { must } from '../../../core/must'
 import { pick, type Words } from '../../../core/shoptalk'
 import { aftermath, foundNews, gazette, type Now } from './gazette'
 import { loreNews, lorePeople } from '../plan/lore'
@@ -16,18 +17,18 @@ export interface Facts {
   /** Real size of one play unit. */
   mm: number
   /** What each feature of the part became. */
-  places?: Array<{ what: string; is: string }>
+  places?: Array<{ what: string; is: string }> | undefined
 }
 
 interface Beat {
   who: number
   text: string
   /** What the ticker says once you have heard it. */
-  news?: string
+  news?: string | undefined
 }
 interface Saga {
   id: string
-  people: Array<{ icon: IconName; tone?: Tone; name: string; job: string }>
+  people: Array<{ icon: IconName; tone?: Tone | undefined; name: string; job: string }>
   beats: Array<Beat>
 }
 
@@ -551,7 +552,7 @@ const KINDS: Array<Kind> = [
     ],
   },
   {
-    test: (f) => sorted(f)[0] > sorted(f)[2] * 0.72,
+    test: (f) => sorted(f)[0]! > sorted(f)[2]! * 0.72,
     hello: 'Welcome to Tiny City. Five sides are scenery.',
     people: [
       'They tried building on the sides once. Everyone’s soup left.',
@@ -568,7 +569,7 @@ const KINDS: Array<Kind> = [
     ],
   },
   {
-    test: (f) => sorted(f)[0] < sorted(f)[2] * 0.09,
+    test: (f) => sorted(f)[0]! < sorted(f)[2]! * 0.09,
     hello: 'Welcome to Tiny City. Do not dig.',
     people: [
       'I tried to plant a tulip. It came out on the other side. They kept it.',
@@ -636,7 +637,7 @@ const factLines = (f: Facts): Array<string> => {
 /** News from the features themselves, sizes and all. */
 const placeLines = (f: Facts, dice: () => number): Array<string> => {
   const lines = (f.places ?? []).map(({ what, is }) => {
-    const s = is.split('. ')[0].replace(/^an? |^the /, '')
+    const s = is.split('. ')[0]!.replace(/^an? |^the /, '')
     const w = what.replace(/,.*(set of \d+).*/, ', $1')
     const say = /waterfall/.test(is)
       ? [`Swimmer enters ${w}. Leaves by the bottom`, `${w}: tourists throw coins in, coins still falling`]
@@ -667,12 +668,19 @@ const placeLines = (f: Facts, dice: () => number): Array<string> => {
                         : /vineyard/.test(is)
                           ? [`Wine from the ${w}: notes of cherry, oak, way oil`]
                           : [`${w} now officially ${s.toLowerCase()}. Realtors “thrilled”`]
-    return say[Math.floor(dice() * say.length)]
+    return say[Math.floor(dice() * say.length)]!
   })
   const seen = new Set<string>()
   return lines
-    .map((l) => l[0].toUpperCase() + l.slice(1))
-    .filter((l) => l.length < 94 && !seen.has(l.slice(0, 12)) && seen.add(l.slice(0, 12)))
+    .map((l) => l[0]!.toUpperCase() + l.slice(1))
+    .filter((l) => {
+      const key = l.slice(0, 12)
+      if (l.length >= 94 || seen.has(key)) {
+        return false
+      }
+      seen.add(key)
+      return true
+    })
     .sort(() => dice() - 0.5)
     .slice(0, 14)
 }
@@ -722,8 +730,8 @@ const REPLIES: Record<string, Array<string>> = {
 /** Everything anybody in the city has to say, and who has said what so far. */
 export class Stories {
   private at: Record<string, number> = {}
-  private queue: Array<string> = []
-  private seen = new Map<string, number>()
+  private readonly queue: Array<string> = []
+  private readonly seen = new Map<string, number>()
   private bag: Array<string> = []
   private cool: Record<string, number> = {}
   readonly kind: Kind
@@ -733,11 +741,12 @@ export class Stories {
   private page: Array<string> | null = null
   private mine: Array<string> | null = null
   /** Forms, inquiries and plaques: how many headlines until each. */
-  private later: Array<{ wait: number; text: string }> = []
-  constructor(
-    readonly facts: Facts,
-    private general: Array<string>,
-  ) {
+  private readonly later: Array<{ wait: number; text: string }> = []
+  readonly facts: Facts
+  private readonly general: Array<string>
+  constructor(facts: Facts, general: Array<string>) {
+    this.facts = facts
+    this.general = general
     this.kind = KINDS.find((k) => k.test(facts)) ?? PLAIN
   }
   get hello() {
@@ -746,27 +755,35 @@ export class Stories {
   /** The same person always tells the same story. Null: not one of the regulars. */
   regular(id: number): Card | null {
     // Two in five people you meet are in the middle of something.
-    if ((id * 2654435761) % 5 > 1) return null
+    if ((id * 2654435761) % 5 > 1) {
+      return null
+    }
     const open = SAGAS.filter((s) => (this.at[s.id] ?? 0) < s.beats.length)
-    if (!open.length) return null
+    if (open.length === 0) {
+      return null
+    }
     // Whoever you have already started on comes first, so the stories go somewhere.
-    const going = open.filter((s) => this.at[s.id])
-    const list = going.length > 2 || (going.length && id % 3) ? going : open
-    return this.tell(list[id % list.length].id)
+    const going = open.filter((s) => (this.at[s.id] ?? 0) !== 0)
+    const list = going.length > 2 || (going.length !== 0 && id % 3 !== 0) ? going : open
+    return this.tell(list[id % list.length]!.id)
   }
   tell(id: string): Card {
-    const saga = SAGAS.find((s) => s.id === id)!
+    const saga = must(SAGAS.find((s) => s.id === id))
     const i = Math.min(this.at[id] ?? 0, saga.beats.length - 1)
     this.at[id] = i + 1
-    const beat = saga.beats[i]
-    const who = saga.people[beat.who]
-    if (beat.news) this.queue.push(beat.news)
+    const beat = saga.beats[i]!
+    const who = saga.people[beat.who]!
+    if (beat.news) {
+      this.queue.push(beat.news)
+    }
     return { icon: who.icon, title: who.name, sub: `${who.job} · ${i + 1} of ${saga.beats.length}`, text: beat.text }
   }
   /** Something to say about living on this very part, now and then. */
   local(dice: number) {
-    const own = lorePeople(this.talk as Record<string, string | undefined>)
-    if (own.length && dice < 0.24) return pick((this.mine ??= own))
+    const own = lorePeople(this.talk)
+    if (own.length !== 0 && dice < 0.24) {
+      return pick((this.mine ??= own))
+    }
     return dice < 0.4 ? this.kind.people[Math.floor((dice / 0.4) * this.kind.people.length)] : null
   }
   /** How often this one has been clicked before. */
@@ -777,20 +794,28 @@ export class Stories {
   }
   /** The next headline: news about what you did first, then a shuffled bag of the rest. */
   headline() {
-    for (const l of this.later) l.wait--
+    for (const l of this.later) {
+      l.wait--
+    }
     const next = this.queue.shift() ?? this.later.splice(this.later.findIndex((l) => l.wait < 1) >>> 0, 1)[0]?.text
-    if (next) return next
+    if (next) {
+      return next
+    }
     // The features and the plan have a page of their own, where there is one.
-    const own = (this.page ??= loreNews(this.talk as Record<string, string | undefined>))
-    if (own.length && Math.random() < 0.34) return pick(own)
-    if (Math.random() < 0.55) return gazette(this.now?.() ?? null, this.talk)
-    if (!this.bag.length) {
+    const own = (this.page ??= loreNews(this.talk))
+    if (own.length !== 0 && Math.random() < 0.34) {
+      return pick(own)
+    }
+    if (Math.random() < 0.55) {
+      return gazette(this.now?.() ?? null, this.talk)
+    }
+    if (this.bag.length === 0) {
       const own = [...this.kind.news, ...factLines(this.facts), ...placeLines(this.facts, Math.random)]
       this.bag = [...own, ...this.general.sort(() => Math.random() - 0.5).slice(0, own.length)].sort(
         () => Math.random() - 0.5,
       )
     }
-    return this.bag.pop()!
+    return must(this.bag.pop())
   }
   /** Something happened. There will be an inquiry. */
   after(what: string) {
@@ -799,12 +824,16 @@ export class Stories {
   /** Somebody found something: it is in the paper by the next page. */
   foundOne(id: string, n: number, of: number) {
     const text = foundNews(id, n, of)
-    if (text) this.queue.unshift(text)
+    if (text) {
+      this.queue.unshift(text)
+    }
   }
   /** The city notices what the player does, but not every time. */
   react(what: string, now: number) {
     const list = REPLIES[what]
-    if (!list || now < (this.cool[what] ?? 0)) return null
+    if (!list || now < (this.cool[what] ?? 0)) {
+      return null
+    }
     this.cool[what] = now + 45
     return list[Math.floor(Math.random() * list.length)]
   }
@@ -813,7 +842,7 @@ export class Stories {
 export interface Find {
   id: string
   icon: IconName
-  tone?: Tone
+  tone?: Tone | undefined
   title: string
   sub: string
   text: string
@@ -882,7 +911,7 @@ export const FINDS: Array<Find> = [
 ]
 /** In which order this city hides them: Gary first, the rest starting somewhere else in every part. */
 export const findsFor = (name: string) => {
-  const [gary, ...rest] = FINDS.map((f) => f.id)
+  const [gary = '', ...rest] = FINDS.map((f) => f.id)
   const k = name.length % rest.length
   return [gary, ...rest.slice(k), ...rest.slice(0, k)]
 }

@@ -3,18 +3,17 @@
  * Where things happen comes from the part: the narrow places, the roofs, and the open sky over it.
  */
 
-import { type IconName, type Tone } from '../../../../core/icons'
-import { type Bounty } from './bounty'
+import type { IconName, Tone } from '../../../../core/icons'
+import type { Bounty } from './bounty'
 import { gunner, escort, duel, steal, courier, cruiser, claims, stack } from './jobs-fights'
-import { Z, DOWN } from './jobs-kit'
 import { shake, race, hot, crates } from './jobs-training'
-import { type Pirates } from './pirates'
+import type { Pirates } from './pirates'
 
 export interface Job {
   id: string
   title: string
   icon: IconName
-  tone?: Tone
+  tone?: Tone | undefined
   pay: number
   needs: Array<string>
   /** What the paper makes of it. */
@@ -102,7 +101,9 @@ export const JOBS: Array<Job> = [
     run: steal,
     news: 'Pirates report theft. Police ask them to repeat that',
     after: (p) => {
-      if (!p.kept.own.includes('sink')) p.kept.own.push('sink')
+      if (!p.kept.own.includes('sink')) {
+        p.kept.own.push('sink')
+      }
       p.kept.plane = 'sink'
     },
   },
@@ -142,10 +143,10 @@ export const JOBS: Array<Job> = [
     run: stack,
     news: 'TOLERANCE STACK COMES DOWN. Sky declared deburred',
     after: (p) => {
-      if (!p.kept.own.includes('rapid')) p.kept.own.push('rapid')
+      if (!p.kept.own.includes('rapid')) {
+        p.kept.own.push('rapid')
+      }
       p.kept.plane = 'rapid'
     },
   },
 ]
-void Z
-void DOWN

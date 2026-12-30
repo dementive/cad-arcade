@@ -3,7 +3,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { BUILT_IN, base, chrome } from './lib/page.mjs'
 const [dir, which] = process.argv.slice(2)
-if (!dir) throw new Error('Say which folder to save to.')
+if (!dir) {
+  throw new Error('Say which folder to save to.')
+}
 mkdirSync(dir, { recursive: true })
 const browser = await chrome()
 const page = await browser.newPage()
@@ -16,7 +18,9 @@ for (const file of [...BUILT_IN, ...files]) {
     .pop()
     .replace(/\.[^.]+$/, '')
     .replace(/[^\w.-]+/g, '_')
-  if (which && !which.split(',').some((w) => name.toLowerCase().includes(w.toLowerCase()))) continue
+  if (which && !which.split(',').some((w) => name.toLowerCase().includes(w.toLowerCase()))) {
+    continue
+  }
   const t = Date.now()
   const got = await page
     .evaluate(async (file) => {
@@ -26,7 +30,9 @@ for (const file of [...BUILT_IN, ...files]) {
       const nor = new Uint8Array(new Float32Array(part.geometry.getAttribute('normal').array).buffer)
       const pack = (u) => {
         let s = ''
-        for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768))
+        for (let i = 0; i < u.length; i += 32768) {
+          s += String.fromCharCode(...u.subarray(i, i + 32768))
+        }
         return btoa(s)
       }
       const v = (p) => p && [p.x, p.y, p.z]
@@ -56,7 +62,9 @@ for (const file of [...BUILT_IN, ...files]) {
       }
     }, file)
     .catch((e) => (console.log(`${name}: ${e.message.split('\n')[0]}`), null))
-  if (!got) continue
+  if (!got) {
+    continue
+  }
   const { pos, nor, ...rest } = got
   writeFileSync(`${dir}/${name}.pos`, Buffer.from(pos, 'base64'))
   writeFileSync(`${dir}/${name}.nor`, Buffer.from(nor, 'base64'))

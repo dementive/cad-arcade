@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -6,7 +7,7 @@ import {
   Group,
   Mesh,
   Quaternion,
-  ShaderMaterial,
+  type ShaderMaterial,
   SplineCurve,
   TorusGeometry,
   Vector2,
@@ -17,6 +18,7 @@ import { paint } from '../render/kit'
 import { box, merge, slab } from '../render/models'
 import { standing } from '../people/still'
 import { shine } from '../render/resolve'
+import { Pass } from '../sky/pass'
 import type { Event, Here } from './here'
 import { near } from './near'
 
@@ -41,7 +43,7 @@ const PALETTES: Array<Array<string>> = [
 type Pattern = (s: number, u: number, t: number) => number
 /** Which colour of the palette is where: `s` the gore, `u` across it, `t` up the cloth. */
 const PATTERNS: Array<Pattern> = [
-  (s, _u, t) => (t > 0.93 ? 2 : Math.floor(t * 9) % 2 ? 1 : 0),
+  (_s, _u, t) => (t > 0.93 ? 2 : Math.floor(t * 9) % 2 !== 0 ? 1 : 0),
   (s, _u, t) => (t > 0.93 ? 2 : s % 3 === 0 ? 0 : s % 3 === 1 ? 1 : 2),
   (s, u, t) => {
     const w = Math.abs((((s + u) * 2) % 2) - 1)
@@ -52,20 +54,20 @@ const PATTERNS: Array<Pattern> = [
     const q = (((((s + u) / 20) * 5 - t * 1.5) % 1) + 1) % 1
     return t > 0.94 ? 2 : q < 0.5 ? 0 : 1
   },
-  (s, u, t) => (t > 0.94 ? 2 : (Math.floor((s + u) / 2) + Math.floor(t * 10)) % 2 ? 1 : 0),
+  (s, u, t) => (t > 0.94 ? 2 : (Math.floor((s + u) / 2) + Math.floor(t * 10)) % 2 !== 0 ? 1 : 0),
   (s, u, t) => {
     const a = Math.abs(((((s + u) / 20) * 10) % 1) - 0.5) + Math.abs(((t * 5.2) % 1) - 0.5)
     return t > 0.94 ? 2 : a < 0.36 ? 1 : 0
   },
-  (s, u, t) => (t > 0.91 ? 2 : t > 0.45 && t < 0.62 ? 1 : (s + Math.floor(t * 3)) % 2 ? 0 : 3),
+  (s, _u, t) => (t > 0.91 ? 2 : t > 0.45 && t < 0.62 ? 1 : (s + Math.floor(t * 3)) % 2 !== 0 ? 0 : 3),
 ]
 
 /** A little richer than the paint says: the morning light takes some of it back. */
-const _hsl = { h: 0, s: 0, l: 0 }
+const hsl_ = { h: 0, s: 0, l: 0 }
 const colour = (hex: string) => {
   const c = new Color(hex)
-  c.getHSL(_hsl)
-  return c.setHSL(_hsl.h, Math.min(1, _hsl.s * 1.4), _hsl.l * 0.92)
+  c.getHSL(hsl_)
+  return c.setHSL(hsl_.h, Math.min(1, hsl_.s * 1.4), hsl_.l * 0.92)
 }
 
 // ---------------------------------------------------------------- skins
@@ -79,13 +81,13 @@ interface Skin {
   glow?: number
 }
 const COLS = [0, 0.06, 0.24, 0.5, 0.76, 0.94, 1]
-const _a = new Vector3()
-const _b = new Vector3()
-const _c = new Vector3()
-const _d = new Vector3()
-const _n = new Vector3()
-const _p = new Vector3()
-const _k = new Color()
+const a_ = new Vector3()
+const b_ = new Vector3()
+const c_ = new Vector3()
+const d_ = new Vector3()
+const n_ = new Vector3()
+const p_ = new Vector3()
+const k_ = new Color()
 /** One cloth, vertex by vertex: its own normals (smooth within a gore, a crease at each seam) and its paint. */
 const surface = (k: Skin) => {
   const [nc, nr] = [COLS.length, k.rows + 1]
@@ -97,20 +99,20 @@ const surface = (k: Skin) => {
     for (let j = 0; j < nc; j++) {
       for (let i = 0; i < nr; i++) {
         const n = (s * nc + j) * nr + i
-        const [u, t] = [COLS[j], i / k.rows]
-        k.at(s + u, t, _p)
+        const [u, t] = [COLS[j]!, i / k.rows]
+        k.at(s + u, t, p_)
         const [ac, tc] = [s + Math.min(0.998, Math.max(0.002, u)), Math.min(0.996, Math.max(0.004, t))]
-        k.at(ac + e, tc, _a)
-        k.at(ac - e, tc, _b)
-        k.at(ac, tc + e, _c)
-        k.at(ac, tc - e, _d)
-        _n.crossVectors(_a.sub(_b), _c.sub(_d)).normalize()
-        pos.set([_p.x, _p.y, _p.z], n * 3)
-        nor.set([_n.x, _n.y, _n.z], n * 3)
-        k.paint(s, u, t, _p, _k)
+        k.at(ac + e, tc, a_)
+        k.at(ac - e, tc, b_)
+        k.at(ac, tc + e, c_)
+        k.at(ac, tc - e, d_)
+        n_.crossVectors(a_.sub(b_), c_.sub(d_)).normalize()
+        pos.set([p_.x, p_.y, p_.z], n * 3)
+        nor.set([n_.x, n_.y, n_.z], n * 3)
+        k.paint(s, u, t, p_, k_)
         // Every gore a little different, and each lighter in the middle than at its seams.
-        _k.multiplyScalar(0.9 + 0.13 * Math.sin(Math.PI * u) ** 0.7 + (s % 2 ? -0.025 : 0.025))
-        pnt.set([_k.r, _k.g, _k.b, k.glow ?? 0.3], n * 4)
+        k_.multiplyScalar(0.9 + 0.13 * Math.sin(Math.PI * u) ** 0.7 + (s % 2 !== 0 ? -0.025 : 0.025))
+        pnt.set([k_.r, k_.g, k_.b, k.glow ?? 0.3], n * 4)
         if (j + 1 < nc && i + 1 < nr) {
           const m = n + nr
           idx.push(n, m, m + 1, n, m + 1, n + 1)
@@ -156,10 +158,10 @@ const blob = (rx: number, ry: number, rz: number, color: string, shade = '#fffff
   const curve = outline(
     Array.from({ length: 13 }, (_, i) => {
       const t = (i / 12) * Math.PI
-      return [Math.sin(t) * 1, -Math.cos(t) * 1] as [number, number]
+      return [Math.sin(t) * 1, -Math.cos(t) * 1] satisfies [number, number]
     }),
   )
-  const g = revolve(curve, sectors, 12, 0.03, (s, _u, _t, _p2, out) => out.copy(s % 2 ? a : b).lerp(a, 0.5))
+  const g = revolve(curve, sectors, 12, 0.03, (s, _u, _t, _p2, out) => out.copy(s % 2 !== 0 ? a : b).lerp(a, 0.5))
   g.scale(rx, ry, rz)
   return g
 }
@@ -206,15 +208,19 @@ const carriage = (h: Here, ring: number, top: number, trim: string) => {
       paint(new CylinderGeometry(0.03, 0.03, 0.34, 6).rotateZ(Math.PI / 2).translate(0, s * 0.15, 0.2), '#7c8185'),
     ),
   )
-  const posts: Array<Vector3> = [
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ].map(([a, b]) => new Vector3(a * 0.26, b * 0.26, 0.3))
+  const posts: Array<Vector3> = (
+    [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const
+  ).map(([a, b]) => new Vector3(a * 0.26, b * 0.26, 0.3))
   const frame = posts.map((p) => new Vector3(p.x * 0.8, p.y * 0.8, 0.98))
-  posts.forEach((p, i) => parts.push(rod(p, frame[i], 0.02, '#aeb4b9', 6)))
-  for (let i = 0; i < 4; i++) parts.push(rod(frame[i], frame[(i + 1) % 4], 0.02, '#aeb4b9', 6))
+  posts.forEach((p, i) => parts.push(rod(p, frame[i]!, 0.02, '#aeb4b9', 6)))
+  for (let i = 0; i < 4; i++) {
+    parts.push(rod(frame[i]!, frame[(i + 1) % 4]!, 0.02, '#aeb4b9', 6))
+  }
   parts.push(
     paint(new CylinderGeometry(0.052, 0.07, 0.17, 10).translate(0, 0, 0.9), '#7f868c'),
     paint(new CylinderGeometry(0.04, 0.052, 0.05, 10).translate(0, 0, 1.0), '#2c3035'),
@@ -222,7 +228,7 @@ const carriage = (h: Here, ring: number, top: number, trim: string) => {
   // Ropes to the cloth, in pairs.
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + 0.2
-    const from = frame[Math.floor(i / 2) % 4]
+    const from = frame[Math.floor(i / 2) % 4]!
     parts.push(
       rod(
         new Vector3(from.x, from.y, from.z),
@@ -247,8 +253,9 @@ const carriage = (h: Here, ring: number, top: number, trim: string) => {
           [0.13, -0.04, 2.5],
           [0, 0.15, 3.6],
         ]
-  for (const [x, y, turn] of spots)
+  for (const [x, y, turn] of spots) {
     parts.push(standing(h.any(SHIRTS)).scale(1.25, 1.25, 1.25).rotateZ(turn).translate(x, y, 0.1))
+  }
   return parts
 }
 
@@ -274,26 +281,31 @@ const PEAR = outline([
 const BASE = 1.1
 
 const teardrop = (h: Here, i: number) => {
-  const pal = PALETTES[i % PALETTES.length].map(colour)
-  const pat = PATTERNS[(i * 3 + Math.floor(h.rng.next() * 3)) % PATTERNS.length]
+  const pal = PALETTES[i % PALETTES.length]!.map(colour)
+  const pat = PATTERNS[(i * 3 + Math.floor(h.rng.next() * 3)) % PATTERNS.length]!
   const skirt = colour('#24272c')
   const env = revolve(PEAR, 20, 46, 0.055, (s, u, t, p, out) => {
-    if (p.z < 0.62) out.copy(skirt)
-    else if (p.z < 0.76) out.copy(pal[1])
-    else out.copy(pal[pat(s, u, t)])
+    if (p.z < 0.62) {
+      out.copy(skirt)
+    } else if (p.z < 0.76) {
+      out.copy(pal[1]!)
+    } else {
+      out.copy(pal[pat(s, u, t)]!)
+    }
     if (p.z > 0.62) {
       const seam = Math.min(u, 1 - u)
-      if (seam < 0.07) out.multiplyScalar(0.74 + (seam / 0.07) * 0.26)
+      if (seam < 0.07) {
+        out.multiplyScalar(0.74 + (seam / 0.07) * 0.26)
+      }
     }
   })
   env.translate(0, 0, BASE)
-  const carry = carriage(h, 0.72, BASE + 0.05, '#' + pal[0].getHexString())
+  const carry = carriage(h, 0.72, BASE + 0.05, '#' + pal[0]!.getHexString())
   return { env, carry, mouth: 0.82, height: 9.2 }
 }
 
 /** A hex nut the size of a house, blown up: six flat sides, a hole you can see through. */
-const nutBalloon = (h: Here, i: number) => {
-  void i
+const nutBalloon = (h: Here, _i: number) => {
   const [a, b, c] = [colour('#d3d9df'), colour('#aab4be'), colour('#6a7480')]
   const [Ao, Ai, rho, zeta] = [2.55, 1.15, 0.7, 1.35]
   const env = surface({
@@ -315,9 +327,11 @@ const nutBalloon = (h: Here, i: number) => {
     },
     paint: (s, u, t, _p2, out) => {
       const inner = Math.cos(t * TAU) < -0.25
-      out.copy(inner ? c : s % 2 ? a : b)
+      out.copy(inner ? c : s % 2 !== 0 ? a : b)
       const seam = Math.min(u, 1 - u)
-      if (seam < 0.07) out.multiplyScalar(0.8 + (seam / 0.07) * 0.2)
+      if (seam < 0.07) {
+        out.multiplyScalar(0.8 + (seam / 0.07) * 0.2)
+      }
     },
   })
   // Hole to the side, flat sides up and down.
@@ -342,11 +356,12 @@ const mugBalloon = (h: Here) => {
     [2.02, 5.45],
     [1.7, 5.4],
   ])
-  const body = revolve(curve, 20, 30, 0.025, (s, u, t, p, out) => {
+  const body = revolve(curve, 20, 30, 0.025, (s, u, _t, p, out) => {
     out.copy(p.z > 4.8 ? rim : p.z > 0.7 && p.z < 4.4 && (s % 5 === 0 || (p.z > 2.2 && p.z < 2.9)) ? b : a)
     const seam = Math.min(u, 1 - u)
-    if (seam < 0.07) out.multiplyScalar(0.8 + (seam / 0.07) * 0.2)
-    void t
+    if (seam < 0.07) {
+      out.multiplyScalar(0.8 + (seam / 0.07) * 0.2)
+    }
   })
   const coffee = paint(
     new CylinderGeometry(1.74, 1.74, 0.05, 28).rotateX(Math.PI / 2).translate(0, 0, 5.18),
@@ -417,12 +432,12 @@ const bulbBalloon = (h: Here) => {
     20,
     44,
     0.025,
-    (s, u, t, p, out) => {
+    (_s, u, _t, p, out) => {
       out.copy(p.z < 1.9 ? (p.z % 0.5 < 0.1 ? dark : metal) : glass)
       const seam = Math.min(u, 1 - u)
-      if (seam < 0.07) out.multiplyScalar(0.84 + (seam / 0.07) * 0.16)
-      void t
-      void s
+      if (seam < 0.07) {
+        out.multiplyScalar(0.84 + (seam / 0.07) * 0.16)
+      }
     },
     0.45,
   )
@@ -455,7 +470,7 @@ void main(){
 const GLOW_F = /* glsl */ `varying vec3 vC; varying float vF; varying vec3 vS; void main(){ gl_FragColor = vec4(vC * vF * 1.5 + vS, 1.); }`
 const glowMaterial = (h: Here) =>
   shine(
-    new ShaderMaterial({
+    new Pass({
       vertexShader: GLOW_V,
       fragmentShader: GLOW_F,
       uniforms: { uGlow: { value: 0 }, uSunDir: h.u.uSunDir, uSunCol: h.u.uSunCol },
@@ -469,7 +484,7 @@ const glowMaterial = (h: Here) =>
 
 interface Flyer {
   g: Group
-  glow: ShaderMaterial
+  glow: ReturnType<typeof glowMaterial>
   /** Across the wind, from the middle, when it starts and how fast, how high it cruises. */
   side: number
   start: number
@@ -505,17 +520,24 @@ export const balloonfest: Event = {
     ]
     const air = h.weather(mx, my)
     // Too windy to fly.
-    if (air.wind > 0.5) return null
+    if (air.wind > 0.5) {
+      return null
+    }
     let [dx, dy] = [air.dx, air.dy]
-    if (Math.hypot(dx, dy) < 0.15) [dx, dy] = [0.8, 0.5]
+    if (Math.hypot(dx, dy) < 0.15) {
+      ;[dx, dy] = [0.8, 0.5]
+    }
     const l = Math.hypot(dx, dy)
     ;[dx, dy] = [dx / l, dy / l]
     let high = part.max.z
-    for (let i = 0; i <= 12; i++)
+    for (let i = 0; i <= 12; i++) {
       for (let j = 0; j <= 6; j++) {
         const a = h.above(part.min.x + (part.size.x * i) / 12, part.min.y + (part.size.y * j) / 6)
-        if (Number.isFinite(a)) high = Math.max(high, a)
+        if (Number.isFinite(a)) {
+          high = Math.max(high, a)
+        }
       }
+    }
     const [gx, gy] = [-dy, dx]
 
     const eye0 = new Vector3(mx, my, high + 14)
@@ -526,7 +548,7 @@ export const balloonfest: Event = {
     const across = new Vector2(-view.y, view.x)
     const eyeAt = new Vector2(mx, my).addScaledVector(view, -85)
     // The side to put the near ones on: the one the sun is on.
-    const sunSide = Math.sign(sun.dot(across)) || 1
+    const sunSide = or(Math.sign(sun.dot(across)), 1)
 
     // Who is who: the four from the shop floor are among the near ones.
     const specials = [nutBalloon, mugBalloon, duckBalloon, bulbBalloon]
@@ -537,7 +559,7 @@ export const balloonfest: Event = {
     const at = new Vector3()
     const glows: Array<ShaderMaterial> = []
     for (let k = 0; k < COUNT; k++) {
-      const b: Build = k < 4 ? specials[k](h, k) : teardrop(h, k - 4)
+      const b: Build = k < 4 ? specials[k]!(h, k) : teardrop(h, k - 4)
       const thing = h.thing(merge([b.env, ...b.carry]))
       const skin = glowMaterial(h)
       glows.push(skin)
@@ -550,7 +572,7 @@ export const balloonfest: Event = {
       group.add(g)
       const speed = 2.5 + h.rng.next() * 0.8
       let [side, start] = [
-        sides[k] + (h.rng.next() - 0.5) * 8,
+        sides[k]! + (h.rng.next() - 0.5) * 8,
         -30 + ((k - 6) * 84) / (COUNT - 6) + (h.rng.next() - 0.5) * 6,
       ]
       let z = high + 9 + h.rng.next() * 22
@@ -608,9 +630,11 @@ export const balloonfest: Event = {
         [-gx * 3.4, -gy * 3.4],
         [dx * 7 + gx * 3, dy * 7 + gy * 3],
         [dx * 7 - gx * 3, dy * 7 - gy * 3],
-      ]) {
+      ] as const) {
         const q = h.above(x + a, y + b)
-        if (Number.isFinite(q)) clear = Math.max(clear, q + 6)
+        if (Number.isFinite(q)) {
+          clear = Math.max(clear, q + 6)
+        }
       }
       const target = Math.max(want, clear)
       f.z += target > f.z ? Math.min(target - f.z, dt * 2.4) : Math.max(target - f.z, -dt * 1.3)
@@ -624,7 +648,9 @@ export const balloonfest: Event = {
       return s
     }
     // Everybody starts where they would be.
-    for (const f of flyers) place(f, 0, 1e3)
+    for (const f of flyers) {
+      place(f, 0, 1e3)
+    }
     return {
       see: { target: eye0, distance: 88, up: 0.26, turn },
       update(dt) {
@@ -634,17 +660,21 @@ export const balloonfest: Event = {
         for (const f of flyers) {
           const s = place(f, t, Math.max(dt, 1e-3))
           f.g.visible = s > -REACH && s < REACH * 1.02
-          if (!f.g.visible) continue
+          if (!f.g.visible) {
+            continue
+          }
           alive = true
           // The ones that were already on their way when it began grow out of the distance.
           f.g.scale.setScalar(f.early ? grow : 1)
-          if (dt === 0) continue
+          if (dt === 0) {
+            continue
+          }
           // The burner: now and then it roars, and the cloth glows warm from inside for as long.
           if (f.left > 0) {
             f.left -= dt
             f.light = Math.min(1, f.light + dt * 2.4)
             const [px, py, pz] = [f.g.position.x, f.g.position.y, f.g.position.z + 1.02]
-            for (let n = Math.floor(dt * 110 + Math.random()); n > 0; n--)
+            for (let n = Math.floor(dt * 110 + Math.random()); n > 0; n--) {
               h.motes.burst(
                 'flame',
                 px + (Math.random() - 0.5) * 0.1,
@@ -653,6 +683,7 @@ export const balloonfest: Event = {
                 1,
                 { v: [dx * f.speed, dy * f.speed, 3 + Math.random() * 1.6], size: 1.5, wide: 0.12 },
               )
+            }
           } else {
             f.light = Math.max(0, f.light - dt * 0.7)
             if ((f.burn -= dt) <= 0) {
@@ -662,13 +693,17 @@ export const balloonfest: Event = {
           }
           const e = f.light * f.light * (3 - 2 * f.light)
           f.glow.uniforms.uGlow.value = e
-          if (e > 0.02) h.lamp(f.g.position.x, f.g.position.y, f.g.position.z + 4, '#ff9a48', 1.4 * e, 12)
+          if (e > 0.02) {
+            h.lamp(f.g.position.x, f.g.position.y, f.g.position.z + 4, '#ff9a48', 1.4 * e, 12)
+          }
         }
         return alive
       },
       pick: (r, wall) => {
         for (const f of flyers) {
-          if (!f.g.visible) continue
+          if (!f.g.visible) {
+            continue
+          }
           const hit = near(r, wall, at.copy(f.g.position).setZ(f.g.position.z + f.height / 2), 3.4, {
             icon: 'balloon',
             tone: 'gold',
@@ -680,12 +715,16 @@ export const balloonfest: Event = {
               'Landing site: wherever the fuel runs out. Hold the datum.',
             ]),
           })
-          if (hit) return hit
+          if (hit) {
+            return hit
+          }
         }
         return null
       },
       end: () => {
-        for (const m of glows) m.dispose()
+        for (const m of glows) {
+          m.dispose()
+        }
       },
     }
   },

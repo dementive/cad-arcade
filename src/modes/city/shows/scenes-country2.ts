@@ -1,7 +1,7 @@
 import { sitting } from '../people/still'
 import { TAU } from './strokes'
 import { C, Cloth, hue, ink, Mk, type Piece, place, type Scene } from './scenes-kit'
-import { bucket, campChair, crate, parasol, stool, table } from './scenes-props'
+import { bucket, crate, parasol, table } from './scenes-props'
 import { tent } from './scenes-country'
 
 /* Jungle and swamp, the coast, and the blossom country. */
@@ -82,12 +82,15 @@ const explorers: Scene = {
         mk.ball(0.172, s * 0.06, 0.2, 0.004, 0.006, 0.006, C.black, 0, 5)
       }
       mk.box(0.168, 0, 0.1, 0.012, 0.1, 0.02, '#1c2418', 0, 0.004)
-      for (let i = 0; i < 5; i++) mk.box(0.172, -0.04 + i * 0.02, 0.1, 0.006, 0.01, 0.014, '#cfc9ae', 0, 0.001)
+      for (let i = 0; i < 5; i++) {
+        mk.box(0.172, -0.04 + i * 0.02, 0.1, 0.006, 0.01, 0.014, '#cfc9ae', 0, 0.001)
+      }
       mk.box(0.15, 0, 0.17, 0.03, 0.026, 0.05, hue(C.stone, MOSS, 0.2), 0, 0.01)
       // Moss on the top, roots over one corner.
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         mk.ball(Math.cos(i * 2) * 0.1, Math.sin(i * 2) * 0.1, 0.33, 0.05, 0.04, 0.012, MOSS, 0, 6)
-      for (let i = 0; i < 3; i++)
+      }
+      for (let i = 0; i < 3; i++) {
         mk.tube(
           [
             [-0.1, 0.2 - i * 0.04, 0.3],
@@ -100,9 +103,12 @@ const explorers: Scene = {
           10,
           5,
         )
+      }
       // The thread, half buried, a nut that did not make it.
       mk.cyl(-0.28, 0.05, 0.0, 0.05, 0.12, '#8a8a78', 0.05, 0, 12)
-      for (let i = 0; i < 6; i++) mk.ring(-0.28, 0.05, 0.015 + i * 0.018, 0.05, 0.004, '#6a6a5a', 'z', 0, 14)
+      for (let i = 0; i < 6; i++) {
+        mk.ring(-0.28, 0.05, 0.015 + i * 0.018, 0.05, 0.004, '#6a6a5a', 'z', 0, 14)
+      }
     })
     // The camp table with a map and a magnifier, a stack of cases, a pith helmet and a lantern.
     table(mk, -0.25, -0.3, 0.3, 0.3, 0.2, '#8a6a42', 0.13)
@@ -125,14 +131,16 @@ const explorers: Scene = {
       [0.85, -0.5, 0.15, 2],
       [-0.2, -0.78, 0.12, 3],
       [-0.95, 0.0, 0.14, 4],
-    ] as Array<[number, number, number, number]>)
+    ] satisfies Array<[number, number, number, number]>) {
       fern(mk, x, y, s, c)
+    }
     for (const [x, y] of [
       [0.3, 0.2],
       [0.7, 0.3],
       [0.35, -0.2],
-    ])
+    ] as const) {
       vine(mk, x, y, 0.4)
+    }
     return {
       mk,
       hit: { at: [0.5, 0, 0.2], size: 0.8 },
@@ -156,8 +164,11 @@ const explorers: Scene = {
         text: 'The stone head is an M300 hex bolt. The map says X. The map is out by 0.02, which is the jungle.',
       },
       update: (t) => {
-        if (t.night > 0.4) t.puff('firefly', 0.3, 0.1, 0.12, t.dt * 0.6)
-        else t.puff('dragonfly', 0.1, 0.3, 0.14, t.dt * 0.15)
+        if (t.night > 0.4) {
+          t.puff('firefly', 0.3, 0.1, 0.12, t.dt * 0.6)
+        } else {
+          t.puff('dragonfly', 0.1, 0.3, 0.14, t.dt * 0.15)
+        }
       },
     }
   },
@@ -195,7 +206,9 @@ const hammock: Scene = {
         6,
         5,
       )
-      for (let i = 0; i < 4; i++) mk.ring(x + lean * 0.4, 0, 0.19 + i * 0.008, 0.021, 0.0025, '#d9cfae', 'z', 0, 9)
+      for (let i = 0; i < 4; i++) {
+        mk.ring(x + lean * 0.4, 0, 0.19 + i * 0.008, 0.021, 0.0025, '#d9cfae', 'z', 0, 9)
+      }
       mk.box(x + lean, 0, 0.42, 0.05, 0.05, 0.008, '#7a6a56', 0, 0.002)
     }
     post(-0.5, -0.03)
@@ -211,11 +224,11 @@ const hammock: Scene = {
         [xa + (xb - xa) * u1, 0, sag(u1)],
         0.085,
         0.004,
-        i % 3 === 1 ? '#e8d6a0' : i % 3 ? '#c9532a' : '#2a7a8a',
+        i % 3 === 1 ? '#e8d6a0' : i % 3 !== 0 ? '#c9532a' : '#2a7a8a',
         0,
         0.002,
       )
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         net.rod(
           [xa + (xb - xa) * u0, s * 0.042, sag(u0)],
           [xa + (xb - xa) * u1, s * 0.042, sag(u1)],
@@ -225,13 +238,16 @@ const hammock: Scene = {
           0,
           4,
         )
+      }
     }
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       for (const [x, z] of [
         [xa, 0.2],
         [xb, 0.2],
-      ] as Array<[number, number]>)
+      ] satisfies Array<[number, number]>) {
         net.rod([x, s * 0.042, z], [x * 1.25, 0, 0.23], 0.002, '#e8dcc0', 0.002, 0, 4)
+      }
+    }
     // A woman in it (a seated pose reading), a bowl of fruit and a drink on the stump.
     net.raw(sittingIn())
     mk.cyl(0.0, 0.22, 0.0, 0.035, 0.06, '#8a6a42', 0.032, 0, 10)
@@ -261,8 +277,9 @@ const hammock: Scene = {
       [0.2, -0.3, '#f0c030'],
       [0.23, -0.29, '#e8602a'],
       [0.21, -0.32, '#e0405a'],
-    ] as Array<[number, number, string]>)
+    ] satisfies Array<[number, number, string]>) {
       mk.ball(x, y, 0.01, 0.014, 0.014, 0.012, c, 0, 6)
+    }
     const pieces: Array<Piece> = [
       { geo: net.geometry(), at: [0, 0, 0], run: (o, t) => place(o, 0, 0, 0, 0, 0, 0.03 * Math.sin(t.time * 0.9)) },
     ]
@@ -279,7 +296,9 @@ const hammock: Scene = {
         text: 'Catenary, to within 0.02 of the textbook. The lunch break is not in the textbook.',
       },
       update: (t) => {
-        if (Math.random() < t.dt * 0.5) t.puff('green', -0.4, 0.0, 0.5, 1, { size: 0.5 })
+        if (Math.random() < t.dt * 0.5) {
+          t.puff('green', -0.4, 0.0, 0.5, 1, { size: 0.5 })
+        }
       },
     }
   },
@@ -296,10 +315,14 @@ const swampFisher: Scene = {
     mk.cyl(0, 0, 0.0, 0.7, 0.003, '#3a3a22', 0.7, 0, 28)
     mk.cyl(0, 0, 0.003, 0.62, 0.003, '#3f5a52', 0.62, 0, 28)
     mk.at(-0.65, 0, 0, 0, () => {
-      for (const y of [-0.06, 0.06])
-        for (const x of [0.0, 0.3, 0.6]) mk.rod([x, y, -0.02], [x, y, 0.08], 0.008, '#4a3a28')
-      for (let i = 0; i < 10; i++)
+      for (const y of [-0.06, 0.06]) {
+        for (const x of [0.0, 0.3, 0.6]) {
+          mk.rod([x, y, -0.02], [x, y, 0.08], 0.008, '#4a3a28')
+        }
+      }
+      for (let i = 0; i < 10; i++) {
         mk.box(0.03 + i * 0.065, 0, 0.08, 0.06, 0.16, 0.01, hue('#8a6a42', '#4a3a28', 0.1 + 0.1 * (i % 3)), 0, 0.002)
+      }
       mk.cyl(0.62, 0.06, 0.09, 0.008, 0.012, '#c9a46a', 0.008, 0, 7)
     })
     for (const [x, y] of [
@@ -309,15 +332,19 @@ const swampFisher: Scene = {
       [0.3, 0.1],
       [-0.3, 0.2],
       [0.0, -0.05],
-    ]) {
+    ] as const) {
       mk.cyl(x, y, 0.006, 0.04, 0.002, '#3f8a3a', 0.04, 0, 10)
-      if (x + y > 0.2 || x < -0.2) mk.ball(x, y, 0.012, 0.01, 0.01, 0.01, '#f4a8c4', 0, 6)
+      if (x + y > 0.2 || x < -0.2) {
+        mk.ball(x, y, 0.012, 0.01, 0.01, 0.01, '#f4a8c4', 0, 6)
+      }
     }
     for (let i = 0; i < 9; i++) {
       const a = 0.8 + i * 0.25
       const [x, y] = [Math.cos(a) * 0.6 + 0.0, -Math.sin(a) * 0.6]
       mk.rod([x, y, 0.0], [x + 0.005, y, 0.16 + 0.03 * (i % 3)], 0.0028, '#6a8a3a', 0.0028, 0, 4)
-      if (i % 2) mk.cyl(x + 0.005, y, 0.12 + 0.03 * (i % 3), 0.007, 0.03, '#6a3a22', 0.006, 0, 6)
+      if (i % 2 !== 0) {
+        mk.cyl(x + 0.005, y, 0.12 + 0.03 * (i % 3), 0.007, 0.03, '#6a3a22', 0.006, 0, 6)
+      }
     }
     // The heron: grey, long legs, S-neck; a piece for its head striking now and then.
     const heron = new Mk()
@@ -389,7 +416,9 @@ const swampFisher: Scene = {
         text: 'The heron and the fisherman have the same plan. The frog has an alibi.',
       },
       update: (t) => {
-        if (t.night > 0.4) t.puff('firefly', 0.0, 0.0, 0.1, t.dt * 0.7)
+        if (t.night > 0.4) {
+          t.puff('firefly', 0.0, 0.0, 0.1, t.dt * 0.7)
+        }
       },
     }
   },
@@ -422,7 +451,9 @@ const sandcastle: Scene = {
     mk.cyl(0, 0, 0, 0.46, 0.04, SAND, 0.5, 0, 30)
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * TAU
-      if (i % 2) continue
+      if (i % 2 !== 0) {
+        continue
+      }
       mk.at(Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0.12, a, () => mk.box(0, 0, 0, 0.022, 0.04, 0.026, SAND, 0, 0.004))
     }
     mk.cyl(0, 0, 0.0, 0.34, 0.12, SAND, 0.34, 0, 30)
@@ -439,10 +470,11 @@ const sandcastle: Scene = {
         [x, y, 0.315],
         [x + 0.03, y, 0.322],
         [x + 0.03, y, 0.335],
-        ['#d9322a', '#2f6fb0', '#e6b422', '#3a9a4a'][i],
+        ['#d9322a', '#2f6fb0', '#e6b422', '#3a9a4a'][i]!,
       )
-      for (const k of [0.3, 0.5, 0.7])
+      for (const k of [0.3, 0.5, 0.7]) {
         mk.box(x + 0.058, y + (k - 0.5) * 0.02, 0.1 + k * 0.05, 0.004, 0.008, 0.022, C.dark, 0, 0.001)
+      }
     }
     // Keep: a gear, 16 teeth around a core; the bucket-made shape.
     mk.cyl(0, 0, 0.12, 0.16, 0.12, SAND, 0.15, 0, 24)
@@ -463,7 +495,17 @@ const sandcastle: Scene = {
     // Shells pressed round the keep, a flag, a bucket and a spade, a kid's sandals.
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU
-      mk.ball(Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.127, 0.011, 0.01, 0.005, i % 2 ? '#f0d8d0' : '#f4e8d8', 0, 5)
+      mk.ball(
+        Math.cos(a) * 0.24,
+        Math.sin(a) * 0.24,
+        0.127,
+        0.011,
+        0.01,
+        0.005,
+        i % 2 !== 0 ? '#f0d8d0' : '#f4e8d8',
+        0,
+        5,
+      )
     }
     mk.at(0.78, -0.25, 0, 0.4, () => {
       mk.lathe(
@@ -492,7 +534,7 @@ const sandcastle: Scene = {
     for (const s of [-1, 1]) {
       crab.ball(0.0, s * 0.026, 0.01, 0.007, 0.0045, 0.0045, '#d9503a', 0, 5)
       crab.ball(0.009, s * 0.006, 0.0135, 0.002, 0.002, 0.003, C.black, 0, 4)
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         crab.rod(
           [0.004 - i * 0.005, s * 0.012, 0.006],
           [0.01 - i * 0.008, s * 0.03, 0.0],
@@ -502,6 +544,7 @@ const sandcastle: Scene = {
           0,
           3,
         )
+      }
     }
     const pieces: Array<Piece> = [
       {
@@ -545,16 +588,20 @@ const volley: Scene = {
     for (const s of [-1, 1]) {
       mk.box(0, s * 0.6, 0.0, 1.3, 0.01, 0.004, '#f4efe0', 0, 0.001)
     }
-    for (const s of [-1, 1]) mk.box(s * 0.65, 0, 0.0, 0.01, 1.2, 0.004, '#f4efe0', 0, 0.001)
+    for (const s of [-1, 1]) {
+      mk.box(s * 0.65, 0, 0.0, 0.01, 1.2, 0.004, '#f4efe0', 0, 0.001)
+    }
     for (const s of [-1, 1]) {
       mk.cyl(0, s * 0.45, 0, 0.011, 0.5, '#c9ccd0', 0.009, 0, 8)
       mk.box(0, s * 0.45, 0.5, 0.012, 0.012, 0.01, '#d9322a', 0, 0.002)
     }
     mk.box(0, 0, 0.44, 0.004, 0.9, 0.07, '#f4efe0', 0, 0.001)
-    for (let i = 0; i < 40; i++)
+    for (let i = 0; i < 40; i++) {
       mk.rod([0, -0.45 + i * 0.0225, 0.2], [0, -0.45 + i * 0.0225, 0.44], 0.0007, '#16181c', 0.0007, 0, 3)
-    for (let j = 0; j < 8; j++)
+    }
+    for (let j = 0; j < 8; j++) {
       mk.rod([0, -0.45, 0.22 + j * 0.03], [0, 0.45, 0.22 + j * 0.03], 0.0007, '#16181c', 0.0007, 0, 3)
+    }
     mk.rod([0, -0.45, 0.5], [0, 0.45, 0.5], 0.0012, '#16181c', 0.0012, 0, 3)
     // A water bottle, towels, a speaker, a scoreboard of flip numbers.
     mk.cyl(0.5, 0.7, 0.0, 0.01, 0.04, '#4aa8d8', 0.01, 0, 8)
@@ -587,8 +634,8 @@ const volley: Scene = {
           const u = (t.time / T) % 1
           // 0: from the left to the right; 1: back, from another player to another.
           const side = n % 2
-          const from = SPOTS[side * 2 + ((n % 4 < 2 ? 0 : 1) % 2) === 0 ? (side ? 2 : 0) : side ? 3 : 1]
-          const to = SPOTS[(1 - side) * 2 + ((n + 1) % 4 < 2 ? 0 : 1)]
+          const from = SPOTS[side * 2 + ((n % 4 < 2 ? 0 : 1) % 2) === 0 ? (side !== 0 ? 2 : 0) : side !== 0 ? 3 : 1]!
+          const to = SPOTS[(1 - side) * 2 + ((n + 1) % 4 < 2 ? 0 : 1)]!
           const x = from[0] + (to[0] - from[0]) * u
           const y = from[1] + (to[1] - from[1]) * u
           const z = 0.2 + 0.5 * 4 * u * (1 - u)
@@ -626,7 +673,7 @@ const sunbathers: Scene = {
     const mk = new Mk()
     const lounger = (x: number, y: number, a: number, c1: string) =>
       mk.at(x, y, 0, a, () => {
-        for (let i = 0; i < 6; i++)
+        for (let i = 0; i < 6; i++) {
           mk.box(
             -0.07 + i * 0.026,
             0,
@@ -634,10 +681,11 @@ const sunbathers: Scene = {
             0.024,
             0.075,
             0.006,
-            i % 2 ? c1 : '#f4efe0',
+            i % 2 !== 0 ? c1 : '#f4efe0',
             0,
             0.002,
           )
+        }
         mk.plank([-0.07, 0, 0.038], [-0.14, 0, 0.1], 0.075, 0.006, '#f4efe0', 0, 0.002)
         mk.plank([-0.09, 0, 0.044], [-0.14, 0, 0.1], 0.075, 0.003, c1, 0, 0.001)
         for (const s of [-1, 1]) {
@@ -651,14 +699,18 @@ const sunbathers: Scene = {
     parasol(mk, -0.3, 0.0, 0.3, 0.42, '#f08a2a', '#f4efe0', 12)
     // A towel on the sand with a book and sunglasses, a cooler, a bucket, flip-flops, a ball, a rolled mat.
     mk.box(0.45, 0.35, 0.0, 0.2, 0.12, 0.003, '#2f6fb0', 0, 0.001)
-    for (let i = 0; i < 4; i++) mk.box(0.45, 0.35 - 0.04 + i * 0.027, 0.003, 0.2, 0.01, 0.001, '#f4efe0', 0, 0)
+    for (let i = 0; i < 4; i++) {
+      mk.box(0.45, 0.35 - 0.04 + i * 0.027, 0.003, 0.2, 0.01, 0.001, '#f4efe0', 0, 0)
+    }
     mk.box(0.52, 0.36, 0.004, 0.04, 0.03, 0.007, '#d9322a', 0, 0.001)
     mk.ring(0.4, 0.36, 0.006, 0.008, 0.0012, C.dark, 'z', 0, 8)
     mk.ring(0.425, 0.36, 0.006, 0.008, 0.0012, C.dark, 'z', 0, 8)
     mk.box(0.12, -0.15, 0.0, 0.1, 0.07, 0.06, '#d9322a', 0, 0.008)
     mk.box(0.12, -0.15, 0.06, 0.104, 0.074, 0.01, '#f4efe0', 0, 0.003)
     mk.ball(-0.6, -0.35, 0.021, 0.021, 0.021, 0.021, '#e6b422', 0, 8)
-    for (const x of [0.62, 0.66]) mk.box(x, -0.45, 0.0, 0.016, 0.034, 0.005, '#e8509a', 0, 0.002)
+    for (const x of [0.62, 0.66]) {
+      mk.box(x, -0.45, 0.0, 0.016, 0.034, 0.005, '#e8509a', 0, 0.002)
+    }
     bucket(mk, 0.72, 0.0, 0.025, 0.04, '#2f6fb0')
     // A lifebuoy leaning on a post, a seagull on top.
     mk.rod([-0.75, 0.4, 0.0], [-0.75, 0.4, 0.2], 0.007, '#c9a46a')
@@ -711,13 +763,15 @@ const lifeguard: Scene = {
         [0.09, -0.09],
         [0.09, 0.09],
         [-0.09, 0.09],
-      ])
+      ] as const) {
         mk.rod([x * 1.4, y * 1.4, 0], [x, y, 0.3], 0.009, wood, 0.008, 0, 6)
-      for (const z of [0.1, 0.19])
+      }
+      for (const z of [0.1, 0.19]) {
         for (const s of [-1, 1]) {
           mk.rod([-0.13 + 0.0, s * 0.125, z], [0.13, s * 0.125, z], 0.004, '#c9322a')
           mk.rod([s * 0.125, -0.13, z], [s * 0.125, 0.13, z], 0.004, '#c9322a')
         }
+      }
       mk.box(0, 0, 0.3, 0.26, 0.26, 0.012, '#c9a46a', 0, 0.004)
       for (const s of [-1, 1]) {
         mk.box(-0.1, s * 0.12, 0.31, 0.012, 0.012, 0.1, wood, 0, 0.002)
@@ -725,20 +779,25 @@ const lifeguard: Scene = {
       }
       mk.box(0.12, 0, 0.36, 0.01, 0.26, 0.012, wood, 0, 0.002)
       mk.box(-0.12, 0, 0.35, 0.01, 0.26, 0.06, wood, 0, 0.003)
-      for (const s of [-1, 1]) mk.rod([0.16 + 0.0, s * 0.045, 0.0], [0.14, s * 0.045, 0.3], 0.004, wood)
-      for (let i = 0; i < 7; i++)
+      for (const s of [-1, 1]) {
+        mk.rod([0.16 + 0.0, s * 0.045, 0.0], [0.14, s * 0.045, 0.3], 0.004, wood)
+      }
+      for (let i = 0; i < 7; i++) {
         mk.rod([0.162 - i * 0.003, -0.045, 0.04 + i * 0.037], [0.162 - i * 0.003, 0.045, 0.04 + i * 0.037], 0.004, wood)
+      }
       mk.box(0.0, 0, 0.3, 0.26, 0.26, 0.001, '#a8794a', 0, 0)
       for (const [x, y] of [
         [-0.12, -0.12],
         [-0.12, 0.12],
-      ])
+      ] as const) {
         mk.rod([x, y, 0.31], [x, y, 0.66], 0.004, wood)
+      }
       for (const [x, y] of [
         [0.12, -0.12],
         [0.12, 0.12],
-      ])
+      ] as const) {
         mk.rod([x, y, 0.31], [x, y, 0.62], 0.004, wood)
+      }
       mk.flat([-0.16, -0.16, 0.66], [-0.16, 0.16, 0.66], [0.16, 0.16, 0.62], [0.16, -0.16, 0.62], '#d9322a')
       mk.box(0.0, 0, 0.64, 0.34, 0.34, 0.006, '#f4efe0', 0, 0.002)
       mk.sign(GUARD, [0.1625, 0, 0.1], [1, 0, 0], 0.22, 0.09)
@@ -752,7 +811,7 @@ const lifeguard: Scene = {
       }
       mk.rod([-0.18, 0, 0.14], [0.18, 0, 0.14], 0.006, '#6a4a2a')
       mk.rod([-0.18, 0, 0.06], [0.18, 0, 0.06], 0.006, '#6a4a2a')
-      for (const [i, c] of ['#f0c030', '#2fa8c8', '#e8509a', '#f4efe0', '#3a9a4a'].entries())
+      for (const [i, c] of ['#f0c030', '#2fa8c8', '#e8509a', '#f4efe0', '#3a9a4a'].entries()) {
         mk.at(-0.15 + i * 0.075, 0.0, 0.02, 0.05 * (i - 2), () => {
           mk.ball(0, 0, 0.17, 0.021, 0.006, 0.19, c, 0, 8)
           mk.box(0.0, 0.0065, 0.17, 0.004, 0.0008, 0.3, hue(c, '#000', 0.4), 0, 0)
@@ -769,9 +828,10 @@ const lifeguard: Scene = {
             0.0004,
           )
         })
+      }
     })
     // The flag: a red one on a pole; waves.
-    const flag = new Cloth(0.09, 0.055, 6, 3, (i) => (i % 2 ? '#d9322a' : '#f0c030'))
+    const flag = new Cloth(0.09, 0.055, 6, 3, (i) => (i % 2 !== 0 ? '#d9322a' : '#f0c030'))
     mk.rod([0.6, 0.35, 0.0], [0.6, 0.35, 0.48], 0.005, C.woodDark)
     mk.ball(0.6, 0.35, 0.49, 0.008, 0.008, 0.008, C.brass, 0, 6)
     const pieces: Array<Piece> = [
@@ -832,8 +892,12 @@ const teaCeremony: Scene = {
     const mk = new Mk()
     // Tatami mats with a cloth border, a low table, a brazier and kettle, a whisk and bowls; a red parasol and a stone lantern.
     mk.box(0, 0, 0.0, 0.8, 0.6, 0.012, '#b8c07a', 0, 0.002)
-    for (let i = 0; i < 2; i++) mk.box(-0.2 + i * 0.4, 0, 0.012, 0.38, 0.58, 0.003, i ? '#a8b068' : '#b4bc74', 0, 0.001)
-    for (let i = 0; i < 5; i++) mk.box(0.0, -0.26 + i * 0.13, 0.014, 0.78, 0.003, 0.002, '#7a8a4a', 0, 0)
+    for (let i = 0; i < 2; i++) {
+      mk.box(-0.2 + i * 0.4, 0, 0.012, 0.38, 0.58, 0.003, i !== 0 ? '#a8b068' : '#b4bc74', 0, 0.001)
+    }
+    for (let i = 0; i < 5; i++) {
+      mk.box(0.0, -0.26 + i * 0.13, 0.014, 0.78, 0.003, 0.002, '#7a8a4a', 0, 0)
+    }
     mk.box(0, 0, 0.0145, 0.8, 0.02, 0.003, '#3a4a6a', 0, 0.001)
     table(mk, 0.0, 0.0, 0, 0.22, 0.14, '#5a3a22', 0.05)
     mk.at(0.0, 0.0, 0.05 + 0.012, 0, () => {
@@ -889,16 +953,18 @@ const teaCeremony: Scene = {
       [0.0, 0.36, 0.0, '#c9322a'],
       [0.0, -0.36, 3.14, '#2f6a7a'],
       [0.5, 0.0, 1.57, '#d9a82a'],
-    ] as Array<[number, number, number, string]>)
+    ] satisfies Array<[number, number, number, string]>) {
       mk.at(x, y, 0.012, a, () => {
         mk.box(0, 0, 0, 0.1, 0.1, 0.012, c, 0, 0.005)
         mk.box(0, 0, 0.012, 0.09, 0.09, 0.002, hue(c, '#fff', 0.2), 0, 0.001)
       })
+    }
     parasol(mk, 0.0, 0.52, 0.28, 0.42, '#d9322a', '#f4efe0', 16)
     lantern(mk, -0.7, -0.35)
     lantern(mk, 0.75, 0.35)
-    for (let i = 0; i < 18; i++)
+    for (let i = 0; i < 18; i++) {
       mk.ball(Math.cos(i * 2.1) * 0.5, Math.sin(i * 3.3) * 0.4, 0.014, 0.008, 0.006, 0.0015, '#f6b8cc', 0, 4)
+    }
     return {
       mk,
       hit: { at: [0, 0, 0.1], size: 0.8 },
@@ -938,13 +1004,15 @@ const hanami: Scene = {
     const mk = new Mk()
     mk.at(0, 0, 0, 0.3, () => {
       mk.box(0, 0, 0, 0.7, 0.5, 0.004, '#e87aa0', 0, 0.001)
-      for (let i = 0; i < 7; i++) mk.box(-0.3 + i * 0.1, 0, 0.004, 0.04, 0.5, 0.001, '#f6d6e0', 0, 0)
+      for (let i = 0; i < 7; i++) {
+        mk.box(-0.3 + i * 0.1, 0, 0.004, 0.04, 0.5, 0.001, '#f6d6e0', 0, 0)
+      }
       // Bento boxes in lacquer with rice, fish and pickles; sake cups, a bottle.
       for (const [x, y] of [
         [-0.12, 0.05],
         [0.12, -0.05],
         [0.0, 0.14],
-      ]) {
+      ] as const) {
         mk.box(x, y, 0.004, 0.08, 0.06, 0.03, '#1c1d22', 0, 0.006)
         mk.box(x - 0.02, y, 0.034, 0.03, 0.05, 0.004, '#f6f6f0', 0, 0.002)
         mk.box(x + 0.02, y + 0.012, 0.034, 0.025, 0.02, 0.004, '#e87a4a', 0, 0.002)
@@ -970,7 +1038,7 @@ const hanami: Scene = {
       for (const [x, y] of [
         [0.1, 0.04],
         [0.08, 0.0],
-      ])
+      ] as const) {
         mk.lathe(
           x,
           y,
@@ -985,9 +1053,12 @@ const hanami: Scene = {
           0,
           9,
         )
-      for (let i = 0; i < 3; i++) mk.cyl(-0.28, -0.1 + i * 0.03, 0.004, 0.011, 0.014, '#f4efe0', 0.009, 0, 8)
+      }
+      for (let i = 0; i < 3; i++) {
+        mk.cyl(-0.28, -0.1 + i * 0.03, 0.004, 0.011, 0.014, '#f4efe0', 0.009, 0, 8)
+      }
     })
-    for (let i = 0; i < 30; i++)
+    for (let i = 0; i < 30; i++) {
       mk.ball(
         Math.cos(i * 1.7) * (0.2 + 0.0025 * i * 4),
         Math.sin(i * 2.3) * 0.45,
@@ -999,6 +1070,7 @@ const hanami: Scene = {
         0,
         4,
       )
+    }
     return {
       mk,
       hit: { at: [0, 0, 0.1], size: 0.8 },
@@ -1031,5 +1103,3 @@ export const COUNTRY_B: Array<Scene> = [
   teaCeremony,
   hanami,
 ]
-void stool
-void campChair

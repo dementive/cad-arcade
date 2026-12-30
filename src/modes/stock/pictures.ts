@@ -14,14 +14,13 @@ import {
   Vector2,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import type { Look } from './look'
-import { drillGeometry, goodShapes, person } from './models'
+import { drillGeometry, goodShapes, type Lit, person } from './models'
 import { GOODS, type ItemKey, type UpKey } from './rules'
 import type { Who } from './words'
 
 // The models of the game under the light of a studio: down here they are lit by the lamps of the tunnel.
 const lit = (o: MeshStandardMaterialParameters) => new MeshStandardMaterial(o)
-const studio = { lit: (o: MeshStandardMaterialParameters) => lit({ ...o, envMapIntensity: 0.45 }) } as unknown as Look
+const studio: Lit = { lit: (o: MeshStandardMaterialParameters) => lit({ ...o, envMapIntensity: 0.45 }) }
 const steel = () => lit({ color: '#cdd6e0', roughness: 0.24, metalness: 0.9 })
 const red = () => lit({ color: '#e23a30', roughness: 0.32, metalness: 0.1 })
 const dark = () => lit({ color: '#39404d', roughness: 0.5, metalness: 0.3 })
@@ -237,4 +236,4 @@ export const PICTURES: Record<Picture, () => Object3D> = {
         ),
     ]),
   ),
-} as Record<Picture, () => Object3D>
+}

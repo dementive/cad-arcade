@@ -1,8 +1,9 @@
-import { type BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, Vector3, ShaderMaterial } from 'three'
+import { type BufferGeometry, ConeGeometry, DoubleSide, Group, Mesh, Vector3 } from 'three'
 import { at, ball, blk, coil, cyl, ease, fuse, lathe, mesh, rod, skin, stuff, tube, type V3 } from './fix'
 import type { Fixture } from './here'
 import { near } from './near'
 import { shine } from '../render/resolve'
+import { Pass } from '../sky/pass'
 
 /*
  * An architect's lamp the size of a crane, clamped to the edge of the part, its arm over the roofs. Model frame: origin on the ground at the edge, +y in toward the town, z up.
@@ -17,9 +18,13 @@ const arm = (L: number) => {
   const g: Array<BufferGeometry> = []
   for (const z of [-0.3, 0.3]) {
     g.push(skin(rod([0, 0, z], [0, L, z], 0.14, 10), '#d6dade', 0.9, 0.22))
-    for (const y of [0, L]) g.push(skin(at(cyl(0.2, 0.2, 0.5, 20), -0.25, y, z, 0, 0, Math.PI / 2), BRASS, 0.9, 0.28))
+    for (const y of [0, L]) {
+      g.push(skin(at(cyl(0.2, 0.2, 0.5, 20), -0.25, y, z, 0, 0, Math.PI / 2), BRASS, 0.9, 0.28))
+    }
   }
-  for (const y of [0, L]) g.push(skin(blk(0.14, 0.34, 0.8, 0.03).translate(0, y, -0.4), '#8a9096', 0.8, 0.35))
+  for (const y of [0, L]) {
+    g.push(skin(blk(0.14, 0.34, 0.8, 0.03).translate(0, y, -0.4), '#8a9096', 0.8, 0.35))
+  }
   for (const x of [-0.22, 0.22]) {
     g.push(skin(coil(L * 0.72, 0.13, Math.round(L * 3.0), 0.035).translate(x, L * 0.14, 0), '#aeb4ba', 1, 0.3))
     g.push(skin(rod([x, 0.1, 0], [x, L * 0.14, 0], 0.02, 5), '#aeb4ba', 1, 0.3))
@@ -28,7 +33,9 @@ const arm = (L: number) => {
   return g
 }
 const arms = (a: Array<BufferGeometry>, L: number, rise: number, x: number, y: number, z: number) => {
-  for (const g of arm(L)) a.push(at(g.clone(), x, y, z, 0, rise))
+  for (const g of arm(L)) {
+    a.push(at(g.clone(), x, y, z, 0, rise))
+  }
 }
 
 interface Pose {
@@ -38,10 +45,15 @@ interface Pose {
   l2: number
 }
 const POSES: Array<Pose> = []
-for (const l1 of [9, 11, 13])
-  for (const a1 of [58, 66, 74, 82])
-    for (const l2 of [9, 12, 14])
-      for (const a2 of [14, 4, -6, -16]) POSES.push({ a1: (a1 * Math.PI) / 180, l1, a2: (a2 * Math.PI) / 180, l2 })
+for (const l1 of [9, 11, 13]) {
+  for (const a1 of [58, 66, 74, 82]) {
+    for (const l2 of [9, 12, 14]) {
+      for (const a2 of [14, 4, -6, -16]) {
+        POSES.push({ a1: (a1 * Math.PI) / 180, l1, a2: (a2 * Math.PI) / 180, l2 })
+      }
+    }
+  }
+}
 
 export const desklamp: Fixture = {
   id: 'desklamp',
@@ -61,15 +73,18 @@ export const desklamp: Fixture = {
           // a little inside, so that the clamp has ground under it
           const [x1, y1] = [x - c * 0.9, y - s * 0.9]
           const g1 = h.ground(x1, y1)
-          if (g1 !== null && Math.abs(g1 - g) < 0.6)
+          if (g1 !== null && Math.abs(g1 - g) < 0.6) {
             cands.push({ x: x1, y: y1, z: Math.max(g, g1), d: Math.hypot(x1 - mx, y1 - my) })
+          }
           break
         }
       }
       yield
     }
     cands.sort((p, q) => p.d - q.d)
-    if (!cands.length) return null
+    if (cands.length === 0) {
+      return null
+    }
     // a pose of the arm that is over the town and clear of everything that stands up, for the first edge point that has one
     const K = 1.3
     const R = (x: number, y: number, rot: number, lx: number, ly: number): [number, number] => [
@@ -77,13 +92,15 @@ export const desklamp: Fixture = {
       y + K * (lx * Math.sin(rot) + ly * Math.cos(rot)),
     ]
     const J1 = 2.7
-    let pick: { c: (typeof cands)[0]; p: Pose; rot: number; bad: number } | null = null
+    let pick = null as { c: (typeof cands)[0]; p: Pose; rot: number; bad: number } | null
     for (const c of cands.slice(0, 12)) {
       const phi = Math.atan2(my - c.y, mx - c.x)
       const rot = phi - Math.PI / 2
       for (const p of POSES) {
         const reach = p.l1 * Math.cos(p.a1) + p.l2 * Math.cos(p.a2)
-        if (reach * K < 14 || reach * K > 20.5) continue
+        if (reach * K < 14 || reach * K > 20.5) {
+          continue
+        }
         let bad = 0
         const sample = (ly: number, z: number, rad: number) => {
           for (const dx of [0, rad, -rad]) {
@@ -92,21 +109,31 @@ export const desklamp: Fixture = {
           }
         }
         const j2: [number, number] = [0.4 + p.l1 * Math.cos(p.a1), J1 + p.l1 * Math.sin(p.a1)]
-        for (let t = 0; t <= p.l1; t += 0.8)
+        for (let t = 0; t <= p.l1; t += 0.8) {
           sample(0.4 + t * Math.cos(p.a1) + 0, c.z + K * (J1 + t * Math.sin(p.a1)), 0.5)
-        for (let t = 0; t <= p.l2; t += 0.8)
+        }
+        for (let t = 0; t <= p.l2; t += 0.8) {
           sample(j2[0] + t * Math.cos(p.a2), c.z + K * (j2[1] + t * Math.sin(p.a2)), 0.5)
+        }
         const hy = j2[0] + p.l2 * Math.cos(p.a2)
         const hz = c.z + K * (j2[1] + p.l2 * Math.sin(p.a2) - 2.6)
-        for (const dy of [-1.4, 0, 1.4]) sample(hy + dy, hz, 1.4)
+        for (const dy of [-1.4, 0, 1.4]) {
+          sample(hy + dy, hz, 1.4)
+        }
         // a lower arm is better than a high one
         const score = bad * 10 + hz * 0.02 + Math.abs(reach * K - 17) * 0.05
-        if (!pick || score < pick.bad) pick = { c, p, rot, bad: score }
+        if (!pick || score < pick.bad) {
+          pick = { c, p, rot, bad: score }
+        }
       }
-      if (pick && pick.bad < 1) break
+      if (pick && pick.bad < 1) {
+        break
+      }
       yield
     }
-    if (!pick) return null
+    if (!pick) {
+      return null
+    }
     const { c, p, rot } = pick
     group.position.set(c.x, c.y, c.z)
     group.rotation.z = rot
@@ -126,7 +153,9 @@ export const desklamp: Fixture = {
     add(at(blk(1.0, 1.5, 0.3, 0.05), 0, 0.1, -2.7), GREEN, 0.5, 0.45)
     add(at(cyl(0.12, 0.12, 1.2, 12), 0, 0.5, 0.34), STEEL, 1, 0.25)
     add(at(cyl(0.07, 0.07, 1.4, 8), -0.7, 0.5, 1.4, 0, 0, Math.PI / 2), STEEL, 1, 0.25)
-    for (const s of [-1, 1]) add(ball(0.13, 10).translate(s * 0.7, 0.5, 1.4), '#222', 0.2, 0.5)
+    for (const s of [-1, 1]) {
+      add(ball(0.13, 10).translate(s * 0.7, 0.5, 1.4), '#222', 0.2, 0.5)
+    }
     add(at(cyl(0.8, 0.8, 0.2, 40), 0, 0.5, 0.34), '#1f2a26', 0.6, 0.4)
     add(at(cyl(0.3, 0.26, J1 - 0.55, 24), 0, 0.5, 0.54), '#d8dce0', 0.9, 0.2)
     add(at(cyl(0.45, 0.45, 0.3, 24), 0, 0.5, J1 - 0.45), BRASS, 0.9, 0.28)
@@ -155,7 +184,7 @@ export const desklamp: Fixture = {
       fuse([
         skin(
           tube(
-            cab.map(([x, y, z]) => [x - 0.45, y - 0.2, z - 0.5] as V3),
+            cab.map(([x, y, z]) => [x - 0.45, y - 0.2, z - 0.5] satisfies V3),
             0.07,
             60,
             6,
@@ -188,7 +217,7 @@ export const desklamp: Fixture = {
       [1.55, 0.35],
       [1.62, 0.03],
       [1.58, 0],
-    ] as Array<[number, number]>
+    ] satisfies Array<[number, number]>
     hs.push(skin(at(lathe(shade, 56), 0, 0, -3.0), ENAMEL, 0.15, 0.1))
     hs.push(
       skin(
@@ -212,29 +241,16 @@ export const desklamp: Fixture = {
       ),
     )
     hs.push(skin(at(cyl(0.2, 0.2, 0.6, 16), 0, 0, -1.4), '#d8dce0', 0.9, 0.2))
+    const rim: Array<[number, number]> = [
+      [1.5, 0.0],
+      [1.46, 0.36],
+      [1.18, 0.92],
+      [0.78, 1.44],
+      [0.3, 1.66],
+      [0, 1.7],
+    ]
     const inner: Array<BufferGeometry> = [
-      skin(
-        at(
-          lathe(
-            [
-              [1.5, 0.0],
-              [1.46, 0.36],
-              [1.18, 0.92],
-              [0.78, 1.44],
-              [0.3, 1.66],
-              [0, 1.7],
-            ].reverse() as Array<[number, number]>,
-            56,
-          ),
-          0,
-          0,
-          -3.0,
-        ),
-        '#fff1d6',
-        0,
-        0.9,
-        2.1,
-      ),
+      skin(at(lathe(rim.reverse(), 56), 0, 0, -3.0), '#fff1d6', 0, 0.9, 2.1),
       skin(ball(0.5, 20).translate(0, 0, -2.55), '#fff6e2', 0, 0.3, 2.4),
       skin(cyl(0.2, 0.2, 0.34, 14).translate(0, 0, -2.2), '#cfd3d6', 1, 0.3),
     ]
@@ -244,7 +260,7 @@ export const desklamp: Fixture = {
     const cone = new Mesh(
       new ConeGeometry(11, 24, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -12 - 2.3),
       shine(
-        new ShaderMaterial({
+        new Pass({
           transparent: true,
           depthWrite: false,
           side: DoubleSide,
@@ -266,13 +282,8 @@ export const desklamp: Fixture = {
     const headAt = head.localToWorld(new Vector3(0, 0, -2.2))
     const mid = group.localToWorld(new Vector3(0, (0.5 + j3[0]) / 2, (J1 + j3[1]) / 2))
     // for the pictures: look at the head from the side
-    const all = window as unknown as {
-      __fixtures?: Record<string, [number, number, number, number]>
-      __turn?: Record<string, number>
-    }
-    ;(all.__fixtures ??= {}).desklamp = [headAt.x, headAt.y, headAt.z, 6]
-    ;(all.__turn ??= {}).desklamp = rot
-    const edge = group.localToWorld(new Vector3(0, 0, 3))
+    ;(window.__fixtures ??= {}).desklamp = [headAt.x, headAt.y, headAt.z, 6]
+    ;(window.__turn ??= {}).desklamp = rot
 
     // ---- every frame
     let on = h.night > 0.5 ? 1 : 0
@@ -285,16 +296,20 @@ export const desklamp: Fixture = {
         distance: 34,
         up: 0.3,
       },
-      update(dt, time, eye) {
+      update(dt, _time, eye) {
         const far = eye.distanceTo(mid)
-        if (far > 220) return true
+        if (far > 220) {
+          return true
+        }
         t += dt
         // on at dusk (slowly: a few minutes of the city's day), off at dawn
         const want = h.hour >= 17.5 || h.hour < 6.2 ? 1 : 0
         on += (want - on) * Math.min(1, dt * 0.18)
-        if (on < 0.002 && want === 0) on = 0
+        if (on < 0.002 && want === 0) {
+          on = 0
+        }
         pulse.value = on
-        ;(cone.material as ShaderMaterial).uniforms.uOn.value = on
+        cone.material.uniforms.uOn.value = on
         cone.visible = on > 0.01
         // now and then the head looks for something, and comes back
         wait -= dt
@@ -312,10 +327,10 @@ export const desklamp: Fixture = {
         if (on > 0.02 && far < 190) {
           head.localToWorld(bulb.set(0, 0, -2.3))
           h.lamp(bulb.x, bulb.y, bulb.z - 1, '#ffcf8a', 1.2 * on, 24)
-          if (dt > 0 && far < 90 && Math.random() < dt * 3)
+          if (dt > 0 && far < 90 && Math.random() < dt * 3) {
             h.motes.burst('firefly', bulb.x, bulb.y, bulb.z, 1, { tint: '#ffe6b8', wide: 0.9, size: 0.7 })
+          }
         }
-        void time
         return true
       },
       pick: (ray, wall) =>
@@ -329,8 +344,7 @@ export const desklamp: Fixture = {
       end: () => {
         main.dispose()
         lampMat.dispose()
-        ;(cone.material as ShaderMaterial).dispose()
-        void edge
+        cone.material.dispose()
       },
     }
   },

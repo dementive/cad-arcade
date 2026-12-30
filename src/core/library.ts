@@ -1,7 +1,9 @@
 // Finds the parts to play on and opens one as a `Part`: a built-in part, a file from the parts folder, a dropped file or a Toolpath API result.
+import { isRecord, must } from './must'
 import { Matrix4 } from 'three'
 import { asset } from './asset'
 import { type Handed, analysisOf, planOf } from './host'
+import { isAnalysis, isPlan, readJson } from './saved'
 import { CAN_OPEN, type Source, buildSource, readApiResult, readSource } from './import'
 import type { Part } from './part'
 import { analyzeWithToolpath, fingerprint, savedResult } from './toolpath'
@@ -11,20 +13,28 @@ export const BUILT_IN = [
   { id: 'lego', name: 'Lego' },
   { id: 'simple-cube', name: 'Simple Cube' },
 ]
+/** The part asked for, or the default one when none is. */
+const idOf = (file: string | null) => (file !== null && file !== '' ? file : DEFAULT_PART)
+
 /** What opens when no part is asked for. */
-export const DEFAULT_PART = BUILT_IN[0].id
+export const DEFAULT_PART = BUILT_IN[0]!.id
 
 /** What a part is called while it loads: its name if it is built in, else its file. */
 export const partLabel = (file: string | null) => {
-  const id = file || DEFAULT_PART
-  return BUILT_IN.find((p) => p.id === id)?.name ?? id.split('/').pop()!
+  const id = idOf(file)
+  return BUILT_IN.find((p) => p.id === id)?.name ?? must(id.split('/').pop())
 }
 
 /** Files in the parts folder (PARTS_DIR, or ./parts), which the dev server lists. Empty in a static build. */
 export const listLocal = (): Promise<{ folder: string; files: Array<string> }> =>
   import.meta.env.DEV
     ? fetch('/parts')
-        .then((r) => r.json())
+        .then(readJson)
+        .then((list) =>
+          isRecord(list) && typeof list['folder'] === 'string' && Array.isArray(list['files'])
+            ? { folder: list['folder'], files: list['files'].filter((f): f is string => typeof f === 'string') }
+            : { folder: '', files: [] },
+        )
         .catch(() => ({ folder: '', files: [] }))
     : Promise.resolve({ folder: '', files: [] })
 
@@ -46,10 +56,13 @@ const open = (source: Source): Part => {
 
 const readBuiltIn = async ({ id, name }: (typeof BUILT_IN)[number]): Promise<Source> => {
   const [analysis, plan, glb] = await Promise.all([
-    fetch(asset(`parts/${id}/analysis.json`)).then((r) => r.json()),
-    fetch(asset(`parts/${id}/plan.json`)).then((r) => r.json()),
+    fetch(asset(`parts/${id}/analysis.json`)).then(readJson),
+    fetch(asset(`parts/${id}/plan.json`)).then(readJson),
     fetch(asset(`parts/${id}/mesh.glb`)).then((r) => r.arrayBuffer()),
   ])
+  if (!isAnalysis(analysis) || !isPlan(plan)) {
+    throw new Error(`The saved result of ${name} does not open.`)
+  }
   return readApiResult(name, id, analysis, plan, glb)
 }
 
@@ -72,23 +85,31 @@ const readFile = async (name: string, id: string, bytes: ArrayBuffer, again: () 
 
 /** `file` is a path inside the parts folder, the id of a built-in part, or null for the default part. */
 export const openLocal = async (file: string | null): Promise<Part> => {
-  const id = file || DEFAULT_PART
+  const id = idOf(file)
   const known = sources.get(id)
-  if (known) return open(known)
+  if (known) {
+    return open(known)
+  }
   const built = BUILT_IN.find((p) => p.id === id)
-  if (built) return open(await readBuiltIn(built))
+  if (built) {
+    return open(await readBuiltIn(built))
+  }
   const read = async () => {
     const response = await fetch(`/parts?file=${encodeURIComponent(id)}`)
-    if (!response.ok) throw new Error(`${id} is not in the parts folder.`)
+    if (!response.ok) {
+      throw new Error(`${id} is not in the parts folder.`)
+    }
     return response.arrayBuffer()
   }
-  return open(await readFile(id.split('/').pop()!, id, await read(), read))
+  return open(await readFile(must(id.split('/').pop()), id, await read(), read))
 }
 
 /** One CAD or mesh file. */
 export const openDropped = async (files: Array<File>): Promise<Part> => {
   const cad = files.find((f) => CAN_OPEN.test(f.name))
-  if (!cad) throw new Error('Drop a STEP, IGES, BREP, STL or GLB file.')
+  if (!cad) {
+    throw new Error('Drop a STEP, IGES, BREP, STL or GLB file.')
+  }
   const id = `dropped:${cad.name}:${cad.size}:${cad.lastModified}`
   return open(await readFile(cad.name, id, await cad.arrayBuffer(), () => cad.arrayBuffer()))
 }
@@ -100,10 +121,18 @@ export const openHanded = async (handed: Handed): Promise<Part> => {
     const source = await readSource('part.glb', `${id}:shape`, handed.mesh)
     return open({ ...source, name: handed.name })
   }
-  const source = await readApiResult(handed.name, id, analysisOf(handed), planOf(handed), handed.mesh)
+  const source = await readApiResult(
+    handed.name,
+    id,
+    analysisOf(handed.report, handed.sheets),
+    planOf(handed),
+    handed.mesh,
+  )
   // It stays the way up it was put while only its shape was here.
   const turn = turns.get(`${id}:shape`)
-  if (turn && !turns.has(id)) turns.set(id, turn.clone())
+  if (turn && !turns.has(id)) {
+    turns.set(id, turn.clone())
+  }
   return open(source)
 }
 
@@ -113,10 +142,12 @@ export const canAnalyze = (part: Part) => !part.shop && originals.has(baseId(par
 /** Sends the part's file to Toolpath through the dev server and opens the part again with the result. */
 export const analyzePart = async (part: Part, say: (step: string) => void, signal: AbortSignal): Promise<Part> => {
   const id = baseId(part)
-  const original = originals.get(id)!
+  const original = must(originals.get(id))
   await analyzeWithToolpath(await original.bytes(), original.name, say, signal)
   const saved = await savedResult(original.hash)
-  if (!saved) throw new Error('The result could not be read back.')
+  if (!saved) {
+    throw new Error('The result could not be read back.')
+  }
   return open(await readApiResult(original.name, id, saved.analysis, saved.plan, saved.glb))
 }
 
@@ -126,6 +157,6 @@ export const canTurn = (part: Part) => sources.has(baseId(part))
 export const turnPart = (part: Part, axis: 'x' | 'y'): Part => {
   const id = baseId(part)
   const quarter = axis === 'x' ? new Matrix4().makeRotationX(Math.PI / 2) : new Matrix4().makeRotationY(Math.PI / 2)
-  turns.set(id, quarter.multiply(turns.get(id)!))
-  return open(sources.get(id)!)
+  turns.set(id, quarter.multiply(must(turns.get(id))))
+  return open(must(sources.get(id)))
 }

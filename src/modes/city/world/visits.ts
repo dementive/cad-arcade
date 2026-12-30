@@ -1,4 +1,5 @@
 /** Visitors from outside the town: a giant mug and a probe, and the stage they appear on. */
+import { must } from '../../../core/must'
 import {
   CanvasTexture,
   Color,
@@ -22,6 +23,7 @@ import {
 } from 'three'
 import type { Show } from '../motes/show'
 import type { Uniforms } from '../render/shaders'
+import { hasGeometry, materialsOf } from './drawn'
 import type { Picked } from './world'
 
 export interface Stage {
@@ -50,11 +52,16 @@ export interface Visit {
 const clear = (g: Object3D) => {
   g.removeFromParent()
   g.traverse((o) => {
-    const m = o as Mesh
-    if (!m.material) return
-    if (!(o instanceof Sprite)) m.geometry.dispose()
-    for (const q of Array.isArray(m.material) ? m.material : [m.material]) {
-      ;(q as MeshStandardMaterial).map?.dispose()
+    if (!hasGeometry(o)) {
+      return
+    }
+    if (!(o instanceof Sprite)) {
+      o.geometry.dispose()
+    }
+    for (const q of materialsOf(o)) {
+      if (q instanceof MeshStandardMaterial) {
+        q.map?.dispose()
+      }
       q.dispose()
     }
   })
@@ -64,9 +71,10 @@ const label = (text: string, w = 512, h = 128, draw?: (c: CanvasRenderingContext
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  const x = c.getContext('2d')!
-  if (draw) draw(x)
-  else {
+  const x = must(c.getContext('2d'))
+  if (draw) {
+    draw(x)
+  } else {
     x.font = '700 64px ui-monospace, Menlo, monospace'
     x.textAlign = 'center'
     x.textBaseline = 'middle'
@@ -86,21 +94,24 @@ const label = (text: string, w = 512, h = 128, draw?: (c: CanvasRenderingContext
 
 /** Somebody puts their coffee down. */
 export class Mug implements Visit {
-  private g = new Group()
-  private stain: Mesh
+  private readonly g = new Group()
+  private readonly stain: Mesh<RingGeometry, MeshBasicMaterial>
+  private readonly china: MeshStandardMaterial
   private t = 0
   private down = false
   private left = false
   readonly r = 6.6
-  constructor(private s: Stage) {
+  private readonly s: Stage
+  constructor(s: Stage) {
+    this.s = s
     const { r, g } = this
-    const china = new MeshStandardMaterial({
+    const china = (this.china = new MeshStandardMaterial({
       color: '#f3efe6',
       roughness: 0.22,
       side: DoubleSide,
       emissive: '#ff9a50',
       emissiveIntensity: 0,
-    })
+    }))
     const h = 14
     const shell = [
       [0, 0.5],
@@ -201,9 +212,13 @@ export class Mug implements Visit {
     this.t += dt
     const { t, s } = this
     this.place()
-    ;((this.g.children[0] as Mesh).material as MeshStandardMaterial).emissiveIntensity = 0.1 * s.u.uNight.value
-    if (t < 1.9) s.panic(0.7)
-    if (t < 17) s.show.aroma(this.g.position.x, this.g.position.y, this.g.position.z + 12.4)
+    this.china.emissiveIntensity = 0.1 * s.u.uNight.value
+    if (t < 1.9) {
+      s.panic(0.7)
+    }
+    if (t < 17) {
+      s.show.aroma(this.g.position.x, this.g.position.y, this.g.position.z + 12.4)
+    }
     if (!this.down && t >= 1.9) {
       this.down = true
       s.hit(s.at, this.r + 1.4)
@@ -212,8 +227,9 @@ export class Mug implements Visit {
       s.show.thud(s.at.x, s.at.y, s.at.z, this.r)
       s.show.ring('coffee', s.at.x, s.at.y, s.at.z + 13, 70, this.r * 0.8, 5, 9, { floor: s.at.z })
       s.panic(1)
-      for (let i = 0; i < 10; i++)
+      for (let i = 0; i < 10; i++) {
         s.debris(s.at.clone().add(new Vector3(Math.cos(i * 0.628) * this.r, Math.sin(i * 0.628) * this.r, 0.6)), 12)
+      }
       s.say('SOMEBODY HAS PUT THEIR COFFEE DOWN ON THE CITY. No coaster.')
     }
     if (!this.left && t > 15) {
@@ -221,18 +237,26 @@ export class Mug implements Visit {
       this.stain.visible = true
       s.say('Mug lifted. Brown ring road opens to traffic.')
     }
-    const m = this.stain.material as MeshBasicMaterial
-    if (this.left) m.opacity = Math.min(0.85, (t - 15) * 2) * Math.min(1, Math.max(0, (52 - t) / 10))
+    const m = this.stain.material
+    if (this.left) {
+      m.opacity = Math.min(0.85, (t - 15) * 2) * Math.min(1, Math.max(0, (52 - t) / 10))
+    }
     this.g.visible = t < 21
-    if (t < 52) return true
+    if (t < 52) {
+      return true
+    }
     this.end()
     return false
   }
   pick(ray: Ray, wall: number): Picked | null {
-    if (!this.g.visible) return null
+    if (!this.g.visible) {
+      return null
+    }
     const c = this.g.position.clone().setZ(this.g.position.z + 7)
     const d = c.clone().sub(ray.origin).dot(ray.direction)
-    if (d - 7 > wall || ray.distanceSqToPoint(c) > 60) return null
+    if (d - 7 > wall || ray.distanceSqToPoint(c) > 60) {
+      return null
+    }
     return {
       card: {
         icon: 'coffee',
@@ -251,16 +275,17 @@ export class Mug implements Visit {
 
 /** The big inspection: a ruby on a stick, tapping one house after another. */
 export class Probe implements Visit {
-  private g = new Group()
-  private t = 0
+  private readonly g = new Group()
   private i = 0
   private from: Vector3
-  private stops: Array<{ p: Vector3; name: string }>
-  private tags: Array<{ s: Sprite; t: number }> = []
+  private readonly stops: Array<{ p: Vector3; name: string }>
+  private readonly tags: Array<{ s: Sprite; t: number }> = []
   private tapped = false
   private phase = 0
-  private ring: Mesh
-  constructor(private s: Stage) {
+  private readonly ring: Mesh<RingGeometry, MeshBasicMaterial>
+  private readonly s: Stage
+  constructor(s: Stage) {
+    this.s = s
     const steel = new MeshStandardMaterial({ color: '#dfe3e6', metalness: 0.7, roughness: 0.25 })
     const dark = new MeshStandardMaterial({ color: '#33373e', metalness: 0.5, roughness: 0.45 })
     const ruby = new Mesh(
@@ -298,7 +323,7 @@ export class Probe implements Visit {
         ? l
         : [0, 1, 2, 3].map((i) => ({
             p: s.at.clone().add(new Vector3(Math.cos(i * 1.6) * 3, Math.sin(i * 1.6) * 3, 0.2)),
-            name: ['A lamp post', 'A tree', 'Keith', 'Bare metal'][i],
+            name: ['A lamp post', 'A tree', 'Keith', 'Bare metal'][i]!,
           }))
     this.from = s.at.clone().add(new Vector3(0, 0, 90))
     this.ring = new Mesh(
@@ -312,19 +337,19 @@ export class Probe implements Visit {
   }
   update(dt: number) {
     const { s, g } = this
-    this.t += dt
     this.phase += dt
     const stop = this.stops[this.i]
     if (stop) {
       const top = stop.p.clone().add(new Vector3(0, 0, 1.15))
       const over = top.clone().setZ(s.at.z + 11)
-      const go = this.i ? 1.05 : 2.2
+      const go = this.i !== 0 ? 1.05 : 2.2
       const p = this.phase
       if (p < go) {
         const e = p / go
         g.position.lerpVectors(this.from, over, e * e * (3 - 2 * e))
-      } else if (p < go + 0.5) g.position.lerpVectors(over, top, ((p - go) / 0.5) ** 2)
-      else {
+      } else if (p < go + 0.5) {
+        g.position.lerpVectors(over, top, ((p - go) / 0.5) ** 2)
+      } else {
         if (!this.tapped) {
           this.tapped = true
           // Gary's own tolerance: nothing is ever quite right.
@@ -349,8 +374,8 @@ export class Probe implements Visit {
           this.ring.scale.setScalar(1)
           s.say(
             bad
-              ? `${stop.name}: out by ${Math.abs(off).toFixed(3)}. ${['Owner in tears.', 'Gary has gone very quiet.', 'Demanding a recount.', 'Blames the previous owner.'][this.i % 4]}`
-              : `${stop.name}: in tolerance. ${['Street party announced.', 'Gary almost smiled.', 'House price up 40 percent.', 'Neighbors furious.'][this.i % 4]}`,
+              ? `${stop.name}: out by ${Math.abs(off).toFixed(3)}. ${['Owner in tears.', 'Gary has gone very quiet.', 'Demanding a recount.', 'Blames the previous owner.'][this.i % 4]!}`
+              : `${stop.name}: in tolerance. ${['Street party announced.', 'Gary almost smiled.', 'House price up 40 percent.', 'Neighbors furious.'][this.i % 4]!}`,
           )
         }
         const q = p - go - 0.5
@@ -360,22 +385,30 @@ export class Probe implements Visit {
           this.phase = 0
           this.tapped = false
           this.i++
-          if (this.i === this.stops.length) s.say('Inspection over. City passes, with a note about “attitude”.')
+          if (this.i === this.stops.length) {
+            s.say('Inspection over. City passes, with a note about “attitude”.')
+          }
         }
       }
-    } else g.position.z += dt * (6 + this.phase * 40)
+    } else {
+      g.position.z += dt * (6 + this.phase * 40)
+    }
     if (this.ring.visible) {
       const r = this.ring.scale.x + dt * 9
       this.ring.scale.setScalar(r)
-      ;(this.ring.material as MeshBasicMaterial).opacity = Math.max(0, 1 - r / 8)
-      if (r > 8) this.ring.visible = false
+      this.ring.material.opacity = Math.max(0, 1 - r / 8)
+      if (r > 8) {
+        this.ring.visible = false
+      }
     }
     for (const t of this.tags) {
       t.t += dt
       t.s.position.z += dt * 0.8
       t.s.material.opacity = Math.min(1, t.t * 6) * Math.max(0, 1 - Math.max(0, t.t - 3.2))
     }
-    if (stop || this.phase < 4.5) return true
+    if (stop || this.phase < 4.5) {
+      return true
+    }
     this.end()
     return false
   }
@@ -385,10 +418,10 @@ export class Probe implements Visit {
       [0, 1.8],
       [8, 2],
       [20, 5],
-    ]) {
+    ] as const) {
       const q = c.clone().setZ(c.z + z)
       const d = q.clone().sub(ray.origin).dot(ray.direction)
-      if (d > 0 && d - r < wall && ray.distanceSqToPoint(q) < r * r)
+      if (d > 0 && d - r < wall && ray.distanceSqToPoint(q) < r * r) {
         return {
           card: {
             icon: 'circle',
@@ -399,12 +432,15 @@ export class Probe implements Visit {
           },
           at: q,
         }
+      }
     }
     return null
   }
   end() {
     clear(this.g)
     clear(this.ring)
-    for (const t of this.tags) clear(t.s)
+    for (const t of this.tags) {
+      clear(t.s)
+    }
   }
 }

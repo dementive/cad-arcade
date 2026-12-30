@@ -1,4 +1,5 @@
 // The sound of Bar Stock: drill, thrusters and knocks, and a quiet tune that changes with the metal.
+import { must } from '../../core/must'
 import { audio, blip, noise, noiseBuffer } from '../../core/sound'
 import { layerAt } from './rules'
 import type { Sim, SimEvent } from './sim'
@@ -64,7 +65,7 @@ const TUNES = [
 /** Drill, thrusters, everything that knocks, and a quiet tune that changes with the metal. */
 export class StockAudio {
   private stops: Array<() => void> = []
-  private motor: {
+  private readonly motor: {
     a: OscillatorNode
     b: OscillatorNode
     ring: OscillatorNode
@@ -72,13 +73,13 @@ export class StockAudio {
     ringGain: GainNode
     filter: BiquadFilterNode
   }
-  private rasp = noise(1500, 'bandpass')
-  private jet = noise(420, 'lowpass')
-  private hiss = noise(3200, 'highpass')
-  private hum = noise(110, 'lowpass')
-  private rustle: AudioBuffer
-  private music: GainNode
-  private timer = 0
+  private readonly rasp = noise(1500, 'bandpass')
+  private readonly jet = noise(420, 'lowpass')
+  private readonly hiss = noise(3200, 'highpass')
+  private readonly hum = noise(110, 'lowpass')
+  private readonly rustle: AudioBuffer
+  private readonly music: GainNode
+  private readonly timer: number = 0
   private next = 0
   private beat = 0
   private layer = 0
@@ -158,31 +159,43 @@ export class StockAudio {
 
   private schedule() {
     const { ctx } = audio()
-    if (ctx.state !== 'running') return
-    if (this.next < ctx.currentTime - 0.3) this.next = ctx.currentTime + 0.05
+    if (ctx.state !== 'running') {
+      return
+    }
+    if (this.next < ctx.currentTime - 0.3) {
+      this.next = ctx.currentTime + 0.05
+    }
     while (this.next < ctx.currentTime + 0.25) {
       const k = this.beat++
-      const { pace, chords } = TUNES[this.layer]
+      const { pace, chords } = must(TUNES[this.layer], 'tune')
       const step = k % 16
       const bar = Math.floor(k / 16)
-      const chord = chords[Math.floor(bar / 2) % 4]
+      const chord = must(chords[Math.floor(bar / 2) % 4], 'chord')
       const t = this.next
       // The same dice for the same bar, so it is a tune and not weather.
       const dice = (n: number) => {
         const v = Math.sin((bar % 8) * 31.7 + step * 7.3 + n * 91.1 + this.layer * 13) * 4375.5
         return v - Math.floor(v)
       }
-      if (step === 0 && bar % 2 === 0)
-        for (const n of chord.slice(1, 4)) this.note(t, n, pace * 30, 'triangle', 0.028, 1.4)
-      if (step === 0 || (step === 10 && dice(1) > 0.4)) this.note(t, chord[0], pace * 5, 'triangle', 0.22, 0.03)
-      if (step === 6 && dice(5) > 0.5) this.note(t, chord[0] + 12, pace * 2, 'sine', 0.1, 0.02)
+      if (step === 0 && bar % 2 === 0) {
+        for (const n of chord.slice(1, 4)) {
+          this.note(t, n, pace * 30, 'triangle', 0.028, 1.4)
+        }
+      }
+      if (step === 0 || (step === 10 && dice(1) > 0.4)) {
+        this.note(t, chord[0]!, pace * 5, 'triangle', 0.22, 0.03)
+      }
+      if (step === 6 && dice(5) > 0.5) {
+        this.note(t, chord[0]! + 12, pace * 2, 'sine', 0.1, 0.02)
+      }
       if (step % 2 === 0 && dice(2) > 0.52 + (bar % 4 === 3 ? 0.2 : 0)) {
-        const n = chord[1 + Math.floor(dice(3) * 4)] + 12
+        const n = chord[1 + Math.floor(dice(3) * 4)]! + 12
         this.note(t, n, pace * 4, 'sine', 0.055)
         this.note(t + pace * 1.5, n, pace * 3, 'sine', 0.018)
       }
-      if (this.deep > 0.5 && step === 12 && dice(4) > 0.72)
-        this.note(t, chord[2] + 24 + (this.layer > 3 ? 1 : 0), 2.6, 'sine', 0.014, 0.6)
+      if (this.deep > 0.5 && step === 12 && dice(4) > 0.72) {
+        this.note(t, chord[2]! + 24 + (this.layer > 3 ? 1 : 0), 2.6, 'sine', 0.014, 0.6)
+      }
       this.next += pace
     }
   }
@@ -195,7 +208,7 @@ export class StockAudio {
     this.deep = Math.min(1, Math.max(0, sim.y / 60))
     const { motor } = this
     const d = still || sim.dead ? null : sim.dig
-    const v = VOICE[d ? layerAt(d.y) : this.layer]
+    const v = VOICE[d ? layerAt(d.y) : this.layer]!
     // Too hard for the drill sounds slow and unhappy; an easy cut sings.
     const ease = d ? Math.max(0, Math.min(1, 1 - (d.time - 0.14) / 1.1)) : 0
     const hz = d ? v.hz * (0.85 + ease * 0.75 + d.p * 0.16) : 40 + Math.abs(sim.vx) * 7
@@ -252,90 +265,162 @@ export class StockAudio {
   handle(e: SimEvent) {
     switch (e.type) {
       case 'bite':
-        this.crack(0.14, 0.07, VOICE[layerAt(e.y)].cut)
-        return this.thud(170, 0.22, 0.08)
+        this.crack(0.14, 0.07, VOICE[layerAt(e.y)]!.cut)
+        {
+          this.thud(170, 0.22, 0.08)
+          return
+        }
       case 'tile': {
         const l = layerAt(e.y)
-        if (e.flaked.length) blip(2400, 3100, 0.12, 'sine', 0.05)
-        return l < 2 ? this.thud(130 + l * 30, 0.14, 0.09) : blip(420 + l * 60, 180, 0.07, 'triangle', 0.13)
+        if (e.flaked.length !== 0) {
+          blip(2400, 3100, 0.12, 'sine', 0.05)
+        }
+        if (l < 2) {
+          this.thud(130 + l * 30, 0.14, 0.09)
+        } else {
+          blip(420 + l * 60, 180, 0.07, 'triangle', 0.13)
+        }
+        return
       }
       case 'through':
         this.crack(0.28, 0.24, 900)
         this.thud(120, 0.42, 0.26)
-        return blip(260, 620, 0.16, 'triangle', 0.1)
+        {
+          blip(260, 620, 0.16, 'triangle', 0.1)
+          return
+        }
       case 'clank': {
         const f = { part: 1870, tap: 1420, hard: 640, tough: 900 }[e.what]
         blip(f, f * 0.985, e.what === 'part' ? 0.55 : 0.22, 'sine', 0.13)
         blip(f * 2.76, f * 2.7, e.what === 'part' ? 0.32 : 0.1, 'sine', 0.06)
-        if (e.what === 'tough') blip(2600, 2100, 0.18, 'sawtooth', 0.035)
-        return this.crack(0.1, 0.05, 3000)
+        if (e.what === 'tough') {
+          blip(2600, 2100, 0.18, 'sawtooth', 0.035)
+        }
+        this.crack(0.1, 0.05, 3000)
+        return
       }
       case 'land':
         this.thud(80 + e.speed * 6, Math.min(0.5, 0.08 + e.speed * 0.03), 0.14)
-        return e.speed > 6 ? this.crack(0.1, 0.09, 700) : undefined
-      case 'bump':
-        return this.thud(210, Math.min(0.3, e.speed * 0.04), 0.09)
+        {
+          if (e.speed > 6) {
+            this.crack(0.1, 0.09, 700)
+          }
+          return
+        }
+      case 'bump': {
+        this.thud(210, Math.min(0.3, e.speed * 0.04), 0.09)
+        return
+      }
       case 'got': {
-        if (e.code >= FIND) return this.chord([523, 784, 1047, 1319], 0.07, 0.24, 'triangle', 0.16)
+        if (e.code >= FIND) {
+          this.chord([523, 784, 1047, 1319], 0.07, 0.24, 'triangle', 0.16)
+          return
+        }
         // Several in a row climb the scale.
         const now = performance.now()
         this.picks = now - this.lastPick < 2600 ? Math.min(9, this.picks + 1) : 0
         this.lastPick = now
-        const f = 520 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.picks] / 12)
+        const f = 520 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.picks]! / 12)
         blip(f, f, 0.11, 'triangle', 0.2)
         return void window.setTimeout(() => this.gone || blip(f * 1.5, f * 1.5, 0.16, 'sine', 0.13), 60)
       }
-      case 'full':
-        return this.chord([392, 330], 0.13, 0.2, 'square', 0.07)
-      case 'box':
-        return this.chord([523, 659, 784, 1047, 1319, 1568], 0.055, 0.2, 'triangle', 0.18)
+      case 'full': {
+        this.chord([392, 330], 0.13, 0.2, 'square', 0.07)
+        return
+      }
+      case 'box': {
+        this.chord([523, 659, 784, 1047, 1319, 1568], 0.055, 0.2, 'triangle', 0.18)
+        return
+      }
       case 'burst':
         this.crack(0.42, 0.9, 1500)
-        return blip(240, 60, 0.4, 'sine', 0.35)
+        {
+          blip(240, 60, 0.4, 'sine', 0.35)
+          return
+        }
       case 'hurt':
-        if (e.by === 'hot') return this.crack(0.13, 0.25, 4200, 'highpass')
+        if (e.by === 'hot') {
+          this.crack(0.13, 0.25, 4200, 'highpass')
+          return
+        }
         blip(190, 70, 0.22, 'sawtooth', Math.min(0.24, 0.08 + e.amount * 0.008))
         return
-      case 'shake':
-        return this.crack(0.09, 0.3, 420)
-      case 'rock':
-        return this.crack(0.12, 0.16, 600)
+      case 'shake': {
+        this.crack(0.09, 0.3, 420)
+        return
+      }
+      case 'rock': {
+        this.crack(0.12, 0.16, 600)
+        return
+      }
       case 'crash':
         this.crack(0.34, 0.35, 480)
-        return this.thud(110, 0.4, 0.25)
-      case 'warn':
-        return this.chord([880, 660, 880, 660, 880], 0.16, 0.15, 'square', 0.12)
+        {
+          this.thud(110, 0.4, 0.25)
+          return
+        }
+      case 'warn': {
+        this.chord([880, 660, 880, 660, 880], 0.16, 0.15, 'square', 0.12)
+        return
+      }
       case 'dock': {
         this.thud(140, 0.3, 0.2)
         const n = Math.min(
           9,
           e.sold.reduce((a, s) => a + s.n, 0),
         )
-        if (e.cash)
+        if (e.cash !== 0) {
           this.chord([...Array.from({ length: n }, (_, i) => 700 + i * 90), 1568, 2093], 0.055, 0.09, 'triangle', 0.13)
+        }
         return
       }
-      case 'undock':
-        return blip(300, 520, 0.14, 'triangle', 0.12)
+      case 'undock': {
+        blip(300, 520, 0.14, 'triangle', 0.12)
+        return
+      }
       case 'buy':
         this.crack(0.16, 0.18, 2600)
-        return this.chord([392, 523, 659, 784, 1047], 0.075, 0.26, 'triangle', 0.18)
-      case 'item':
-        return this.chord([659, 988], 0.07, 0.14, 'triangle', 0.15)
+        {
+          this.chord([392, 523, 659, 784, 1047], 0.075, 0.26, 'triangle', 0.18)
+          return
+        }
+      case 'item': {
+        this.chord([659, 988], 0.07, 0.14, 'triangle', 0.15)
+        return
+      }
       case 'used':
-        if (e.key === 'can') return blip(180, 520, 0.5, 'sine', 0.24)
-        if (e.key === 'g28') return blip(220, 2600, 0.5, 'sawtooth', 0.09)
-        return blip(1500, 1500, 0.06, 'square', 0.08)
+        if (e.key === 'can') {
+          blip(180, 520, 0.5, 'sine', 0.24)
+          return
+        }
+        if (e.key === 'g28') {
+          blip(220, 2600, 0.5, 'sawtooth', 0.09)
+          return
+        }
+        {
+          blip(1500, 1500, 0.06, 'square', 0.08)
+          return
+        }
       case 'boom':
         this.crack(0.85, 1.1, 260, 'lowpass')
         this.crack(0.4, 0.4, 1100)
-        return blip(130, 26, 0.9, 'sine', 0.75)
-      case 'dead':
-        return e.why === 'fuel'
-          ? this.chord([330, 294, 247, 165], 0.2, 0.3, 'sawtooth', 0.07)
-          : (this.crack(0.6, 0.8, 380), this.thud(120, 0.6, 0.6))
-      case 'towed':
-        return this.chord([262, 247, 220, 196], 0.12, 0.2, 'triangle', 0.14)
+        {
+          blip(130, 26, 0.9, 'sine', 0.75)
+          return
+        }
+      case 'dead': {
+        if (e.why === 'fuel') {
+          this.chord([330, 294, 247, 165], 0.2, 0.3, 'sawtooth', 0.07)
+        } else {
+          this.crack(0.6, 0.8, 380)
+          this.thud(120, 0.6, 0.6)
+        }
+        return
+      }
+      case 'towed': {
+        this.chord([262, 247, 220, 196], 0.12, 0.2, 'triangle', 0.14)
+        return
+      }
       case 'bare': {
         const f = 1050 + e.share * 700
         blip(f, f * 1.5, 0.13, 'sine', 0.05 + Math.min(0.05, e.n * 0.012))
@@ -343,29 +428,42 @@ export class StockAudio {
       }
       case 'clean':
         this.crack(0.3, 0.9, 700)
-        return this.chord([392, 523, 659, 784, 1047, 1319], 0.11, 0.5, 'triangle', 0.18)
-      case 'shelf':
-        return this.chord([1047, 1319, 1568, 2093], 0.09, 0.7, 'sine', 0.12)
-      case 'place':
-        return this.chord([659, 880], 0.09, 0.22, 'sine', 0.13)
-      case 'layer':
-        return this.chord(
+        {
+          this.chord([392, 523, 659, 784, 1047, 1319], 0.11, 0.5, 'triangle', 0.18)
+          return
+        }
+      case 'shelf': {
+        this.chord([1047, 1319, 1568, 2093], 0.09, 0.7, 'sine', 0.12)
+        return
+      }
+      case 'place': {
+        this.chord([659, 880], 0.09, 0.22, 'sine', 0.13)
+        return
+      }
+      case 'layer': {
+        this.chord(
           [
             [262, 330, 392],
             [294, 370, 440],
             [247, 311, 392],
             [220, 277, 349],
             [185, 233, 311],
-          ][e.index],
+          ][e.index]!,
           0.15,
           0.9,
           'triangle',
           0.14,
         )
+        return
+      }
+      case 'back':
+        return
       case 'gary':
-        if (e.what === 'home')
+        if (e.what === 'home') {
           this.chord([523, 523, 523, 659, 784, 659, 784, 1047, 1319, 1568], 0.12, 0.34, 'triangle', 0.2)
-        else if (e.what === 'aboard') this.chord([392, 494, 587, 784], 0.12, 0.3)
+        } else if (e.what === 'aboard') {
+          this.chord([392, 494, 587, 784], 0.12, 0.3)
+        }
         return
     }
   }

@@ -1,7 +1,9 @@
+import { must } from '../../../core/must'
 import { Mesh, MeshBasicMaterial, AdditiveBlending } from 'three'
 import { ball, box, hoop, lathe, lump, MAT, rod, wire, type XYZ } from '../kit'
-import { type Tier } from '../tables'
-import { BRASS, Bolts, CYAN, DARK, FROST, GUN, HUE, Kit, LIE, Model, SIDE, STEEL, bar, ringAt, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model } from './kit'
+import { BRASS, Bolts, CYAN, DARK, FROST, GUN, HUE, Kit, LIE, SIDE, STEEL, bar, ringAt, round } from './kit'
 
 /** A carbine whose moving parts are also still where they were a moment ago. */
 export const tuesday = (tier: Tier): Model => {
@@ -9,7 +11,7 @@ export const tuesday = (tier: Tier): Model => {
   const b = new Bolts(k)
   const plated = tier >= 2
   const body = plated ? '#8fa9e8' : '#5a617c'
-  const late = k.use(
+  const late = k.adopt(
     new MeshBasicMaterial({
       color: '#ffb84a',
       transparent: true,
@@ -22,11 +24,13 @@ export const tuesday = (tier: Tier): Model => {
     const then = new Mesh(o.geometry, late)
     then.position.copy(o.position)
     then.scale.setScalar(1.07)
-    o.parent!.add(then)
+    must(o.parent, 'parent').add(then)
     const log: Array<number> = []
     k.moves.push(() => {
       log.push(o.rotation[axis])
-      if (log.length > 26) then.rotation[axis] = log.shift()!
+      if (log.length > 26) {
+        then.rotation[axis] = must(log.shift())
+      }
     })
   }
   /** A slotted ring that whirls when it fires, and its own past. */
@@ -107,7 +111,9 @@ export const tuesday = (tier: Tier): Model => {
   // What it fires, cold and yellow, behind a window.
   b.glow.push(...[-1, 1].map((y) => lump(box(0.26, 0.015, 0.08), '#ffd06a', [-0.05, y * 0.103, H + 0.03])))
   whirl([0.42, 0, H], 0.17, 1.6)
-  if (tier >= 1) whirl([0.58, 0, H], 0.14, -2.2)
+  if (tier >= 1) {
+    whirl([0.58, 0, H], 0.14, -2.2)
+  }
   if (tier === 4) {
     whirl([0.78, 0, H], 0.17, 2)
     whirl([0.96, 0, H], 0.14, -2.6)
@@ -135,22 +141,23 @@ export const tuesday = (tier: Tier): Model => {
       )
       b.glow.push(lump(rod(0.05, 0.015), '#ffd06a', [-0.205, y, H + z], LIE))
     }
-    if (tier === 4)
+    if (tier === 4) {
       b.paint.push(
         lump(rod(0.19, 0.16, undefined, 28), GUN, [0, 0, 0.46], SIDE),
         lump(rod(0.12, 0.18, undefined, 24), '#ffb84a', [0, 0, 0.46], SIDE),
       )
-    else
+    } else {
       b.paint.push(
         ...[0, 1, 2, 3].map((i) =>
           lump(
             box(0.13, 0.1, 0.09, 0.015),
-            i % 2 ? '#ffb84a' : GUN,
+            i % 2 !== 0 ? '#ffb84a' : GUN,
             [0.12 + i * i * 0.013, 0, H - 0.17 - i * 0.08],
             [0, -0.1 * i, 0],
           ),
         ),
       )
+    }
   }
   if (tier >= 2) {
     b.scope([-0.22, 0, H + 0.3], tier === 4 ? 0.52 : 0.4, 0.075, '#ffe08a')
@@ -166,7 +173,9 @@ export const tuesday = (tier: Tier): Model => {
       ),
     )
     b.tank([-0.1, 0.34, 0.46], [0.3, 0.1, H])
-    if (tier === 4) b.tank([-0.1, -0.34, 0.46], [0.3, -0.1, H])
+    if (tier === 4) {
+      b.tank([-0.1, -0.34, 0.46], [0.3, -0.1, H])
+    }
     b.paint.push(
       lump(box(0.3, 0.07, 0.07, 0.02), '#1b1f30', [-0.42, 0, H + 0.03]),
       lump(box(0.09, 0.1, 0.3, 0.03), '#1b1f30', [-0.6, 0, H - 0.06]),

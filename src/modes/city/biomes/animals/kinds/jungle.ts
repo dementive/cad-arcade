@@ -190,7 +190,7 @@ const treefrog = (c: Clay) => {
         e,
         5,
       )
-      for (const a of [-0.4, 0, 0.4])
+      for (const a of [-0.4, 0, 0.4]) {
         c.rod(
           [-0.014, s * 0.048, 0.006],
           [-0.006 + Math.cos(a) * 0.012, s * (0.05 + a * 0.018), 0.004],
@@ -199,10 +199,11 @@ const treefrog = (c: Clay) => {
           e,
           4,
         ).ball(-0.004 + Math.cos(a) * 0.012, s * (0.05 + a * 0.019), 0.004, 0.009, 0.009, 0.006, '#e8702a', 0, 0)
+      }
     })
     c.on(s > 0 ? 1 : 2, [0.03, 0.03, 0.5, 0.5], () => {
       c.rod([0.03, s * 0.022, 0.03], [0.04, s * 0.042, 0.005], 0.0065, 0.005, g, 5)
-      for (const a of [-0.5, 0.1, 0.7])
+      for (const a of [-0.5, 0.1, 0.7]) {
         c.rod(
           [0.04, s * 0.042, 0.005],
           [0.041 + Math.cos(a) * 0.01, s * (0.042 + a * 0.012), 0.004],
@@ -211,6 +212,7 @@ const treefrog = (c: Clay) => {
           g,
           4,
         ).ball(0.043 + Math.cos(a) * 0.01, s * (0.042 + a * 0.013), 0.004, 0.009, 0.009, 0.006, '#e8702a', 0, 0)
+      }
     })
     c.ball(0.042, s * 0.02, 0.055, 0.021, 0.018, 0.021, '#d8261a').fine(() =>
       c.slab(0.0525, s * 0.0215, 0.047, 0.003, 0.004, 0.003, 0.004, 0.016, BLACK),
@@ -229,7 +231,7 @@ const treefrog = (c: Clay) => {
 const sloth = (c: Clay) => {
   // Hangs under a branch it brings along.
   c.rod([-0.17, 0, 0.215], [0.17, 0, 0.225], 0.015, 0.013, '#7a5a3a', 7)
-    .flat(
+    .sheet(
       [
         [0.14, 0, 0.225],
         [0.19, 0.03, 0.25],
@@ -238,7 +240,7 @@ const sloth = (c: Clay) => {
       ],
       '#5f9a3a',
     )
-    .flat(
+    .sheet(
       [
         [-0.12, 0, 0.225],
         [-0.16, 0.03, 0.26],
@@ -257,7 +259,7 @@ const sloth = (c: Clay) => {
     (_a, up) => (up < -0.1 ? '#8a7a5c' : '#a3906c'),
     9,
   )
-  for (const x of [-0.055, 0.045])
+  for (const x of [-0.055, 0.045]) {
     c.both((s) => {
       c.horn(
         [
@@ -271,7 +273,7 @@ const sloth = (c: Clay) => {
         6,
       )
       c.fine(() => {
-        for (const y of [-0.006, 0.004])
+        for (const y of [-0.006, 0.004]) {
           c.rod(
             [x + (x > 0 ? 0.045 : -0.045) + y, s * 0.012, 0.222],
             [x + (x > 0 ? 0.045 : -0.045) + y, -s * 0.012, 0.243],
@@ -280,8 +282,10 @@ const sloth = (c: Clay) => {
             '#e8dcc0',
             4,
           )
+        }
       })
     })
+  }
   c.on(FACE, [0.07, 0.1, 0.075, 0.105], () => {
     c.ball(0.1, 0, 0.112, 0.066, 0.062, 0.058, '#a3906c').ball(0.116, 0, 0.108, 0.042, 0.05, 0.044, '#e9dcc0')
     c.both((s) =>
@@ -300,7 +304,7 @@ const butterfly = (c: Clay) => {
   c.wings([0, 0.022], 0.005, 0.085, 0, () =>
     c.both((s) => {
       const p = (l: Array<[number, number]>, z = 0) => l.map(([x, y]): V3 => [x, s * (0.005 + y), 0.022 + z])
-      c.flat(
+      c.sheet(
         p([
           [0.022, 0],
           [0.056, 0.05],
@@ -310,7 +314,7 @@ const butterfly = (c: Clay) => {
         ]),
         '#1d1a18',
       )
-      c.flat(
+      c.sheet(
         p([
           [0.002, 0],
           [0.006, 0.058],
@@ -321,8 +325,8 @@ const butterfly = (c: Clay) => {
         '#1d1a18',
       )
       // Colored on both sides.
-      for (const z of [0.0014, -0.0014])
-        c.flat(
+      for (const z of [0.0014, -0.0014]) {
+        c.sheet(
           p(
             [
               [0.02, 0.006],
@@ -334,7 +338,7 @@ const butterfly = (c: Clay) => {
             z,
           ),
           '#ffffff',
-        ).flat(
+        ).sheet(
           p(
             [
               [-0.003, 0.006],
@@ -347,6 +351,7 @@ const butterfly = (c: Clay) => {
           ),
           '#f1ede4',
         )
+      }
     }),
   )
   c.bones = { fore: 0, hind: 0, hip: 0, neck: [0, 0], skull: [0, 0], nose: [0, 0], belly: 0 }

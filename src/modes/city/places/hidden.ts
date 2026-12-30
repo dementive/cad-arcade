@@ -27,7 +27,7 @@ export const drawFind = (k: Kit, id: string) => {
     k.put('tube', 0, 0, 0, 1.15, 1.15, 0.72, c, [0, 0, 0.16, 0.95])
       .put('tube', 0, 0, 0.72, 1.02, 1.02, 0.06, '#9aa1a8', METAL)
       .put('tube', 0, 0, 0.78, 1.18, 1.18, 0.86, c, [0, 0, 0.16, 0.95])
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 6; i++) {
       k.put(
         'box',
         Math.cos(i * 1.047) * 0.2,
@@ -40,7 +40,8 @@ export const drawFind = (k: Kit, id: string) => {
         MATTE,
         i * 1.047,
       )
-    for (let i = 0; i < 7; i++)
+    }
+    for (let i = 0; i < 7; i++) {
       k.put(
         'box',
         Math.cos(i * 0.9) * 0.585,
@@ -53,6 +54,7 @@ export const drawFind = (k: Kit, id: string) => {
         lamp(2.4, 0.05),
         i * 0.9,
       )
+    }
     k.put('box', 0, -0.58, 0, 0.2, 0.05, 0.3, '#7a4a2e', PLANKS).put(
       'box',
       0,
@@ -69,7 +71,9 @@ export const drawFind = (k: Kit, id: string) => {
     const c = '#e08a3c'
     k.put('leaf', 0, 0, -0.1, 1.5, 1.15, 0.85, c).put('leaf', -0.35, 0.1, -0.05, 0.95, 1, 0.7, c)
     k.put('ball', 0.52, -0.3, 0.32, 0.56, 0.52, 0.48, c)
-    for (const y of [-0.45, -0.15]) k.put('spire', 0.55, y, 0.48, 0.17, 0.14, 0.24, '#c9742b')
+    for (const y of [-0.45, -0.15]) {
+      k.put('spire', 0.55, y, 0.48, 0.17, 0.14, 0.24, '#c9742b')
+    }
     k.put('ball', 0.79, -0.32, 0.28, 0.16, 0.24, 0.16, '#f6e3cc').put(
       'ball',
       0.86,
@@ -80,8 +84,12 @@ export const drawFind = (k: Kit, id: string) => {
       0.05,
       '#d9705c',
     )
-    for (const y of [-0.42, -0.2]) k.put('box', 0.76, y, 0.39, 0.03, 0.1, 0.015, '#3a2418')
-    for (let i = 0; i < 4; i++) k.put('box', -0.45 + i * 0.24, 0, 0.62 + (i % 2) * 0.05, 0.07, 0.62, 0.05, '#b8622a')
+    for (const y of [-0.42, -0.2]) {
+      k.put('box', 0.76, y, 0.39, 0.03, 0.1, 0.015, '#3a2418')
+    }
+    for (let i = 0; i < 4; i++) {
+      k.put('box', -0.45 + i * 0.24, 0, 0.62 + (i % 2) * 0.05, 0.07, 0.62, 0.05, '#b8622a')
+    }
     for (let i = 0; i < 9; i++) {
       const a = 2.6 + i * 0.27
       k.put('ball', Math.cos(a) * 0.78 - 0.04, Math.sin(a) * 0.66, 0.1, 0.24, 0.24, 0.22, i > 6 ? '#f6e3cc' : c)
@@ -103,7 +111,7 @@ export const drawFind = (k: Kit, id: string) => {
         0.05,
         0.05,
         h,
-        ['#e6c79c', '#d98f74', '#9fc0d2', '#f4efe4'][i % 4],
+        ['#e6c79c', '#d98f74', '#9fc0d2', '#f4efe4'][i % 4]!,
         lamp(0.8),
         a,
       )
@@ -118,7 +126,9 @@ export const drawFind = (k: Kit, id: string) => {
       const a = i * 0.42
       const q = 0.34 - i * 0.004
       const p: [number, number, number] = [Math.cos(a) * q, Math.sin(a) * q, 0.3 + i * 0.03]
-      if (last) k.bar('box', last, p, 0.11, '#e8b23a', [0.5, 0.06, 0.2, 0.9])
+      if (last) {
+        k.bar('box', last, p, 0.11, '#e8b23a', [0.5, 0.06, 0.2, 0.9])
+      }
       last = p
     }
     for (const [x, y] of [
@@ -126,12 +136,15 @@ export const drawFind = (k: Kit, id: string) => {
       [0.4, -0.4],
       [0.4, 0.4],
       [-0.4, 0.4],
-    ])
+    ] as const) {
       k.put('ball', x, y, 0.16, 0.08, 0.08, 0.08, '#ffd08a', lamp(6, 0.1))
+    }
   }
   if (id === 'parking') {
     k.put('box', 0, 0, 0, 1.4, 0.95, 0.015, '#4c4d52')
-    for (const x of [-0.42, 0.42]) k.put('box', x, 0, 0.016, 0.04, 0.85, 0.006, '#f4f1e6', [0.4, 0, 0.6, 0])
+    for (const x of [-0.42, 0.42]) {
+      k.put('box', x, 0, 0.016, 0.04, 0.85, 0.006, '#f4f1e6', [0.4, 0, 0.6, 0])
+    }
     k.put('box', 0, 0.42, 0.016, 0.84, 0.04, 0.006, '#f4f1e6', [0.4, 0, 0.6, 0])
     k.put('box', 0.6, 0.38, 0, 0.05, 0.05, 1.1, '#8d9196').put(
       'box',
@@ -201,7 +214,7 @@ export const drawFind = (k: Kit, id: string) => {
       [0.7, -0.5],
       [0.7, 0.5],
       [-0.7, 0.5],
-    ])
+    ] as const) {
       k.put('cyl', x, y, 0, 0.05, 0.05, 0.36, '#c9a24a', METAL).put(
         'ball',
         x,
@@ -213,6 +226,7 @@ export const drawFind = (k: Kit, id: string) => {
         '#c9a24a',
         METAL,
       )
+    }
     for (const [a, b] of [
       [
         [-0.7, -0.5],
@@ -230,7 +244,8 @@ export const drawFind = (k: Kit, id: string) => {
         [-0.7, -0.5],
         [-0.7, 0.5],
       ],
-    ])
+    ] as const) {
       k.bar('box', [a[0], a[1], 0.28], [b[0], b[1], 0.28], 0.035, '#b3262b', MATTE)
+    }
   }
 }

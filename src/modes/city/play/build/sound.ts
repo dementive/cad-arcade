@@ -55,7 +55,7 @@ const often = (gap: number) => {
   return false
 }
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]
-const note = (n: number, base = 330) => base * 2 ** (SCALE[Math.max(0, Math.min(SCALE.length - 1, n))] / 12)
+const note = (n: number, base = 330) => base * 2 ** (SCALE[Math.max(0, Math.min(SCALE.length - 1, n))]! / 12)
 
 export const sounds = {
   /** Something clicks into a good place. */

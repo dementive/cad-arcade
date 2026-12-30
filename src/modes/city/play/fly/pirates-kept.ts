@@ -1,13 +1,14 @@
 /** What the pirates game keeps and counts: the saved state, the specials, tunes and speed medals, and the shapes of what flies about. */
 
 import { iconHtml, type IconName, type Tone } from '../../../../core/icons'
-import { type Bounty } from './bounty'
-import { type Gap } from './chart'
-import { type Lens } from './chase'
-import { type PlaneId } from './hangar-planes'
+import type { Bounty } from './bounty'
+import type { Gap } from './chart'
+import type { Lens } from './chase'
+import type { PlaneId } from './hangar-planes'
 import type { Airship } from './ships'
 import type { Target, Wing } from './wing'
-import { Color, Vector3 } from 'three'
+import type { Vector3 } from 'three'
+import { Color } from 'three'
 
 export const LENS: Lens = { back: 4.7, high: 1.2, ahead: 9, fov: 58, rush: 20, lean: 0.36, tight: 5.2 }
 export const [COIN, SHIELD, GAS] = [
@@ -105,7 +106,7 @@ export interface Aim {
   kind: 'fly' | 'shoot' | 'near'
 }
 export interface Friend extends Target {
-  hurt(n: number): void
+  hurt: (n: number) => void
 }
 export interface Bullet {
   p: Vector3
@@ -115,6 +116,8 @@ export interface Bullet {
   dmg: number
   shell: boolean
   by: Wing | Airship | null
+  /** Whizzed by the pilot once already. */
+  by2?: boolean
 }
 export interface Rocket {
   p: Vector3
@@ -132,6 +135,14 @@ export interface Toy extends Target {
   at: Vector3
   back: number
 }
+/** Whether a target is one of the rubber toys. */
+export const isToy = (t: Target): t is Toy => 'bob' in t
+/** Whether a target has a job to do for somebody: a toy that is part of one. */
+export const hasJob = (t: Target): t is Toy => 'job' in t
+/** Whether a target is a drone. */
+export const isDrone = (t: Target): t is Drone => 'spin' in t
+/** Whether a target can be hurt by what it is hit with. */
+export const isFriend = (t: Target): t is Friend => 'hurt' in t && typeof t.hurt === 'function'
 export interface Drone extends Target {
   v: Vector3
   hp: number

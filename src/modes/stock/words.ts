@@ -178,13 +178,13 @@ export const TOWED = {
     ['Deb', 'You had enough to get home. Then you had enough for one more. Then you had neither.'],
     ['Ron', 'Found you by the swearing.'],
     ['Deb', 'We left your load down there. The winch does people, not freight.'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
   wreck: [
     ['Deb', 'We got the dents out. We used your dents to get them out.'],
     ['Ron', 'It is only cosmetic. The cosmetics fell off.'],
     ['Deb', 'It went down one piece. I counted eleven coming up.'],
     ['QA', 'We have closed your report. Root cause: you.'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
 }
 
 /** The one at the bottom. */
@@ -194,19 +194,19 @@ export const GARY = {
     ['Deb', 'Who was that? Who is that with you?'],
     ['Gary', 'I came down for a 10 mm socket. Found it, too. Then I saw another one.'],
     ['Deb', '…Gary?'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
   heavy: [
     ['Gary', 'I am not leaving without the sockets. There are a few.'],
     ['Gary', 'Those thrusters will not lift us. Come back with bigger ones. I am not in a hurry.'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
   far: [
     ['Gary', 'I did the sum in my head. It takes {need} litres, loaded. You have {have}.'],
     ['Gary', 'Come down by the straightest hole you can, with a full tank. I will put the kettle on.'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
   aboard: [
     ['Gary', 'Right. Sockets are in. All of them. Mind the step, she will be heavy.'],
     ['Deb', 'One tank, straight up, no sightseeing. The lights are on. All of them.'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
   /** On the way up, by layer. */
   ride: [
     ['Gary', 'Is that daylight? It is brighter than I left it.'],
@@ -214,8 +214,8 @@ export const GARY = {
     ['Gary', 'Brass. I had my lunch here. For about two years.'],
     ['Gary', 'This was all wax when I came down.'],
     ['Gary', 'It is quieter with company.'],
-  ] as Array<Line>,
-  lost: [['Gary', 'No harm done. I walked back down. Same time tomorrow?']] as Array<Line>,
+  ] satisfies Array<Line>,
+  lost: [['Gary', 'No harm done. I walked back down. Same time tomorrow?']] satisfies Array<Line>,
   home: [
     ['Deb', 'Gary.'],
     ['Gary', 'Found it.'],
@@ -225,7 +225,7 @@ export const GARY = {
     ['Deb', 'It takes an 8.'],
     ['Gary', '…'],
     ['Gary', 'Has anybody seen the 8?'],
-  ] as Array<Line>,
+  ] satisfies Array<Line>,
 }
 /** After everything. */
 export const AFTER: Array<Line> = [

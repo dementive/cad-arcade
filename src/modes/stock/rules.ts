@@ -1,5 +1,6 @@
 /** Everything with a number in it. One unit is one tile: as wide as the machine and a bit. Down is positive. */
 
+import { must } from '../../core/must'
 export const W = 64
 export const H = 262
 /** Samples of the ground per tile, each way. */
@@ -48,7 +49,9 @@ export const LAYERS: Array<Layer> = [
 ]
 export const layerAt = (y: number) => {
   let i = LAYERS.length - 1
-  while (i > 0 && y < LAYERS[i].top) i--
+  while (i > 0 && y < LAYERS[i]!.top) {
+    i--
+  }
   return i
 }
 
@@ -159,9 +162,9 @@ export const UPGRADES: Array<Upgrade> = [
 ]
 export type Levels = Record<UpKey, number>
 export const NEW: Levels = { drill: 0, tank: 0, hold: 0, jets: 0, armour: 0, lights: 0 }
-export const step = (levels: Levels, key: UpKey) => UPGRADES.find((u) => u.key === key)!.steps[levels[key]]
+export const step = (levels: Levels, key: UpKey) => must(UPGRADES.find((u) => u.key === key)).steps[levels[key]]!
 export const priceOf = (levels: Levels, key: UpKey) =>
-  UPGRADES.find((u) => u.key === key)!.steps[levels[key] + 1]?.price
+  must(UPGRADES.find((u) => u.key === key)).steps[levels[key] + 1]?.price
 
 export type ItemKey = 'can' | 'charge' | 'g28'
 export interface Item {
@@ -241,7 +244,7 @@ export const climbOf = (jets: number, full: number, gary = false) =>
 export const hardAt = (y: number) => {
   const i = layerAt(y)
   const end = LAYERS[i + 1]?.top ?? H
-  return LAYERS[i].hard * (1 + 0.3 * ((y - LAYERS[i].top) / (end - LAYERS[i].top)))
+  return LAYERS[i]!.hard * (1 + 0.3 * ((y - LAYERS[i]!.top) / (end - LAYERS[i]!.top)))
 }
 
 /** Tow: a share of what is in the till, never more than a set amount per upgrade bought. */

@@ -1,5 +1,6 @@
 // The list of goals for a part, grouped in tiers that unlock one after another, and how many of a tier are needed to see the next.
 
+import { must } from '../../core/must'
 import { say } from '../../core/shopfacts'
 import { lowGaps, type Orders, reachable } from './orders'
 import type { Park } from './park'
@@ -9,7 +10,7 @@ export interface Goal {
   id: string
   tier: 0 | 1 | 2
   text: string
-  done(sim: Sim, orders?: Orders): boolean
+  done: (sim: Sim, orders?: Orders) => boolean
 }
 export const TIERS = ['Apprentice', 'Journeyman', 'Master']
 /** Finish this many of a tier to see the next. */
@@ -20,13 +21,19 @@ const has = (sim: Sim, test: RegExp) => [...sim.tally.names.keys()].some((n) => 
 
 /** A work order for this very part: its gaps, its rails, its heights. */
 export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
-  if (orders?.stops.length) return shopGoals(park, orders)
+  if (orders !== undefined && orders.stops.length !== 0) {
+    return shopGoals(park, orders)
+  }
   // Of a part that is known, only what is there to be jumped over.
-  const gaps = park.gaps.filter((g) => !park.part.shop || g.over).sort((a, b) => a.base - b.base)
+  const gaps = park.gaps
+    .filter((g) => park.part.shop === undefined || g.over !== undefined)
+    .sort((a, b) => a.base - b.base)
   // Where the part is known, only the edges that can be got to.
   const longest = Math.max(
     20,
-    ...park.rails.filter((r) => !park.part.shop || reachable(park, r)).map((r) => r.length * (r.closed ? 1.2 : 1)),
+    ...park.rails
+      .filter((r) => park.part.shop === undefined || reachable(park, r))
+      .map((r) => r.length * (r.closed ? 1.2 : 1)),
   )
   const gap = (id: string, tier: Goal['tier'], g: Park['gaps'][number]): Goal => ({
     id,
@@ -72,14 +79,14 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
     combo('c1', 1, 30000),
     { id: 'word', tier: 1, text: 'Collect S-P-I-N-D-L-E', done: (s) => s.letters.every(Boolean) },
     { id: 'stall', tier: 1, text: 'Hold a lip stall for a second', done: (s) => s.tally.stall >= 1 },
-    ...(gaps.length > 2 ? [gap('g1', 1, gaps[gaps.length >> 1])] : []),
+    ...(gaps.length > 2 ? [gap('g1', 1, gaps[gaps.length >> 1]!)] : []),
     {
       id: 'revert',
       tier: 1,
       text: 'Revert out of a wall air into a manual',
       done: (s) => s.tally.reverts > 0 && has(s, /Manual|Dwell|Fixture|Spot Drill/),
     },
-    ...(park.spots.jets.length
+    ...(park.spots.jets.length !== 0
       ? [{ id: 'jet', tier: 1 as const, text: 'Get launched by the coolant', done: (s: Sim) => s.tally.jets > 0 }]
       : []),
 
@@ -87,7 +94,7 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
     combo('c2', 2, 150000),
     { id: 'special', tier: 2, text: 'Land two different specials', done: (s) => s.tally.specials.size >= 2 },
     { id: 'body', tier: 2, text: 'SPECIAL lit: land a McTool or a Rodeo', done: (s) => has(s, /McTool|Rodeo/) },
-    ...(gaps.length > 1 ? [gap('g2', 2, gaps[gaps.length - 1])] : []),
+    ...(gaps.length > 1 ? [gap('g2', 2, gaps[gaps.length - 1]!)] : []),
     { id: 'secret', tier: 2, text: 'Find the lost 10 mm socket', done: (s) => s.secret },
     ...(park.spots.mill
       ? [{ id: 'mill', tier: 2 as const, text: 'Grind the travelling end mill', done: (s: Sim) => s.tally.mill > 0 }]
@@ -99,15 +106,15 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
 /** The same, for a part the Toolpath API has read: what is on it, by its proper name, and its plan. */
 const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
   const { stops, first } = orders
-  const planned = stops[0].ops.length > 0
+  const planned = stops[0]!.ops.length > 0
   const numbers = (list: typeof stops) => list.flatMap((s) => s.ops.map((o) => o.n)).join(', ')
   const gaps = lowGaps(park)
   const tight = stops.find((s) => s.kind === 'thread')
   const edge = stops
     .filter((s) => s.kind === 'grind')
     .sort((a, b) => Math.max(...b.rails.map((r) => r.length)) - Math.max(...a.rails.map((r) => r.length)))[0]
-  const long = edge && Math.min(60, Math.max(...edge.rails.map((r) => r.length)) * 0.6)
-  const edgeOf = edge?.how.replace(/^Grind [\d.]+ mm of (the )?/, '')
+  const long = edge === undefined ? 0 : Math.min(60, Math.max(...edge.rails.map((r) => r.length)) * 0.6)
+  const edgeOf = edge === undefined ? '' : edge.how.replace(/^Grind [\d.]+ mm of (the )?/, '')
   // In place of the made-up gaps. Any with the same name will do.
   const over = (id: string, tier: Goal['tier'], g: Park['gaps'][number]): Goal => ({
     id,
@@ -120,7 +127,7 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
     {
       id: 'op',
       tier: 0,
-      text: `${stops[0].how}${planned ? `. That is ${stops[0].name.toLowerCase()}` : ''}`,
+      text: `${stops[0]!.how}${planned ? `. That is ${stops[0]!.name.toLowerCase()}` : ''}`,
       done: (_, o) => !!o && o.next > 0,
     },
     ...(tight
@@ -128,7 +135,7 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
           {
             id: 'gap',
             tier: 1 as const,
-            text: `Skate through the ${say(tight.features[0].gap!)} mm gap`,
+            text: `Skate through the ${say(must(tight.features[0]!.gap, 'gap'))} mm gap`,
             done: (s: Sim) =>
               s.mode !== 'bail' &&
               tight.spots.some(
@@ -139,7 +146,7 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
           },
         ]
       : []),
-    ...(gaps.length > 2 ? [over('f1', 1, gaps[gaps.length >> 1])] : []),
+    ...(gaps.length > 2 ? [over('f1', 1, gaps[gaps.length >> 1]!)] : []),
     {
       id: 'setup',
       tier: 1,
@@ -148,13 +155,13 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
         : `Do the inspector’s round: ${stops.length} features, in order`,
       done: (_, o) => !!o && o.next >= first,
     },
-    ...(gaps.length > 1 ? [over('f2', 2, gaps[gaps.length - 1])] : []),
+    ...(gaps.length > 1 ? [over('f2', 2, gaps[gaps.length - 1]!)] : []),
     ...(edge
       ? [
           {
             id: 'edge',
             tier: 2 as const,
-            text: `Grind ${park.mm(long)} mm of ${/^(any|a) /.test(edgeOf!) ? edgeOf : `the ${edgeOf}`} in one go${planned ? `, op ${edge.ops[0].n}` : ''}`,
+            text: `Grind ${park.mm(long)} mm of ${/^(any|a) /.test(edgeOf) ? edgeOf : `the ${edgeOf}`} in one go${planned ? `, op ${edge.ops[0]!.n}` : ''}`,
             done: (_: Sim, o?: Orders) => !!o && o.longest(edge.rails) >= long,
           },
         ]
@@ -170,9 +177,10 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
         ]
       : []),
   ]
-  const usual = goalsFor(park).filter((g) => !/^g\d$/.test(g.id) || !gaps.length)
+  const usual = goalsFor(park).filter((g) => !/^g\d$/.test(g.id) || gaps.length === 0)
   return [0, 1, 2].flatMap((tier) => {
-    const [a, b] = [usual, mine].map((l) => l.filter((g) => g.tier === tier))
+    const a = usual.filter((g) => g.tier === tier)
+    const b = mine.filter((g) => g.tier === tier)
     // The score first, then the part, then the rest.
     return [...a.slice(0, 1), ...b, ...a.slice(1)]
   })
@@ -180,6 +188,8 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
 /** The tiers you can see: each opens the next. */
 export const openTier = (goals: Array<Goal>, done: Set<string>) => {
   let tier = 0
-  while (tier < 2 && goals.filter((g) => g.tier === tier && done.has(g.id)).length >= TO_OPEN) tier++
+  while (tier < 2 && goals.filter((g) => g.tier === tier && done.has(g.id)).length >= TO_OPEN) {
+    tier++
+  }
   return tier
 }

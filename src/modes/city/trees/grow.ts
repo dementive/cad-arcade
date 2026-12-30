@@ -1,5 +1,7 @@
+import { must } from '../../../core/must'
 import type { Rng } from '../streets/grid'
 import {
+  type Sprout,
   about,
   add,
   aside,
@@ -10,7 +12,6 @@ import {
   mix,
   mul,
   smooth,
-  Sprout,
   sub,
   TAU,
   unit,
@@ -35,39 +36,39 @@ export interface Broad {
   leaf: Array<[Cell, number]>
   /** How thick the stem is at the foot, and how much wider the roots make it. */
   r: number
-  flare?: number
+  flare?: number | undefined
   /** Where it starts to branch, and how far up the stem stays one. */
   fork: number
-  lead?: number
-  lean?: number
-  bend?: number
+  lead?: number | undefined
+  lean?: number | undefined
+  bend?: number | undefined
   clumps: (rng: Rng) => Array<Clump>
   /** How far apart joints are, and how many places there are to reach for. */
-  step?: number
-  aims?: number
+  step?: number | undefined
+  aims?: number | undefined
   /** Twigs turn up (or down) as they grow. */
-  up?: number
-  gnarl?: number
+  up?: number | undefined
+  gnarl?: number | undefined
   /** Long half and half width of one spray of leaves, and how many of them. */
-  size?: [number, number]
-  cards?: number
-  droop?: number
+  size?: [number, number] | undefined
+  cards?: number | undefined
+  droop?: number | undefined
   /** How far down the branches leaves still grow, in joints from the tip. */
-  deep?: number
-  hue?: (at: V, rng: Rng) => number
+  deep?: number | undefined
+  hue?: ((at: V, rng: Rng) => number) | undefined
   /** Fins at the foot. */
-  fins?: number
-  dense?: number
-  tile?: number
-  round?: number
+  fins?: number | undefined
+  dense?: number | undefined
+  tile?: number | undefined
+  round?: number | undefined
   /** Several stems out of one root. */
-  stems?: number
+  stems?: number | undefined
   /** Fine twigs without leaves, for winter. */
-  bare?: [Cell, number]
-  thin?: number
+  bare?: [Cell, number] | undefined
+  thin?: number | undefined
   /** How light its thin branches are, where they are not the color of the stem. */
-  twigs?: number
-  after?: (s: Sprout, nodes: Array<Joint>, rng: Rng) => void
+  twigs?: number | undefined
+  after?: ((s: Sprout, nodes: Array<Joint>, rng: Rng) => void) | undefined
 }
 export interface Joint {
   p: V
@@ -87,7 +88,7 @@ export const dome = (
   wide: number,
   high: number,
   r: number,
-  o: { low?: number; flat?: number; top?: number } = {},
+  o: { low?: number | undefined; flat?: number | undefined; top?: number | undefined } = {},
 ): Array<Clump> => {
   const out: Array<Clump> = []
   const from = rng.range(0, TAU)
@@ -114,8 +115,12 @@ const inside = (c: Clump, rng: Rng): V => {
 }
 const pick = (list: Array<[Cell, number]>, rng: Rng): Cell => {
   let v = rng.next() * list.reduce((n, l) => n + l[1], 0)
-  for (const [c, w] of list) if ((v -= w) < 0) return c
-  return list[0][0]
+  for (const [c, w] of list) {
+    if ((v -= w) < 0) {
+      return c
+    }
+  }
+  return list[0]![0]
 }
 
 export const broad = (s: Sprout, o: Broad) => {
@@ -124,68 +129,81 @@ export const broad = (s: Sprout, o: Broad) => {
   const joints: Array<Joint> = []
   const put = (p: V, up: number, d: V, of: V) => {
     joints.push({ p, up, kids: [], r: 0, d, far: 0, of })
-    if (up >= 0) joints[up].kids.push(joints.length - 1)
+    if (up >= 0) {
+      joints[up]!.kids.push(joints.length - 1)
+    }
     return joints.length - 1
   }
   const clumps = o.clumps(rng)
   const top = Math.max(...clumps.map((c) => c.at[2] + c.h))
   const mid: V = [0, 0, clumps.reduce((n, c) => n + c.at[2], 0) / clumps.length]
   const lean = about(rng.range(0, TAU))
-  for (let q = 0; q < (o.stems ?? 1); q++) {
+  const stems = o.stems ?? 1
+  for (let q = 0; q < stems; q++) {
     // The stem first: nobody grows straight.
-    const way = (o.stems ?? 1) > 1 ? about((q / o.stems!) * TAU + rng.range(-0.3, 0.3)) : lean
-    let p: V = (o.stems ?? 1) > 1 ? add([0, 0, 0], way, o.r * 1.2) : [0, 0, 0]
+    const way = stems > 1 ? about((q / stems) * TAU + rng.range(-0.3, 0.3)) : lean
+    let p: V = stems > 1 ? add([0, 0, 0], way, o.r * 1.2) : [0, 0, 0]
     let at = put(add(p, [0, 0, -0.07]), -1, [0, 0, 1], mid)
     at = put(p, at, [0, 0, 1], mid)
-    const tall = o.lead ? o.fork + (top - o.fork) * o.lead : o.fork
+    const lead = o.lead ?? 0
+    const tall = lead !== 0 ? o.fork + (top - o.fork) * lead : o.fork
     const n = Math.max(2, Math.round(tall / D))
     const wob = [rng.range(0, 6), rng.range(0, 6)]
     for (let i = 1; i <= n; i++) {
       const t = i / n
       const b = (o.bend ?? 0.03) * Math.min(1, t * 2)
-      const spread = (o.stems ?? 1) > 1 ? 0.24 * t * tall : (o.lean ?? 0.03) * t * t
-      p = [way[0] * spread + Math.sin(t * 5 + wob[0]) * b, way[1] * spread + Math.sin(t * 4.3 + wob[1]) * b, t * tall]
-      at = put(p, at, unit(sub(p, joints[at].p)), mid)
+      const spread = stems > 1 ? 0.24 * t * tall : (o.lean ?? 0.03) * t * t
+      p = [way[0] * spread + Math.sin(t * 5 + wob[0]!) * b, way[1] * spread + Math.sin(t * 4.3 + wob[1]!) * b, t * tall]
+      at = put(p, at, unit(sub(p, joints[at]!.p)), mid)
     }
   }
   // Now for the air.
   const aims: Array<{ p: V; at: number; d: number; of: V }> = []
   const all = clumps.reduce((n, c) => n + c.r * c.r * c.h, 0)
-  for (const c of clumps)
-    for (let i = 0; i < Math.max(4, ((o.aims ?? 420) * c.r * c.r * c.h) / all); i++)
+  for (const c of clumps) {
+    for (let i = 0; i < Math.max(4, ((o.aims ?? 420) * c.r * c.r * c.h) / all); i++) {
       aims.push({ p: inside(c, rng), at: -1, d: Infinity, of: c.at })
+    }
+  }
   const low = joints.findIndex((j) => j.p[2] >= o.fork * 0.97)
   let seen = Math.max(2, low)
   const [near, reach] = [D * 1.25, D * 14]
-  for (let turnNo = 0; turnNo < 60 && aims.length; turnNo++) {
-    for (const a of aims)
+  for (let turnNo = 0; turnNo < 60 && aims.length !== 0; turnNo++) {
+    for (const a of aims) {
       for (let i = seen; i < joints.length; i++) {
-        const d = len(sub(a.p, joints[i].p))
+        const d = len(sub(a.p, joints[i]!.p))
         if (d < a.d) {
           a.d = d
           a.at = i
         }
       }
+    }
     seen = joints.length
     const pull = new Map<number, { d: V; of: V; n: number }>()
     for (let i = aims.length - 1; i >= 0; i--) {
-      const a = aims[i]
+      const a = aims[i]!
       if (a.d < near) {
         aims.splice(i, 1)
         continue
       }
-      if (a.d > reach && turnNo > 6) continue
+      if (a.d > reach && turnNo > 6) {
+        continue
+      }
       const w = pull.get(a.at)
-      const d = unit(sub(a.p, joints[a.at].p))
+      const d = unit(sub(a.p, joints[a.at]!.p))
       if (w) {
         w.d = add(w.d, d)
         w.n++
-      } else pull.set(a.at, { d, of: a.of, n: 1 })
+      } else {
+        pull.set(a.at, { d, of: a.of, n: 1 })
+      }
     }
-    if (!pull.size) break
+    if (pull.size === 0) {
+      break
+    }
     let grew = false
     for (const [i, w] of pull) {
-      const j = joints[i]
+      const j = joints[i]!
       let d = unit(w.d)
       d = unit(
         add(
@@ -194,69 +212,87 @@ export const broad = (s: Sprout, o: Broad) => {
           o.gnarl ?? 0.12,
         ),
       )
-      if (j.kids.length > 2 || j.kids.some((k) => dot(joints[k].d, d) > 0.96)) {
+      if (j.kids.length > 2 || j.kids.some((k) => dot(joints[k]!.d, d) > 0.96)) {
         d = unit(add(d, aside(d), 0.6))
-        if (j.kids.length > 3) continue
+        if (j.kids.length > 3) {
+          continue
+        }
       }
       put(add(j.p, d, D), i, d, w.of)
       grew = true
     }
-    if (!grew) break
+    if (!grew) {
+      break
+    }
   }
   // As thick as all it carries.
   const e = 2.2
   for (let i = joints.length - 1; i >= 0; i--) {
-    const j = joints[i]
-    j.r = j.kids.length ? j.kids.reduce((n, k) => n + joints[k].r ** e, 0) ** (1 / e) : 1
-    j.far = j.kids.length ? 1 + Math.max(...j.kids.map((k) => joints[k].far)) : 0
+    const j = joints[i]!
+    j.r = j.kids.length !== 0 ? j.kids.reduce((n, k) => n + joints[k]!.r ** e, 0) ** (1 / e) : 1
+    j.far = j.kids.length !== 0 ? 1 + Math.max(...j.kids.map((k) => joints[k]!.far)) : 0
   }
-  const big = joints[1].r
+  const big = joints[1]!.r
   const tip = o.thin ?? 0.0022
   // Below the first fork the pipe is one thick; the root of it is what was asked for.
-  for (const j of joints) j.r = tip + (o.r - tip) * Math.max(0, (j.r - 1) / Math.max(1e-6, big - 1)) ** 0.92
+  for (const j of joints) {
+    j.r = tip + (o.r - tip) * Math.max(0, (j.r - 1) / Math.max(1e-6, big - 1)) ** 0.92
+  }
   const flexAt = (j: Joint) => Math.min(1, smooth(o.r, 0, j.r) ** 2 * 0.75)
   // From the root along the thickest, and every other one is a branch of its own.
   const starts: Array<[number, number]> = joints.flatMap((j, i): Array<[number, number]> => (j.up < 0 ? [[i, -1]] : []))
-  while (starts.length) {
-    const [from, base] = starts.pop()!
+  while (starts.length !== 0) {
+    const [from, base] = must(starts.pop())
     const path: Array<V> = []
     const rad: Array<number> = []
     const flex: Array<number> = []
     if (base >= 0) {
-      path.push(joints[base].p)
-      rad.push(Math.min(joints[base].r * 0.85, joints[from].r * 1.35))
-      flex.push(flexAt(joints[base]))
+      path.push(joints[base]!.p)
+      rad.push(Math.min(joints[base]!.r * 0.85, joints[from]!.r * 1.35))
+      flex.push(flexAt(joints[base]!))
     }
     for (let i = from; i >= 0;) {
-      const j = joints[i]
+      const j = joints[i]!
       path.push(j.p)
       rad.push(j.r)
       flex.push(flexAt(j))
-      const kids = [...j.kids].sort((a, b) => joints[b].r - joints[a].r || joints[b].far - joints[a].far)
-      for (const k of kids.slice(1)) starts.push([k, i])
-      i = kids.length ? kids[0] : -1
+      const kids = [...j.kids].sort((a, b) =>
+        joints[b]!.r - joints[a]!.r !== 0 ? joints[b]!.r - joints[a]!.r : joints[b]!.far - joints[a]!.far,
+      )
+      for (const k of kids.slice(1)) {
+        starts.push([k, i])
+      }
+      i = kids.length !== 0 ? kids[0]! : -1
     }
-    if (path.length < 2) continue
+    if (path.length < 2) {
+      continue
+    }
     // Soften the corners, but leave both ends where they are.
-    for (let k = 0; k < 2; k++)
-      for (let i = 1; i < path.length - 1; i++) path[i] = mix(path[i], mix(path[i - 1], path[i + 1], 0.5), 0.5)
+    for (let k = 0; k < 2; k++) {
+      for (let i = 1; i < path.length - 1; i++) {
+        path[i] = mix(path[i]!, mix(path[i - 1]!, path[i + 1]!, 0.5), 0.5)
+      }
+    }
     // A stem that hands over to a thin twig still runs out to a point.
-    for (let i = 1; i < rad.length; i++) rad[i] = Math.max(rad[i], rad[i - 1] * 0.76)
+    for (let i = 1; i < rad.length; i++) {
+      rad[i] = Math.max(rad[i]!, rad[i - 1]! * 0.76)
+    }
     const thick = Math.max(...rad)
     // Thin ones have fewer joints and fewer sides.
     const skip = thick < 0.006 ? 2 : 1
     const keep = path.map((_, i) => i).filter((i) => i % skip === 0 || i === path.length - 1)
-    const [ps, rs, fs] = [keep.map((i) => path[i]), keep.map((i) => rad[i]), keep.map((i) => flex[i])]
+    const [ps, rs, fs] = [keep.map((i) => path[i]!), keep.map((i) => rad[i]!), keep.map((i) => flex[i]!)]
     const at = (l: Array<number>, t: number) => {
       const x = t * (l.length - 1)
       const i = Math.min(l.length - 2, Math.floor(x))
-      return l[i] + (l[i + 1] - l[i]) * (x - i)
+      return l[i]! + (l[i + 1]! - l[i]!) * (x - i)
     }
     const root = base < 0
+    const fins = o.fins ?? 0
     const sides =
       thick > o.r * 0.55
-        ? o.fins
-          ? o.fins * 4
+        ? fins !== 0
+          ? fins * 4
           : 11
         : thick > o.r * 0.3
           ? 7
@@ -267,7 +303,7 @@ export const broad = (s: Sprout, o: Broad) => {
               : 3
     const wobble = rng.range(0, 6)
     s.tube(ps, (t) => (t >= 1 ? Math.min(at(rs, 1), tip) : at(rs, t)), sides, o.bark, {
-      flex: [fs[0], fs[fs.length - 1]],
+      flex: [fs[0]!, fs[fs.length - 1]!],
       tile: o.tile ?? 0.16,
       ao: thick < o.r * 0.42 ? o.twigs : undefined,
       ...(root && {
@@ -279,13 +315,14 @@ export const broad = (s: Sprout, o: Broad) => {
               t,
             ),
           )
-          const g = Math.exp(-z / (o.fins ? 0.085 : 0.035))
+          const g = Math.exp(-z / ((o.fins ?? 0) !== 0 ? 0.085 : 0.035))
           return (
             1 +
             (o.flare ?? 0.55) *
               g *
-              ((o.fins ? 0.2 : 0.72) +
-                (o.fins ? 1.1 : 0.5) * Math.max(0, Math.cos(a * (o.fins ?? 5) + wobble)) ** (o.fins ? 3 : 1.4)) +
+              (((o.fins ?? 0) !== 0 ? 0.2 : 0.72) +
+                ((o.fins ?? 0) !== 0 ? 1.1 : 0.5) *
+                  Math.max(0, Math.cos(a * (o.fins ?? 5) + wobble)) ** ((o.fins ?? 0) !== 0 ? 3 : 1.4)) +
             0.3 * Math.max(0, 1 - z / (o.fork * 1.6)) ** 1.5 +
             0.06 * Math.sin(a * 3 + wobble + z * 9)
           )
@@ -293,14 +330,14 @@ export const broad = (s: Sprout, o: Broad) => {
       }),
     })
   }
-  if (o.leaf.length || o.bare) {
+  if (o.leaf.length !== 0 || o.bare) {
     // Leaves stand on the last few joints of every twig.
     const deep = o.deep ?? 3
     const twigs = joints.filter((j) => j.far < deep && j.p[2] > o.fork * 0.7 && j.up >= 0)
     const [l, w] = o.size ?? [0.13, 0.062]
     const n = o.cards ?? 1100
     const spin = rng.range(0, 6)
-    const cells = o.leaf.length ? o.leaf : [o.bare!]
+    const cells = o.leaf.length !== 0 ? o.leaf : [must(o.bare, 'bare')]
     const each = n / twigs.reduce((q, j) => q + 1 / (1 + j.far * 0.45), 0)
     let owed = 0
     for (const [q, j] of twigs.entries()) {
@@ -312,7 +349,9 @@ export const broad = (s: Sprout, o: Broad) => {
         const x = aside(j.d)
         const y = cross(j.d, x)
         const side = add(mul(x, Math.cos(roll)), y, Math.sin(roll))
-        const go = unit(add(add(add(mul(j.d, 0.75), side, i ? 0.85 : 0.25), out, 0.35), [0, 0, 1], -(o.droop ?? 0.12)))
+        const go = unit(
+          add(add(add(mul(j.d, 0.75), side, i !== 0 ? 0.85 : 0.25), out, 0.35), [0, 0, 1], -(o.droop ?? 0.12)),
+        )
         const face = unit(
           add(add([rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 1.1)], out, 0.75), [0, 0, 1], 0.35),
         )
@@ -337,29 +376,29 @@ export interface Fir {
   /** Where the lowest boughs are, how long they are (as a share of the height), and how that goes on upwards: 1 is a cone. */
   from: number
   wide: number
-  shape?: number
+  shape?: number | undefined
   rings: number
   boughs: number
   /** How boughs lie at the foot and at the top, and how far their ends turn up again. */
   fall: [number, number]
-  lift?: number
+  lift?: number | undefined
   size: [number, number]
   /** How many sprays along a bough. */
   sprays: number
   /** How many hang straight down from a bough, like a curtain. */
-  skirt?: number
-  gaps?: number
+  skirt?: number | undefined
+  gaps?: number | undefined
   /** Side twigs that hang. */
-  hang?: number
-  dead?: number
-  hue?: (t: number, rng: Rng) => number
-  lean?: number
-  tile?: number
-  dense?: number
+  hang?: number | undefined
+  dead?: number | undefined
+  hue?: ((t: number, rng: Rng) => number) | undefined
+  lean?: number | undefined
+  tile?: number | undefined
+  dense?: number | undefined
   /** Broken off or bare above this. */
-  top?: number
-  flare?: number
-  fins?: number
+  top?: number | undefined
+  flare?: number | undefined
+  fins?: number | undefined
 }
 export const fir = (s: Sprout, o: Fir) => {
   const { rng } = s
@@ -370,9 +409,9 @@ export const fir = (s: Sprout, o: Fir) => {
   const top = o.top ?? 1
   const thick = (z: number) => o.r * Math.max(0.05, (1 - z / 1.02) ** 0.85)
   s.tube(
-    Array.from({ length: 15 }, (_, i) => stem(i ? ((i - 1) / 13) ** 1.25 * top : -0.07)),
+    Array.from({ length: 15 }, (_, i) => stem(i !== 0 ? ((i - 1) / 13) ** 1.25 * top : -0.07)),
     (t) => thick(t * top),
-    o.fins ? 14 : 9,
+    (o.fins ?? 0) !== 0 ? 14 : 9,
     o.bark,
     {
       flex: [0, 0.1],
@@ -380,7 +419,7 @@ export const fir = (s: Sprout, o: Fir) => {
       flare: (a, t) =>
         1 +
         (o.flare ?? 0.5) *
-          Math.exp(-(t * top) / (o.fins ? 0.05 : 0.03)) *
+          Math.exp(-(t * top) / ((o.fins ?? 0) !== 0 ? 0.05 : 0.03)) *
           (0.7 + 0.4 * Math.cos(a * (o.fins ?? 5) + wob)),
     },
   )
@@ -395,7 +434,9 @@ export const fir = (s: Sprout, o: Fir) => {
     spin += 0.7 + rng.range(-0.2, 0.2)
     const year = rng.range(0.9, 1.08)
     for (let i = 0; i < n; i++) {
-      if (rng.chance(o.gaps ?? 0.06)) continue
+      if (rng.chance(o.gaps ?? 0.06)) {
+        continue
+      }
       const a = spin + ((i + rng.range(-0.28, 0.28)) / n) * TAU
       const z = z0 + rng.range(-0.5, 0.5) * ((top - o.from) / o.rings)
       const L = long * year * rng.range(0.78, 1.1)
@@ -416,7 +457,9 @@ export const fir = (s: Sprout, o: Fir) => {
         o.bark,
         { flex: [0.05, 0.5], ao: 0.45 },
       )
-      if (o.dead !== undefined && rng.chance(o.dead)) continue
+      if (o.dead !== undefined && rng.chance(o.dead)) {
+        continue
+      }
       const of = at(0.55)
       const m = Math.max(2, Math.round(o.sprays * (0.35 + 0.65 * (L / o.wide)) + rng.range(-0.4, 0.4)))
       const side = unit(cross(out, [0, 0, 1]))
@@ -424,7 +467,7 @@ export const fir = (s: Sprout, o: Fir) => {
         const f = m === 1 ? 1 : 0.24 + 0.76 * (k / (m - 1))
         const d = unit(sub(at(Math.min(1, f + 0.05)), at(f - 0.05)))
         const size = (0.72 + 0.5 * (1 - f)) * rng.range(0.85, 1.12) * (0.55 + 0.45 * Math.min(1, L / 0.16))
-        const e = k === m - 1 ? 0 : k % 2 ? 1 : -1
+        const e = k === m - 1 ? 0 : k % 2 !== 0 ? 1 : -1
         if (rng.chance(o.skirt ?? 0)) {
           const go = unit(add(add([0, 0, -1], out, 0.35), side, rng.range(-0.4, 0.4)))
           s.card(
@@ -440,7 +483,7 @@ export const fir = (s: Sprout, o: Fir) => {
             add(
               add(d, side, w * rng.range(0.75, 1.15)),
               [0, 0, 1],
-              -(o.hang ?? 0.22) * (w ? 1 : 0.35) + rng.range(-0.1, 0.1),
+              -(o.hang ?? 0.22) * (w !== 0 ? 1 : 0.35) + rng.range(-0.1, 0.1),
             ),
           )
           // The spray lies flat like a hand on a table, its edges hanging.
@@ -459,13 +502,15 @@ export const fir = (s: Sprout, o: Fir) => {
     }
   }
   // The leader.
-  if (!o.top && o.dead === undefined)
-    for (let i = 0; i < 3; i++)
-      s.card(stem(0.955), [0, 0, 0.06], mul(about(i * 1.05), 0.022), o.leaf[0][0], { of: stem(0.93), flex: 0.4 })
+  if ((o.top ?? 0) === 0 && o.dead === undefined) {
+    for (let i = 0; i < 3; i++) {
+      s.card(stem(0.955), [0, 0, 0.06], mul(about(i * 1.05), 0.022), o.leaf[0]![0], { of: stem(0.93), flex: 0.4 })
+    }
+  }
 }
 
 export interface Palm {
-  bark?: number
+  bark?: number | undefined
   /** The leaf, how wide half of it is for one of length, and how long it is. */
   leaf: Cell
   half: number
@@ -475,20 +520,20 @@ export interface Palm {
   top: number
   r: [number, number]
   /** How far the stem leans, and how much of that at the foot. */
-  lean?: number
-  bow?: number
+  lean?: number | undefined
+  bow?: number | undefined
   /** From how steep the youngest stand to how low the oldest hang. */
   rise: [number, number]
-  sag?: number
-  fold?: number
-  segs?: number
+  sag?: number | undefined
+  fold?: number | undefined
+  segs?: number | undefined
   /** Old ones, dry, hanging round the stem. */
-  skirt?: number
-  swell?: number
-  stalk?: number
-  hue?: number
-  flat?: boolean
-  at?: V
+  skirt?: number | undefined
+  swell?: number | undefined
+  stalk?: number | undefined
+  hue?: number | undefined
+  flat?: boolean | undefined
+  at?: V | undefined
 }
 /** A head of long leaves on a stem, or straight out of the ground. */
 export const palm = (s: Sprout, o: Palm) => {
@@ -502,7 +547,7 @@ export const palm = (s: Sprout, o: Palm) => {
       way,
       lean * ((o.bow ?? 0.5) * Math.sin(t * Math.PI * 0.5) + (1 - (o.bow ?? 0.5)) * t * t),
     )
-  if (o.top > 0.02 && o.bark !== undefined)
+  if (o.top > 0.02 && o.bark !== undefined) {
     s.tube(
       [
         add(root, [0, 0, -0.06]),
@@ -516,6 +561,7 @@ export const palm = (s: Sprout, o: Palm) => {
       o.bark,
       { flex: [0, 0.12], tile: 0.09, flare: (_, t) => 1 + 0.6 * Math.exp(-t * 16) },
     )
+  }
   const head = stem(1)
   const spin = rng.range(0, TAU)
   const all = o.n + (o.skirt ?? 0)
@@ -537,11 +583,14 @@ export const palm = (s: Sprout, o: Palm) => {
       e = Math.max(e, -1.45)
     }
     const up = add([0, 0, 1], about(a), e < -1.2 && old ? 1 : 0.02)
-    if (o.stalk) {
-      const foot = path[0]
-      const far = add(foot, unit(sub(path[1], path[0])), L * o.stalk)
+    const stalk = o.stalk ?? 0
+    if (stalk !== 0) {
+      const foot = path[0]!
+      const far = add(foot, unit(sub(path[1]!, path[0]!)), L * stalk)
       s.tube([foot, far], () => 0.004, 3, o.bark ?? 0, { flex: [0.1, 0.4], ao: 0.7 })
-      for (let k = 0; k < path.length; k++) path[k] = add(path[k], sub(far, foot))
+      for (let k = 0; k < path.length; k++) {
+        path[k] = add(path[k]!, sub(far, foot))
+      }
     }
     s.strip(path, () => o.half * L, up, o.leaf, {
       fold: o.fold ?? 0.3,
@@ -566,11 +615,11 @@ export const tuft = (
     r: number
     h: [number, number]
     half: number
-    lean?: number
-    foot?: number
-    hue?: () => number
-    flex?: number
-    up?: number
+    lean?: number | undefined
+    foot?: number | undefined
+    hue?: (() => number) | undefined
+    flex?: number | undefined
+    up?: number | undefined
   },
 ) => {
   const { rng } = s
@@ -600,19 +649,19 @@ export const bush = (
     clumps: Array<Clump>
     n: number
     size: [number, number]
-    droop?: number
-    hue?: (at: V, rng: Rng) => number
-    bark?: number
-    stems?: number
-    from?: V
-    open?: number
+    droop?: number | undefined
+    hue?: ((at: V, rng: Rng) => number) | undefined
+    bark?: number | undefined
+    stems?: number | undefined
+    from?: V | undefined
+    open?: number | undefined
   },
 ) => {
   const { rng } = s
   const all = o.clumps.reduce((n, c) => n + c.r * (c.r + c.h), 0)
   for (const c of o.clumps) {
     const n = Math.max(2, Math.round((o.n * c.r * (c.r + c.h)) / all))
-    if (o.bark !== undefined)
+    if (o.bark !== undefined) {
       s.tube(
         [o.from ?? [c.at[0] * 0.15, c.at[1] * 0.15, -0.04], mix(o.from ?? [0, 0, 0], c.at, 0.55), c.at],
         (t) => 0.014 * (1 - 0.7 * t),
@@ -620,6 +669,7 @@ export const bush = (
         o.bark,
         { flex: [0, 0.4], ao: 0.5 },
       )
+    }
     const spin = rng.range(0, 6)
     for (let i = 0; i < n; i++) {
       const up = 1 - (1.62 * (i + 0.5)) / n

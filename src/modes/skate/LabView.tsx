@@ -1,5 +1,6 @@
 // The feel lab's scene and panel: station picker, stepping and readouts for tuning the skating.
 
+import { must } from '../../core/must'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import {
@@ -12,6 +13,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  type Object3D,
   PlaneGeometry,
   Points,
   PointsMaterial,
@@ -19,6 +21,7 @@ import {
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  Texture,
   Vector3,
 } from 'three'
 import type { Controls } from './controls'
@@ -26,6 +29,10 @@ import { LAB } from './lab'
 import type { Station } from './park'
 import type { Sim } from './sim'
 import { M } from './tune'
+
+/** What the lab draws that has a geometry and a material of its own. */
+const drawn = (o: Object3D): o is Mesh | Sprite | Points | LineSegments =>
+  o instanceof Mesh || o instanceof Sprite || o instanceof Points || o instanceof LineSegments
 
 /** What the lab's panel and the game share. */
 export const bench = {
@@ -47,7 +54,7 @@ const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  draw(c.getContext('2d')!)
+  draw(must(c.getContext('2d')))
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8
@@ -72,14 +79,15 @@ const sign = (text: string, tall: number, color = '#fff') => {
 
 /** Metre lines on the ground, measuring poles by the ramps, and a line in the air wherever the skater has been. */
 export const LabWorld = ({ sim }: { sim: Sim }) => {
+  'use no memo' // changes three.js objects and the live game in frames
   const made = useMemo(() => {
     const group = new Group()
     const z = sim.park.floorZ
     const grid = paint(640, 640, (g) => {
       g.strokeStyle = '#1b1430'
       for (let i = 0; i <= 5; i++) {
-        g.globalAlpha = i % 5 ? 0.28 : 0.75
-        g.lineWidth = i % 5 ? 3 : 8
+        g.globalAlpha = i % 5 !== 0 ? 0.28 : 0.75
+        g.lineWidth = i % 5 !== 0 ? 3 : 8
         g.beginPath()
         g.moveTo(i * 128, 0)
         g.lineTo(i * 128, 640)
@@ -107,7 +115,7 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
       g.font = '800 88px system-ui, sans-serif'
       g.textAlign = 'center'
       for (let i = 0; i < 8; i++) {
-        g.fillStyle = i % 2 ? '#fff3df' : '#ff5a3c'
+        g.fillStyle = i % 2 !== 0 ? '#fff3df' : '#ff5a3c'
         g.fillRect(0, 2048 - (i + 1) * 256, 128, 256)
         g.fillStyle = '#1b1430'
         g.fillRect(0, 2048 - i * 256 - 132, 40, 8)
@@ -123,7 +131,7 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
       [18, 10.5],
       [49.3, -22.5],
       [36, -5],
-    ]) {
+    ] as const) {
       const m = new Mesh(pole, poleMaterial)
       m.rotation.x = Math.PI / 2
       m.position.set(x * M, y * M, z + 4 * M)
@@ -144,15 +152,21 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
     const dots = new Points(dot, new PointsMaterial({ color: '#ffffff', size: 5, sizeAttenuation: false }))
     trail.frustumCulled = dots.frustumCulled = false
     group.add(trail, dots)
-    return { group, trail, dots, tops: [] as Array<Sprite> }
+    return { group, trail, dots, tops: new Array<Sprite>() }
   }, [sim])
   useEffect(
     () => () =>
       made.group.traverse((o) => {
-        if (!(o instanceof Mesh || o instanceof Sprite || o instanceof Points || o instanceof LineSegments)) return
+        if (!drawn(o)) {
+          return
+        }
         o.geometry.dispose()
-        ;(o.material as MeshBasicMaterial).map?.dispose()
-        ;(o.material as MeshBasicMaterial).dispose()
+        for (const m of [o.material].flat()) {
+          if ('map' in m && m.map instanceof Texture) {
+            m.map.dispose()
+          }
+          m.dispose()
+        }
       }),
     [made],
   )
@@ -169,6 +183,7 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
       flipAt: -1,
       best: 0,
     }),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new sim starts a new track
     [sim],
   )
   useFrame(() => {
@@ -178,20 +193,24 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
       t.n = t.dots = 0
       made.trail.geometry.getAttribute('position').array.fill(0)
       made.dots.geometry.getAttribute('position').array.fill(0)
-      for (const s of made.tops.splice(0)) made.group.remove(s)
+      for (const s of made.tops.splice(0)) {
+        made.group.remove(s)
+      }
     }
     made.trail.visible = made.dots.visible = bench.trail
     const here = sim.p
     const step = t.last.distanceTo(here)
     if (step > 0.02) {
       if (step < 8) {
-        const at = made.trail.geometry.getAttribute('position') as BufferAttribute
-        const color = made.trail.geometry.getAttribute('color') as BufferAttribute
+        const at = made.trail.geometry.getAttribute('position')
+        const color = made.trail.geometry.getAttribute('color')
         const i = (t.n++ % TRAIL) * 2
         const [r, g, b] = COLORS[sim.mode]
         at.setXYZ(i, t.last.x, t.last.y, t.last.z + 0.1)
         at.setXYZ(i + 1, here.x, here.y, here.z + 0.1)
-        for (const k of [i, i + 1]) color.setXYZ(k, r, g, b)
+        for (const k of [i, i + 1]) {
+          color.setXYZ(k, r, g, b)
+        }
         at.needsUpdate = color.needsUpdate = true
       }
       t.last.copy(here)
@@ -199,16 +218,22 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
     const tenth = Math.floor(sim.time * 10)
     if (tenth !== t.tenth) {
       t.tenth = tenth
-      const at = made.dots.geometry.getAttribute('position') as BufferAttribute
+      const at = made.dots.geometry.getAttribute('position')
       at.setXYZ(t.dots++ % 600, here.x, here.y, here.z + 0.1)
       at.needsUpdate = true
     }
     // The last flight, in numbers, left hanging at its top.
     if (sim.mode === 'air') {
-      if (t.was !== 'air') t.air = { from: here.z, top: here.clone(), at: sim.time, spin: 0 }
-      if (here.z > t.air.top.z) t.air.top.copy(here)
+      if (t.was !== 'air') {
+        t.air = { from: here.z, top: here.clone(), at: sim.time, spin: 0 }
+      }
+      if (here.z > t.air.top.z) {
+        t.air.top.copy(here)
+      }
       t.air.spin = sim.spin
-      if (sim.flip && t.flipAt < 0) t.flipAt = sim.time
+      if (sim.flip && t.flipAt < 0) {
+        t.flipAt = sim.time
+      }
       if (!sim.flip && t.flipAt >= 0) {
         t.flip = sim.time - t.flipAt
         t.flipAt = -1
@@ -227,19 +252,25 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
         label.position.copy(t.air.top).z += 1
         made.group.add(label)
         made.tops.push(label)
-        if (made.tops.length > 8) made.group.remove(made.tops.shift()!)
+        if (made.tops.length > 8) {
+          made.group.remove(must(made.tops.shift()))
+        }
       }
     }
     t.was = sim.mode
-    for (const s of made.tops) s.visible = bench.trail
-    if (!bench.out) return
+    for (const s of made.tops) {
+      s.visible = bench.trail
+    }
+    if (!bench.out) {
+      return
+    }
     const speed = sim.v.length() / M
     const height = (here.z - sim.park.floorZ) / M
     const { input: i } = sim
     const keys = [
-      i.x && `x ${i.x.toFixed(2)}`,
-      i.y && `y ${i.y.toFixed(2)}`,
-      i.spin && `spin ${i.spin}`,
+      i.x !== 0 && `x ${i.x.toFixed(2)}`,
+      i.y !== 0 && `y ${i.y.toFixed(2)}`,
+      i.spin !== 0 && `spin ${i.spin}`,
       i.jump && 'jump',
       i.flip && 'flip',
       i.grab && 'grab',
@@ -259,12 +290,14 @@ export const LabWorld = ({ sim }: { sim: Sim }) => {
       // Per kilogram: what is left after a ramp says whether speed came from nowhere.
       `${(speed ** 2 / 2 + (sim.k.gravity / M) * height).toFixed(0)} J/kg`,
       t.text,
-      t.flip ? `${t.flip.toFixed(2)} s` : '-',
+      t.flip !== 0 ? `${t.flip.toFixed(2)} s` : '-',
       keys || '-',
     ]
     const cells = bench.out.children
     rows.forEach((r, n) => {
-      if (cells[n].textContent !== r) cells[n].textContent = r
+      if (cells[n]!.textContent !== r) {
+        cells[n]!.textContent = r
+      }
     })
   })
   return <primitive object={made.group} />
@@ -282,10 +315,13 @@ export const LabPanel = ({
   controls: Controls
   redraw: () => void
 }) => {
+  'use no memo' // reads and moves the live run
   const go = (i: number) => {
     const s = sim()
-    const at = stations[i]
-    if (!s) return
+    const at = stations[i]!
+    if (!s) {
+      return
+    }
     bench.station = i
     s.place(at.p, at.direction)
     controls.clear()
@@ -299,7 +335,10 @@ export const LabPanel = ({
             key={s.name}
             type="button"
             aria-pressed={bench.station === i}
-            onClick={(e) => (e.currentTarget.blur(), go(i))}
+            onClick={(e) => {
+              e.currentTarget.blur()
+              go(i)
+            }}
           >
             {i < 9 ? `${i + 1} ` : ''}
             {s.name}
@@ -322,7 +361,11 @@ export const LabPanel = ({
             key={s}
             type="button"
             aria-pressed={!bench.held && bench.slow === s}
-            onClick={(e) => (e.currentTarget.blur(), Object.assign(bench, { slow: s, held: false }), redraw())}
+            onClick={(e) => {
+              e.currentTarget.blur()
+              Object.assign(bench, { slow: s, held: false })
+              redraw()
+            }}
           >
             {s === 1 ? '1×' : `1/${1 / s}`}
           </button>
@@ -330,24 +373,32 @@ export const LabPanel = ({
         <button
           type="button"
           aria-pressed={bench.held}
-          onClick={(e) => (e.currentTarget.blur(), (bench.held = !bench.held), redraw())}
+          onClick={(e) => {
+            e.currentTarget.blur()
+            bench.held = !bench.held
+            redraw()
+          }}
         >
           Hold
         </button>
         <button
           type="button"
-          onClick={(e) => (
-            e.currentTarget.blur(),
-            Object.assign(bench, { held: true, steps: bench.steps + 4 }),
+          onClick={(e) => {
+            e.currentTarget.blur()
+            Object.assign(bench, { held: true, steps: bench.steps + 4 })
             redraw()
-          )}
+          }}
         >
           Step
         </button>
         <button
           type="button"
           aria-pressed={bench.trail}
-          onClick={(e) => (e.currentTarget.blur(), (bench.trail = !bench.trail), redraw())}
+          onClick={(e) => {
+            e.currentTarget.blur()
+            bench.trail = !bench.trail
+            redraw()
+          }}
         >
           Trail
         </button>
@@ -364,17 +415,27 @@ export const labKeys = (sim: Sim, c: Controls, redraw: () => void) => {
   const stations = sim.park.stations ?? []
   let moved = false
   for (let i = 0; i < Math.min(9, stations.length); i++) {
-    if (!c.hit(`Digit${i + 1}`)) continue
+    if (!c.hit(`Digit${i + 1}`)) {
+      continue
+    }
     bench.station = i
-    sim.place(stations[i].p, stations[i].direction)
+    sim.place(stations[i]!.p, stations[i]!.direction)
     c.clear()
     redraw()
     moved = true
   }
   const at = SPEEDS.indexOf(bench.slow)
-  if (c.hit('Comma'))
-    (Object.assign(bench, { slow: SPEEDS[Math.min(SPEEDS.length - 1, at + 1)], held: false }), redraw())
-  if (c.hit('Period')) (Object.assign(bench, { slow: SPEEDS[Math.max(0, at - 1)], held: false }), redraw())
-  if (c.hit('Slash')) ((bench.held = !bench.held), redraw())
+  if (c.hit('Comma')) {
+    Object.assign(bench, { slow: SPEEDS[Math.min(SPEEDS.length - 1, at + 1)], held: false })
+    redraw()
+  }
+  if (c.hit('Period')) {
+    Object.assign(bench, { slow: SPEEDS[Math.max(0, at - 1)], held: false })
+    redraw()
+  }
+  if (c.hit('Slash')) {
+    bench.held = !bench.held
+    redraw()
+  }
   return moved
 }

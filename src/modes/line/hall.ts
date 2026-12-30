@@ -42,26 +42,30 @@ const drawShop = (g: CanvasRenderingContext2D) => {
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const wall = g.createLinearGradient(0, 0, 0, H)
   ;['#10172a', '#1c2540', '#2b3350', '#2c2a30', '#1b191c'].forEach((c, i) =>
-    wall.addColorStop([0, 0.32, 0.5, 0.56, 1][i], c),
+    wall.addColorStop([0, 0.32, 0.5, 0.56, 1][i]!, c),
   )
   g.fillStyle = wall
   g.fillRect(0, 0, W, H)
   g.filter = 'blur(5px)'
   for (let i = 0; i < 110; i++) {
     const h = 24 + r() * 66
-    g.fillStyle = ['#24365a', '#323c52', '#4a372c', '#26504e', '#3d4260', '#51303a'][Math.floor(r() * 6)]
+    g.fillStyle = ['#24365a', '#323c52', '#4a372c', '#26504e', '#3d4260', '#51303a'][Math.floor(r() * 6)]!
     g.fillRect(((i * 0.618) % 1) * W, H * 0.525 - h, 9 + r() * 18, h)
   }
   g.fillStyle = '#26345c'
-  for (let i = 0; i < 9; i++) g.fillRect(60 + i * 44, 118, 34, 62)
+  for (let i = 0; i < 9; i++) {
+    g.fillRect(60 + i * 44, 118, 34, 62)
+  }
   g.fillStyle = '#3b4a70'
-  for (let i = 0; i < 16; i++) g.fillRect(i * 64 + 12, 60 + (i % 2) * 22, 40, 4)
+  for (let i = 0; i < 16; i++) {
+    g.fillRect(i * 64 + 12, 60 + (i % 2) * 22, 40, 4)
+  }
   g.filter = 'blur(26px)'
   g.fillStyle = '#ffb765'
   g.fillRect(560, 60, 120, 60)
   g.filter = 'none'
   for (let i = 0; i < 90; i++) {
-    g.fillStyle = `${['#ffcf8a', '#8fd0ff', '#ff8a5a', '#a0ffc4'][Math.floor(r() * 4)]}66`
+    g.fillStyle = `${['#ffcf8a', '#8fd0ff', '#ff8a5a', '#a0ffc4'][Math.floor(r() * 4)]!}66`
     g.beginPath()
     g.arc(r() * W, 190 + r() * 80, 1.8 + r() * 5.4, 0, 7)
     g.fill()
@@ -81,18 +85,18 @@ export class Hall {
   readonly road = roadUniforms()
   readonly look: Look
   readonly sun = new DirectionalLight('#ffe2b8', 1.9)
-  private fill = new DirectionalLight('#9fb6ff', 0.75)
-  private back = new DirectionalLight('#c9d4ff', 1.5)
-  private sky = new HemisphereLight('#b4c2ff', '#6a5a86', 1.0)
+  private readonly fill = new DirectionalLight('#9fb6ff', 0.75)
+  private readonly back = new DirectionalLight('#c9d4ff', 1.5)
+  private readonly sky = new HemisphereLight('#b4c2ff', '#6a5a86', 1.0)
   /** The room round the part, with its floor at the bottom: it turns when a map is on another side. */
-  private shop = new Group()
-  private floor = new Group()
+  private readonly shop = new Group()
+  private readonly floor = new Group()
   private dim!: Mesh
   /** How the room lies. */
   readonly tilt = new Quaternion()
   /** What metal mirrors. */
   env!: Texture
-  private junk: Array<{ dispose: () => void }> = []
+  private readonly junk: Array<{ dispose: () => void }> = []
 
   /** A piece at a time; `tell` says how far it is. */
   static async make(
@@ -102,25 +106,28 @@ export class Hall {
     pause: () => Promise<void>,
   ) {
     const hall = new Hall(part, open, edges)
-    const jobs = [
-      () => hall.room(),
-      () => hall.lamps(gl),
-      () => hall.metal(),
-      () => hall.bench(gl),
-      () => hall.sheet(gl),
-    ]
-    for (const [k, job] of jobs.entries()) {
-      await job()
-      tell((k + 1) / jobs.length)
+    const steps = 5
+    const done = async (k: number) => {
+      tell((k + 1) / steps)
       await pause()
     }
+    hall.room()
+    await done(0)
+    await hall.lamps(gl)
+    await done(1)
+    hall.metal()
+    await done(2)
+    hall.bench(gl)
+    await done(3)
+    hall.sheet(gl)
+    await done(4)
     return hall
   }
-  private constructor(
-    readonly part: Part,
-    open: Open,
-    private edges: Float32Array,
-  ) {
+  readonly part: Part
+  private readonly edges: Float32Array
+  private constructor(part: Part, open: Open, edges: Float32Array) {
+    this.part = part
+    this.edges = edges
     this.look = makeLook(open)
     this.shop.position.copy(part.center)
     this.shop.add(this.floor)
@@ -225,10 +232,10 @@ export class Hall {
         },
       ),
     )
-    const inner = metal.onBeforeCompile
+    const inner = metal.onBeforeCompile.bind(metal)
     metal.onBeforeCompile = (s, r) => {
       Object.assign(s.uniforms, road)
-      inner.call(metal, s, r)
+      inner(s, r)
     }
     const body = new Mesh(part.geometry, metal)
     body.castShadow = body.receiveShadow = true
@@ -281,6 +288,8 @@ export class Hall {
 
   dispose() {
     this.sun.shadow.map?.dispose()
-    for (const j of this.junk) j.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }

@@ -22,7 +22,7 @@ import {
   FRAG,
   FAR,
 } from './drones-pictures'
-import { type Event } from './here'
+import type { Event } from './here'
 import { near } from './near'
 import { TAU } from './strokes'
 import { Vector2, Vector3, BufferGeometry, BufferAttribute, ShaderMaterial, Points, Color } from 'three'
@@ -51,7 +51,9 @@ export const drones: Event = {
       const dir = new Vector2(Math.cos((i / 12) * TAU), Math.sin((i / 12) * TAU))
       let r = 0
       for (let t = 3; t < part.size.length(); t += 3) {
-        if (h.above(mx + dir.x * t, my + dir.y * t) === -Infinity) break
+        if (h.above(mx + dir.x * t, my + dir.y * t) === -Infinity) {
+          break
+        }
         r = t
       }
       if (Math.min(r, 70) > Math.min(reach, 70)) {
@@ -64,9 +66,11 @@ export const drones: Event = {
       my + away.y * Math.min(Math.max(0, reach - EDGE), reach * 0.75),
     ]
     let high = part.max.z
-    for (let i = 0; i <= 40; i++)
-      for (let j = 0; j <= 20; j++)
+    for (let i = 0; i <= 40; i++) {
+      for (let j = 0; j <= 20; j++) {
         high = Math.max(high, h.above(part.min.x + (part.size.x * i) / 40, part.min.y + (part.size.y * j) / 20))
+      }
+    }
     // Its half height (26), a margin of 6, and what the slant of our view takes off: the far edge of the town seems higher the farther behind the picture it is.
     const c = new Vector3(cx, cy, high + 32 + EDGE * Math.tan(LIFT_VIEW))
     // Where they start: the highest flat roof there is room on, else bare ground.
@@ -80,7 +84,9 @@ export const drones: Event = {
       : null
     // Else a clearing (trees make room if they must), smaller and smaller.
     for (const r of [2.4, 2, 1.7, 1.3]) {
-      if (at) break
+      if (at) {
+        break
+      }
       const [q] = h.clearings(r, 1, 0, true)
       if (q) {
         free = h.hold(q)
@@ -89,7 +95,9 @@ export const drones: Event = {
     }
     if (!at) {
       const g = h.ground(part.center.x, part.center.y)
-      if (g !== null) at = { x: part.center.x, y: part.center.y, z: g, r: 1.3 }
+      if (g !== null) {
+        at = { x: part.center.x, y: part.center.y, z: g, r: 1.3 }
+      }
     }
     // Nothing at all: they rise from behind the rim, from beyond the edge toward the camera's side.
     if (!at) {
@@ -110,9 +118,11 @@ export const drones: Event = {
 
     // When each change begins.
     const start: Array<number> = [0, 1.2]
-    for (let k = 2; k <= last; k++) start[k] = start[k - 1] + (k === 2 ? RISE : FLOW) + HOLD
+    for (let k = 2; k <= last; k++) {
+      start[k] = start[k - 1]! + (k === 2 ? RISE : FLOW) + HOLD
+    }
     const flow = (k: number) => (k === 1 ? RISE : k === last ? SINK : FLOW)
-    const out0 = start[last] + SINK + 0.5
+    const out0 = start[last]! + SINK + 0.5
     const total = out0 + OUT
 
     const geometry = new BufferGeometry()
@@ -176,7 +186,7 @@ export const drones: Event = {
 
     let k = 0
     const load = (to: number) => {
-      const [a, b] = [stages[to - 1], stages[to]]
+      const [a, b] = [stages[to - 1]!, stages[to]!]
       aFrom.array.set(a.pos)
       aTo.array.set(b.pos)
       aCf.array.set(a.col)
@@ -184,8 +194,8 @@ export const drones: Event = {
       aNf.array.set(a.nrm)
       aNt.array.set(b.nrm)
       for (let i = 0; i < N; i++) {
-        aFl.array[i * 2] = a.flag[i]
-        aFl.array[i * 2 + 1] = b.flag[i]
+        aFl.array[i * 2] = a.flag[i]!
+        aFl.array[i * 2 + 1] = b.flag[i]!
       }
       aFrom.needsUpdate =
         aTo.needsUpdate =
@@ -213,10 +223,12 @@ export const drones: Event = {
       see: { target: c.clone(), distance: FAR, up: LIFT_VIEW, turn: Math.atan2(-away.y, -away.x) },
       update(dt, _time, eye) {
         t += dt
-        while (k < last && t >= start[k + 1]) load(k + 1)
-        const prog = Math.min(1, Math.max(0, (t - start[k]) / flow(k)))
+        while (k < last && t >= start[k + 1]!) {
+          load(k + 1)
+        }
+        const prog = Math.min(1, Math.max(0, (t - start[k]!) / flow(k)))
         u.uProg.value = prog
-        u.uClk.value.set(t - start[k - 1], t - start[k])
+        u.uClk.value.set(t - start[k - 1]!, t - start[k]!)
         u.uOn.value = Math.min(1, t / 2.5)
         u.uOut.value = Math.min(1, Math.max(0, (t - out0) / OUT))
         // The pictures face whoever watches, and sway a little so that those at the side see them too.
@@ -230,7 +242,7 @@ export const drones: Event = {
         u.uHead.value = head + 0.62 * Math.sin(t * 0.3)
         // A soft light on the town from the middle of the picture's colour.
         const on = Math.min(1, t / 3, (total - t) / 3) * Math.min(1, Math.max(0, prog > 0.5 ? 1 : 0.4 + prog * 1.2))
-        const [m0, m1] = [stages[k - 1].mean, stages[k].mean]
+        const [m0, m1] = [stages[k - 1]!.mean, stages[k]!.mean]
         glow.copy(m0).lerp(m1, prog * prog * (3 - 2 * prog))
         if (dt > 0 && on > 0) {
           const [w, z] = [h.night * on * Math.min(1, Math.max(0, u.uProg.value > 0 || k > 1 ? 1 : 0.3)), high + 12]

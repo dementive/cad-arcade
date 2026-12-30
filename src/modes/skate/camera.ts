@@ -1,5 +1,6 @@
 // The chase camera (`Rig`) and the flyover shown while a part loads, driven by the sim's state.
 
+import { or } from '../../core/must'
 import { MathUtils, type PerspectiveCamera, Vector3 } from 'three'
 import type { Sim } from './sim'
 import { M } from './tune'
@@ -21,7 +22,7 @@ export class Rig {
   private distance = 15
   private lift = 0
   private veer = 0
-  private look = new Vector3()
+  private readonly look = new Vector3()
   private fov = 62
   private side = 1
   shake = 0
@@ -43,7 +44,9 @@ export class Rig {
     let t = 1.2
     while (t < want) {
       const gap = f.xyz(from.x - d.x * t, from.y - d.y * t, from.z - d.z * t) - 0.75
-      if (gap < 0.05) return Math.max(1.2, t - 0.1)
+      if (gap < 0.05) {
+        return Math.max(1.2, t - 0.1)
+      }
       t += Math.max(0.25, gap)
     }
     return want
@@ -53,7 +56,9 @@ export class Rig {
   update(sim: Sim, camera: PerspectiveCamera, dt: number, moved = dt) {
     const { v, normal: n, park, k } = sim
     // Somewhere else entirely: cut, do not swoop.
-    if (this.started && this.look.distanceTo(sim.p) > 30) this.started = false
+    if (this.started && this.look.distanceTo(sim.p) > 30) {
+      this.started = false
+    }
     const speed = v.length()
     const steep = sim.vert || (sim.mode === 'ride' && n.z < 0.6)
     const wall = sim.vert ? sim.wall : n
@@ -63,7 +68,7 @@ export class Rig {
     if (sim.mode === 'bail') {
       rate = 1.5
       pitch = -0.5
-    } else if (steep && !k.classic) {
+    } else if (steep && k.classic === 0) {
       const into = Math.atan2(-wall.y, -wall.x)
       const flatness = Math.hypot(v.x, v.y) / (speed + 1)
       // Along the wall more than up it: stay behind.
@@ -90,32 +95,41 @@ export class Rig {
       if (v.z > 2) {
         yaw = into
         // Carving along a wall rather than up it: stay behind.
-        if (flatness > 0.6) yaw = into + clamp(wrap(Math.atan2(v.y, v.x) - into), -1.1, 1.1)
+        if (flatness > 0.6) {
+          yaw = into + clamp(wrap(Math.atan2(v.y, v.x) - into), -1.1, 1.1)
+        }
         pitch = lerp(-0.1, k.camPitchUp, clamp(v.z / 40, 0, 1))
-        this.side = Math.sign(wrap(this.yaw - into)) || this.side
+        this.side = or(Math.sign(wrap(this.yaw - into)), this.side)
         rate = k.camTurnUp
       } else {
         // Coming down: off to the side it is already on, looking down the wall.
         const drift = v.x * -wall.y + v.y * wall.x
-        if (Math.abs(drift) > 8) this.side = Math.sign(-drift)
+        if (Math.abs(drift) > 8) {
+          this.side = Math.sign(-drift)
+        }
         yaw = into + this.side * -k.camSideDown
-        if (Math.abs(wrap(yaw - this.yaw)) > Math.abs(wrap(into + this.side * k.camSideDown - this.yaw)))
+        if (Math.abs(wrap(yaw - this.yaw)) > Math.abs(wrap(into + this.side * k.camSideDown - this.yaw))) {
           yaw = into + this.side * k.camSideDown
+        }
         pitch = -k.camPitchDown
         rate = k.camTurnDown
       }
     } else if (Math.hypot(v.x, v.y) > 5) {
       yaw = Math.atan2(v.y, v.x)
-      if (sim.mode === 'air' && !k.classic) rate = k.camTurnAir
+      if (sim.mode === 'air' && k.classic === 0) {
+        rate = k.camTurnAir
+      }
       // Kicked off a wall, facing the other way: swing round, do not whip.
-      if (sim.time - sim.plantDone < 0.7) rate = Math.min(rate, 1.1)
+      if (sim.time - sim.plantDone < 0.7) {
+        rate = Math.min(rate, 1.1)
+      }
       pitch =
         sim.mode === 'air'
           ? clamp(-k.camPitchAir + v.z * 0.003, -k.camPitchAir - 0.18, -k.camPitchAir + 0.17)
           : -k.camPitch + clamp(v.z / 120, -0.2, 0.3)
       if (sim.mode === 'grind') {
         pitch = -k.camPitchGrind
-        yaw += k.camSideGrind * (this.side || 1)
+        yaw += k.camSideGrind * (this.side !== 0 ? this.side : 1)
       }
     }
     if (!this.started) {
@@ -130,7 +144,7 @@ export class Rig {
 
     head.copy(sim.p).addScaledVector(sim.up, sim.mode === 'bail' ? 0.8 : 1.6)
     head.z += k.camHead
-    if (sim.mode === 'air' && !sim.vert && !k.classic) {
+    if (sim.mode === 'air' && !sim.vert && k.classic === 0) {
       // The view goes from take-off to landing and leaves the jump itself to the skater.
       const u = clamp(sim.modeTime / (sim.modeTime + sim.toLand), 0, 1)
       const level = lerp(
@@ -139,19 +153,30 @@ export class Rig {
         u * u,
       )
       head.z += (level - sim.p.z) * (1 - k.camArc)
-    } else if (sim.mode !== 'air') this.takeOff = sim.p.z
-    if (sim.vert || steep) head.z += clamp(v.z * 0.03, -1.5, 1.5)
+    } else if (sim.mode !== 'air') {
+      this.takeOff = sim.p.z
+    }
+    if (sim.vert || steep) {
+      head.z += clamp(v.z * 0.03, -1.5, 1.5)
+    }
     const gap = park.field.at(head)
-    if (gap < 1) head.addScaledVector(park.field.normal(head, eye), 1 - gap)
-    if (!this.started) this.look.copy(head)
-    else {
+    if (gap < 1) {
+      head.addScaledVector(park.field.normal(head, eye), 1 - gap)
+    }
+    if (!this.started) {
+      this.look.copy(head)
+    } else {
       this.look.addScaledVector(v, moved)
       this.look.lerp(head, 1 - Math.exp(-dt * k.camFollow))
-      if (this.look.distanceTo(head) > 6) this.look.sub(head).setLength(6).add(head)
+      if (this.look.distanceTo(head) > 6) {
+        this.look.sub(head).setLength(6).add(head)
+      }
     }
     // Look point must be in the open for the march to start.
     const lookGap = park.field.at(this.look)
-    if (lookGap < 0.9) this.look.addScaledVector(park.field.normal(this.look, eye), 0.9 - lookGap)
+    if (lookGap < 0.9) {
+      this.look.addScaledVector(park.field.normal(this.look, eye), 0.9 - lookGap)
+    }
 
     // Blocked behind? Go over the top.
     // Far enough back to see where you are; much further on a big one.
@@ -168,7 +193,9 @@ export class Rig {
         room = r
         lift = p - this.pitch
       }
-      if (room > want * 0.8) break
+      if (room > want * 0.8) {
+        break
+      }
     }
     // Still cramped? Lean round to whichever side has more room.
     let veer = 0
@@ -189,7 +216,7 @@ export class Rig {
     const tight =
       this.clear(sim, this.look, this.aim(dir, this.yaw + this.veer, clamp(this.pitch + this.lift, -1.4, 1.2)), want) <
       7
-    this.veer = lerp(this.veer, veer, 1 - Math.exp(-dt * (tight ? 26 : veer ? 7 : 2.5)))
+    this.veer = lerp(this.veer, veer, 1 - Math.exp(-dt * (tight ? 26 : veer !== 0 ? 7 : 2.5)))
     this.lift = lerp(this.lift, lift, 1 - Math.exp(-dt * (tight ? 30 : this.distance < 7 ? 11 : 4)))
     this.aim(dir, this.yaw + this.veer, clamp(this.pitch + this.lift, -1.4, 1.2))
     const free = this.clear(sim, this.look, dir, want)
@@ -198,7 +225,9 @@ export class Rig {
       : Math.min(free, lerp(this.distance, free, 1 - Math.exp(-dt * (this.distance < 7 ? 16 : 7))))
     eye.copy(this.look).addScaledVector(dir, -this.distance)
     const g = park.field.at(eye)
-    if (g < 0.6) eye.addScaledVector(park.field.normal(eye, head), 0.6 - g)
+    if (g < 0.6) {
+      eye.addScaledVector(park.field.normal(eye, head), 0.6 - g)
+    }
     this.minGap = Math.min(this.minGap, park.field.at(eye))
 
     this.shake *= Math.exp(-dt * 7)
@@ -212,7 +241,7 @@ export class Rig {
     head.z += Math.sin(T * 1.3 + 2) * s
     camera.lookAt(head)
     // Never lose them: tip the view just enough to keep head and board in the picture.
-    if (!k.classic) {
+    if (k.classic === 0) {
       const most = MathUtils.DEG2RAD * camera.fov * 0.5 * 0.72
       camera.updateMatrixWorld()
       const angle = (up: number) => {
@@ -222,7 +251,9 @@ export class Rig {
       }
       const [a, b] = [angle(0), angle(2 * M)]
       const [low, high] = [Math.min(a, b), Math.max(a, b)]
-      if (high - low < most * 2) camera.rotateX(high > most ? high - most : low < -most ? low + most : 0)
+      if (high - low < most * 2) {
+        camera.rotateX(high > most ? high - most : low < -most ? low + most : 0)
+      }
     }
     // Lean a little into fast turns.
     camera.rotateZ(clamp(this.yawV * k.camRoll, -0.07, 0.07))

@@ -26,11 +26,8 @@ const temperature = (t: number, gray: number): [number, number, number] => {
   const x = Math.min(0.9999, Math.max(0, t)) * (STOPS.length - 1),
     i = Math.floor(x),
     f = x - i
-  return [0, 1, 2].map((k) => (STOPS[i][k] * (1 - f) + STOPS[i + 1][k] * f) * (1 - gray) + gray) as [
-    number,
-    number,
-    number,
-  ]
+  const at = (k: number) => (STOPS[i]![k]! * (1 - f) + STOPS[i + 1]![k]! * f) * (1 - gray) + gray
+  return [at(0), at(1), at(2)]
 }
 
 const MAGS = 7
@@ -154,7 +151,9 @@ export const makeStars = (seed: number, uniforms: Record<string, { value: unknow
         .clone()
         .add(new Vector3(gauss(), gauss(), gauss()).multiplyScalar(r * 0.6))
         .normalize()
-      if (at.z < 0.12) at.setZ(0.12).normalize()
+      if (at.z < 0.12) {
+        at.setZ(0.12).normalize()
+      }
     }
   }
   const geometry = new BufferGeometry()

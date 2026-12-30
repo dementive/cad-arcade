@@ -112,9 +112,9 @@ float marks(){
 /** One material for all of them. The paint is what it is, times the coat of each. */
 export const hide = (u: Uniforms): MeshStandardMaterial => {
   const m = moverMaterial(u)
-  const base = m.onBeforeCompile
+  const base = m.onBeforeCompile.bind(m)
   m.onBeforeCompile = (s, gl) => {
-    base.call(m, s, gl)
+    base(s, gl)
     s.vertexShader = s.vertexShader
       .replace('void main() {', `${MOVE}\nvoid main() {`)
       .replace(

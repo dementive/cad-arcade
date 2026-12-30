@@ -1,4 +1,5 @@
 // The overlay of Bar Stock: gauges, pop-ups, the shop and the state the game loop shares with them.
+import { must, or } from '../../core/must'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon } from '../../core/icons'
 import type { Notice, useNotice } from '../../core/notice'
@@ -71,7 +72,7 @@ export class HudState {
   /** Holding V, or a part that has just come clean. */
   look = false
   id = 1
-  private listeners = new Set<() => void>()
+  private readonly listeners = new Set<() => void>()
   changed = () => this.listeners.forEach((l) => l())
   listen = (l: () => void) => {
     this.listeners.add(l)
@@ -84,32 +85,31 @@ export const useHud = (hud: HudState) => {
 }
 
 export const money = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`
-const nameOf = (code: number) => (code >= FIND ? FINDS[code - FIND].name : GOODS[code - 1].name)
+const nameOf = (code: number) => (code >= FIND ? FINDS[code - FIND]!.name : GOODS[code - 1]!.name)
 const Thing = ({ of }: { of: Picture }) => <img className="thing" src={useThumbs('stock', PICTURES)[of]} alt="" />
 
 /** A line of the price list: six upgrades and three things to put in a pocket. */
-export interface Offer {
-  key: UpKey | ItemKey
+interface OfferBase {
   title: string
   now: string
   note: string
   price: number | null
   level: number
   steps: number
-  item: boolean
 }
+export type Offer = (OfferBase & { key: UpKey; item: false }) | (OfferBase & { key: ItemKey; item: true })
 export const offers = (levels: Levels, items: Record<ItemKey, number>): Array<Offer> => [
   ...UPGRADES.map((u) => {
     const next = u.steps[levels[u.key] + 1]
     return {
       key: u.key,
       title: u.name,
-      now: next?.name ?? u.steps[levels[u.key]].name,
+      now: next?.name ?? u.steps[levels[u.key]]!.name,
       note: next?.note ?? 'As good as it gets.',
       price: next?.price ?? null,
       level: levels[u.key],
       steps: u.steps.length - 1,
-      item: false,
+      item: false as const,
     }
   }),
   ...ITEMS.map((i) => ({
@@ -120,7 +120,7 @@ export const offers = (levels: Levels, items: Record<ItemKey, number>): Array<Of
     price: items[i.key] >= i.most ? null : i.price(levels),
     level: items[i.key],
     steps: i.most,
-    item: true,
+    item: true as const,
   })),
 ]
 
@@ -129,7 +129,9 @@ export const shopOrder = (rows: Array<Offer>, cash: number) => {
   const rank = (o: Offer) => (o.price === null ? 2 : o.price <= cash ? 0 : 1)
   return rows
     .map((o, i) => ({ o, i }))
-    .sort((a, b) => rank(a.o) - rank(b.o) || (rank(a.o) === 1 ? a.o.price! - b.o.price! : a.i - b.i))
+    .sort((a, b) =>
+      or(rank(a.o) - rank(b.o), rank(a.o) === 1 ? must(a.o.price, 'price') - must(b.o.price, 'price') : a.i - b.i),
+    )
     .map(({ i }) => i)
 }
 
@@ -146,11 +148,14 @@ export const Shop = ({
   onPick: (i: number) => void
   onGo: () => void
 }) => {
+  'use no memo' // reads the live game while drawing
   const { shop } = hud
-  if (!shop) return null
+  if (!shop) {
+    return null
+  }
   const { sold } = shop
   const all = offers(sim.levels, sim.items)
-  const rows = shop.order.map((i) => all[i])
+  const rows = shop.order.map((i) => all[i]!)
   const best = [...(sold?.rows ?? [])].sort((a, b) => b.cash - a.cash)
   const more = best.slice(4).reduce((a, r) => a + r.cash, 0)
   return (
@@ -221,6 +226,7 @@ export const Shop = ({
         {rows.map((o, i) => {
           const can = o.price !== null && o.price <= sim.cash
           return (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the shop is played with the keys (digits, arrows, Enter), handled by the game loop; this is the pointer's way in
             <li
               key={o.key}
               className={`${i === shop.pick ? 'on' : ''} ${can ? 'can' : ''} ${o.price === null ? 'done' : ''}`}
@@ -246,7 +252,7 @@ export const Shop = ({
           )
         })}
       </ol>
-      <p>{shop.note || rows[shop.pick].note}</p>
+      <p>{shop.note || rows[shop.pick]!.note}</p>
       <footer>
         <span>
           <kbd>↓</kbd>choose
@@ -254,7 +260,7 @@ export const Shop = ({
         <span>
           <kbd>Enter</kbd>buy
         </span>
-        <button onClick={onGo}>
+        <button type="button" onClick={onGo}>
           <kbd>←</kbd>
           <kbd>→</kbd>back to work
         </button>
@@ -267,11 +273,12 @@ export const Shop = ({
 export const LIVE = { right: 16, top: 58, w: 190, h: 128 }
 /** How far the machine is from the nearest part, in tiles, and which way it lies: the arrow shows when it is far. */
 const toward = (sim: Sim, copy: number) => {
-  const c = sim.world.copies[copy]
+  const c = sim.world.copies[copy]!
   const gap = Math.max(c.y - sim.y, sim.y - c.y - c.slice.h, c.x - sim.x, sim.x - c.x - c.slice.w, 0)
   return { gap, angle: Math.atan2(c.y + c.slice.h / 2 - sim.y, c.x + c.slice.w / 2 - sim.x) }
 }
 export const Where = ({ sim }: { sim: Sim }) => {
+  'use no memo' // reads the live game while drawing
   const { world } = sim
   const { copy } = world.whereIs(sim.x, sim.y)
   const done = sim.clean.includes(copy)
@@ -293,6 +300,7 @@ export const Where = ({ sim }: { sim: Sim }) => {
 
 /** Holding V: the whole part, with its name, which of the five are clean and where the machine is. */
 export const Look = ({ sim, name }: { sim: Sim; name: string }) => {
+  'use no memo' // reads the live game while drawing
   const { copy, text } = sim.world.whereIs(sim.x, sim.y)
   return (
     <div className="look">
@@ -302,7 +310,7 @@ export const Look = ({ sim, name }: { sim: Sim; name: string }) => {
           <u
             key={i}
             className={`${sim.clean.includes(i) ? 'got' : ''} ${i === copy ? 'on' : ''}`}
-            style={{ background: sim.clean.includes(i) ? LAYERS[i].color : undefined }}
+            style={{ background: sim.clean.includes(i) ? LAYERS[i]!.color : undefined }}
           />
         ))}
       </span>
@@ -314,6 +322,7 @@ export const Look = ({ sim, name }: { sim: Sim; name: string }) => {
 const HOLD_SHOWN = 16
 /** The gauges. Drawn ten times a second, except the fuel, which moves with every frame. */
 export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }) => {
+  'use no memo' // reads the live game while drawing
   const fuel = useRef<HTMLElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const litres = useRef<HTMLElement>(null)
@@ -330,13 +339,22 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
         fuel.current.className = k < 0.2 ? 'low' : k < 0.45 ? 'half' : ''
       }
       // Enough for the way home and no more, or, when the way is not known, nearly empty.
-      if (bar.current) bar.current.dataset.alert = String(!sim.dead && (sim.warned || k < 0.12))
-      if (litres.current) litres.current.textContent = sim.fuel.toFixed(1)
-      if (depth.current)
+      if (bar.current) {
+        bar.current.dataset.alert = String(!sim.dead && (sim.warned || k < 0.12))
+      }
+      if (litres.current) {
+        litres.current.textContent = sim.fuel.toFixed(1)
+      }
+      if (depth.current) {
         depth.current.textContent = `Z ${sim.y < 0.5 ? ' 0.00' : `−${((sim.y - 0.66 + 0.34) * mm).toFixed(2)}`}`
+      }
       shown.current += (sim.cash - shown.current) * 0.16
-      if (Math.abs(sim.cash - shown.current) < 1) shown.current = sim.cash
-      if (till.current) till.current.textContent = money(shown.current)
+      if (Math.abs(sim.cash - shown.current) < 1) {
+        shown.current = sim.cash
+      }
+      if (till.current) {
+        till.current.textContent = money(shown.current)
+      }
     }
     draw()
     return () => cancelAnimationFrame(id)
@@ -346,28 +364,28 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
   const odd = sim.hold.length - goods.length
   const cells = Math.min(room, HOLD_SHOWN)
   const hull = Math.max(0, sim.hull / sim.armour)
-  const layer = LAYERS[layerAt(Math.max(0, sim.y))]
+  const layer = LAYERS[layerAt(Math.max(0, sim.y))]!
   const full = goods.length >= room
   return (
     <>
       <div className="top pan">
         <div className="dro">
-          <b ref={depth as never} />
+          <b ref={depth} />
           <small>{sim.y < 0.5 ? 'Top of stock' : layer.name}</small>
         </div>
-        <b className="cash ink" style={{ opacity: hud.shop ? 0 : 1 }} ref={till as never} />
+        <b className="cash ink" style={{ opacity: hud.shop ? 0 : 1 }} ref={till} />
       </div>
       <div className="machine pan">
         <div className="fuel" ref={bar} data-alert="false">
           <Icon n="gas-pump" tone="gold" size={32} />
           <div>
-            <i ref={fuel as never} />
+            <i ref={fuel} />
             {Array.from({ length: 9 }, (_, i) => (
               <u key={i} style={{ left: `${(i + 1) * 10}%` }} />
             ))}
           </div>
           <span className="ink">
-            <b ref={litres as never} />
+            <b ref={litres} />
             <small>L</small>
           </span>
         </div>
@@ -381,8 +399,10 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
           <Icon n="package" tone="gold" size={22} />
           <div>
             {Array.from({ length: cells }, (_, i) => {
-              const c = goods[Math.floor((i * room) / cells)]
-              return <i key={i} style={c ? { background: GOODS[c - 1].color, borderColor: '#fff8' } : undefined} />
+              const c = goods[Math.floor((i * room) / cells)] ?? 0
+              return (
+                <i key={i} style={c !== 0 ? { background: GOODS[c - 1]!.color, borderColor: '#fff8' } : undefined} />
+              )
             })}
           </div>
           <b>
@@ -393,7 +413,7 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
       </div>
       <div className="items">
         {ITEMS.map((i) =>
-          sim.items[i.key] ? (
+          sim.items[i.key] !== 0 ? (
             <div key={i.key} title={i.name}>
               <Thing of={i.key} />
               <kbd>{i.cap}</kbd>
@@ -409,13 +429,19 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
 /** One line at the top: it comes in, stays, and goes out by itself. */
 export const Toast = ({ notice }: { notice: Notice | null }) => {
   const [kept, setKept] = useState<Notice | null>(null)
-  if (notice && notice !== kept) setKept(notice)
+  if (notice && notice !== kept) {
+    setKept(notice)
+  }
   useEffect(() => {
-    if (notice || !kept) return
+    if (notice || !kept) {
+      return
+    }
     const t = window.setTimeout(() => setKept(null), 200)
     return () => window.clearTimeout(t)
   }, [notice, kept])
-  if (!kept) return null
+  if (!kept) {
+    return null
+  }
   return (
     <div className={`notice ${kept.tone} ${notice ? '' : 'out'}`} key={kept.id}>
       {kept.text}
@@ -426,7 +452,9 @@ export const Toast = ({ notice }: { notice: Notice | null }) => {
 /** One action, once, just above the bottom edge. */
 export const Tip = ({ id }: { id: string | null }) => {
   const tip = id ? TIPS[id] : null
-  if (!tip) return null
+  if (!tip) {
+    return null
+  }
   return (
     <div className="hint" key={id}>
       {tip.keys.map((k) => (
@@ -445,7 +473,9 @@ const Label = ({ hud, tag }: { hud: HudState; tag: Tag }) => {
     const move = () => {
       id = requestAnimationFrame(move)
       const t = hud.tag
-      if (el.current && t) el.current.style.transform = `translate(${t.sx}px, ${t.sy}px) translate(-50%, -100%)`
+      if (el.current && t) {
+        el.current.style.transform = `translate(${t.sx}px, ${t.sy}px) translate(-50%, -100%)`
+      }
     }
     move()
     return () => cancelAnimationFrame(id)
@@ -458,38 +488,41 @@ const Label = ({ hud, tag }: { hud: HudState; tag: Tag }) => {
   )
 }
 
-export const Overlay = ({ hud }: { hud: HudState }) => (
-  <>
-    {hud.radio && (
-      <div
-        className={`radio ${hud.radio.who === '???' ? 'odd' : hud.radio.who.toLowerCase()}`}
-        key={`r${hud.radio.id}`}
-      >
-        {hud.radio.who === '???' ? (
-          <Icon n="broadcast" tone="violet" move="flash" size={40} always />
-        ) : (
-          <Thing of={hud.radio.who} />
-        )}
-        <span>
-          <b>{hud.radio.who}</b>
-          {hud.radio.text}
+export const Overlay = ({ hud }: { hud: HudState }) => {
+  'use no memo' // reads the live game while drawing
+  return (
+    <>
+      {hud.radio && (
+        <div
+          className={`radio ${hud.radio.who === '???' ? 'odd' : hud.radio.who.toLowerCase()}`}
+          key={`r${hud.radio.id}`}
+        >
+          {hud.radio.who === '???' ? (
+            <Icon n="broadcast" tone="violet" move="flash" size={40} always />
+          ) : (
+            <Thing of={hud.radio.who} />
+          )}
+          <span>
+            <b>{hud.radio.who}</b>
+            {hud.radio.text}
+          </span>
+        </div>
+      )}
+      {hud.tag && !hud.away && !hud.shop && <Label hud={hud} tag={hud.tag} />}
+      {hud.pops.map((p) => (
+        <span key={p.id} className={`pop ink ${p.big ? 'big' : ''}`} style={{ left: p.x, top: p.y, color: p.color }}>
+          {p.text}
+          {p.n > 1 ? ` ×${p.n}` : ''}
         </span>
-      </div>
-    )}
-    {hud.tag && !hud.away && !hud.shop && <Label hud={hud} tag={hud.tag} />}
-    {hud.pops.map((p) => (
-      <span key={p.id} className={`pop ink ${p.big ? 'big' : ''}`} style={{ left: p.x, top: p.y, color: p.color }}>
-        {p.text}
-        {p.n > 1 ? ` ×${p.n}` : ''}
-      </span>
-    ))}
-    {hud.giving > 0 && (
-      <div className="giving">
-        <span>Calling Ron</span>
-        <i>
-          <u style={{ width: `${hud.giving * 100}%` }} />
-        </i>
-      </div>
-    )}
-  </>
-)
+      ))}
+      {hud.giving > 0 && (
+        <div className="giving">
+          <span>Calling Ron</span>
+          <i>
+            <u style={{ width: `${hud.giving * 100}%` }} />
+          </i>
+        </div>
+      )}
+    </>
+  )
+}

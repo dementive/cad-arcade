@@ -1,4 +1,5 @@
 // One ribbon over the metal, from flag to flag, that shows where the people are being sent.
+import { must } from '../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -10,31 +11,44 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three'
-import { type Road } from './paths'
+import type { Road } from './paths'
 
-const _o = new Vector3()
-const _p = new Vector3()
+const o_ = new Vector3()
+const arrowUniforms = () => ({
+  uTime: { value: 0 },
+  uColor: { value: new Color() },
+  uLong: { value: 1 },
+  uGood: { value: 1 },
+})
+const p_ = new Vector3()
 
 /** The order being given: a ribbon over the metal, from flag to flag. */
 export class Arrow {
   readonly group = new Group()
-  private shape = new BufferGeometry()
-  private solid: ShaderMaterial
-  private ghost: ShaderMaterial
-  private MOST = 420
+  private readonly shape = new BufferGeometry()
+  private readonly solid: ShaderMaterial
+  private readonly ghost: ShaderMaterial
+  private readonly MOST = 420
+  private readonly pos: BufferAttribute
+  private readonly uv: BufferAttribute
+  /** The uniforms of both ribbons. */
+  private readonly lit: Array<ReturnType<typeof arrowUniforms>> = []
   private key = ''
   constructor() {
-    this.shape.setAttribute(
-      'position',
-      new BufferAttribute(new Float32Array(this.MOST * 6), 3).setUsage(DynamicDrawUsage),
-    )
-    this.shape.setAttribute('aUv', new BufferAttribute(new Float32Array(this.MOST * 4), 2).setUsage(DynamicDrawUsage))
+    this.pos = new BufferAttribute(new Float32Array(this.MOST * 6), 3).setUsage(DynamicDrawUsage)
+    this.uv = new BufferAttribute(new Float32Array(this.MOST * 4), 2).setUsage(DynamicDrawUsage)
+    this.shape.setAttribute('position', this.pos)
+    this.shape.setAttribute('aUv', this.uv)
     const index: Array<number> = []
-    for (let i = 0; i < this.MOST - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
+    for (let i = 0; i < this.MOST - 1; i++) {
+      index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
+    }
     this.shape.setIndex(index)
-    const make = (ghost: boolean) =>
-      new ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uColor: { value: new Color() }, uLong: { value: 1 }, uGood: { value: 1 } },
+    const make = (ghost: boolean) => {
+      const uniforms = arrowUniforms()
+      this.lit.push(uniforms)
+      return new ShaderMaterial({
+        uniforms,
         vertexShader:
           'attribute vec2 aUv; varying vec2 vUv2; void main(){ vUv2 = aUv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `varying vec2 vUv2; uniform float uTime, uLong, uGood; uniform vec3 uColor;
@@ -66,6 +80,7 @@ export class Arrow {
         polygonOffsetFactor: -6,
         polygonOffsetUnits: -30,
       })
+    }
     this.solid = make(false)
     this.ghost = make(true)
     const [a, b] = [new Mesh(this.shape, this.ghost), new Mesh(this.shape, this.solid)]
@@ -80,60 +95,69 @@ export class Arrow {
     this.key = ''
   }
   show(legs: Array<Road>, color: Color, good: boolean, key: string) {
-    for (const m of [this.solid, this.ghost]) {
-      m.uniforms.uColor.value.copy(color)
-      m.uniforms.uGood.value = good ? 1 : 0
+    for (const u of this.lit) {
+      u.uColor.value.copy(color)
+      u.uGood.value = good ? 1 : 0
     }
     this.group.visible = true
-    if (this.key === key) return
+    if (this.key === key) {
+      return
+    }
     this.key = key
     const at: Array<Vector3> = []
     const up: Array<Vector3> = []
     for (const r of legs) {
-      at.push(...r.at.slice(at.length ? 1 : 0))
-      up.push(...r.up.slice(up.length ? 1 : 0))
+      at.push(...r.at.slice(at.length !== 0 ? 1 : 0))
+      up.push(...r.up.slice(up.length !== 0 ? 1 : 0))
     }
     // The point stops short of the number it points at.
     let spare = 4
     while (at.length > 6 && spare > 0) {
-      const end = at.pop()!
+      const end = must(at.pop())
       up.pop()
-      spare -= end.distanceTo(at[at.length - 1])
+      spare -= end.distanceTo(at[at.length - 1]!)
     }
     const skip = Math.max(1, Math.ceil(at.length / this.MOST))
     const ps = at.filter((_, i) => i % skip === 0 || i === at.length - 1)
     const us = up.filter((_, i) => i % skip === 0 || i === at.length - 1)
-    const pos = this.shape.getAttribute('position') as BufferAttribute
-    const uv = this.shape.getAttribute('aUv') as BufferAttribute
+    const { pos, uv } = this
     let far = 0
     const n = ps.length
     const side = new Vector3()
     const last = new Vector3()
     for (let i = 0; i < n; i++) {
-      const a = ps[Math.max(0, i - 1)]
-      const b = ps[Math.min(n - 1, i + 1)]
-      side.crossVectors(_o.subVectors(b, a), us[i])
-      if (side.lengthSq() < 1e-6) side.copy(last)
+      const a = ps[Math.max(0, i - 1)]!
+      const b = ps[Math.min(n - 1, i + 1)]!
+      side.crossVectors(o_.subVectors(b, a), us[i]!)
+      if (side.lengthSq() < 1e-6) {
+        side.copy(last)
+      }
       side.normalize()
       last.copy(side)
-      if (i) far += ps[i].distanceTo(ps[i - 1])
+      if (i !== 0) {
+        far += ps[i]!.distanceTo(ps[i - 1]!)
+      }
       for (const [k, s] of [
         [0, -1],
         [1, 1],
       ] as const) {
-        _p.copy(ps[i])
-          .addScaledVector(us[i], 1.1)
+        p_.copy(ps[i]!)
+          .addScaledVector(us[i]!, 1.1)
           .addScaledVector(side, s * 8.2)
-        pos.setXYZ(i * 2 + k, _p.x, _p.y, _p.z)
+        pos.setXYZ(i * 2 + k, p_.x, p_.y, p_.z)
         uv.setXY(i * 2 + k, far, s)
       }
     }
     pos.needsUpdate = uv.needsUpdate = true
     this.shape.setDrawRange(0, (n - 1) * 6)
-    for (const m of [this.solid, this.ghost]) m.uniforms.uLong.value = far
+    for (const u of this.lit) {
+      u.uLong.value = far
+    }
   }
   update(time: number) {
-    this.solid.uniforms.uTime.value = this.ghost.uniforms.uTime.value = time
+    for (const u of this.lit) {
+      u.uTime.value = time
+    }
   }
   dispose() {
     this.shape.dispose()

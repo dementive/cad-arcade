@@ -79,7 +79,7 @@ const DRAWING_NOTES = [
 ]
 /** Five notes: two of them send you to each other. */
 export const drawingNotes = (seed: number) => {
-  const at = (i: number) => DRAWING_NOTES[(seed + i * 4) % DRAWING_NOTES.length]
+  const at = (i: number) => DRAWING_NOTES[(seed + i * 4) % DRAWING_NOTES.length]!
   return [at(0), 'SEE NOTE 4.', at(1), 'SEE NOTE 2.', at(2)].map((t, i) => `${i + 1}. ${t}`)
 }
 /** Labels on the tool chest, top drawer first. */

@@ -1,10 +1,9 @@
 // Gathers what the page needs once a park is ready: its goals, orders, paint and workshop.
 
-import type { Mesh, MeshStandardMaterial } from 'three'
 import { breathe } from '../../core/Loading'
 import type { Ready } from './crossing'
 import { type Goal, goalsFor } from './goals'
-import { graffiti, type ParkUniforms, parkUniforms } from './look'
+import { type Decal, graffiti, type ParkUniforms, parkUniforms } from './look'
 import { Orders } from './orders'
 import { type Bench, benchOf } from './shop'
 
@@ -13,7 +12,9 @@ export type Pause = () => Promise<void>
 const pauses = (): Pause => {
   let since = performance.now()
   return async () => {
-    if (performance.now() - since < 20) return
+    if (performance.now() - since < 20) {
+      return
+    }
     await breathe()
     since = performance.now()
   }
@@ -25,7 +26,7 @@ export interface Site {
   uniforms: ParkUniforms
   orders: Orders | null
   goals: Array<Goal>
-  paint: Array<Mesh>
+  paint: Array<Decal>
   /** Not in the feel lab. */
   bench: Bench | null
 }
@@ -46,10 +47,9 @@ export const clearSite = ({ uniforms, paint, bench }: Site) => {
   uniforms.uField.value.dispose()
   uniforms.uNoise.value.dispose()
   for (const m of paint) {
-    const material = m.material as MeshStandardMaterial
     m.geometry.dispose()
-    material.map?.dispose()
-    material.dispose()
+    m.material.map?.dispose()
+    m.material.dispose()
   }
   bench?.dispose()
 }

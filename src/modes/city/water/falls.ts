@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial } from 'three'
 import type { Level } from '../plan/build'
 import type { GroundUniforms } from '../ground/ground'
@@ -26,15 +27,15 @@ export const fallMesh = (
   const nor: Array<number> = []
   const fall: Array<number> = []
   const index: Array<number> = []
-  const all: Array<{ from: number; to: number; at: [number, number, number]; pool?: { much: number } }> = []
+  const all: Array<{ from: number; to: number; at: [number, number, number]; pool?: { much: number } | undefined }> = []
   for (const f of falls) {
     const from = pos.length / 3
     const [nx, ny] = [f.b[1] - f.a[1], f.a[0] - f.b[0]]
-    const l = Math.hypot(nx, ny) || 1
+    const l = or(Math.hypot(nx, ny), 1)
     // Out over the lip: away from the water side.
     const mid: P2 = [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]
     const sign = f.out
-      ? Math.sign(f.out[0] * nx + f.out[1] * ny) || 1
+      ? or(Math.sign(f.out[0] * nx + f.out[1] * ny), 1)
       : heightAt(mid[0] + (nx / l) * 0.4, mid[1] + (ny / l) * 0.4) < f.top - 4
         ? 1
         : -1
@@ -51,14 +52,14 @@ export const fallMesh = (
     for (const [k, off] of [
       [0, 0.02],
       [1, 0.1],
-    ]) {
+    ] as const) {
       const base = pos.length / 3
       for (let i = 0; i <= rows; i++) {
         const t = (i / rows) * time
         const down = Math.max(0, (GRAVITY / 2) * t * t)
         const o = 0.05 + off + out * t
         // It pulls itself together a little, then frays.
-        const draw = 1 - 0.12 * Math.min(1, t) + (k ? 0.1 : 0.04) * Math.max(0, t - 0.8)
+        const draw = 1 - 0.12 * Math.min(1, t) + (k !== 0 ? 0.1 : 0.04) * Math.max(0, t - 0.8)
         for (let j = 0; j <= wide; j++) {
           const s = (j / wide - 0.5) * draw
           pos.push(
@@ -68,7 +69,7 @@ export const fallMesh = (
           )
           nor.push(ox * 0.9, oy * 0.9, 0.3)
           fall.push(seed + s * l + k * 11.3, t, time, Math.min(0.5 - Math.abs(j / wide - 0.5), 0.5) * l)
-          if (i && j) {
+          if (i !== 0 && j !== 0) {
             const m = base + i * (wide + 1) + j
             index.push(m - wide - 2, m - wide - 1, m, m - wide - 2, m, m - 1)
           }
@@ -83,7 +84,9 @@ export const fallMesh = (
           much: Math.min(1, 0.45 + l * 0.4),
         }
       : undefined
-    if (pool) sea.stir.pools.push(pool)
+    if (pool) {
+      sea.stir.pools.push(pool)
+    }
     all.push({ from, to: pos.length / 3, at: [mid[0], mid[1], f.top], pool })
   }
   const g = new BufferGeometry()
@@ -99,7 +102,9 @@ export const fallMesh = (
       { x, y, z, wide: 0.6, climate: climate(x, y, z) },
       show(Array.from({ length: to - from }, (_, i) => from + i)),
       (o) => {
-        if (pool) pool.much = much * Math.max(0, 1 - o.ice * 1.6)
+        if (pool) {
+          pool.much = much * Math.max(0, 1 - o.ice * 1.6)
+        }
       },
     )
   })
@@ -164,8 +169,9 @@ export const fallMesh = (
     relight(s, { ...u, ...glow }, 'vec4(transformed, 1.)', { most: 4 })
     // Spray is lit from all sides: the sun shines into it as much as on it.
     const all = 'cityLight(diffuseColor.rgb, roughnessFactor, metalnessFactor, cN, cV, vWP)'
-    if (!s.fragmentShader.includes(all))
+    if (!s.fragmentShader.includes(all)) {
       throw new Error('The light of the city has changed: a waterfall does not know how to put its own in')
+    }
     s.fragmentShader = s.fragmentShader.replace(
       all,
       `(${all} + diffuseColor.rgb * uSunCol * skySun * sunShade(vWP + cN * .3, cN) * fallW * (.1 + .4 * pow(max(dot(-cV, uSunDir), 0.), 3.)))`,

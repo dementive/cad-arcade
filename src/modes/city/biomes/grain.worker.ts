@@ -10,24 +10,28 @@ const cloud = (rnd: () => number, first = 32) => {
     // Twice as large: soft between the points, so no squares show.
     const m = n * 2
     const wide = new Float32Array(n * m)
-    for (let y = 0; y < n; y++)
+    for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
-        const [a, b, c] = [v[y * n + ((x + n - 1) % n)], v[y * n + x], v[y * n + ((x + 1) % n)]]
+        const [a, b, c] = [v[y * n + ((x + n - 1) % n)]!, v[y * n + x]!, v[y * n + ((x + 1) % n)]!]
         wide[y * m + x * 2] = b * 0.75 + a * 0.25
         wide[y * m + x * 2 + 1] = b * 0.75 + c * 0.25
       }
+    }
     const next = new Float32Array(m * m)
     for (let y = 0; y < n; y++) {
       const [a, b, c] = [((y + n - 1) % n) * m, y * m, ((y + 1) % n) * m]
       for (let x = 0; x < m; x++) {
-        next[y * 2 * m + x] = wide[b + x] * 0.75 + wide[a + x] * 0.25
-        next[(y * 2 + 1) * m + x] = wide[b + x] * 0.75 + wide[c + x] * 0.25
+        next[y * 2 * m + x] = wide[b + x]! * 0.75 + wide[a + x]! * 0.25
+        next[(y * 2 + 1) * m + x] = wide[b + x]! * 0.75 + wide[c + x]! * 0.25
       }
     }
     v = next
     n = m
-    if (n <= first * 16)
-      for (let i = 0; i < v.length; i++) v[i] += (rnd() - 0.5) * Math.min(1, 0.36 + 0.16 * Math.log2(n / first) * 1.3)
+    if (n <= first * 16) {
+      for (let i = 0; i < v.length; i++) {
+        v[i]! += (rnd() - 0.5) * Math.min(1, 0.36 + 0.16 * Math.log2(n / first) * 1.3)
+      }
+    }
   }
   return v
 }
@@ -36,11 +40,12 @@ const cloud = (rnd: () => number, first = 32) => {
 const half = (v: Float32Array, n: number) => {
   const m = n >> 1
   const o = new Float32Array(m * m)
-  for (let y = 0; y < m; y++)
+  for (let y = 0; y < m; y++) {
     for (let x = 0; x < m; x++) {
       const i = y * 2 * n + x * 2
-      o[y * m + x] = (v[i] + v[i + 1] + v[i + n] + v[i + n + 1]) / 4
+      o[y * m + x] = (v[i]! + v[i + 1]! + v[i + n]! + v[i + n + 1]!) / 4
     }
+  }
   return o
 }
 /**
@@ -57,10 +62,10 @@ const sizes = (v: Float32Array, out: Array<Uint8Array>, at: number, wide = 0.17)
   const k = (wide * 255) / Math.sqrt(sq / v.length - mean * mean)
   let now = v
   for (let l = 0, n = N; n >= 1; l++, n >>= 1) {
-    const to = out[l]
+    const to = out[l]!
     const [next, m] = n > 1 ? [half(now, n), n >> 1] : [now, 1]
     const [soft, q] = m > 1 ? [half(next, m), m >> 1] : [next, m]
-    for (let y = 0; y < n; y++)
+    for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
         const i = y * n + x
         // What is there once everything finer than four dots is gone, softly from one to the next.
@@ -69,10 +74,11 @@ const sizes = (v: Float32Array, out: Array<Uint8Array>, at: number, wide = 0.17)
         const [fx, fy] = [u - x0, w - y0]
         const [a, b, c, d] = [x0 & (q - 1), (x0 + 1) & (q - 1), (y0 & (q - 1)) * q, ((y0 + 1) & (q - 1)) * q]
         const low =
-          (soft[c + a] * (1 - fx) + soft[c + b] * fx) * (1 - fy) + (soft[d + a] * (1 - fx) + soft[d + b] * fx) * fy
-        const r = 128 + (now[i] - mean + (now[i] - low) * (l ? CRISP : CRISP * 0.35)) * k
+          (soft[c + a]! * (1 - fx) + soft[c + b]! * fx) * (1 - fy) + (soft[d + a]! * (1 - fx) + soft[d + b]! * fx) * fy
+        const r = 128 + (now[i]! - mean + (now[i]! - low) * (l !== 0 ? CRISP : CRISP * 0.35)) * k
         to[i * 4 + at] = r < 0 ? 0 : r > 255 ? 255 : r
       }
+    }
     now = next
   }
 }
@@ -86,7 +92,7 @@ export const bake = () => {
   const turf = new Float32Array(N * N)
   for (let i = 0; i < 52000; i++) {
     const [x0, y0] = [rnd() * N, rnd() * N]
-    const lie = a[((y0 | 0) & (N - 1)) * N + ((x0 | 0) & (N - 1))]
+    const lie = a[((y0 | 0) & (N - 1)) * N + ((x0 | 0) & (N - 1))]!
     // A tuft leans one way, and the next tuft another.
     const t = lie * 9 + (rnd() - 0.5) * 1.5
     const [dx, dy, long] = [Math.cos(t), Math.sin(t), 9 + rnd() * 17]
@@ -96,22 +102,30 @@ export const bake = () => {
       const [x, y] = [(x0 + dx * k - dy * bow) | 0, (y0 + dy * k + dx * bow) | 0]
       const v = shade + (k / long) * 0.55
       turf[(y & (N - 1)) * N + (x & (N - 1))] = v
-      if (k < long * 0.6) turf[(y & (N - 1)) * N + ((x + 1) & (N - 1))] = v - 0.12
+      if (k < long * 0.6) {
+        turf[(y & (N - 1)) * N + ((x + 1) & (N - 1))] = v - 0.12
+      }
     }
   }
-  for (let i = 0; i < turf.length; i++) turf[i] += b[i] * 0.3
+  for (let i = 0; i < turf.length; i++) {
+    turf[i]! += b[i]! * 0.3
+  }
   const grit = new Float32Array(N * N)
   for (let i = 0; i < 30000; i++) {
     const [x0, y0, r] = [rnd() * N, rnd() * N, 1.5 + 6 * rnd() ** 3]
     const [shade, far] = [rnd() - 0.45, Math.ceil(r)]
-    for (let y = -far; y <= far; y++)
+    for (let y = -far; y <= far; y++) {
       for (let x = -far; x <= far; x++) {
         const d = (x * x + y * y) / (r * r)
-        if (d < 1)
+        if (d < 1) {
           grit[((y0 + y) & (N - 1)) * N + ((x0 + x) & (N - 1))] = d > 0.62 ? shade - 0.35 : shade + (y - x) * 0.05
+        }
       }
+    }
   }
-  for (let i = 0; i < grit.length; i++) grit[i] += a[(i + 517 * N + 211) % (N * N)] * 0.35
+  for (let i = 0; i < grit.length; i++) {
+    grit[i]! += a[(i + 517 * N + 211) % (N * N)]! * 0.35
+  }
   const levels = Array.from({ length: Math.log2(N) + 1 }, (_, l) => new Uint8Array((N >> l) ** 2 * 4))
   sizes(a, levels, 0)
   sizes(turf, levels, 1, 0.2)
@@ -122,5 +136,5 @@ export const bake = () => {
 
 onmessage = () => {
   const levels = bake()
-  postMessage(levels, { transfer: levels.map((l) => l.buffer as ArrayBuffer) })
+  postMessage(levels, { transfer: levels.map((l) => l.buffer) })
 }

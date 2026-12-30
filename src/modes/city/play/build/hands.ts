@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { Mesh, type MeshStandardMaterial, Vector3, Vector4 } from 'three'
 import { quick } from '../../render/resolve'
 import type { Spot } from './ground'
@@ -78,7 +79,9 @@ export class Hands {
   straight = false
   loose = false
   private stop: Array<() => void> = []
-  constructor(readonly g: Build) {
+  readonly g: Build
+  constructor(g: Build) {
+    this.g = g
     const { el } = g.stage
     this.pale = quick(matter(g.stage.world.u, this.tint)) as MeshStandardMaterial
     this.pale.transparent = true
@@ -168,7 +171,8 @@ export class Hands {
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (this.touches.size === 2) {
         this.drop(true)
-        const [a, b] = [...this.touches.values()]
+        const two = [...this.touches.values()]
+        const [a, b] = [must(two[0], 'touch'), must(two[1], 'touch')]
         this.pinch = Math.hypot(a.x - b.x, a.y - b.y)
         this.doing = { what: 'pan', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, moved: 0, button: 0 }
         g.eye.grab(...this.ndc(), null)
@@ -294,7 +298,8 @@ export class Hands {
         t.y = e.clientY
       }
       if (this.touches.size === 2 && this.doing.what === 'pan') {
-        const [a, b] = [...this.touches.values()]
+        const two = [...this.touches.values()]
+        const [a, b] = [must(two[0], 'touch'), must(two[1], 'touch')]
         const d = Math.hypot(a.x - b.x, a.y - b.y)
         const [mx, my] = [(a.x + b.x) / 2, (a.y + b.y) / 2]
         const h = g.stage.el.clientHeight
@@ -470,7 +475,7 @@ export class Hands {
     if (d.what === 'grow' || d.what === 'body' || d.what === 'knob') {
       const i = g.town.items.get(d.id)
       if (!i) return
-      const [, lo, hi] = KINDS[i.kind].h
+      const [, lo, hi] = KINDS[i.kind]!.h
       if (lo < hi) g.learn('floors')
       const h = Math.max(lo, Math.min(hi, i.h + by))
       if (h === i.h) {
@@ -488,7 +493,7 @@ export class Hands {
     if (this.focus !== null && !this.g.scored) {
       const i = g.town.items.get(this.focus)
       if (i) {
-        const [, lo, hi] = KINDS[i.kind].h
+        const [, lo, hi] = KINDS[i.kind]!.h
         const h = Math.max(lo, Math.min(hi, i.h + by))
         if (h !== i.h) {
           g.town.put({ ...i, h })
@@ -555,11 +560,11 @@ export class Hands {
     if (!again && !hit) return
     if (hit) {
       const n = d.pts.length
-      const [lx, ly] = [d.pts[n - 2], d.pts[n - 1]]
+      const [lx, ly] = [d.pts[n - 2]!, d.pts[n - 1]!]
       const gap = Math.hypot(hit.x - lx, hit.y - ly)
       if (this.straight) {
         const [x, y] = this.join(hit.x, hit.y, d.id)
-        d.pts = [d.pts[0], d.pts[1], x, y]
+        d.pts = [d.pts[0]!, d.pts[1]!, x, y]
       } else if (gap > 0.34) {
         // Not across the picture in one go: the pointer went over the horizon.
         if (gap > 14) return
@@ -568,7 +573,8 @@ export class Hands {
         d.pts.push(lx + (hit.x - lx) * k, ly + (hit.y - ly) * k)
       } else return
       let len = 0
-      for (let i = 2; i < d.pts.length; i += 2) len += Math.hypot(d.pts[i] - d.pts[i - 2], d.pts[i + 1] - d.pts[i - 1])
+      for (let i = 2; i < d.pts.length; i += 2)
+        len += Math.hypot(d.pts[i]! - d.pts[i - 2]!, d.pts[i + 1]! - d.pts[i - 1]!)
       const steps = Math.floor(len / 0.5)
       if (steps !== Math.floor(d.len / 0.5)) {
         if (d.way.kind === 'path') sounds.gravel(steps)
@@ -645,7 +651,7 @@ export class Hands {
     // How far it looks for neighbors.
     const mine = g.scored ? (this.ghost ?? (d.what === 'grow' ? town.items.get(d.id) : null)) : null
     if (mine && RULES[mine.kind]) {
-      const r = RULES[mine.kind].reach - 1 + Math.max(mine.l, mine.d) * 0.4
+      const r = RULES[mine.kind]!.reach - 1 + Math.max(mine.l, mine.d) * 0.4
       chalk.line(
         'reach',
         Array.from({ length: 73 }, (_, n): [number, number] => [
@@ -705,7 +711,7 @@ export class Hands {
     if (way)
       chalk.line(
         'fway',
-        way.steps.map((s, n): [number, number, number] => [s.x, s.y, way.walk[n]]),
+        way.steps.map((s, n): [number, number, number] => [s.x, s.y, way.walk[n]!]),
         '#ff5a3c',
         0.9,
         0.12,
@@ -772,7 +778,7 @@ export class Hands {
       this.outline(`lead${n}`, i, '#ffd9a8', lead.shown * pulse, 0.1, kind.on === 'cliff' ? i.z : undefined)
   }
   outline(id: string, i: Item, color: string, alpha: number, o = 0.1, z?: number) {
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     const pts: Array<[number, number]> = []
     if (k.round)
       for (let n = 0; n <= 40; n++) {
@@ -790,8 +796,10 @@ export class Hands {
       ]
       for (let n = 0; n < 4; n++)
         for (let q = 0; q < 6; q++)
-          pts.push(global(i, c[n][0] + ((c[n + 1][0] - c[n][0]) * q) / 6, c[n][1] + ((c[n + 1][1] - c[n][1]) * q) / 6))
-      pts.push(pts[0])
+          pts.push(
+            global(i, c[n]![0] + ((c[n + 1]![0] - c[n]![0]) * q) / 6, c[n]![1] + ((c[n + 1]![1] - c[n]![1]) * q) / 6),
+          )
+      pts.push(pts[0]!)
     }
     this.g.chalk.line(
       id,
@@ -809,7 +817,7 @@ export class Hands {
       this.doing = { what: 'none' }
       return
     }
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     if (k.on === 'cliff') {
       this.growAlong(d, i, dt)
       return
@@ -874,7 +882,7 @@ export class Hands {
   /** On a wall it gets longer along it, to either side. */
   private growAlong(d: Extract<Doing, { what: 'grow' }>, i: Item, dt: number) {
     const { g } = this
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     const [c, s] = [Math.cos(i.turn), Math.sin(i.turn)]
     const [x, y] = this.ndc()
     const cam = g.stage.camera
@@ -915,7 +923,7 @@ export class Hands {
       g.tell()
     }
     const i = g.town.items.get(d.id)!
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     // Over the ground under the hand, wherever that is.
     const on = this.look(false)
     const p = on ? this.level(on.z + Math.max(0, d.dz - d.good.z) * 0.6) : null
@@ -974,7 +982,7 @@ export class Hands {
   private haunt(dt: number) {
     const { g } = this
     const { land } = g.town
-    let kind = KINDS[g.tool]
+    let kind = KINDS[g.tool]!
     let hit = this.aimed
     // In a round what stands, stands: over a house one means the place beside it.
     if (hit?.item && g.scored) hit = { x: hit.x, y: hit.y, z: land.over(hit.x, hit.y), item: null, cliff: null }
@@ -1009,7 +1017,7 @@ export class Hands {
       hit.z > cliff.foot + 1.3
     ) {
       name = 'ledge'
-      kind = KINDS.ledge
+      kind = must(KINDS.ledge, 'ledge')
     }
     if (kind.on === 'cliff' && !cliff) hit = wallNear(land, hit.x, hit.y) ?? hit
     this.rest = hit
@@ -1112,7 +1120,7 @@ export class Hands {
   /** Out over an edge or in the water: what would hold it there. */
   private stilts(i: Item, seat: { ok: boolean; hang: number; wet: number }, at: Vector3) {
     const { g } = this
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     const need = seat.ok && !k.round && !k.thin && k.on !== 'cliff' && (seat.hang > 0.03 || seat.wet > 0.05)
     if (!need) {
       if (this.legs) this.legs.visible = false
@@ -1216,7 +1224,7 @@ export class Hands {
     }
   }
   private place(i: Item) {
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     const list: Array<[Knob['id'], number, number, number]> = []
     const o = 0.42
     if (k.l[2] > k.l[1] + 0.2) list.push(['l0', -i.l / 2 - o, 0, 0.35], ['l1', i.l / 2 + o, 0, 0.35])
@@ -1237,7 +1245,7 @@ export class Hands {
       this.doing = { what: 'none' }
       return
     }
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     let next: Item = { ...i }
     if (d.knob === 'h') {
       // So many pixels are one floor here.
@@ -1326,10 +1334,10 @@ const thin = (p: Array<number>, off: number): Array<number> => {
   keep[0] = keep[keep.length - 1] = 1
   const go = (a: number, b: number) => {
     let [m, far] = [-1, off]
-    const [dx, dy] = [p[b * 2] - p[a * 2], p[b * 2 + 1] - p[a * 2 + 1]]
+    const [dx, dy] = [p[b * 2]! - p[a * 2]!, p[b * 2 + 1]! - p[a * 2 + 1]!]
     const l = Math.hypot(dx, dy) || 1e-6
     for (let i = a + 1; i < b; i++) {
-      const q = Math.abs((p[i * 2] - p[a * 2]) * dy - (p[i * 2 + 1] - p[a * 2 + 1]) * dx) / l
+      const q = Math.abs((p[i * 2]! - p[a * 2]!) * dy - (p[i * 2 + 1]! - p[a * 2 + 1]!) * dx) / l
       if (q > far) {
         far = q
         m = i

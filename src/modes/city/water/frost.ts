@@ -41,10 +41,16 @@ export interface Icy {
 
 const within = (loops: Array<Array<P2>>, x: number, y: number) => {
   let wet = false
-  for (const l of loops)
-    for (let i = 0, j = l.length - 1; i < l.length; j = i++)
-      if (l[i][1] > y !== l[j][1] > y && x < l[j][0] + ((y - l[j][1]) / (l[i][1] - l[j][1])) * (l[i][0] - l[j][0]))
+  for (const l of loops) {
+    for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+      if (
+        l[i]![1] > y !== l[j]![1] > y &&
+        x < l[j]![0] + ((y - l[j]![1]) / (l[i]![1] - l[j]![1])) * (l[i]![0] - l[j]![0])
+      ) {
         wet = !wet
+      }
+    }
+  }
   return wet
 }
 
@@ -71,11 +77,15 @@ export class Frost {
     o.broken = 0
     o.cold = want > 0.25
     o.told = -1
-    for (const f of o.show) f(o)
+    for (const f of o.show) {
+      f(o)
+    }
   }
   /** `temp`: how much warmer or colder than usual the weather makes it. */
   update(dt: number, temp: number) {
-    if (!dt || (this.wait += dt) < 0.12) return
+    if (dt === 0 || (this.wait += dt) < 0.12) {
+      return
+    }
     const by = this.wait
     this.wait = 0
     for (const o of this.all) {
@@ -86,37 +96,49 @@ export class Frost {
       o.since = want > 0.02 ? o.since + by : 0
       const had = o.cold
       o.cold = want > 0.25 || o.ice > 0.14
-      if (!had && o.cold && o.wide > 1) this.turned?.('cold')
+      if (!had && o.cold && o.wide > 1) {
+        this.turned?.('cold')
+      }
       // Small waters are quicker.
       const pace = by / (18 + Math.min(26, o.wide * 5))
       const bore = o.ice > BEARS
-      if (melts || o.since > 9)
+      if (melts || o.since > 9) {
         o.ice = melts ? Math.max(want, o.ice - pace * 0.8) : Math.min(want, o.ice + pace * cold * 0.8)
+      }
       o.broken = melts && o.ice < 0.85 ? Math.min(1, o.broken + by / 9) : Math.max(0, o.broken - by / 16)
-      if (bore !== o.ice > BEARS && o.wide > 1) this.turned?.(bore ? 'melts' : 'bears')
+      if (bore !== o.ice > BEARS && o.wide > 1) {
+        this.turned?.(bore ? 'melts' : 'bears')
+      }
       const sum = o.ice * 7 + o.broken
       if (Math.abs(sum - o.told) > 0.004) {
         o.told = sum
-        for (const f of o.show) f(o)
+        for (const f of o.show) {
+          f(o)
+        }
       }
     }
   }
   /** For pictures and tests: as if it had been like this for long. */
   skip(temp: number) {
-    for (const o of this.all) this.settle(o, temp)
+    for (const o of this.all) {
+      this.settle(o, temp)
+    }
   }
   /** The water at a place, or the one nearest to it. */
   of(x: number, y: number, z: number) {
     let [best, d]: [Icy | undefined, number] = [undefined, 3]
-    for (const o of this.all)
+    for (const o of this.all) {
       if (Math.abs(o.z - z) < 0.6) {
-        if (o.loops && within(o.loops, x, y)) return o
+        if (o.loops && within(o.loops, x, y)) {
+          return o
+        }
         const q = Math.hypot(o.x - x, o.y - y) - o.wide
         if (q < d) {
           d = q
           best = o
         }
       }
+    }
     return best
   }
 }
@@ -130,13 +152,17 @@ export const iced = (g: BufferGeometry) => {
   return (own: ReadonlyArray<number>) => {
     const [from, to] = own.reduce(([a, b], k) => [Math.min(a, k), Math.max(b, k)], [n, 0])
     return (o: Icy) => {
-      for (const k of own) a.setXYZW(k, o.ice, o.broken, o.wide, (o.x * 7.1 + o.y * 3.3) % 50)
+      for (const k of own) {
+        a.setXYZW(k, o.ice, o.broken, o.wide, (o.x * 7.1 + o.y * 3.3) % 50)
+      }
       // Nobody has looked for a while: all of it, then.
       if (a.updateRanges.length > 60) {
         a.clearUpdateRanges()
         a.addUpdateRange(0, n * 4)
       }
-      if (to >= from) a.addUpdateRange(from * 4, (to - from + 1) * 4)
+      if (to >= from) {
+        a.addUpdateRange(from * 4, (to - from + 1) * 4)
+      }
       a.needsUpdate = true
     }
   }

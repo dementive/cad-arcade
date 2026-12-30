@@ -14,7 +14,9 @@ page.on(
 )
 const part = await partOf(which)
 await page.goto(`${base}/?mode=city${part ? `&part=${encodeURIComponent(part)}` : ''}`)
-for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__city?.run)); i++) await page.waitForTimeout(1000)
+for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__city?.run)); i++) {
+  await page.waitForTimeout(1000)
+}
 await page.waitForTimeout(1500)
 await page.getByTitle('Weather and lens').click()
 await page
@@ -25,17 +27,19 @@ await page.keyboard.press('Escape')
 await page.addStyleTag({ content: '.city-menu,.city-top{display:none!important}' })
 for (const job of jobs) {
   const [name, hour, where, frames = 12, ms = 500, speed = 1] = job.split(':')
-  const at = await page.evaluate(
-    ([w, h, sp]) => {
+  await page.evaluate(
+    ([, h, sp]) => {
       const c = window.__city
-      if (h !== '') c.run(+h, +sp)
+      if (h !== '') {
+        c.run(+h, +sp)
+      }
       return true
     },
     [where, hour, speed],
   )
   await page.waitForTimeout(1800)
   // A station is only worth a look with a train coming in.
-  if (where === 'station')
+  if (where === 'station') {
     await page
       .waitForFunction(
         () => {
@@ -56,8 +60,9 @@ for (const job of jobs) {
         { timeout: 90_000 },
       )
       .catch(() => console.log(name, 'no busy train in time'))
+  }
   // Nor a stop without a bus, or a commuter who has left already.
-  if (where === 'boarding')
+  if (where === 'boarding') {
     await page
       .waitForFunction(
         () => {
@@ -81,7 +86,8 @@ for (const job of jobs) {
         { timeout: 90_000 },
       )
       .catch(() => console.log(name, 'no busy bus in time'))
-  if (where === 'commuter')
+  }
+  if (where === 'commuter') {
     await page
       .waitForFunction(
         () => {
@@ -104,9 +110,10 @@ for (const job of jobs) {
         { timeout: 90_000, polling: 60 },
       )
       .catch(() => console.log(name, 'nobody leaves for work'))
+  }
   const seen = await page.evaluate((w) => {
     const c = window.__city
-    const { sim, towns } = c.world
+    const { sim } = c.world
     const { map, net } = sim
     let at = null
     let far = 7
@@ -146,7 +153,9 @@ for (const job of jobs) {
       const i = map.stops
         .map((s, k) => ({ s, n: s.kind === 'train' ? sim.transit.queue[k].length + 0.5 + (at_.has(k) ? 50 : 0) : -1 }))
         .sort((a, b) => b.n - a.n)[0]
-      if (!i || i.n < 0) return null
+      if (!i || i.n < 0) {
+        return null
+      }
       const p = {}
       net.walks[i.s.link].t.at(i.s.linkS, p)
       at = [p.x, p.y, p.z]
@@ -156,7 +165,9 @@ for (const job of jobs) {
         .filter((q) => q.use === 'school')
         .map((b) => ({ b, n: sim.feet.list.filter((q) => Math.hypot(q.x - b.door.x, q.y - b.door.y) < 6).length }))
         .sort((p, q) => q.n - p.n)
-      if (!l.length) return null
+      if (!l.length) {
+        return null
+      }
       spots = l.slice(0, 4).map(({ b }) => [b.door.x, b.door.y, b.door.z])
       at = spots[0]
       far = 9
@@ -172,7 +183,9 @@ for (const job of jobs) {
       at = [s.x, s.y, s.z]
       far = 6
     } else if (w === 'boarding') {
-      if (window.__stop === undefined) return null
+      if (window.__stop === undefined) {
+        return null
+      }
       const i = map.stops[window.__stop]
       const p = {}
       net.walks[i.link].t.at(i.linkS, p)
@@ -181,7 +194,9 @@ for (const job of jobs) {
       const n = new Map()
       for (const q of sim.feet.list) {
         const l = q.kerb >= 0 ? q.kerb : q.segs[q.i]?.link
-        if (l >= 0 && map.walks[l].kind === 'crossing') n.set(l, (n.get(l) ?? 0) + 1)
+        if (l >= 0 && map.walks[l].kind === 'crossing') {
+          n.set(l, (n.get(l) ?? 0) + 1)
+        }
       }
       const l = [...n]
         .sort((a, b) => b[1] - a[1])
@@ -192,12 +207,16 @@ for (const job of jobs) {
           t.at(t.length / 2, p)
           return [p.x, p.y, p.z]
         })
-      if (!l.length) return null
+      if (!l.length) {
+        return null
+      }
       spots = l
       at = l[0]
     } else if (w === 'commuter') {
       const a = sim.people[window.__who]
-      if (!a?.w) return null
+      if (!a?.w) {
+        return null
+      }
       const q = c.world.meet(a, c.world.towns[0].position(a, 1, new c.director.eye.constructor()))
       c.director.follow = q.follow
       c.director.joined = 0
@@ -215,7 +234,9 @@ for (const job of jobs) {
     let p = null
     const most = far
     for (const spot of spots ?? [at]) {
-      if (eye) break
+      if (eye) {
+        break
+      }
       far = most
       at = spot
       p = new V(...at)
@@ -226,7 +247,9 @@ for (const job of jobs) {
         (l) => l.link.kind === 'pavement' || l.link.kind === 'path' || l.link.kind === 'platform',
       )
       const o = {}
-      if (near.id >= 0) net.walks[near.id].t.at(near.s, o)
+      if (near.id >= 0) {
+        net.walks[near.id].t.at(near.s, o)
+      }
       const way = near.id >= 0 ? Math.atan2(o.dy, o.dx) : 0
       const all = far
       // Not through a house.
@@ -241,7 +264,7 @@ for (const job of jobs) {
       const clear = (e) => {
         for (let k = 0.02; k <= 1.04; k += 0.03) {
           const [x, y, z] = [p.x + (e.x - p.x) * k, p.y + (e.y - p.y) * k, p.z + 0.2 + (e.z - p.z - 0.2) * k]
-          for (const b of near_)
+          for (const b of near_) {
             if (
               z > b.z - 0.5 &&
               z < b.z + b.height + 0.8 &&
@@ -252,13 +275,15 @@ for (const job of jobs) {
                 [0, 0.5],
                 [0, -0.5],
               ].some(([i, j]) => inside(b.c, x + i * k, y + j * k))
-            )
+            ) {
               return false
+            }
+          }
         }
         return true
       }
-      for (const k of [1, 0.65, 0.45])
-        for (const lift of [0.4, 0.6, 0.85])
+      for (const k of [1, 0.65, 0.45]) {
+        for (const lift of [0.4, 0.6, 0.85]) {
           for (const a of [
             0.25,
             -0.25,
@@ -273,15 +298,21 @@ for (const job of jobs) {
             1.9,
             -1.9,
           ].map((q) => q + way)) {
-            if (eye) break
+            if (eye) {
+              break
+            }
             far = all * k
             const e = new V(
               p.x + Math.cos(a) * far * Math.cos(lift),
               p.y + Math.sin(a) * far * Math.cos(lift),
               p.z + Math.sin(lift) * far,
             )
-            if (clear(e) && c.world.sees(p.clone().setZ(p.z + 0.2), e)) eye = e
+            if (clear(e) && c.world.sees(p.clone().setZ(p.z + 0.2), e)) {
+              eye = e
+            }
           }
+        }
+      }
     }
     eye ??= new V(p.x, p.y - far * 0.5, p.z + far)
     c.look(eye.x, eye.y, eye.z, p.x, p.y, p.z + 0.1)

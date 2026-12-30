@@ -1,4 +1,5 @@
 import { Color, DataArrayTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector2, Vector4 } from 'three'
+import { fromKeys, keysOf } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import type { Biome } from './biome'
 import type { P2 } from '../streets/grid'
@@ -228,26 +229,22 @@ export interface Fallen {
   color: string
 }
 
-const linear = Object.fromEntries(
-  Object.entries(LOOK).map(([k, v]) => {
-    const of = (hex: string) => {
-      const c = new Color(hex)
-      return [c.r, c.g, c.b]
-    }
-    return [
-      k,
-      [
-        [...of(v.a), v.sand ?? 0],
-        [...of(v.b), v.snow ?? 0],
-        [...of(v.road), v.chips ?? 0],
-        [...of(v.pave), v.bare ?? 0],
-        [...of(v.rock), k === 'downtown' ? 1 : 0],
-        [...of(v.shore), v.foam ?? 0.6],
-        [...of(v.water), v.ice ?? 0],
-      ].flat(),
-    ]
-  }),
-) as Record<Biome, Array<number>>
+const linear = fromKeys(keysOf(LOOK), (k): Array<number> => {
+  const v = LOOK[k]
+  const of = (hex: string) => {
+    const c = new Color(hex)
+    return [c.r, c.g, c.b]
+  }
+  return [
+    [...of(v.a), v.sand ?? 0],
+    [...of(v.b), v.snow ?? 0],
+    [...of(v.road), v.chips ?? 0],
+    [...of(v.pave), v.bare ?? 0],
+    [...of(v.rock), k === 'downtown' ? 1 : 0],
+    [...of(v.shore), v.foam ?? 0.6],
+    [...of(v.water), v.ice ?? 0],
+  ].flat()
+})
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
@@ -278,13 +275,23 @@ export const rough = (x: number, y: number) =>
 const banded = (s: Float32Array, n: number, x: number, y: number) => {
   let all = 0
   let one = true
-  for (let k = 0; k < n; k++) if (s[k] > 0.001 && s[k] < 0.999) one = false
-  if (one) return s
   for (let k = 0; k < n; k++) {
-    if (s[k] > 0.001) s[k] = (s[k] * Math.exp(noise(x * 0.06 + k * 13.7, y * 0.06 + k * 5.1) - 0.5)) ** 6
-    all += s[k]
+    if (s[k]! > 0.001 && s[k]! < 0.999) {
+      one = false
+    }
   }
-  for (let k = 0; k < n; k++) s[k] /= all || 1
+  if (one) {
+    return s
+  }
+  for (let k = 0; k < n; k++) {
+    if (s[k]! > 0.001) {
+      s[k] = (s[k]! * Math.exp(noise(x * 0.06 + k * 13.7, y * 0.06 + k * 5.1) - 0.5)) ** 6
+    }
+    all += s[k]!
+  }
+  for (let k = 0; k < n; k++) {
+    s[k]! /= all !== 0 ? all : 1
+  }
   return s
 }
 
@@ -311,18 +318,25 @@ export function* soilMap(
     // Most of it is all one country.
     const one = s.findIndex((v) => v > 0.999)
     if (one >= 0) {
-      const l = pure[one]
-      for (let q = 0; q < l.length; q++) data[(q >> 2) * page + at + (q & 3)] = l[q]
+      const l = pure[one]!
+      for (let q = 0; q < l.length; q++) {
+        data[(q >> 2) * page + at + (q & 3)] = l[q]!
+      }
       return
     }
     sum.fill(0)
-    for (let k = 0; k < zones.length; k++)
-      if (s[k] > 0.001) {
-        const l = linear[zones[k].biome]
-        for (let q = 0; q < sum.length; q++) sum[q] += l[q] * s[k]
+    for (let k = 0; k < zones.length; k++) {
+      if (s[k]! > 0.001) {
+        const l = linear[zones[k]!.biome]
+        for (let q = 0; q < sum.length; q++) {
+          sum[q]! += l[q]! * s[k]!
+        }
       }
+    }
     const mix = bytes(sum)
-    for (let q = 0; q < mix.length; q++) data[(q >> 2) * page + at + (q & 3)] = mix[q]
+    for (let q = 0; q < mix.length; q++) {
+      data[(q >> 2) * page + at + (q & 3)] = mix[q]!
+    }
   }
   // The lowest and the highest ground within an arm's length of everywhere.
   const [low, high] = [new Float32Array(w * h), new Float32Array(w * h)]
@@ -331,25 +345,30 @@ export function* soilMap(
     const here = Float32Array.from(low, (_, n) =>
       f.heightAt(f.ox + ((n % w) + 0.5) * c, f.oy + (Math.floor(n / w) + 0.5) * c),
     )
-    for (const v of here)
+    for (const v of here) {
       if (Number.isFinite(v)) {
         z0 = Math.min(z0, v)
         z1 = Math.max(z1, v)
       }
+    }
     yield
     const r = Math.ceil(1.2 / c)
     const [l, m] = [new Float32Array(w * h), new Float32Array(w * h)]
     for (const [step, many, from, to] of [
       [1, w, [here, here], [l, m]],
       [w, h, [l, m], [low, high]],
-    ] as Array<[number, number, [Float32Array, Float32Array], [Float32Array, Float32Array]]>) {
+    ] satisfies Array<[number, number, [Float32Array, Float32Array], [Float32Array, Float32Array]]>) {
       for (let n = 0; n < w * h; n++) {
         const p = step === 1 ? n % w : Math.floor(n / w)
         let [a, b] = [Infinity, -Infinity]
         for (let q = -Math.min(r, p); q <= Math.min(r, many - 1 - p); q++) {
-          const [u, v] = [from[0][n + q * step], from[1][n + q * step]]
-          if (Number.isFinite(u) && u < a) a = u
-          if (Number.isFinite(v) && v > b) b = v
+          const [u, v] = [from[0][n + q * step]!, from[1][n + q * step]!]
+          if (Number.isFinite(u) && u < a) {
+            a = u
+          }
+          if (Number.isFinite(v) && v > b) {
+            b = v
+          }
         }
         to[0][n] = a
         to[1][n] = b
@@ -359,64 +378,85 @@ export function* soilMap(
   }
   const levels = 2 * LAYERS * page
   for (let j = 0; j < h; j++) {
-    if (j % 4 === 0) yield
+    if (j % 4 === 0) {
+      yield
+    }
     for (let i = 0; i < w; i++) {
       const n = i + w * j
-      if (!Number.isFinite(low[n])) continue
+      if (!Number.isFinite(low[n])) {
+        continue
+      }
       const [x, y] = [f.ox + (i + 0.5) * c, f.oy + (j + 0.5) * c]
-      draw(x, y, low[n], n * 4)
-      if (high[n] - low[n] > 2.2) {
-        draw(x, y, high[n], n * 4 + LAYERS * page)
-        data[levels + n * 4] = (255 * (low[n] + 1.6 - z0)) / (z1 - z0 || 1)
+      draw(x, y, low[n]!, n * 4)
+      if (high[n]! - low[n]! > 2.2) {
+        draw(x, y, high[n]!, n * 4 + LAYERS * page)
+        data[levels + n * 4] = (255 * (low[n]! + 1.6 - z0)) / (z1 - z0 !== 0 ? z1 - z0 : 1)
       } else {
         data[levels + n * 4] = 255
-        for (let q = 0; q < LAYERS; q++)
-          for (let e = 0; e < 4; e++) data[(LAYERS + q) * page + n * 4 + e] = data[q * page + n * 4 + e]
+        for (let q = 0; q < LAYERS; q++) {
+          for (let e = 0; e < 4; e++) {
+            data[(LAYERS + q) * page + n * 4 + e] = data[q * page + n * 4 + e]!
+          }
+        }
       }
     }
   }
   // Whoever looks sideways for the color, as `SOIL` does, has to know the level a little earlier than the two pictures differ.
   {
     const r = Math.ceil(0.9 / c)
-    let from = Uint8Array.from({ length: w * h }, (_, n) => (Number.isFinite(low[n]) ? data[levels + n * 4] : 255))
+    let from = Uint8Array.from({ length: w * h }, (_, n) => (Number.isFinite(low[n]) ? data[levels + n * 4]! : 255))
     const known = from
     for (const [step, many] of [
       [1, w],
       [w, h],
-    ]) {
+    ] as const) {
       const to = new Uint8Array(w * h)
       for (let n = 0; n < w * h; n++) {
         const p = step === 1 ? n % w : Math.floor(n / w)
         let a = 255
-        for (let q = -Math.min(r, p); q <= Math.min(r, many - 1 - p); q++)
-          if (from[n + q * step] < a) a = from[n + q * step]
+        for (let q = -Math.min(r, p); q <= Math.min(r, many - 1 - p); q++) {
+          if (from[n + q * step]! < a) {
+            a = from[n + q * step]!
+          }
+        }
         to[n] = a
       }
       from = to
       yield
     }
-    for (let n = 0; n < w * h; n++) if (known[n] === 255) data[levels + n * 4] = from[n]
+    for (let n = 0; n < w * h; n++) {
+      if (known[n] === 255) {
+        data[levels + n * 4] = from[n]!
+      }
+    }
   }
   // They sweep beside a runway: one sort of ground only.
   if (runway) {
     const { a, b, z } = runway
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
     const long = Math.hypot(dx, dy)
-    for (let j = 0; j < h; j++)
+    for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const [x, y] = [f.ox + (i + 0.5) * c - a[0], f.oy + (j + 0.5) * c - a[1]]
         const [u, v] = [(x * dx + y * dy) / long, Math.abs(x * dy - y * dx) / long]
         const bare = smooth(13, 9, v) * smooth(-11, -7, u) * smooth(long + 11, long + 7, u)
-        if (!bare) continue
+        if (bare === 0) {
+          continue
+        }
         for (const [level, set] of [
           [low, 0],
           [high, LAYERS * page],
         ] as const) {
-          if (Math.abs(level[i + w * j] - z) > 3) continue
+          if (Math.abs(level[i + w * j]! - z) > 3) {
+            continue
+          }
           const at = (i + w * j) * 4 + set
-          for (let q = 0; q < 3; q++) data[page + at + q] += (data[at + q] - data[page + at + q]) * bare
+          for (let q = 0; q < 3; q++) {
+            data[page + at + q]! += (data[at + q]! - data[page + at + q]!) * bare
+          }
         }
       }
+    }
     yield
   }
   // Leaves and petals, on the ground the tree stands on and not on what lies below it: thick round the trunk, thin where the crown ends, and between two trees a little of both.
@@ -429,41 +469,54 @@ export function* soilMap(
       let was = f.heightAt(q.x, q.y)
       for (let k = 1; k <= many; k++) {
         const z = f.heightAt(q.x + ((x - q.x) * k) / many, q.y + ((y - q.y) * k) / many)
-        if (!(Math.abs(z - was) < 0.4)) return false
+        if (!(Math.abs(z - was) < 0.4)) {
+          return false
+        }
         was = z
       }
       return true
     }
     for (const q of fallen) {
-      if (i++ % 200 === 0) yield
+      if (i++ % 200 === 0) {
+        yield
+      }
       color.set(q.color)
       const [px, py, r] = [(q.x - f.ox) / c - 0.5, (q.y - f.oy) / c - 0.5, q.r / c]
-      for (let y = Math.max(0, Math.ceil(py - r)); y <= Math.min(h - 1, py + r); y++)
+      for (let y = Math.max(0, Math.ceil(py - r)); y <= Math.min(h - 1, py + r); y++) {
         for (let x = Math.max(0, Math.ceil(px - r)); x <= Math.min(w - 1, px + r); x++) {
           const n = x + w * y
           const much = smooth(1, 0.35, Math.hypot(x - px, y - py) / r)
-          if (much < 0.02 || !falls(q, f.ox + (x + 0.5) * c, f.oy + (y + 0.5) * c)) continue
+          if (much < 0.02 || !falls(q, f.ox + (x + 0.5) * c, f.oy + (y + 0.5) * c)) {
+            continue
+          }
           const here = f.heightAt(f.ox + (x + 0.5) * c, f.oy + (y + 0.5) * c)
           for (const [level, k] of [
             [low, 1],
             [high, 2],
           ] as const) {
             // Next to a wall only one of the two is the ground it stands on.
-            if (high[n] - low[n] > 1.9 && Math.abs(level[n] - here) > (high[n] - low[n]) / 2) continue
+            if (high[n]! - low[n]! > 1.9 && Math.abs(level[n]! - here) > (high[n]! - low[n]!) / 2) {
+              continue
+            }
             const at = levels + page * k + n * 4
-            const was = data[at + 3] / 255
+            const was = data[at + 3]! / 255
             const part = much / (was + much)
-            for (const [e, v] of [color.r, color.g, color.b].entries())
-              data[at + e] += (Math.sqrt(v) * 255 - data[at + e]) * part
+            for (const [e, v] of [color.r, color.g, color.b].entries()) {
+              data[at + e]! += (Math.sqrt(v) * 255 - data[at + e]!) * part
+            }
             data[at + 3] = 255 * (was + much - was * much)
           }
         }
+      }
     }
   }
   yield
   // And how low the lower one is: nothing falls on what is below that, under an overhang.
-  for (let n = 0; n < w * h; n++)
-    data[levels + n * 4 + 1] = Number.isFinite(low[n]) ? Math.max(0, (255 * (low[n] - z0)) / (z1 - z0 || 1)) : 0
+  for (let n = 0; n < w * h; n++) {
+    data[levels + n * 4 + 1] = Number.isFinite(low[n])
+      ? Math.max(0, (255 * (low[n]! - z0)) / (z1 - z0 !== 0 ? z1 - z0 : 1))
+      : 0
+  }
   const t = new DataArrayTexture(data, w, h, ALL)
   t.format = RGBAFormat
   t.type = UnsignedByteType
@@ -473,7 +526,7 @@ export function* soilMap(
   return {
     uSoil: { value: t },
     uSoilBox: { value: new Vector4(f.ox, f.oy, w * c, h * c) },
-    uSoilZ: { value: new Vector2(z0, z1 - z0 || 1) },
+    uSoilZ: { value: new Vector2(z0, z1 - z0 !== 0 ? z1 - z0 : 1) },
   }
 }
 

@@ -1,7 +1,7 @@
 /** Park scenes of play: a kite on a string and a playground. */
 
 import { TAU } from './strokes'
-import { Group, type Mesh, type Object3D, Vector3 } from 'three'
+import { type Object3D, Vector3 } from 'three'
 import { sitting } from '../people/still'
 import { C, Cloth, hue, type Made, Mk, type Piece, place, type Scene, Strand, type V3 } from './scenes-kit'
 import { bench, bush, face, flowers } from './scenes-props'
@@ -19,10 +19,15 @@ const playground: Scene = {
     mk.ring(0, 0, 0.007, 1.0, 0.01, '#6e6a62', 'z', 0, 36)
     // The swing frame: two A-frames and a top bar; the seats are pieces.
     const sx = -0.55
-    for (const s of [-1, 1])
-      for (const k of [-1, 1]) mk.rod([sx + k * 0.085, s * 0.22, 0], [sx, s * 0.22, 0.38], 0.007, red, 0.006, 0, 8)
+    for (const s of [-1, 1]) {
+      for (const k of [-1, 1]) {
+        mk.rod([sx + k * 0.085, s * 0.22, 0], [sx, s * 0.22, 0.38], 0.007, red, 0.006, 0, 8)
+      }
+    }
     mk.rod([sx, -0.235, 0.38], [sx, 0.235, 0.38], 0.0085, red)
-    for (const s of [-1, 1]) mk.ball(sx, s * 0.225, 0.38, 0.011, 0.011, 0.011, C.dark, 0, 7)
+    for (const s of [-1, 1]) {
+      mk.ball(sx, s * 0.225, 0.38, 0.011, 0.011, 0.011, C.dark, 0, 7)
+    }
     // The slide: ladder, platform, a rail round it, the slope and a curl at the bottom.
     mk.at(0.42, 0.5, 0, -0.6, () => {
       const h = 0.25
@@ -31,20 +36,27 @@ const playground: Scene = {
         [0.06, -0.05],
         [0.06, 0.05],
         [-0.06, 0.05],
-      ])
+      ] as const) {
         mk.rod([x, y, 0], [x, y, h], 0.0055, steel)
+      }
       mk.box(0, 0, h, 0.14, 0.12, 0.008, yellow, 0, 0.003)
       for (const [x, y, w, d] of [
         [-0.065, 0, 0.005, 0.12],
         [0, 0.057, 0.14, 0.005],
-      ] as Array<[number, number, number, number]>)
+      ] satisfies Array<[number, number, number, number]>) {
         mk.box(x, y, h + 0.008, w, d, 0.07, C.white, 0, 0.002)
+      }
       mk.rod([-0.065, -0.057, h + 0.07], [-0.065, 0.057, h + 0.07], 0.004, red)
-      for (let i = 1; i <= 5; i++) mk.rod([-0.08, -0.04, i * 0.04], [-0.08, 0.04, i * 0.04], 0.0038, steel)
-      for (const s of [-1, 1]) mk.rod([-0.08, s * 0.04, 0], [-0.065, s * 0.04, h + 0.06], 0.004, steel)
+      for (let i = 1; i <= 5; i++) {
+        mk.rod([-0.08, -0.04, i * 0.04], [-0.08, 0.04, i * 0.04], 0.0038, steel)
+      }
+      for (const s of [-1, 1]) {
+        mk.rod([-0.08, s * 0.04, 0], [-0.065, s * 0.04, h + 0.06], 0.004, steel)
+      }
       mk.plank([0.07, 0, h + 0.004], [0.4, 0, 0.026], 0.07, 0.005, blue, 0, 0.002)
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         mk.plank([0.07, s * 0.038, h + 0.012], [0.4, s * 0.038, 0.034], 0.004, 0.014, hue(blue, '#000', 0.25), 0, 0.001)
+      }
       mk.plank([0.4, 0, 0.026], [0.46, 0, 0.016], 0.07, 0.005, blue, 0, 0.002)
     })
     // The sandpit: a frame, sand, a bucket and a spade.
@@ -54,17 +66,20 @@ const playground: Scene = {
       mk.cyl(0.07, -0.05, 0.022, 0.014, 0.022, red, 0.011, 0, 10)
       mk.rod([-0.06, 0.07, 0.024], [-0.02, 0.09, 0.04], 0.0025, C.wood)
       mk.box(-0.075, 0.063, 0.024, 0.02, 0.018, 0.003, blue, 0, 0.001)
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         mk.cyl(0.02 + i * 0.002, 0.05, 0.02 + i * 0.012, 0.025 - i * 0.007, 0.012, '#e2d0a2', 0.02 - i * 0.007, 0, 10)
+      }
     })
     bench(mk, 0.1, 0.8, -Math.PI / 2, 0.36)
     bush(mk, -0.9, -0.4, 0.07, C.leaf, 5, 2)
     // Pieces: the swings, the seesaw and the roundabout; kids carved onto them.
     const hang = (kid: boolean, y: number, shirt: string): Piece => {
       const g = new Mk()
-      for (const s of [-1, 1]) g.rod([0, s * 0.046, 0], [0, s * 0.046, -0.265], 0.0013, C.steel, 0.0013, 0, 4)
+      for (const s of [-1, 1]) {
+        g.rod([0, s * 0.046, 0], [0, s * 0.046, -0.265], 0.0013, C.steel, 0.0013, 0, 4)
+      }
       g.box(0, 0, -0.285, 0.05, 0.1, 0.012, yellow, 0, 0.004)
-      if (kid)
+      if (kid) {
         g.raw(
           sitting(0.0, 0, -0.285 + 0.011, shirt, {
             size: 0.62,
@@ -75,6 +90,7 @@ const playground: Scene = {
             ],
           }),
         )
+      }
       return {
         geo: g.geometry(),
         at: [sx, y, 0.38],
@@ -165,7 +181,13 @@ const kiteShape = () => {
   const mk = new Mk()
   // A diamond kite about 0.6 wide: four quarters in four colors, each in three bands going out, spars and a bridle.
   const [w, top, bot] = [0.3, 0.4, -0.3]
-  const P: Record<string, V3> = { top: [0, 0, top], bot: [0, 0, bot], l: [-w, 0, 0], r: [w, 0, 0], mid: [0, 0, 0] }
+  const P: Record<'top' | 'bot' | 'l' | 'r' | 'mid', V3> = {
+    top: [0, 0, top],
+    bot: [0, 0, bot],
+    l: [-w, 0, 0],
+    r: [w, 0, 0],
+    mid: [0, 0, 0],
+  }
   const lerp = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t]
   const quarters: Array<[V3, V3, string]> = [
     [P.top, P.l, '#d9322f'],
@@ -207,7 +229,7 @@ const kite: Scene = {
     mk.cyl(-0.2, 0.34, 0.012, 0.016, 0.004, C.dark, 0.016, 0, 10)
     flowers(mk, 0.45, 0.4, 0.06, 7, ['#f4efe0', '#e8b84a'], 0.04)
     const hand: V3 = [0.0, 0.0, 0.3]
-    const tail = new Cloth(0.03, 1.1, 1, 22, (_, j) => ['#d9322f', '#f6efd8', '#f2b705', '#1f78c8', '#2fa24a'][j % 5])
+    const tail = new Cloth(0.03, 1.1, 1, 22, (_, j) => ['#d9322f', '#f6efd8', '#f2b705', '#1f78c8', '#2fa24a'][j % 5]!)
     const cord = new Strand(18, 0.0032, '#f2ecd8')
     const K = { a: 0, d: 1.25, ang: 0 }
     const here: V3 = [0, 0, 0]
@@ -250,7 +272,9 @@ const kite: Scene = {
         run: (o, t) => {
           // The tail hangs from the bottom of the kite and streams out downwind.
           const ko = kiteMesh[0]
-          if (!ko) return
+          if (!ko) {
+            return
+          }
           base.set(0, 0, -0.3).applyEuler(ko.rotation).add(ko.position)
           place(o, base.x, base.y, base.z, K.ang, -0.25 - 0.55 * Math.min(1, t.wind * 1.3))
           tail.wave(t.time * 1.8, 1.0 + t.wind * 1.6, 1, 0, 2)
@@ -277,8 +301,6 @@ const kite: Scene = {
         },
       },
     ]
-    void Group
-    void (null as unknown as Mesh)
     return {
       mk,
       pieces,
@@ -300,4 +322,3 @@ const kite: Scene = {
 }
 
 export { kite, playground }
-void hue

@@ -1,4 +1,5 @@
 /** Everything in the city that can be read, on one sheet: big boards are 512 by 256, long ones 512 by 128, small ones half a long one. */
+import { must, or } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import {
   BufferAttribute,
@@ -37,11 +38,11 @@ interface Cell {
 }
 class Sheet {
   canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
-  g: Pen = this.canvas.getContext('2d')!
+  g: Pen = must(this.canvas.getContext('2d'))
   private big = 0
   private long = 0
   private half: Cell | null = null
-  private seen = new Map<string, Cell>()
+  private readonly seen = new Map<string, Cell>()
   constructor() {
     this.g.fillStyle = '#4a4d54'
     this.g.fillRect(0, 0, W, H)
@@ -49,13 +50,17 @@ class Sheet {
   /** The same sign is only painted once. Null when the sheet is full. */
   add(key: string, size: Size, draw: (g: Pen, w: number, h: number) => void): Cell | null {
     const old = this.seen.get(key)
-    if (old) return old
+    if (old) {
+      return old
+    }
     // Boards fill the sheet from the top, long ones from the bottom. One long row is left plain, for posts and backs.
     let cell = size === 'small' ? this.half : null
     this.half = cell ? null : this.half
     if (!cell) {
       const n = size === 'big' ? this.big++ : this.long++
-      if (n >= (size === 'big' ? 48 : 64)) return null
+      if (n >= (size === 'big' ? 48 : 64)) {
+        return null
+      }
       cell =
         size === 'big'
           ? { x: (n % 8) * 512, y: Math.floor(n / 8) * 256, w: 512, h: 256 }
@@ -90,7 +95,9 @@ const board = (g: Pen, w: number, h: number, bg: string, fg: string, head: strin
   g.lineWidth = 5 * k
   g.strokeRect(9 * k, 9 * k, w - 18 * k, h - 18 * k)
   fit(g, head, 24 * k, 20 * k, w - 48 * k, line ? h * 0.46 : h - 40 * k, `900 $ ${font}`, 2)
-  if (line) fit(g, line, 24 * k, h * 0.55, w - 48 * k, h * 0.35, `700 $ ${SANS}`, 2)
+  if (line) {
+    fit(g, line, 24 * k, h * 0.55, w - 48 * k, h * 0.35, `700 $ ${SANS}`, 2)
+  }
 }
 
 /** What people paint on a hoarding. */
@@ -192,9 +199,9 @@ interface Sign {
   h: number
   cell: Cell
   /** Posts down to here. */
-  foot?: number
+  foot?: number | undefined
   /** Read from both sides. */
-  twice?: boolean
+  twice?: boolean | undefined
   /** Lights up at night: 1 for a lit board, 0 for paint. */
   glow: number
 }
@@ -218,17 +225,19 @@ const hash = (i: number) => (Math.imul(i + 7, 2654435761) >>> 0) % 100003
 
 /** The doors of the city. `map` is the shared street map; without one, the spots the builders left will do. */
 const fronts = (level: Level, map?: StreetMap): Array<Front> => {
-  if (map)
+  if (map) {
     return map.buildings.map((b) => {
       let best = { d: Infinity, x: b.door.x, y: b.door.y, nx: 0, ny: -1, wide: 1 }
       b.footprint.forEach(([ax, ay], i) => {
-        const [bx, by] = b.footprint[(i + 1) % b.footprint.length]
-        const long = Math.hypot(bx - ax, by - ay) || 1
+        const [bx, by] = b.footprint[(i + 1) % b.footprint.length]!
+        const long = or(Math.hypot(bx - ax, by - ay), 1)
         const [dx, dy] = [(bx - ax) / long, (by - ay) / long]
         const s = Math.min(long, Math.max(0, (b.door.x - ax) * dx + (b.door.y - ay) * dy))
         const d = Math.hypot(ax + dx * s - b.door.x, ay + dy * s - b.door.y)
         // Anticlockwise, so out is to the right.
-        if (d < best.d) best = { d, x: ax + dx * s, y: ay + dy * s, nx: dy, ny: -dx, wide: long }
+        if (d < best.d) {
+          best = { d, x: ax + dx * s, y: ay + dy * s, nx: dy, ny: -dx, wide: long }
+        }
       })
       return {
         id: b.id,
@@ -243,8 +252,11 @@ const fronts = (level: Level, map?: StreetMap): Array<Front> => {
         high: b.height,
       }
     })
+  }
   return level.spots.flatMap((s, id) => {
-    if (!s.door || s.bracket) return []
+    if (!s.door || s.bracket) {
+      return []
+    }
     const [dx, dy] = [s.door[0] - s.x, s.door[1] - s.y]
     const d = Math.hypot(dx, dy)
     return d > 0.2
@@ -268,7 +280,7 @@ const fronts = (level: Level, map?: StreetMap): Array<Front> => {
 
 const within = (p: Array<[number, number]>, x: number, y: number) =>
   p.reduce((q, [ax, ay], i) => {
-    const [bx, by] = p[(i + 1) % p.length]
+    const [bx, by] = p[(i + 1) % p.length]!
     return ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !q : q
   }, false)
 /** Decides what is written where. No drawing on the ground: everything stands beside a door, a road or a landmark. */
@@ -285,39 +297,58 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
   const busy = new Map<string, Array<[number, number, number, number]>>()
   const mark = (pts: ReadonlyArray<ReadonlyArray<number>>, r: number) =>
     pts.forEach((b, i) => {
-      const a = pts[Math.max(0, i - 1)]
-      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25))
+      const a = pts[Math.max(0, i - 1)]!
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!) / 0.25))
       for (let j = 1; j <= n; j++) {
-        const [x, y, z] = [0, 1, 2].map((c) => a[c] + ((b[c] - a[c]) * j) / n)
+        const [x = 0, y = 0, z = 0] = [0, 1, 2].map((c) => a[c]! + ((b[c]! - a[c]!) * j) / n)
         const key = `${Math.floor(x)},${Math.floor(y)}`
         const list = busy.get(key)
-        if (list) list.push([x, y, z, r])
-        else busy.set(key, [[x, y, z, r]])
+        if (list) {
+          list.push([x, y, z, r])
+        } else {
+          busy.set(key, [[x, y, z, r]])
+        }
       }
     })
   if (map) {
-    for (const l of map.lanes) mark(l.path.pts, l.width / 2 + 0.08)
-    for (const l of map.walks) if (l.kind !== 'lift' && !l.tunnel) mark(l.path.pts, l.width / 2 + 0.03)
-    for (const p of map.parking) mark([[p.x, p.y, p.z]], 0.55)
-    for (const b of map.buildings)
+    for (const l of map.lanes) {
+      mark(l.path.pts, l.width / 2 + 0.08)
+    }
+    for (const l of map.walks) {
+      if (l.kind !== 'lift' && !l.tunnel) {
+        mark(l.path.pts, l.width / 2 + 0.03)
+      }
+    }
+    for (const p of map.parking) {
+      mark([[p.x, p.y, p.z]], 0.55)
+    }
+    for (const b of map.buildings) {
       mark(
-        [...b.footprint, b.footprint[0]].map(([x, y]) => [x, y, b.z]),
+        [...b.footprint, b.footprint[0]!].map(([x, y]) => [x, y, b.z]),
         0.15,
       )
-    for (const s of level.stops) if (s.shelter) mark([[s.shelter[0], s.shelter[1], s.z]], 1)
+    }
+    for (const s of level.stops) {
+      if (s.shelter) {
+        mark([[s.shelter[0], s.shelter[1], s.z]], 1)
+      }
+    }
   }
   /** Out of everybody's way, all along a board this wide that faces (nx, ny). */
   const free = (x: number, y: number, z: number, nx: number, ny: number, w: number) =>
     [-0.5, -0.25, 0, 0.25, 0.5].every((k) => {
       const [u, v] = [x - ny * k * w, y + nx * k * w]
-      for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
           if (
             busy
               .get(`${Math.floor(u) + i},${Math.floor(v) + j}`)
               ?.some((q) => Math.abs(q[2] - z) < 1.2 && Math.hypot(q[0] - u, q[1] - v) < q[3])
-          )
+          ) {
             return false
+          }
+        }
+      }
       return true
     })
   yield
@@ -332,9 +363,12 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
   /** On the railway line nobody stops to read. */
   const track = (x: number, y: number) =>
     level.rail?.some((q, i, all) => {
-      const b = all[(i + 1) % all.length]
+      const b = all[(i + 1) % all.length]!
       const [dx, dy] = [b[0] - q[0], b[1] - q[1]]
-      const f = Math.min(1, Math.max(0, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1)))
+      const f = Math.min(
+        1,
+        Math.max(0, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy !== 0 ? dx * dx + dy * dy : 1)),
+      )
       return Math.hypot(q[0] + dx * f - x, q[1] + dy * f - y) < 1.9
     })
   // What the town wants written down comes first: when it was founded, how narrow it is, what it was cut with.
@@ -344,7 +378,10 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
     const [w, h] = [q.w, q.w / 2]
     const paint = () =>
       sheet.add(`note ${q.head} ${q.line} ${q.rows?.join() ?? ''}`, q.w < 0.4 ? 'small' : 'big', (g, cw, ch) => {
-        if (!q.rows) return board(g, cw, ch, q.paint[0], q.paint[1], q.head, q.line)
+        if (!q.rows) {
+          board(g, cw, ch, q.paint[0], q.paint[1], q.head, q.line)
+          return
+        }
         board(g, cw, ch, q.paint[0], q.paint[1], '', '')
         fit(g, q.head, 24, 16, cw - 48, 44, `900 $ ${BLACK}`, 1)
         const tall = Math.min(q.rows.length < 4 ? 58 : 38, (ch - 78) / q.rows.length)
@@ -352,7 +389,7 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
       })
     if (q.wall) {
       const cell = paint()
-      if (cell)
+      if (cell) {
         out.push({
           x: q.x,
           y: q.y,
@@ -364,16 +401,19 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
           cell,
           glow: 0.35,
         })
+      }
       continue
     }
     // As near as there is room, facing whoever goes by.
     const near =
-      map?.walks.filter((l) => !l.tunnel && l.kind !== 'lift' && Math.abs(l.path.pts[0][2] - q.z) < 0.6) ?? []
-    if (map)
-      spiral: for (let far = 0.4; far < 20; far += far < 8 ? 0.35 : 0.8)
+      map?.walks.filter((l) => !l.tunnel && l.kind !== 'lift' && Math.abs(l.path.pts[0]![2] - q.z) < 0.6) ?? []
+    if (map) {
+      spiral: for (let far = 0.4; far < 20; far += far < 8 ? 0.35 : 0.8) {
         for (let i = 0; i < 14; i++) {
           const [x, y] = [q.x + Math.cos(i * 0.4488 + far) * far, q.y + Math.sin(i * 0.4488 + far) * far]
-          if (!level0(x, y, q.z - 0.11) && !level0(x, y, q.z)) continue
+          if (!level0(x, y, q.z - 0.11) && !level0(x, y, q.z)) {
+            continue
+          }
           if (
             !free(x, y, q.z, 0, 0, 0) ||
             !room(x, y, 1.25) ||
@@ -385,10 +425,11 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
                 Math.abs(b.door.x - x) + Math.abs(b.door.y - y) < 12 &&
                 within(b.footprint, x, y),
             )
-          )
+          ) {
             continue
+          }
           let [d, nx, ny] = [Infinity, 0, -1]
-          for (const l of near)
+          for (const l of near) {
             for (const p of l.path.pts) {
               const e = Math.hypot(p[0] - x, p[1] - y)
               if (e < d && e > 0.05) {
@@ -397,7 +438,10 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
                 ny = (p[1] - y) / e
               }
             }
-          if ((d > 45 && d < Infinity) || !free(x, y, q.z, nx, ny, w)) continue
+          }
+          if ((d > 45 && d < Infinity) || !free(x, y, q.z, nx, ny, w)) {
+            continue
+          }
           if (
             [0.5, 1.1].some((k) =>
               map.buildings.some(
@@ -407,19 +451,25 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
                   within(b.footprint, x + nx * k, y + ny * k),
               ),
             )
-          )
+          ) {
             continue
+          }
           if (
             level.kit.trees.some(([a, b, s]) => {
               const along = (a - x) * nx + (b - y) * ny
               return along > -0.3 && along < 3 && Math.abs((a - x) * ny - (b - y) * nx) < w * 0.4 + s * 0.3
             })
-          )
+          ) {
             continue
+          }
           const cell = paint()
-          if (cell) out.push({ x, y, z: q.z + 0.3, nx, ny, w, h, cell, foot: q.z - 0.02, glow: 0.5 })
+          if (cell) {
+            out.push({ x, y, z: q.z + 0.3, nx, ny, w, h, cell, foot: q.z - 0.02, glow: 0.5 })
+          }
           break spiral
         }
+      }
+    }
   }
 
   // Over the doors, sticking out so they can be read along the street, and flat where the wall is wide enough.
@@ -429,17 +479,21 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
   for (const d of names) {
     yield
     const own = map && level.titled.get(d.id)
-    if (d.use === 'office' && d.id % 3 && !own) continue
+    if (d.use === 'office' && d.id % 3 !== 0 && !own) {
+      continue
+    }
     const dice = hash(d.id)
     const name = own ?? doorName(d.use, dice)
-    const [bg, fg] = steady(PAINTS, name.length * 3 + d.use.length)
+    const [bg = '', fg = ''] = steady(PAINTS, name.length * 3 + d.use.length)
     const cell = sheet.add(`door ${name}`, 'long', (g, w, h) => {
       g.fillStyle = bg
       g.fillRect(0, 0, w, h)
       g.fillStyle = fg
       fit(g, name.toUpperCase(), 18, 12, w - 36, h - 24, `900 $ ${SANS}`, name.length > 20 ? 2 : 1)
     })
-    if (!cell) continue
+    if (!cell) {
+      continue
+    }
     const wide = Math.min(d.wide * 0.9, 0.84)
     // A name of its own goes over the awning, bigger.
     out.push(
@@ -474,13 +528,16 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
     yield
     const [tx, ty] = [-d.ny, d.nx]
     const [x, y] = [d.x + tx * d.wide * 0.34 + d.nx * 0.16, d.y + ty * d.wide * 0.34 + d.ny * 0.16]
-    if (!level0(x, y, d.z) || !room(x, y, 0.3)) continue
+    if (!level0(x, y, d.z) || !room(x, y, 0.3)) {
+      continue
+    }
     const [head, line] = next(MENUS)
     const cell = sheet.add(`menu ${head}`, 'small', (g, w, h) =>
       board(g, w, h, '#23272c', '#f3efe2', head, line, '"Marker Felt", "Bradley Hand", cursive'),
     )
-    if (cell)
+    if (cell) {
       out.push({ x, y, z: d.z + 0.03, nx: d.nx, ny: d.ny, w: 0.3, h: 0.15, cell, foot: d.z, twice: true, glow: 0 })
+    }
   }
 
   // Beside the roads: adverts on the big ones, warnings on the small ones, facts about the place on the way in.
@@ -493,56 +550,66 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
     big: boolean,
   ) => {
     const i = Math.max(1, Math.min(pts.length - 1, Math.round(f * (pts.length - 1))))
-    const [a, b] = [pts[i - 1], pts[i]]
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (l > 1e-4)
+    const [a, b] = [pts[i - 1]!, pts[i]!]
+    const l = Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!)
+    if (l > 1e-4) {
       roads.push({
-        x: (a[0] + b[0]) / 2,
-        y: (a[1] + b[1]) / 2,
-        z: z ?? b[2],
-        dx: (b[0] - a[0]) / l,
-        dy: (b[1] - a[1]) / l,
+        x: (a[0]! + b[0]!) / 2,
+        y: (a[1]! + b[1]!) / 2,
+        z: z ?? b[2]!,
+        dx: (b[0]! - a[0]!) / l,
+        dy: (b[1]! - a[1]!) / l,
         off,
         big,
       })
-  }
-  if (map)
-    for (const l of map.lanes) {
-      if (l.kind === 'road' && l.path.length > 3)
-        for (let s = 2; s < l.path.length - 2; s += 3)
-          roadAt(l.path.pts, s / l.path.length, null, l.width / 2 + 0.5, true)
     }
-  else
-    for (const e of level.net.edges)
-      if (!e.bridge && e.length > 3)
-        for (const f of [0.3, 0.65]) roadAt(e.path, f, e.z, e.half + 0.42, e.rank === 'avenue' || e.rank === 'street')
+  }
+  if (map) {
+    for (const l of map.lanes) {
+      if (l.kind === 'road' && l.path.length > 3) {
+        for (let s = 2; s < l.path.length - 2; s += 3) {
+          roadAt(l.path.pts, s / l.path.length, null, l.width / 2 + 0.5, true)
+        }
+      }
+    }
+  } else {
+    for (const e of level.net.edges) {
+      if (!e.bridge && e.length > 3) {
+        for (const f of [0.3, 0.65]) {
+          roadAt(e.path, f, e.z, e.half + 0.42, e.rank === 'avenue' || e.rank === 'street')
+        }
+      }
+    }
+  }
   const near = (x: number, y: number) => Math.min(...roads.map((r) => Math.hypot(r.x - x, r.y - y)))
   const facts = allFor(
     FACTS.slice(1).map(([a, b]) => `${a}|${b}`),
     talk,
   )
     .map((l) => fill(l, talk).split('|'))
-    .filter(([a]) => a.length < 34)
+    .filter(([a = '']) => a.length < 34)
   // Its own features first, where the Toolpath API has said something about them.
-  const own = loreBoards(talk as Record<string, string | undefined>)
+  const own = loreBoards(talk)
   for (let i = own.length - 1; i > 0; i--) {
     const j = hash(i * 7 + own.length) % (i + 1)
-    ;[own[i], own[j]] = [own[j], own[i]]
+    ;[own[i], own[j]] = [own[j]!, own[i]!]
   }
   facts.unshift(...own.slice(0, 9))
-  const greet = FACTS[0]
-  if (fits(greet[0] + greet[1], talk)) facts.unshift([fill(greet[0], talk).toUpperCase(), fill(greet[1], talk)])
+  const greet = FACTS[0]!
+  if (fits(greet[0] + greet[1], talk)) {
+    facts.unshift([fill(greet[0], talk).toUpperCase(), fill(greet[1], talk)])
+  }
   const ads = holidays()
     ? [...FESTIVE, ...ADVERTS.map((a) => [a.who, a.is === 'film' ? `${a.line}. In cinemas` : a.line])]
     : ADVERTS.map((a) => [a.who, a.is === 'film' ? `${a.line}. In cinemas` : a.line])
-  const seed = (talk as Record<string, string>).name?.length ?? 3
+  const seed = talk.name?.length ?? 3
   let [boards, warned, told] = [0, 0, 0]
   // Spread over the whole city, not all in the first street.
   const order = roads.map((r, i) => ({ r, k: hash(i * 13) })).sort((a, b) => a.k - b.k)
   for (const { r } of order) {
     yield
     // A big board where there is room for one, else a small one.
-    here: for (const large of map && r.big && boards < 12 ? [true, false] : [r.big && boards < 12])
+    here: for (const large of map && r.big && boards < 12 ? [true, false] : [r.big && boards < 12]) {
       for (const side of [1, -1]) {
         const [w, h] = large ? [1.7, 0.85] : [0.62, 0.31]
         // Traffic on this side comes from behind the board's back: it faces them.
@@ -551,8 +618,12 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
         let off = r.off + (large ? 0.55 : 0)
         if (map) {
           let i = 0
-          while (i++ < 14 && !free(r.x + r.dy * side * off, r.y - r.dx * side * off, r.z, nx, ny, w)) off += 0.15
-          if (i > 14) continue
+          while (i++ < 14 && !free(r.x + r.dy * side * off, r.y - r.dx * side * off, r.z, nx, ny, w)) {
+            off += 0.15
+          }
+          if (i > 14) {
+            continue
+          }
           // Nor behind a tree.
           const [px, py] = [r.x + r.dy * side * off, r.y - r.dx * side * off]
           if (
@@ -562,8 +633,9 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
                 far > -0.35 && far < (large ? 5 : 2.6) && Math.abs((a - px) * ny - (b - py) * nx) < w * 0.4 + s * 0.3
               )
             })
-          )
+          ) {
             continue
+          }
           // Not in the gap between two houses, where nobody can read it.
           if (
             [0.6, 1.3, 2.1, 3, 4, 5].slice(0, large ? 6 : 4).some((k) =>
@@ -583,11 +655,14 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
                 )
               }),
             )
-          )
+          ) {
             continue
+          }
         }
         const [x, y] = [r.x + r.dy * side * off, r.y - r.dx * side * off]
-        if (!large && warned > 13 && told >= facts.length) continue
+        if (!large && warned > 13 && told >= facts.length) {
+          continue
+        }
         const legs = [-1, 0, 1].every((k) => level0(x - ny * k * w * 0.5, y + nx * k * w * 0.5, r.z))
         if (
           !legs ||
@@ -595,43 +670,60 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
           built(x, y, large ? 0.75 : 0.25) ||
           near(x, y) < off - 0.1 ||
           track(x, y)
-        )
+        ) {
           continue
+        }
         const tell = told < facts.length && (told < 1 || (large ? boards : warned) % 3 === 2)
-        const [head, line] = tell
-          ? facts[told]
+        const [head = '', line] = tell
+          ? facts[told]!
           : large
             ? steady(ads, boards * 5 + seed)
             : steady(WARNINGS, warned + seed)
         const paint = tell ? ['#1f5a3c', '#f4f1e6'] : large ? steady(PAINTS, boards + seed) : ['#ffc21a', '#17181c']
-        const cell = sheet.add(`road ${head}`, 'big', (g, cw, ch) => board(g, cw, ch, paint[0], paint[1], head, line))
-        if (!cell) continue
-        if (tell) told++
-        else if (large) boards++
-        else warned++
+        const cell = sheet.add(`road ${head}`, 'big', (g, cw, ch) => board(g, cw, ch, paint[0]!, paint[1]!, head, line))
+        if (!cell) {
+          continue
+        }
+        if (tell) {
+          told++
+        } else if (large) {
+          boards++
+        } else {
+          warned++
+        }
         out.push({ x, y, z: r.z + (large ? 0.8 : 0.42), nx, ny, w, h, cell, foot: r.z, glow: large ? 1 : 0.35 })
         break here
       }
+    }
   }
 
   // Building sites get hoardings, all the way round.
   count(seed)
-  for (const c of level.cranes)
+  for (const c of level.cranes) {
     for (const a of [0.4, 2.0, 3.6, 5.2]) {
       const [nx, ny] = [Math.cos(a), Math.sin(a)]
       const [x, y] = [c.x + nx * 1.1, c.y + ny * 1.1]
-      if (!level0(x, y, c.z) || !free(x, y, c.z, nx, ny, 1)) continue
+      if (!level0(x, y, c.z) || !free(x, y, c.z, nx, ny, 1)) {
+        continue
+      }
       const [head, line] = next(HOARDINGS)
       const cell = sheet.add(`site ${head}`, 'big', (g, w, h) => board(g, w, h, '#f2efe4', '#c8462c', head, line))
-      if (cell) out.push({ x, y, z: c.z + 0.02, nx, ny, w: 1, h: 0.5, cell, foot: c.z, glow: 0.2 })
+      if (cell) {
+        out.push({ x, y, z: c.z + 0.02, nx, ny, w: 1, h: 0.5, cell, foot: c.z, glow: 0.2 })
+      }
     }
+  }
 
   // Something to read in front of anything with a name.
   for (const s of level.spots) {
     yield
-    if (s.kind !== 'landmark' || !s.name) continue
+    if (s.kind !== 'landmark' || !s.name) {
+      continue
+    }
     const said = PLAQUES[s.name] ?? (/Farm/.test(s.name) ? 'Eggs. 100% inspected' : null)
-    if (!said) continue
+    if (!said) {
+      continue
+    }
     const towards = roads.reduce<{ d: number; x: number; y: number }>(
       (q, r) => {
         const d = Math.hypot(r.x - s.x, r.y - s.y)
@@ -639,7 +731,7 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
       },
       { d: Infinity, x: s.x, y: s.y - 1 },
     )
-    const l = Math.hypot(towards.x - s.x, towards.y - s.y) || 1
+    const l = or(Math.hypot(towards.x - s.x, towards.y - s.y), 1)
     const [nx, ny] = [(towards.x - s.x) / l, (towards.y - s.y) / l]
     for (const far of [s.r + 0.25, s.r + 0.7, s.r * 0.75]) {
       const [x, y] = [s.x + nx * far, s.y + ny * far]
@@ -649,24 +741,32 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
         near(x, y) < 0.8 ||
         !free(x, y, s.z, nx, ny, 0.6) ||
         map?.buildings.some((b) => Math.abs(b.z - s.z) < 1 && within(b.footprint, x, y))
-      )
+      ) {
         continue
+      }
       const cell = sheet.add(`plaque ${s.name}`, 'big', (g, w, h) =>
-        board(g, w, h, '#1c3f6e', '#f7f2e2', s.name!.replace(/ \(.*\)/, ''), said),
+        board(g, w, h, '#1c3f6e', '#f7f2e2', must(s.name, 'name').replace(/ \(.*\)/, ''), said),
       )
-      if (cell) out.push({ x, y, z: s.z + 0.2, nx, ny, w: 0.6, h: 0.3, cell, foot: s.z, glow: 0.35 })
+      if (cell) {
+        out.push({ x, y, z: s.z + 0.2, nx, ny, w: 0.6, h: 0.3, cell, foot: s.z, glow: 0.35 })
+      }
       break
     }
-    if (s.name === 'Cemetery of Broken Taps')
-      STONES.forEach(([head, line], i) => {
+    if (s.name === 'Cemetery of Broken Taps') {
+      STONES.forEach(([head = '', line], i) => {
         const a = i * 1.047 + 0.5
         const [x, y] = [s.x + Math.cos(a) * 0.9, s.y + Math.sin(a) * 0.9]
-        if (!level0(x, y, s.z)) return
+        if (!level0(x, y, s.z)) {
+          return
+        }
         const cell = sheet.add(`stone ${head}`, 'small', (g, w, h) =>
           board(g, w, h, '#c9c7bf', '#2e2d2a', head, line, 'Georgia, serif'),
         )
-        if (cell) out.push({ x, y, z: s.z, nx, ny, w: 0.34, h: 0.17, cell, foot: s.z, glow: 0 })
+        if (cell) {
+          out.push({ x, y, z: s.z, nx, ny, w: 0.34, h: 0.17, cell, foot: s.z, glow: 0 })
+        }
       })
+    }
   }
 
   // The bus stops say where the bus thinks it is going.
@@ -682,24 +782,26 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
     ? map.stops
         .filter((s) => s.kind === 'bus')
         .map((s) => {
-          const l = map.walks[s.link]
+          const l = map.walks[s.link]!
           const p =
-            l.path.pts[Math.min(l.path.pts.length - 1, Math.round((s.linkS / l.path.length) * (l.path.pts.length - 1)))]
-          const lane = map.lanes[s.lane].path.pts[0]
-          const d = Math.hypot(lane[0] - p[0], lane[1] - p[1]) || 1
+            l.path.pts[
+              Math.min(l.path.pts.length - 1, Math.round((s.linkS / l.path.length) * (l.path.pts.length - 1)))
+            ]!
+          const lane = map.lanes[s.lane]!.path.pts[0]!
+          const d = or(Math.hypot(lane[0] - p[0], lane[1] - p[1]), 1)
           return { x: p[0], y: p[1], z: p[2], nx: (lane[0] - p[0]) / d, ny: (lane[1] - p[1]) / d, name: s.name }
         })
     : level.stops.map((s) => {
-        const e = level.net.edges[s.edge]
-        const m = e.path[e.path.length >> 1]
-        const d = Math.hypot(m[0] - s.x, m[1] - s.y) || 1
+        const e = level.net.edges[s.edge]!
+        const m = e.path[e.path.length >> 1]!
+        const d = or(Math.hypot(m[0] - s.x, m[1] - s.y), 1)
         return { x: s.x, y: s.y, z: s.z, nx: (m[0] - s.x) / d, ny: (m[1] - s.y) / d, name: s.name }
       })
-  if (map)
+  if (map) {
     roofs.forEach((s, i) => {
       const line = `${steady(BUS_LINES, i)}  ${steady(BUS_ENDS, i)}`
       const cell = sheet.add(`bus ${line}`, 'long', (g, w, h) => board(g, w, h, '#14202e', '#ffcf5a', line, '', SANS))
-      if (cell)
+      if (cell) {
         out.push({
           x: s.x + s.nx * 0.2,
           y: s.y + s.ny * 0.2,
@@ -712,15 +814,18 @@ function* compose(level: Level, part: Words, sheet: Sheet, map?: StreetMap): Ste
           twice: true,
           glow: 1,
         })
+      }
     })
-  else
+  } else {
     stops.forEach((s, i) => {
       const line = `${steady(BUS_LINES, i)}  ${steady(BUS_ENDS, i)}`
       const cell = sheet.add(`bus ${line}`, 'long', (g, w, h) => board(g, w, h, '#14202e', '#ffcf5a', line, '', SANS))
       const [x, y] = [s.x - s.ny * 1.02, s.y + s.nx * 1.02]
-      if (cell && level0(x, y, s.z))
+      if (cell && level0(x, y, s.z)) {
         out.push({ x, y, z: s.z + 0.5, nx: s.nx, ny: s.ny, w: 0.6, h: 0.15, cell, foot: s.z, twice: true, glow: 1 })
+      }
     })
+  }
   return out
 }
 
@@ -755,9 +860,9 @@ const paper = (u: Uniforms, map: CanvasTexture, moving: boolean) => {
         `${moving ? 'if (cityDoor(gl_FragCoord.xy) >= vFade) discard; ' : ''}vec4 ink = texture2D(map, vUvS); diffuseColor *= ink; cityF0 = .04;`,
       )
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ink.rgb * vGlow * uNight * .75;')
-    relight(s as Parameters<typeof relight>[0], u)
+    relight(s, u)
   }
-  m.customProgramCacheKey = () => `signs-${moving}`
+  m.customProgramCacheKey = () => `signs-${String(moving)}`
   return m
 }
 
@@ -788,7 +893,7 @@ const raise = (signs: Array<Sign>) => {
     const { x, y, z, nx, ny, w, h } = s
     // Along the board, left to right for the reader.
     const [tx, ty] = [-ny, nx]
-    const base = [x, y, s.foot ?? z, 0] as [number, number, number, number]
+    const base = [x, y, s.foot ?? z, 0] satisfies [number, number, number, number]
     const at = (a: number, d: number, up: number): [number, number, number] => [
       x + tx * a + nx * d,
       y + ty * a + ny * d,
@@ -803,14 +908,14 @@ const raise = (signs: Array<Sign>) => {
     }
     const thick = Math.min(0.05, h * 0.1)
     box(-w / 2, w / 2, -thick, 0, z, z + h)
-    const lit = [base[0], base[1], base[2], s.glow] as typeof base
+    const lit = [base[0], base[1], base[2], s.glow] satisfies typeof base
     quad(
       [at(-w / 2, 0.004, z), at(w / 2, 0.004, z), at(w / 2, 0.004, z + h), at(-w / 2, 0.004, z + h)],
       [nx, ny, 0],
       s.cell,
       lit,
     )
-    if (s.twice)
+    if (s.twice) {
       quad(
         [
           at(w / 2, -thick - 0.004, z),
@@ -822,10 +927,12 @@ const raise = (signs: Array<Sign>) => {
         s.cell,
         lit,
       )
+    }
     if (s.foot !== undefined && z - s.foot > 0.08) {
       const p = Math.max(0.012, w * 0.018)
-      for (const a of w > 0.5 ? [-w * 0.36, w * 0.36] : [0])
+      for (const a of w > 0.5 ? [-w * 0.36, w * 0.36] : [0]) {
         box(a - p, a + p, -thick * 0.8, -thick * 0.2, s.foot - 0.02, z)
+      }
     }
   }
   const g = new BufferGeometry()
@@ -841,7 +948,7 @@ const raise = (signs: Array<Sign>) => {
 export interface Painted {
   id: number
   kind: string
-  mode?: string
+  mode?: string | undefined
   x: number
   y: number
   z: number
@@ -850,12 +957,12 @@ export interface Painted {
 }
 const MOST = 72
 const REACH = 66
-const _p = new Vector3()
-const _q = new Quaternion()
-const _t = new Quaternion()
-const _s = new Vector3()
-const _o = new Vector3()
-const _m = new Matrix4()
+const p_ = new Vector3()
+const q_ = new Quaternion()
+const t_ = new Quaternion()
+const s_ = new Vector3()
+const o_ = new Vector3()
+const m_ = new Matrix4()
 const Z = new Vector3(0, 0, 1)
 const Y = new Vector3(0, 1, 0)
 /** Where the paint goes, in the vehicle's own axes: along, across, up, which way it faces, width, height. */
@@ -880,21 +987,26 @@ export class Signs {
   group = new Group()
   /** For looking at them one by one. */
   list: Array<Sign> = []
-  private vans: Array<readonly [number, number, number, number]> = []
-  private buses: Array<readonly [number, number, number, number]> = []
+  private readonly vans: Array<readonly [number, number, number, number]> = []
+  private readonly buses: Array<readonly [number, number, number, number]> = []
   private moving!: InstancedMesh
   private cells!: InstancedBufferAttribute
-  private fade = new InstancedBufferAttribute(new Float32Array(MOST), 1)
-  constructor(private u: Uniforms) {}
+  private readonly fade = new InstancedBufferAttribute(new Float32Array(MOST), 1)
+  private readonly u: Uniforms
+  constructor(u: Uniforms) {
+    this.u = u
+  }
   /** Paints the boards and puts them up. */
   *put(level: Level, talk: Words, map?: StreetMap): Steps {
     const { u } = this
     const sheet = new Sheet()
     yield
     VANS.forEach(([who, line], i) => {
-      const [bg, fg] = PAINTS[(i * 3 + 1) % PAINTS.length]
+      const [bg = '', fg = ''] = PAINTS[(i * 3 + 1) % PAINTS.length]!
       const c = sheet.add(`van ${who}`, 'long', (g, w, h) => board(g, w, h, bg, fg, who, line, SANS))
-      if (c) this.vans.push(uvOf(c))
+      if (c) {
+        this.vans.push(uvOf(c))
+      }
     })
     for (let i = 0; i < 6; i++) {
       const c = sheet.add(`front ${i}`, 'long', (g, w, h) => {
@@ -912,7 +1024,9 @@ export class Signs {
           2,
         )
       })
-      if (c) this.buses.push(uvOf(c))
+      if (c) {
+        this.buses.push(uvOf(c))
+      }
     }
     yield
     this.list = yield* compose(level, talk, sheet, map)
@@ -937,7 +1051,7 @@ export class Signs {
   }
   update(eye: Vector3, ...fleets: Array<ReadonlyArray<Painted>>) {
     let n = 0
-    for (const cars of fleets)
+    for (const cars of fleets) {
       for (const c of cars) {
         const spots = SPOTS[c.kind]
         if (
@@ -945,25 +1059,29 @@ export class Signs {
           c.mode === 'off' ||
           n + spots.length > MOST ||
           Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) > REACH
-        )
+        ) {
           continue
+        }
         const there = thereness(Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z), REACH)
         const kinds = c.kind === 'van' ? this.vans : this.buses
-        const cell = kinds[hash(c.id) % kinds.length]
-        _q.setFromAxisAngle(Z, c.heading).multiply(_t.setFromAxisAngle(Y, -c.pitch))
+        const cell = kinds[hash(c.id) % kinds.length]!
+        q_.setFromAxisAngle(Z, c.heading).multiply(t_.setFromAxisAngle(Y, -c.pitch))
         for (const [a, b, up, turn, w, h] of spots) {
-          _o.set(a, b, up).applyQuaternion(_q)
+          o_.set(a, b, up).applyQuaternion(q_)
           this.moving.setMatrixAt(
             n,
-            _m.compose(_p.set(c.x, c.y, c.z).add(_o), _t.setFromAxisAngle(Z, turn).premultiply(_q), _s.set(w, 1, h)),
+            m_.compose(p_.set(c.x, c.y, c.z).add(o_), t_.setFromAxisAngle(Z, turn).premultiply(q_), s_.set(w, 1, h)),
           )
           this.fade.setX(n, there)
           this.cells.setXYZW(n++, ...cell)
         }
       }
+    }
     this.moving.count = n
     this.moving.visible = n > 0
-    if (!n) return
+    if (n === 0) {
+      return
+    }
     this.moving.instanceMatrix.needsUpdate = true
     this.cells.needsUpdate = this.fade.needsUpdate = true
   }

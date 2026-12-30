@@ -25,6 +25,8 @@ import { canvasTexture } from './models'
 /** How much of the room each place can see, 0..1: soft shade in pockets, holes and under the part. */
 export interface Open {
   texture: Data3DTexture
+  /** What the texture holds, one byte for each cell. */
+  data: Uint8Array
   o: Vector3
   size: Vector3
 }
@@ -36,7 +38,7 @@ export const makeOpen = async (part: Part, bench: number, pause: () => Promise<v
   const pad = 26
   const o = new Vector3(part.min.x - pad, part.min.y - pad, bench - 2)
   const size = new Vector3(part.size.x + pad * 2, part.size.y + pad * 2, part.max.z + 16 - o.z)
-  const [nx, ny, nz] = size.toArray().map((x) => Math.ceil(x / cell))
+  const [nx = 0, ny = 0, nz = 0] = size.toArray().map((x) => Math.ceil(x / cell))
   size.set(nx, ny, nz).multiplyScalar(cell)
   const dirs = Array.from({ length: 24 }, (_, i) => {
     const z = 1 - (2 * i + 1) / 24
@@ -52,12 +54,16 @@ export const makeOpen = async (part: Part, bench: number, pause: () => Promise<v
     const i = Math.floor((x - origin.x) / c)
     const j = Math.floor((y - origin.y) / c)
     const k = Math.floor((z - origin.z) / c)
-    if (i < 0 || j < 0 || k < 0 || i >= vox.nx || j >= vox.ny || k >= vox.nz) return -1
-    return solid[i + vox.nx * (j + vox.ny * k)]
+    if (i < 0 || j < 0 || k < 0 || i >= vox.nx || j >= vox.ny || k >= vox.nz) {
+      return -1
+    }
+    return solid[i + vox.nx * (j + vox.ny * k)]!
   }
   const mid = part.center
   for (let k = 0; k < nz; k++) {
-    if (k % 4 === 3) await pause()
+    if (k % 4 === 3) {
+      await pause()
+    }
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const [x, y, z] = [o.x + (i + 0.5) * cell, o.y + (j + 0.5) * cell, o.z + (k + 0.5) * cell]
@@ -71,7 +77,9 @@ export const makeOpen = async (part: Part, bench: number, pause: () => Promise<v
               free = 0
               break
             }
-            if (q < 0 && (px - mid.x) * d.x + (py - mid.y) * d.y + (pz - mid.z) * d.z > 0) break
+            if (q < 0 && (px - mid.x) * d.x + (py - mid.y) * d.y + (pz - mid.z) * d.z > 0) {
+              break
+            }
           }
           sum += free * (d.z > -0.05 ? 1 : 0.4)
         }
@@ -84,22 +92,20 @@ export const makeOpen = async (part: Part, bench: number, pause: () => Promise<v
   texture.minFilter = texture.magFilter = LinearFilter
   texture.unpackAlignment = 1
   texture.needsUpdate = true
-  return { texture, o, size }
+  return { texture, data, o, size }
 }
 
 /** Reads the same thing for one place, for the headlights. */
 export const openAt = (open: Open, p: Vector3) => {
-  const { width, height, depth, data } = open.texture.image as {
-    width: number
-    height: number
-    depth: number
-    data: Uint8Array
-  }
+  const { data } = open
+  const { width, height, depth } = open.texture.image
   const i = Math.floor(((p.x - open.o.x) / open.size.x) * width)
   const j = Math.floor(((p.y - open.o.y) / open.size.y) * height)
   const k = Math.floor(((p.z - open.o.z) / open.size.z) * depth)
-  if (i < 0 || j < 0 || k < 0 || i >= width || j >= height || k >= depth) return 1
-  return data[i + width * (j + height * k)] / 255
+  if (i < 0 || j < 0 || k < 0 || i >= width || j >= height || k >= depth) {
+    return 1
+  }
+  return data[i + width * (j + height * k)]! / 255
 }
 
 const HEAD = /* glsl */ `#include <common>
@@ -161,14 +167,14 @@ export const makeLook = (open: Open): Look => {
           float opn = mix(1., smoothstep(.0, .55, texture(uOpen, oc).r), inBox);
           reflectedLight.indirectDiffuse *= mix(.13, 1., opn);
           reflectedLight.indirectSpecular *= mix(.07, 1., opn * opn);
-          ${rim ? `float rimF = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.6); reflectedLight.indirectDiffuse += vec3(${rim.toFixed(2)}) * rimF;` : ''}`,
+          ${rim !== 0 ? `float rimF = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 2.6); reflectedLight.indirectDiffuse += vec3(${rim.toFixed(2)}) * rimF;` : ''}`,
           )
         // Bright faces keep their cutter marks instead of burning out.
         f = f.replace(
           '#include <opaque_fragment>',
-          `float lumi = dot(outgoingLight, vec3(.3, .6, .1)); outgoingLight *= (lumi > .5 ? (.5 + (lumi - .5) / (1. + (lumi - .5) * 1.5)) / lumi : 1.) ${marks ? ' * (1. + mk * .05 + stripe * .03)' : ''};\n#include <opaque_fragment>`,
+          `float lumi = dot(outgoingLight, vec3(.3, .6, .1)); outgoingLight *= (lumi > .5 ? (.5 + (lumi - .5) / (1. + (lumi - .5) * 1.5)) / lumi : 1.) ${marks !== 0 ? ' * (1. + mk * .05 + stripe * .03)' : ''};\n#include <opaque_fragment>`,
         )
-        if (marks)
+        if (marks !== 0) {
           f = f.replace(
             '#include <roughnessmap_fragment>',
             `#include <roughnessmap_fragment>
@@ -177,7 +183,10 @@ export const makeLook = (open: Open): Look => {
           roughnessFactor = clamp(roughnessFactor + mk * .1 * ${marks.toFixed(2)} + (smudge - .5) * .12, .08, 1.);
           diffuseColor.rgb *= 1. + (mk * .045 + stripe * .04) * ${marks.toFixed(2)} + (smudge - .5) * .07;`,
           )
-        if (more) [f, v] = more(f, v)
+        }
+        if (more) {
+          ;[f, v] = more(f, v)
+        }
         shader.vertexShader = v
         shader.fragmentShader = f
       }
@@ -196,7 +205,7 @@ const drawShop = (night: boolean) => (g: CanvasRenderingContext2D) => {
   const stops = night
     ? ['#10172a', '#1c2540', '#2b3350', '#2c2a30', '#1b191c']
     : ['#75818d', '#a3adb5', '#bcc2c5', '#a29c93', '#6d665f']
-  ;[0, 0.32, 0.5, 0.56, 1].forEach((x, i) => wall.addColorStop(x, stops[i]))
+  ;[0, 0.32, 0.5, 0.56, 1].forEach((x, i) => wall.addColorStop(x, stops[i]!))
   g.fillStyle = wall
   g.fillRect(0, 0, W, H)
   g.filter = 'blur(5px)'
@@ -212,12 +221,12 @@ const drawShop = (night: boolean) => (g: CanvasRenderingContext2D) => {
       const x = (i / count) * W * 1.02 - 10
       const w = 9 + r() * 17
       const h = tall * (0.45 + r() * 0.75)
-      g.fillStyle = paints[Math.floor(r() * paints.length)]
+      g.fillStyle = paints[Math.floor(r() * paints.length)]!
       g.fillRect(x, H * 0.525 - h, w, h)
       g.fillStyle = night ? `rgba(12,17,29,${0.6 + shade * 0.4})` : `rgba(58,67,76,${0.45 + shade * 0.4})`
       g.fillRect(x + w * 0.2, H * 0.525 - h * 0.8, w * 0.5, h * 0.42)
       if (r() < 0.5) {
-        g.fillStyle = ['#7dff8a', '#ffcf4a', '#ff5a4a'][Math.floor(r() * 3)]
+        g.fillStyle = ['#7dff8a', '#ffcf4a', '#ff5a4a'][Math.floor(r() * 3)]!
         g.fillRect(x + w * 0.4, H * 0.525 - h - 5, 3, 5)
       }
     }
@@ -225,9 +234,13 @@ const drawShop = (night: boolean) => (g: CanvasRenderingContext2D) => {
   g.filter = 'blur(3px)'
   // Windows and strip lights.
   g.fillStyle = night ? '#26345c' : '#f4fbff'
-  for (let i = 0; i < 9; i++) g.fillRect(60 + i * 44, 118, 34, 62)
+  for (let i = 0; i < 9; i++) {
+    g.fillRect(60 + i * 44, 118, 34, 62)
+  }
   g.fillStyle = night ? '#3b4a70' : '#ffffff'
-  for (let i = 0; i < 16; i++) g.fillRect(i * 64 + 12, 60 + (i % 2) * 22, 40, 4)
+  for (let i = 0; i < 16; i++) {
+    g.fillRect(i * 64 + 12, 60 + (i % 2) * 22, 40, 4)
+  }
   if (night) {
     g.filter = 'blur(26px)'
     g.fillStyle = '#ffb765'
@@ -236,7 +249,7 @@ const drawShop = (night: boolean) => (g: CanvasRenderingContext2D) => {
     // Lamps and screens far away.
     for (let i = 0; i < 90; i++) {
       const a = 3 + r() * 9
-      g.fillStyle = `${['#ffcf8a', '#8fd0ff', '#ff8a5a', '#a0ffc4'][Math.floor(r() * 4)]}66`
+      g.fillStyle = `${['#ffcf8a', '#8fd0ff', '#ff8a5a', '#a0ffc4'][Math.floor(r() * 4)]!}66`
       g.beginPath()
       g.arc(r() * W, 190 + r() * 80, a * 0.6, 0, 7)
       g.fill()
@@ -271,7 +284,9 @@ export const makeShop = (gl: WebGLRenderer, night: boolean) => {
     lamp([-900, 300, 260], [30, 700, 260], '#4a78ff', 3.2)
     lamp([500, 900, 200], [600, 30, 120], '#36c4c0', 1.6)
   } else {
-    for (const x of [-520, -170, 180, 530]) lamp([x, 0, 820], [70, 1300, 12], '#f4f8ff', 11)
+    for (const x of [-520, -170, 180, 530]) {
+      lamp([x, 0, 820], [70, 1300, 12], '#f4f8ff', 11)
+    }
     lamp([-1000, -150, 420], [20, 900, 520], '#e6f3ff', 5)
     lamp([900, 500, 200], [20, 700, 300], '#ffd9a8', 1.5)
   }
@@ -307,8 +322,9 @@ export const drawBench = (g: CanvasRenderingContext2D) => {
       const at = y + Math.random() * (S / planks)
       g.beginPath()
       g.moveTo(0, at)
-      for (let x = 0; x <= S; x += 128)
+      for (let x = 0; x <= S; x += 128) {
         g.lineTo(x, Math.min(y + S / planks - 2, Math.max(y + 1, at + Math.sin(x * 0.004 + k) * 5)))
+      }
       g.stroke()
     }
     g.fillStyle = 'rgba(40,20,8,.55)'
@@ -361,9 +377,9 @@ export const drawSheet = (part: Part, edges: ArrayLike<number>) => (g: CanvasRen
   g.lineWidth = 1.6
   g.globalAlpha = 0.85
   const views: Array<[number, number, (p: ArrayLike<number>, i: number) => [number, number], number, number]> = [
-    [150, 760, (p, i) => [p[i] - min.x, -(p[i + 1] - min.y)], size.x, size.y],
-    [150, 1290, (p, i) => [p[i] - min.x, -(p[i + 2] - min.z)], size.x, size.z],
-    [1300, 760, (p, i) => [p[i + 1] - min.y, -(p[i + 2] - min.z)], size.y, size.z],
+    [150, 760, (p, i) => [p[i]! - min.x, -(p[i + 1]! - min.y)], size.x, size.y],
+    [150, 1290, (p, i) => [p[i]! - min.x, -(p[i + 2]! - min.z)], size.x, size.z],
+    [1300, 760, (p, i) => [p[i + 1]! - min.y, -(p[i + 2]! - min.z)], size.y, size.z],
   ]
   for (const [x, y, to, w, h] of views) {
     g.beginPath()

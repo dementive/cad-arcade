@@ -9,7 +9,7 @@ import { TAU, bow, clamp, over, sin2, steps } from './kind-tools'
 
 /** A block with crisp edges, lapped so flat that it shines. */
 const lapped = (m: Model, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, i = 0) =>
-  m.box(x0, x1, y0, y1, z0, z1, ['#c3c9cd', '#b3babf', '#ccd1d4', '#a9b1b7'][Math.abs(i) % 4], BRIGHT)
+  m.box(x0, x1, y0, y1, z0, z1, ['#c3c9cd', '#b3babf', '#ccd1d4', '#a9b1b7'][Math.abs(i) % 4]!, BRIGHT)
 export const blocks: Kind = {
   id: 'blocks',
   icon: 'wall',
@@ -25,7 +25,7 @@ export const blocks: Kind = {
     const at = [0, ...w.at, s.long]
     // Long blocks from pier to pier, each with its size on it.
     for (let i = 1; i < at.length; i++) {
-      const [a, b] = [at[i - 1] - (i === 1 ? 0.35 : 0), at[i] + (i === at.length - 1 ? 0.35 : 0)]
+      const [a, b] = [at[i - 1]! - (i === 1 ? 0.35 : 0), at[i]! + (i === at.length - 1 ? 0.35 : 0)]
       lapped(m, a + 0.008, b - 0.008, -s.half, s.half, -0.32, -0.022, i)
       for (const e of [-1, 1]) {
         lapped(m, a + 0.008, b - 0.008, e * (s.half + 0.07) - 0.07, e * (s.half + 0.07) + 0.07, -0.42, 0.2, i + 2)
@@ -41,9 +41,9 @@ export const blocks: Kind = {
         const h = Math.min(top - low, sizes.find((q) => q <= top - low + 1e-6) ?? top - low)
         const o = 0.03 * Math.sin(i * 4.1 + x)
         lapped(m, x - 0.3 + o, x + 0.3 + o, -s.half + 0.12, s.half - 0.12, low + 0.004, low + h - 0.004, i)
-        if (h > 0.3)
+        if (h > 0.3) {
           m.near(() => {
-            for (const e of [-1, 1])
+            for (const e of [-1, 1]) {
               digits(
                 m,
                 x + o,
@@ -53,12 +53,16 @@ export const blocks: Kind = {
                 (h * 5).toFixed(h > 1 ? 1 : 3),
                 Math.min(0.16, h * 0.34),
               )
+            }
           })
+        }
         low += h
       }
     }
-    if (s.load === 'feet') m.box(0, s.long, -s.half + 0.03, s.half - 0.03, -0.021, 0, '#8d979d', [0, 0, 0.5, 0.5])
-    for (const x of [0.2, ...w.at, s.long - 0.2])
+    if (s.load === 'feet') {
+      m.box(0, s.long, -s.half + 0.03, s.half - 0.03, -0.021, 0, '#8d979d', [0, 0, 0.5, 0.5])
+    }
+    for (const x of [0.2, ...w.at, s.long - 0.2]) {
       for (const e of [-1, 1]) {
         m.box(
           x - 0.05,
@@ -72,6 +76,7 @@ export const blocks: Kind = {
         )
         w.light(x, e * s.half * 0.6, z(x), 1.4)
       }
+    }
   },
 }
 /** Figures like on a drawing: seven bars each. `side`: which way they look, -1 to the right of the way and 1 to the left. */
@@ -101,7 +106,7 @@ export const digits = (
 ) => {
   const w = high * 0.5
   const t = high * 0.12
-  const wide = [...text].reduce((n, c) => n + (c === '.' ? 0.3 : 0.78) * high, 0)
+  const wide = Array.from(text).reduce((n, c) => n + (c === '.' ? 0.3 : 0.78) * high, 0)
   let at = -wide / 2
   for (const c of text) {
     if (c === '.') {
@@ -110,21 +115,38 @@ export const digits = (
       continue
     }
     for (const g of SEGMENTS[c] ?? '') {
-      if (g === 'a') bit(at, high - t, w, t)
-      if (g === 'g') bit(at, (high - t) / 2, w, t)
-      if (g === 'd') bit(at, 0, w, t)
-      if (g === 'f') bit(at, high / 2, t, high / 2)
-      if (g === 'e') bit(at, 0, t, high / 2)
-      if (g === 'b') bit(at + w - t, high / 2, t, high / 2)
-      if (g === 'c') bit(at + w - t, 0, t, high / 2)
+      if (g === 'a') {
+        bit(at, high - t, w, t)
+      }
+      if (g === 'g') {
+        bit(at, (high - t) / 2, w, t)
+      }
+      if (g === 'd') {
+        bit(at, 0, w, t)
+      }
+      if (g === 'f') {
+        bit(at, high / 2, t, high / 2)
+      }
+      if (g === 'e') {
+        bit(at, 0, t, high / 2)
+      }
+      if (g === 'b') {
+        bit(at + w - t, high / 2, t, high / 2)
+      }
+      if (g === 'c') {
+        bit(at + w - t, 0, t, high / 2)
+      }
     }
     at += 0.78 * high
   }
   function bit(u: number, v: number, a: number, b: number) {
     const [p, q] = side < 0 ? [x + u, x + u + a] : [x - u - a, x - u]
     const e = y + side * 0.003
-    if (side < 0) m.quad([p, e, z + v], [q, e, z + v], [q, e, z + v + b], [p, e, z + v + b], color, style)
-    else m.quad([q, e, z + v], [p, e, z + v], [p, e, z + v + b], [q, e, z + v + b], color, style)
+    if (side < 0) {
+      m.quad([p, e, z + v], [q, e, z + v], [q, e, z + v + b], [p, e, z + v + b], color, style)
+    } else {
+      m.quad([q, e, z + v], [p, e, z + v], [p, e, z + v + b], [q, e, z + v + b], color, style)
+    }
   }
 }
 export const parallel: Kind = {
@@ -163,7 +185,9 @@ export const parallel: Kind = {
     for (const e of [-1, 1]) {
       m.slab(jaw, e * y - 0.1, e * y + 0.1, steelBlue, BRIGHT, { holes, edge: '#a5aeb5', inside: '#5b666e' })
       m.near(() => digits(m, s.long * 0.9, e * (y + 0.102), 0.02, e, '6', 0.2))
-      for (const x of [0, s.long]) m.box(x - 0.26, x + 0.26, e * y - 0.16, e * y + 0.16, -0.6, -0.28, CONCRETE, SMOOTH)
+      for (const x of [0, s.long]) {
+        m.box(x - 0.26, x + 0.26, e * y - 0.16, e * y + 0.16, -0.6, -0.28, CONCRETE, SMOOTH)
+      }
     }
     const screws: Array<[number, number]> = [
       [s.long * 0.13, 1],
@@ -173,8 +197,9 @@ export const parallel: Kind = {
       const h = high - 0.16
       m.rod([x, -y - 0.35, h], [x, y + 0.35, h], 0.062, '#9ba3a8', BRIGHT, 10)
       m.near(() => {
-        for (let q = -y + 0.14; q < y - 0.12; q += 0.045)
+        for (let q = -y + 0.14; q < y - 0.12; q += 0.045) {
           m.rod([x, q, h], [x, q + 0.02, h], 0.076, '#7f888e', BRIGHT, 10)
+        }
       })
       // The knob, with a knurl, and a pin through it.
       m.cone([x, e * (y + 0.28), h], [x, e * (y + 0.86), h], 0.17, 0.17, '#59636b', [0, 0, 4.4, 0.5], 14).cone(
@@ -199,7 +224,7 @@ export const parallel: Kind = {
       w.light(x, 0, z(x), 2)
     }
     deck(m, s, z, 0, s.long, 0.12, '#6d7479')
-    for (let x = 0.5; x < s.long; x += 0.9)
+    for (let x = 0.5; x < s.long; x += 0.9) {
       m.sweep(
         [
           [x, -y, z(x) - 0.2],
@@ -209,9 +234,14 @@ export const parallel: Kind = {
         '#59636b',
         PAINT,
       )
-    if (s.load === 'feet') planks(m, (x) => z(x) + 0.012, 0, s.long, s.half, WOODS)
+    }
+    if (s.load === 'feet') {
+      planks(m, (x) => z(x) + 0.012, 0, s.long, s.half, WOODS)
+    }
     fences(m, s, z, 0.1, s.long - 0.1, 'cable', '#4a545b')
-    for (let x = 1; x < s.long; x += 2.2) w.light(x, 0, z(x), 1.1)
+    for (let x = 1; x < s.long; x += 2.2) {
+      w.light(x, 0, z(x), 1.1)
+    }
     abutment(m, s)
   },
 }
@@ -235,20 +265,24 @@ export const chain: Kind = {
     const pitch = clamp(s.long * 0.05, 0.3, 0.46)
     const pins: Array<V2> = [at(0)]
     for (let t = 0; t < 1;) {
-      const p = pins[pins.length - 1]
-      while (t < 1 && Math.hypot(at(t)[0] - p[0], at(t)[1] - p[1]) < pitch) t += 0.0015
+      const p = pins[pins.length - 1]!
+      while (t < 1 && Math.hypot(at(t)[0] - p[0], at(t)[1] - p[1]) < pitch) {
+        t += 0.0015
+      }
       pins.push(at(Math.min(1, t)))
     }
     const plate = (a: V2, b: V2, k: number, e: number, c: string) => {
       const [dx, dz] = [(b[0] - a[0]) / pitch, (b[1] - a[1]) / pitch]
       const g = pitch * 0.36
       const side = (q: number): Array<V2> =>
-        [
-          [a[0], a[1]],
-          [b[0], b[1]],
-        ].flatMap(([u, v], i) =>
+        (
+          [
+            [a[0], a[1]],
+            [b[0], b[1]],
+          ] as const
+        ).flatMap(([u, v], i) =>
           Array.from({ length: 6 }, (_, j): V2 => {
-            const t = Math.PI / 2 + (i ? Math.PI : 0) + (j / 5) * Math.PI
+            const t = Math.PI / 2 + (i !== 0 ? Math.PI : 0) + (j / 5) * Math.PI
             const [p, o] = [Math.cos(t) * q, Math.sin(t) * q]
             return [u + p * dx - o * dz, v + p * dz + o * dx]
           }),
@@ -257,8 +291,10 @@ export const chain: Kind = {
     }
     for (const e of [-y, y]) {
       for (let i = 0; i + 1 < pins.length; i++) {
-        const out = i % 2 ? 0.125 : 0.085
-        for (const k of [-out, out]) plate(pins[i], pins[i + 1], k, e, i % 2 ? '#8b949a' : '#6f7a82')
+        const out = i % 2 !== 0 ? 0.125 : 0.085
+        for (const k of [-out, out]) {
+          plate(pins[i]!, pins[i + 1]!, k, e, i % 2 !== 0 ? '#8b949a' : '#6f7a82')
+        }
       }
       for (const [i, [x, h]] of pins.entries()) {
         m.rod([x, e - 0.08, h], [x, e + 0.08, h], pitch * 0.26, '#b9c0c4', BRIGHT, 10).rod(
@@ -269,9 +305,11 @@ export const chain: Kind = {
           BRIGHT,
           7,
         )
-        if (i && i < pins.length - 1 && h - z(x) > 0.1) {
+        if (i !== 0 && i < pins.length - 1 && h - z(x) > 0.1) {
           m.rod([x, e, z(x) - 0.08], [x, e, h - pitch * 0.2], 0.017, '#8d979d', METAL, 5)
-          if (i % 2) m.bulb(x, e + Math.sign(e) * 0.18, h, 0.034, '#ffe2a8', 5, 0.1)
+          if (i % 2 !== 0) {
+            m.bulb(x, e + Math.sign(e) * 0.18, h, 0.034, '#ffe2a8', 5, 0.1)
+          }
         }
       }
       // It ends on a wheel at each bank, with teeth, on a stand of its own.
@@ -294,7 +332,7 @@ export const chain: Kind = {
           edge: '#c58a4a',
         })
         m.rod([x, e - 0.17, high], [x, e + 0.17, high], 0.1, '#d3d8da', BRIGHT, 12)
-        for (const k of [-0.13, 0.13])
+        for (const k of [-0.13, 0.13]) {
           m.slab(
             [
               [x - 0.4, -0.05],
@@ -307,15 +345,21 @@ export const chain: Kind = {
             '#4c565d',
             PAINT,
           )
+        }
         m.box(x - 0.5, x + 0.5, e - 0.22, e + 0.22, -0.45, -0.03, CONCRETE, SMOOTH)
       }
     }
     deck(m, s, z, 0, s.long, 0.08, '#5e686f', PAINT)
-    for (let x = 0.3; x < s.long; x += 0.5)
+    for (let x = 0.3; x < s.long; x += 0.5) {
       m.bar([x, -y, z(x) - 0.12], [x, y, z(x) - 0.12], 0.06, 0.07, '#4c565d', PAINT)
-    if (s.load === 'feet') planks(m, (x) => z(x) + 0.012, 0, s.long, s.half, ['#7f8a91', '#8a959b', '#75808a'])
+    }
+    if (s.load === 'feet') {
+      planks(m, (x) => z(x) + 0.012, 0, s.long, s.half, ['#7f8a91', '#8a959b', '#75808a'])
+    }
     fences(m, s, z, 0.5, s.long - 0.5, 'cable', '#5e686f')
-    for (let x = 0.8; x < s.long; x += 2) w.light(x, 0, z(x), 1.3)
+    for (let x = 0.8; x < s.long; x += 2) {
+      w.light(x, 0, z(x), 1.3)
+    }
   },
 }
 /** The same curve as `hang`, flat. */
@@ -343,7 +387,7 @@ export const dial: Kind = {
   }),
   draw: (w, s, z) => {
     const m = w.still
-    const x = w.at[0]
+    const x = w.at[0]!
     const r = clamp(s.half + 0.12, 0.75, 1.75)
     const y = s.half + 0.22
     const c = over(s) + 0.36 + r + Math.max(0, z(x))
@@ -384,19 +428,28 @@ export const dial: Kind = {
           0,
         ])
       }
-      for (let i = 0; i < 50; i++) if (i % 5 === 0) mark((i / 50) * TAU, r * 0.7, r * 0.88, r * 0.03, '#1c2226')
+      for (let i = 0; i < 50; i++) {
+        if (i % 5 === 0) {
+          mark((i / 50) * TAU, r * 0.7, r * 0.88, r * 0.03, '#1c2226')
+        }
+      }
       m.near(() => {
-        for (let i = 0; i < 50; i++) if (i % 5) mark((i / 50) * TAU, r * 0.79, r * 0.88, r * 0.014, '#1c2226')
+        for (let i = 0; i < 50; i++) {
+          if (i % 5 !== 0) {
+            mark((i / 50) * TAU, r * 0.79, r * 0.88, r * 0.014, '#1c2226')
+          }
+        }
       })
       mark(0.35, r * 0.9, r * 1.04, r * 0.07, '#d8402c')
       mark(-0.35, r * 0.9, r * 1.04, r * 0.07, '#d8402c')
-      for (let i = 1; i < 6; i++)
+      for (let i = 1; i < 6; i++) {
         m.bulb(x + e * 0.2, Math.cos((i / 6) * Math.PI) * r, c + Math.sin((i / 6) * Math.PI) * r, 0.03, '#fff2cf', 5)
+      }
     }
     const needle = w.part(
       ...[0, Math.PI].map((round) => ({
         how: 'needle' as const,
-        at: [x + (round ? -0.21 : 0.21), 0, c] as V3,
+        at: [x + (round !== 0 ? -0.21 : 0.21), 0, c] satisfies V3,
         far: -1,
         round,
       })),
@@ -412,12 +465,12 @@ export const dial: Kind = {
     for (const [end, k] of [
       [s.long, 1],
       [0, -1],
-    ]) {
+    ] as const) {
       const n = Math.max(0, Math.round(Math.abs(end - x) / 1.15))
       for (let i = 1; i <= n; i++) {
         const t = x + (end - x) * (i / (n + 0.3))
         const a = 0.25 + (0.95 * i) / n
-        for (const e of [-1, 1])
+        for (const e of [-1, 1]) {
           m.rod(
             [x + k * 0.1, e * Math.cos(a) * r, c + Math.sin(a) * r],
             [t, e * (s.half + 0.04), z(t)],
@@ -426,13 +479,19 @@ export const dial: Kind = {
             METAL,
             4,
           )
+        }
       }
     }
-    for (const e of [-1, 1])
+    for (const e of [-1, 1]) {
       m.sweep(along(z, 0, s.long, e * (s.half + 0.04), -0.08), flat(0.1, 0.18), '#8d979e', BRIGHT)
+    }
     abutment(m, s)
-    if (s.load === 'feet') planks(m, (q) => z(q) + 0.012, 0, s.long, s.half, WOODS)
+    if (s.load === 'feet') {
+      planks(m, (q) => z(q) + 0.012, 0, s.long, s.half, WOODS)
+    }
     fences(m, s, z, 0, s.long, 'cable', '#5d676e')
-    for (let q = 1; q < s.long; q += 2) w.light(q, 0, z(q), 1.4)
+    for (let q = 1; q < s.long; q += 2) {
+      w.light(q, 0, z(q), 1.4)
+    }
   },
 }

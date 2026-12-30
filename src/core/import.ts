@@ -1,12 +1,15 @@
 // Turns a CAD or mesh file, or a Toolpath API result, into a `Part`: reads the file, finds its faces, stands it up and scales it for play.
+import { must, or } from './must'
 import { type PartModel, buildRegionIndex } from '@toolpath/viewer'
 import { normalizePartReport, parsePartGeometry } from '@toolpath/viewer/engine'
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { type Part, finishPart } from './part'
-import type { RawMesh } from './step.worker'
+import type { RawMesh, WorkerReply } from './step.worker'
+import type { SavedAnalysis, SavedPlan } from './saved'
 import { type ApiResult, buildShop, turnModel } from './shop'
+import { isMesh } from './surface'
 import { voxelize } from './voxels'
 
 /** Every part is played at this bounding-box diagonal, so a watch case and a shelf both work. */
@@ -26,8 +29,9 @@ const readCad = async (bytes: ArrayBuffer, kind: 'step' | 'iges' | 'brep'): Prom
   const worker = new Worker(new URL('./step.worker.ts', import.meta.url), { type: 'module' })
   try {
     return await new Promise((resolve, reject) => {
-      worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.meshes))
-      worker.onerror = (e) => reject(new Error(e.message || 'The CAD reader crashed on this file.'))
+      worker.onmessage = ({ data }: MessageEvent<WorkerReply>) =>
+        'error' in data ? reject(new Error(data.error)) : resolve(data.meshes)
+      worker.onerror = (e) => reject(new Error(e.message !== '' ? e.message : 'The CAD reader crashed on this file.'))
       worker.postMessage({ bytes, kind }, [bytes])
     })
   } finally {
@@ -39,7 +43,9 @@ const readMesh = async (bytes: ArrayBuffer, stl: boolean): Promise<Array<RawMesh
   const out: Array<RawMesh> = []
   const add = (geometry: BufferGeometry, matrix?: Matrix4) => {
     const g = geometry.clone()
-    if (matrix) g.applyMatrix4(matrix)
+    if (matrix) {
+      g.applyMatrix4(matrix)
+    }
     const position = Float32Array.from(g.getAttribute('position').array)
     out.push({
       position,
@@ -48,11 +54,16 @@ const readMesh = async (bytes: ArrayBuffer, stl: boolean): Promise<Array<RawMesh
       faces: [],
     })
   }
-  if (stl) add(new STLLoader().parse(bytes))
-  else {
+  if (stl) {
+    add(new STLLoader().parse(bytes))
+  } else {
     const { scene } = await new GLTFLoader().parseAsync(bytes, '')
     scene.updateMatrixWorld(true)
-    scene.traverse((o) => o instanceof Mesh && add(o.geometry, o.matrixWorld))
+    scene.traverse((o) => {
+      if (isMesh(o)) {
+        add(o.geometry, o.matrixWorld)
+      }
+    })
   }
   return out
 }
@@ -61,48 +72,61 @@ const readMesh = async (bytes: ArrayBuffer, stl: boolean): Promise<Array<RawMesh
 const splitAtCreases = ({ position, index }: RawMesh): RawMesh => {
   const triangles = index.length / 3
   const ids = new Map<string, number>()
-  const span = position.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1
+  const span = or(
+    position.reduce((m, v) => Math.max(m, Math.abs(v)), 0),
+    1,
+  )
   const grid = 1e5 / span
   const corner = Array.from(index, (i) => {
-    const key = `${Math.round(position[i * 3] * grid)},${Math.round(position[i * 3 + 1] * grid)},${Math.round(position[i * 3 + 2] * grid)}`
-    if (!ids.has(key)) ids.set(key, ids.size)
-    return ids.get(key)!
+    const key = `${Math.round(position[i * 3]! * grid)},${Math.round(position[i * 3 + 1]! * grid)},${Math.round(position[i * 3 + 2]! * grid)}`
+    if (!ids.has(key)) {
+      ids.set(key, ids.size)
+    }
+    return must(ids.get(key))
   })
   const normals = Array.from({ length: triangles }, (_, t) => {
-    const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(position, index[t * 3 + k] * 3))
-    return b.sub(a).cross(c.sub(a)).normalize()
+    const pointOf = (k: number) => new Vector3().fromArray(position, index[t * 3 + k]! * 3)
+    const a = pointOf(0)
+    return pointOf(1).sub(a).cross(pointOf(2).sub(a)).normalize()
   })
   const parent = Int32Array.from({ length: triangles }, (_, i) => i)
   const root = (i: number): number => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]]
+    while (parent[i] !== i) {
+      i = parent[i] = parent[parent[i]!]!
+    }
     return i
   }
   const edges = new Map<string, number>()
   for (let t = 0; t < triangles; t++) {
     for (let k = 0; k < 3; k++) {
-      const a = corner[t * 3 + k]
-      const b = corner[t * 3 + ((k + 1) % 3)]
+      const a = corner[t * 3 + k]!
+      const b = corner[t * 3 + ((k + 1) % 3)]!
       const key = a < b ? `${a},${b}` : `${b},${a}`
       const other = edges.get(key)
-      if (other === undefined) edges.set(key, t)
-      else if (normals[t].dot(normals[other]) > CREASE) parent[root(t)] = root(other)
+      if (other === undefined) {
+        edges.set(key, t)
+      } else if (normals[t]!.dot(normals[other]!) > CREASE) {
+        parent[root(t)] = root(other)
+      }
     }
   }
-  const order = Array.from({ length: triangles }, (_, t) => t).sort((a, b) => root(a) - root(b) || a - b)
+  const order = Array.from({ length: triangles }, (_, t) => t).sort((a, b) => or(root(a) - root(b), a - b))
   const sorted = new Uint32Array(index.length)
   const faces: RawMesh['faces'] = []
   order.forEach((t, at) => {
     sorted.set(index.subarray(t * 3, t * 3 + 3), at * 3)
-    if (at === 0 || root(t) !== root(order[at - 1])) faces.push({ start: at, end: at })
-    faces[faces.length - 1].end = at + 1
+    if (at === 0 || root(t) !== root(order[at - 1]!)) {
+      faces.push({ start: at, end: at })
+    }
+    faces[faces.length - 1]!.end = at + 1
   })
   return { position, normal: null, index: sorted, faces }
 }
 
-const _a = new Vector3()
-const _b = new Vector3()
-const _c = new Vector3()
-const _n = new Vector3()
+const a_ = new Vector3()
+const b_ = new Vector3()
+const c_ = new Vector3()
+const n_ = new Vector3()
 
 /** Joins the solids and unrolls them, dropping triangles with no area and faces with none left. */
 const unroll = (meshes: Array<RawMesh>): Faces => {
@@ -114,36 +138,44 @@ const unroll = (meshes: Array<RawMesh>): Faces => {
       const before = position.length
       // Meshes without normals are shaded smooth within a face.
       const smooth = new Map<string, Vector3>()
-      const at = (i: number) => `${mesh.position[i * 3]},${mesh.position[i * 3 + 1]},${mesh.position[i * 3 + 2]}`
+      const at = (i: number) => `${mesh.position[i * 3]!},${mesh.position[i * 3 + 1]!},${mesh.position[i * 3 + 2]!}`
       if (!mesh.normal) {
         for (let t = face.start; t < face.end; t++) {
-          const ids = [0, 1, 2].map((k) => mesh.index[t * 3 + k])
-          _a.fromArray(mesh.position, ids[0] * 3)
-          _b.fromArray(mesh.position, ids[1] * 3).sub(_a)
-          _c.fromArray(mesh.position, ids[2] * 3).sub(_a)
-          _n.crossVectors(_b, _c)
-          for (const id of ids) smooth.set(at(id), (smooth.get(at(id)) ?? new Vector3()).add(_n))
+          const ids = [0, 1, 2].map((k) => mesh.index[t * 3 + k]!)
+          a_.fromArray(mesh.position, ids[0]! * 3)
+          b_.fromArray(mesh.position, ids[1]! * 3).sub(a_)
+          c_.fromArray(mesh.position, ids[2]! * 3).sub(a_)
+          n_.crossVectors(b_, c_)
+          for (const id of ids) {
+            smooth.set(at(id), (smooth.get(at(id)) ?? new Vector3()).add(n_))
+          }
         }
         smooth.forEach((v) => v.normalize())
       }
       for (let t = face.start; t < face.end; t++) {
-        const ids = [0, 1, 2].map((k) => mesh.index[t * 3 + k])
-        _a.fromArray(mesh.position, ids[0] * 3)
-        _b.fromArray(mesh.position, ids[1] * 3).sub(_a)
-        _c.fromArray(mesh.position, ids[2] * 3).sub(_a)
-        if (!(_n.crossVectors(_b, _c).lengthSq() > 1e-16)) continue
-        _n.normalize()
+        const ids = [0, 1, 2].map((k) => mesh.index[t * 3 + k]!)
+        a_.fromArray(mesh.position, ids[0]! * 3)
+        b_.fromArray(mesh.position, ids[1]! * 3).sub(a_)
+        c_.fromArray(mesh.position, ids[2]! * 3).sub(a_)
+        if (!(n_.crossVectors(b_, c_).lengthSq() > 1e-16)) {
+          continue
+        }
+        n_.normalize()
         for (const id of ids) {
-          position.push(mesh.position[id * 3], mesh.position[id * 3 + 1], mesh.position[id * 3 + 2])
-          const own = mesh.normal ? _a.fromArray(mesh.normal, id * 3) : smooth.get(at(id))!
-          const use = own.dot(_n) > 0.2 ? own : _n
+          position.push(mesh.position[id * 3]!, mesh.position[id * 3 + 1]!, mesh.position[id * 3 + 2]!)
+          const own = mesh.normal ? a_.fromArray(mesh.normal, id * 3) : must(smooth.get(at(id)))
+          const use = own.dot(n_) > 0.2 ? own : n_
           normal.push(use.x, use.y, use.z)
         }
       }
-      if (position.length > before) ends.push(position.length / 9)
+      if (position.length > before) {
+        ends.push(position.length / 9)
+      }
     }
   }
-  if (!ends.length) throw new Error('There is no solid shape in this file.')
+  if (ends.length === 0) {
+    throw new Error('There is no solid shape in this file.')
+  }
   return { position: Float32Array.from(position), normal: Float32Array.from(normal), ends }
 }
 
@@ -153,7 +185,7 @@ const toPart = (faces: Faces, turn: Matrix4, name: string, id: string, result?: 
   geometry.setAttribute('normal', new BufferAttribute(faces.normal.slice(), 3))
   geometry.applyMatrix4(turn)
   geometry.computeBoundingBox()
-  const box = geometry.boundingBox!
+  const box = must(geometry.boundingBox, 'boundingBox')
   const scale = PLAY_DIAGONAL / box.min.distanceTo(box.max)
   // Copied out: moving the geometry moves its box too.
   const { x, y } = box.getCenter(new Vector3())
@@ -183,14 +215,17 @@ const toPart = (faces: Faces, turn: Matrix4, name: string, id: string, result?: 
     let flat = true
     let area = 0
     for (let t = start; t < end; t++) {
-      _a.fromArray(p, t * 9)
-      _b.fromArray(p, t * 9 + 3).sub(_a)
-      _c.fromArray(p, t * 9 + 6).sub(_a)
-      _n.crossVectors(_b, _c)
-      area += _n.length() / 2
-      _n.normalize()
-      if (t === start) first.copy(_n)
-      else if (_n.dot(first) < 0.9998) flat = false
+      a_.fromArray(p, t * 9)
+      b_.fromArray(p, t * 9 + 3).sub(a_)
+      c_.fromArray(p, t * 9 + 6).sub(a_)
+      n_.crossVectors(b_, c_)
+      area += n_.length() / 2
+      n_.normalize()
+      if (t === start) {
+        first.copy(n_)
+      } else if (n_.dot(first) < 0.9998) {
+        flat = false
+      }
     }
     const region = { idx, splitOrigin: idx, shapeKind: flat ? 'Plane' : 'Curved', area, triangles: { start, end } }
     start = end
@@ -225,7 +260,9 @@ const upScore = (part: Part) => {
   const height = new Float32Array(nx * ny)
   for (let i = 0; i < nx * ny; i++) {
     let z = nz - 1
-    while (z >= 0 && !solid[i + nx * ny * z]) z--
+    while (z >= 0 && (solid[i + nx * ny * z] ?? 0) === 0) {
+      z--
+    }
     height[i] = z + 1
   }
   // The level water settles at in each column: lower it from the top until nothing changes.
@@ -238,12 +275,14 @@ const upScore = (part: Part) => {
     changed = false
     for (let pass = 0; pass < 2; pass++) {
       for (let k = 0; k < nx * ny; k++) {
-        const i = pass ? nx * ny - 1 - k : k
+        const i = pass !== 0 ? nx * ny - 1 - k : k
         const x = i % nx
         const y = (i / nx) | 0
-        if (x === 0 || y === 0 || x === nx - 1 || y === ny - 1) continue
-        const next = Math.max(height[i], Math.min(level[i - 1], level[i + 1], level[i - nx], level[i + nx]))
-        if (next < level[i]) {
+        if (x === 0 || y === 0 || x === nx - 1 || y === ny - 1) {
+          continue
+        }
+        const next = Math.max(height[i]!, Math.min(level[i - 1]!, level[i + 1]!, level[i - nx]!, level[i + nx]!))
+        if (next < level[i]!) {
           level[i] = next
           changed = true
         }
@@ -251,7 +290,9 @@ const upScore = (part: Part) => {
     }
   }
   let held = 0
-  for (let i = 0; i < height.length; i++) held += level[i] - height[i]
+  for (let i = 0; i < height.length; i++) {
+    held += level[i]! - height[i]!
+  }
   const box = (nx - 2) * (ny - 2) * (nz - 2)
   return held / box + 0.35 * (1 - part.size.z / Math.max(part.size.x, part.size.y, part.size.z))
 }
@@ -267,7 +308,7 @@ export interface Source {
 export const buildSource = (source: Source) => toPart(source.faces, source.turn, source.name, source.id, source.result)
 
 const bestUp = (faces: Faces, name: string, id: string): Matrix4 => {
-  let turn = UPS[0]
+  let turn = UPS[0]!
   let best = -Infinity
   for (const up of UPS) {
     const score = upScore(toPart(faces, up, name, id)) + (up === UPS[0] ? 0.02 : 0)
@@ -281,13 +322,15 @@ const bestUp = (faces: Faces, name: string, id: string): Matrix4 => {
 
 /** Reads any file in `CAN_OPEN` and puts its best side up. */
 export const readSource = async (name: string, id: string, bytes: ArrayBuffer): Promise<Source> => {
-  const ext = name.split('.').pop()!.toLowerCase()
-  if (!CAN_OPEN.test(name)) throw new Error(`Can't open .${ext} files. STEP, IGES, BREP, STL and GLB work.`)
+  const ext = must(name.split('.').pop()).toLowerCase()
+  if (!CAN_OPEN.test(name)) {
+    throw new Error(`Can't open .${ext} files. STEP, IGES, BREP, STL and GLB work.`)
+  }
   const meshes =
     ext === 'stl' || ext === 'glb'
       ? await readMesh(bytes, ext === 'stl')
       : await readCad(bytes, ext === 'brep' ? 'brep' : ext.startsWith('ig') ? 'iges' : 'step')
-  const faces = unroll(meshes.map((mesh) => (mesh.faces.length ? mesh : splitAtCreases(mesh))))
+  const faces = unroll(meshes.map((mesh) => (mesh.faces.length !== 0 ? mesh : splitAtCreases(mesh))))
   return { id, name, faces, turn: bestUp(faces, name, id) }
 }
 
@@ -298,8 +341,8 @@ const readReport = (report: object) => normalizePartReport({ partId: 'part', ker
 export const readApiResult = async (
   name: string,
   id: string,
-  analysis: any,
-  plan: any,
+  analysis: SavedAnalysis,
+  plan: SavedPlan | null,
   glb: ArrayBuffer,
 ): Promise<Source> => {
   const model = readReport(analysis.report)

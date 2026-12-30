@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import { bone, Clay, egg, ball, mix, step, strap, type V3 } from './clay.ts'
 
 /*
@@ -24,14 +25,14 @@ const onSkull = (az: number, el: number, lift = 0): V3 => [
   C[2] + (R[2] + lift) * sin(el),
 ]
 const unit = (v: V3): V3 => {
-  const l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1
+  const l = or(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1)
   return [v[0] / l, v[1] / l, v[2] / l]
 }
 const normal = (p: V3): V3 => unit([(p[0] - C[0]) / R[0] ** 2, (p[1] - C[1]) / R[1] ** 2, (p[2] - C[2]) / R[2] ** 2])
 /** Onto the skull, `lift` above it. Below its middle the sides hang straight down instead of going in under it. */
 const down = (p: V3, lift: number, hang: boolean): V3 => {
   const q: V3 = [p[0] - C[0], p[1] - C[1], hang && p[2] < C[2] ? 0 : p[2] - C[2]]
-  const k = sqrt((q[0] / R[0]) ** 2 + (q[1] / R[1]) ** 2 + (q[2] / R[2]) ** 2) || 1
+  const k = or(sqrt((q[0] / R[0]) ** 2 + (q[1] / R[1]) ** 2 + (q[2] / R[2]) ** 2), 1)
   const n = normal([C[0] + q[0], C[1] + q[1], C[2] + q[2]])
   return [
     C[0] + q[0] / k + n[0] * lift,
@@ -67,27 +68,31 @@ class Comb {
       .add(egg([-0.03, 0, 0.12], [0.098 + thick, 0.1 + thick, 0.09]), 0.04)
     this.clay.keep((x, y, z) => (line(Math.atan2(y, x + 0.01), high) + low - z) * 0.8, 0.008)
     // Clear of the ears.
-    for (const s of [1, -1]) this.clay.cut(egg([-0.012, s * 0.13, 0.112], [0.036, 0.04, 0.042]), 0.008)
+    for (const s of [1, -1]) {
+      this.clay.cut(egg([-0.012, s * 0.13, 0.112], [0.036, 0.04, 0.042]), 0.008)
+    }
     return this
   }
   /** One lock through some points: `w` half as wide as it is in the middle, `flat` how thick against that. */
   lock(p: Array<V3>, w: number, flat = 0.55, k = 0.006, tip = 0.22, root = 0.6) {
     if (share > 1) {
       w *= share ** 0.42
-      if (p.length > 3) p = p.filter((_, i) => i % 2 === 0 || i === p.length - 1)
+      if (p.length > 3) {
+        p = p.filter((_, i) => i % 2 === 0 || i === p.length - 1)
+      }
     }
     const n = p.length - 1
     const at = (t: number) => w * (t < 0.45 ? mix(root, 1, step(0, 0.45, t)) : mix(1, tip, ((t - 0.45) / 0.55) ** 1.6))
     for (let i = 0; i < n; i++) {
-      const m: V3 = [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2, (p[i][2] + p[i + 1][2]) / 2]
+      const m: V3 = [(p[i]![0] + p[i + 1]![0]) / 2, (p[i]![1] + p[i + 1]![1]) / 2, (p[i]![2] + p[i + 1]![2]) / 2]
       const o = m[2] < C[2] ? unit([m[0] - C[0], m[1] - C[1], 0]) : normal(m)
       this.clay.add(
         flat >= 1
-          ? bone(p[i], p[i + 1], at(i / n), at((i + 1) / n))
-          : strap(p[i], p[i + 1], at(i / n), at((i + 1) / n), o, flat),
-        i ? 0.004 : k,
+          ? bone(p[i]!, p[i + 1]!, at(i / n), at((i + 1) / n))
+          : strap(p[i]!, p[i + 1]!, at(i / n), at((i + 1) / n), o, flat),
+        i !== 0 ? 0.004 : k,
       )
-      this.flow.push([p[i], p[i + 1]])
+      this.flow.push([p[i]!, p[i + 1]!])
     }
     return this
   }
@@ -95,7 +100,7 @@ class Comb {
   grow(root: V3, way: (p: V3, t: number) => V3, n: number, long: number, lift: (t: number) => number, hang = false) {
     const l = [down(root, lift(0), false)]
     for (let i = 1; i <= n; i++) {
-      const q = l[i - 1]
+      const q = l[i - 1]!
       const d = unit(way(q, i / n))
       l.push(down([q[0] + (d[0] * long) / n, q[1] + (d[1] * long) / n, q[2] + (d[2] * long) / n], lift(i / n), hang))
     }
@@ -109,7 +114,9 @@ class Comb {
       const el = Math.asin(1 - ((i + 0.5) / (n * 2)) * 1.05)
       const az = ((i * 2.39996 + PI) % (2 * PI)) - PI
       const p = onSkull(az, el)
-      if (p[2] > line(az) && inside(az, el, p)) l.push({ az, el, p })
+      if (p[2] > line(az) && inside(az, el, p)) {
+        l.push({ az, el, p })
+      }
     }
     return l
   }
@@ -165,7 +172,9 @@ const bob: Cut = (seed) => {
   const c = new Comb(seed).cap(0.01)
   for (let i = 0; i < 50; i++) {
     const a = -PI + (i / 50) * 2 * PI + 0.02
-    if (abs(a) < 0.66) continue
+    if (abs(a) < 0.66) {
+      continue
+    }
     const back = step(1.2, 2.6, abs(a))
     const p = onSkull(a * 0.9, 1.05 - (i % 2) * 0.22)
     c.lock(
@@ -192,7 +201,7 @@ const bob: Cut = (seed) => {
     c.lock(
       c.grow(
         onSkull(a + 0.2, 1.12),
-        (q, t) => [1, -0.45 - t * 0.5, -0.3 - t],
+        (_q, t) => [1, -0.45 - t * 0.5, -0.3 - t],
         4,
         0.105 + 0.012 * sin(i),
         (t) => 0.012 + 0.012 * sin(t * PI),
@@ -222,21 +231,25 @@ const back = (seed: number, to: V3, loose = 0) => {
       0.6,
     )
   }
-  for (const s of [1, -1])
-    if (loose)
+  for (const s of [1, -1]) {
+    if (loose !== 0) {
       c.lock(
-        [
-          [0.082, s * 0.074, 0.232],
-          [0.102, s * 0.094, 0.2],
-          [0.1, s * 0.108, 0.15],
-          [0.092, s * 0.106, 0.1],
-        ].slice(0, 3 + loose) as Array<V3>,
+        (
+          [
+            [0.082, s * 0.074, 0.232],
+            [0.102, s * 0.094, 0.2],
+            [0.1, s * 0.108, 0.15],
+            [0.092, s * 0.106, 0.1],
+          ] satisfies Array<V3>
+        ).slice(0, 3 + loose),
         0.0085,
         0.6,
         0.004,
         0.15,
         0.5,
       )
+    }
+  }
   return c
 }
 const wound = (c: Comb, at: V3, r: number, turns = 3) => {
@@ -280,7 +293,9 @@ const long: Cut = (seed) => {
   const c = new Comb(seed).cap(0.01)
   for (let i = 0; i < 52; i++) {
     const a = -PI + (i / 52) * 2 * PI + 0.02
-    if (abs(a) < 0.5) continue
+    if (abs(a) < 0.5) {
+      continue
+    }
     const side = abs(a) < 1.5
     c.lock(
       c.grow(
@@ -300,8 +315,8 @@ const long: Cut = (seed) => {
       0.72,
     )
   }
-  for (const s of [1, -1])
-    for (let i = 0; i < 4; i++)
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 4; i++) {
       c.lock(
         c.grow(
           onSkull(s * 0.16, 1.02 - i * 0.05),
@@ -314,6 +329,8 @@ const long: Cut = (seed) => {
         0.0155,
         0.55,
       )
+    }
+  }
   return c.done([-0.24, -0.22, -0.16])
 }
 const curls =
@@ -345,7 +362,7 @@ const curls =
 const quiff: Cut = (seed) => {
   const c = new Comb(seed).cap(0.0045)
   // A wave from the brow up and over to the back.
-  for (let j = 0; j < 4; j++)
+  for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 9; i++) {
       const y = (i - 4) * 0.0205 + (j % 2) * 0.008
       const x = 0.088 - j * 0.045 - abs(y) * 0.35
@@ -368,6 +385,7 @@ const quiff: Cut = (seed) => {
         0.9,
       )
     }
+  }
   return c.done()
 }
 const spikes: Cut = (seed) => {
@@ -397,7 +415,7 @@ const wreath: Cut = (seed) => {
   const c = new Comb(seed)
   c.cap(0.007)
   c.clay.cut(egg([0.02, 0, 0.3], [0.17, 0.1, 0.1]), 0.012)
-  for (const { p, az } of c.roots(60, (a, e) => abs(a) > 1.25 && e < 0.5))
+  for (const { p, az } of c.roots(60, (a, e) => abs(a) > 1.25 && e < 0.5)) {
     c.lock(
       c.grow(
         p,
@@ -408,12 +426,13 @@ const wreath: Cut = (seed) => {
       ),
       0.0125,
     )
+  }
   return c.done()
 }
 const buzz: Cut = (seed) => new Comb(seed).cap(0.0035).done()
 const slick: Cut = (seed) => {
   const c = new Comb(seed).cap(0.007, 0.012)
-  for (const { p } of c.roots(66, () => true))
+  for (const { p } of c.roots(66, () => true)) {
     c.lock(
       c.grow(
         p,
@@ -425,6 +444,7 @@ const slick: Cut = (seed) => {
       0.0135,
       0.5,
     )
+  }
   return c.done()
 }
 const braids: Cut = (seed) => {
@@ -444,10 +464,10 @@ const braids: Cut = (seed) => {
       0.5,
     )
   }
-  for (const s of [1, -1])
+  for (const s of [1, -1]) {
     for (let i = 0; i < 8; i++) {
       const z = 0.088 - i * 0.024
-      const q = i % 2 ? 1 : -1
+      const q = i % 2 !== 0 ? 1 : -1
       const r = 0.0175 * (1 - i * 0.045)
       const x = -0.045 + i * 0.006
       const y = s * (0.128 + 0.012 * sin(i * 0.4))
@@ -464,13 +484,16 @@ const braids: Cut = (seed) => {
         0.8,
       )
     }
+  }
   return c.done([-0.24, -0.2, -0.14])
 }
 const dreads: Cut = (seed) => {
   const c = new Comb(seed).cap(0.009)
   for (let i = 0; i < 34; i++) {
     const a = -PI + (i / 34) * 2 * PI
-    if (abs(a) < 0.55) continue
+    if (abs(a) < 0.55) {
+      continue
+    }
     const p = onSkull(a * 0.9, 1.15 - (i % 3) * 0.24)
     c.lock(
       c.grow(
@@ -535,7 +558,7 @@ export const CUTS: Array<((seed: number, rough?: number) => Hair | null) | null>
   (f) =>
     f &&
     ((seed, rough = 0) => {
-      share = [1, 1.9, 3.4][rough]
+      share = [1, 1.9, 3.4][rough]!
       const h = f(seed)
       share = 1
       return h
@@ -544,34 +567,42 @@ export const CUTS: Array<((seed: number, rough?: number) => Hair | null) | null>
 
 export type Whiskers = 'beard' | 'stache' | 'stubble' | 'goatee' | 'full'
 export const whiskers = (kind: Whiskers, jaw: number): Hair | null => {
-  if (kind === 'stubble') return null
+  if (kind === 'stubble') {
+    return null
+  }
   const c = new Comb(5)
   const x = (y: number) => 0.1165 - 9.5 * y * y
-  if (kind !== 'goatee' || true)
-    for (const s of [1, -1])
-      for (let i = 0; i < 3; i++)
-        c.lock(
-          [
-            [x(0.004) + 0.002, s * 0.003, 0.0705 + i * 0.0025],
-            [x(0.016) + 0.004, s * 0.016, 0.069 - i * 0.002],
-            [x(0.03) + 0.002, s * 0.03, 0.0615 - i * 0.004],
-            [x(0.04), s * (0.039 + i * 0.002), kind === 'stache' ? 0.054 : 0.046],
-          ],
-          0.0078,
-          0.75,
-          0.004,
-          kind === 'stache' ? 0.35 : 0.5,
-        )
-  if (kind === 'stache') return c.done([0.04, -0.08, 0], [0.16, 0.08, 0.12])
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 3; i++) {
+      c.lock(
+        [
+          [x(0.004) + 0.002, s * 0.003, 0.0705 + i * 0.0025],
+          [x(0.016) + 0.004, s * 0.016, 0.069 - i * 0.002],
+          [x(0.03) + 0.002, s * 0.03, 0.0615 - i * 0.004],
+          [x(0.04), s * (0.039 + i * 0.002), kind === 'stache' ? 0.054 : 0.046],
+        ],
+        0.0078,
+        0.75,
+        0.004,
+        kind === 'stache' ? 0.35 : 0.5,
+      )
+    }
+  }
+
+  if (kind === 'stache') {
+    return c.done([0.04, -0.08, 0], [0.16, 0.08, 0.12])
+  }
   const full = kind === 'full'
   const g = kind === 'goatee'
   // On the jaw: a pad, and locks down from the cheeks to the chin.
   c.clay.add(egg([0.076, 0, 0.012], [0.043, 0.045, 0.03]), 0.012)
-  if (!g)
-    for (const s of [1, -1])
+  if (!g) {
+    for (const s of [1, -1]) {
       c.clay
         .add(bone([0.004, s * 0.088 * jaw, 0.1], [0.012, s * 0.08 * jaw, 0.055], 0.012, 0.02), 0.02)
         .add(bone([0.012, s * 0.08 * jaw, 0.055], [0.072, s * 0.032 * jaw, 0.012], 0.02, 0.03), 0.02)
+    }
+  }
   const n = g ? 9 : 30
   for (let i = 0; i < n; i++) {
     const t = (i / (n - 1)) * 2 - 1
@@ -605,7 +636,7 @@ export const whiskers = (kind: Whiskers, jaw: number): Hair | null => {
 const full_ = (b: boolean) => (b ? 1 : 0)
 export const brow = (s: number, she: number, heavy: number, at: (y: number, z: number) => number): Hair => {
   const c = new Comb(3)
-  const w = (she ? 0.0042 : 0.0062) * heavy
+  const w = (she !== 0 ? 0.0042 : 0.0062) * heavy
   const l = (
     [
       [0.0195, 0.1825],

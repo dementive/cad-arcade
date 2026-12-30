@@ -9,11 +9,12 @@ const BOARD = ink(256, 256, (c, w, h) => {
   c.fillStyle = '#3b2a1c'
   c.fillRect(0, 0, w, h)
   const s = (w - 24) / 8
-  for (let j = 0; j < 8; j++)
+  for (let j = 0; j < 8; j++) {
     for (let i = 0; i < 8; i++) {
-      c.fillStyle = (i + j) % 2 ? '#7b5a3a' : '#e5d6b0'
+      c.fillStyle = (i + j) % 2 !== 0 ? '#7b5a3a' : '#e5d6b0'
       c.fillRect(12 + i * s, 12 + j * s, s, s)
     }
+  }
 })
 
 /** A chess piece, turned: height h in units, white or black. */
@@ -91,12 +92,13 @@ const piece = (
       [0, k * 0.9],
     ],
   }
-  mk.lathe(x, y, z, [...foot, ...top[kind]], color, 0, 9)
-  if (kind === 'n')
+  mk.lathe(x, y, z, [...foot, ...top[kind]!], color, 0, 9)
+  if (kind === 'n') {
     mk.at(x, y, z, yaw, () => {
       mk.plank([0, 0, k * 0.55], [r * 1.4, 0, k * 0.92], r * 1.2, r * 1.5, color, 0, 0.001)
       mk.ball(r * 1.6, 0, k * 0.88, r * 0.8, r * 0.55, r * 0.55, color, 0, 6)
     })
+  }
   if (kind === 'k') {
     mk.box(x, y, z + k * 0.9, r * 0.28, r * 0.28, r * 1.1, color, 0, 0.0006)
     mk.box(x, y, z + k * 0.95, r * 0.9, r * 0.28, r * 0.28, color, 0, 0.0006)
@@ -286,7 +288,9 @@ const iceCream: Scene = {
       mk.box(0, 0, 0.065, 0.2, 0.34, 0.12, mint, 0, 0.012)
       mk.box(0, 0, 0.058, 0.21, 0.35, 0.012, cream, 0, 0.005)
       mk.box(0, 0, 0.185, 0.215, 0.35, 0.012, C.chrome, 0, 0.004)
-      for (const s of [-1, 1]) mk.box(0.1, s * 0.098, 0.1, 0.004, 0.115, 0.07, cream, 0, 0.002)
+      for (const s of [-1, 1]) {
+        mk.box(0.1, s * 0.098, 0.1, 0.004, 0.115, 0.07, cream, 0, 0.002)
+      }
       mk.sign(CART, [0.1025, 0.0, 0.13], [1, 0, 0], 0.17, 0.042)
       for (const s of [-1, 1]) {
         mk.rod([0, s * 0.192, 0.06], [0, s * 0.206, 0.06], 0.06, C.rubber, 0.06, 0, 18)
@@ -301,23 +305,25 @@ const iceCream: Scene = {
         mk.cyl(0.0, s * 0.075, 0.197, 0.05, 0.006, C.chrome, 0.05, 0, 14)
         mk.ball(0, s * 0.075, 0.206, 0.012, 0.012, 0.006, C.dark, 0, 6)
       }
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 4; i++) {
         mk.put(
           new ConeGeometry(0.009, 0.034, 8).rotateX(-Math.PI / 2).translate(0.06, -0.13 + i * 0.016, 0.197 + 0.018),
           waffle,
         )
+      }
       // Four posts, a striped canopy with a scalloped edge.
       for (const [x, y] of [
         [-0.09, -0.15],
         [0.09, -0.15],
         [0.09, 0.15],
         [-0.09, 0.15],
-      ])
+      ] as const) {
         mk.rod([x, y, 0.19], [x * 1.05, y * 1.1, 0.43], 0.0035, C.white, 0.0035, 0, 6)
+      }
       const n = 14
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * 6.2832
-        const col = i % 2 ? cream : pink
+        const col = i % 2 !== 0 ? cream : pink
         mk.put(
           new ConeGeometry(0.2, 0.07, 6, 1, true, a0, 6.2832 / n)
             .rotateX(Math.PI / 2)
@@ -343,7 +349,7 @@ const iceCream: Scene = {
         [2.1, 0.03],
         [3.6, 0.018],
         [5.0, 0.026],
-      ] as Array<[number, number]>)
+      ] satisfies Array<[number, number]>) {
         mk.ball(
           Math.cos(a) * 0.046,
           Math.sin(a) * 0.046,
@@ -355,6 +361,7 @@ const iceCream: Scene = {
           0,
           6,
         )
+      }
       mk.tube(
         [
           [0.03, 0.0, top + 0.085],

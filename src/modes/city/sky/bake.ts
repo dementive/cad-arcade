@@ -12,7 +12,8 @@ import {
   RepeatWrapping,
   RGBAFormat,
   RGFormat,
-  ShaderMaterial,
+  type IUniform,
+  type ShaderMaterial,
   type Texture,
   UnsignedByteType,
   Vector2,
@@ -22,6 +23,8 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { Steps } from '../plan/pace'
+import { must } from '../../../core/must'
+import { Pass } from './pass'
 import { AIRY, type Form, HEAPS, LID, MOST, ROUGH, rough, type Rough, SHEETS } from './heaps'
 
 /*
@@ -206,8 +209,8 @@ void main(){
 }
 `
 
-const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
-  new ShaderMaterial({
+const pass = <U extends Record<string, IUniform>>(fragmentShader: string, uniforms: U) =>
+  new Pass({
     glslVersion: GLSL3,
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader,
@@ -234,16 +237,17 @@ const block = (w: number, d: number, format: typeof RGFormat | typeof RGBAFormat
 /** One block of clouds: their shapes, and the light in them. */
 class Block {
   readonly field: WebGL3DRenderTarget
-  private light: [WebGL3DRenderTarget, WebGL3DRenderTarget]
-  readonly mLight: ShaderMaterial
+  private readonly light: [WebGL3DRenderTarget, WebGL3DRenderTarget]
+  readonly mLight
   readonly layers: number
   /** Those that are made, and when each story of the block was last needed. */
   readonly ready = new Set<number>()
   readonly used: Array<number>
-  constructor(
-    readonly plan: Plan,
-    readonly forms: Array<Form>,
-  ) {
+  readonly plan: Plan
+  readonly forms: Array<Form>
+  constructor(plan: Plan, forms: Array<Form>) {
+    this.plan = plan
+    this.forms = forms
     const { n, high, side, tall } = plan
     this.field = block(n * side, high * tall, RGFormat, side === 1)
     this.light = [
@@ -270,7 +274,9 @@ class Block {
     this.light.reverse()
   }
   dispose() {
-    for (const t of [this.field, ...this.light, this.mLight]) t.dispose()
+    for (const t of [this.field, ...this.light, this.mLight]) {
+      t.dispose()
+    }
   }
 }
 
@@ -287,17 +293,17 @@ export class Bakery {
     uSheetLit: { value: this.sheets.now },
     uHeapBox: { value: HEAPS.flatMap(() => [new Vector3(), new Vector3(1, 1, 1)]) },
   }
-  private quad = new Mesh(new PlaneGeometry(2, 2))
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private mCells = pass(
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2))
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly mCells = pass(
     `precision highp float; in vec2 vUv; layout(location = 0) out vec4 o; uniform float uZ; ${HASH}
     void main(){ vec3 p = vec3(vUv, uZ); o = vec4(.58 * value(p, 4) + .25 * value(p, 8) + .12 * value(p, 16) + .05 * value(p, 32), worley(p, 5), worley(p, 11), worley(p, 23)); }`,
     { uZ: { value: 0 } },
   )
-  private mField = pass(FIELD, {
+  private readonly mField = pass(FIELD, {
     uCells: { value: this.cells.texture },
-    uForm: { value: null },
-    uAiry: { value: null },
+    uForm: { value: null as Texture | null },
+    uAiry: { value: null as Texture | null },
     uSpan: { value: new Vector3() },
     uOff: { value: new Vector3() },
     uMid: { value: 0 },
@@ -307,7 +313,7 @@ export class Bakery {
     uRound: { value: false },
     uKind: { value: 0 },
   })
-  private want = new Vector3()
+  private readonly want = new Vector3()
   /** The sun they are lit by now. */
   readonly sun = new Vector3(0, 0, 0)
   /** How many layers of the light are done; -1 when there is nothing to do. */
@@ -329,7 +335,7 @@ export class Bakery {
         [this.mField, this.heaps.field],
         [this.heaps.mLight, this.heaps.next],
         [this.sheets.mLight, this.sheets.next],
-      ] as Array<[ShaderMaterial, WebGL3DRenderTarget]>
+      ] satisfies Array<[ShaderMaterial, WebGL3DRenderTarget]>
     ).map(([m, to]) => {
       gl.setRenderTarget(to)
       return gl.compileAsync(new Mesh(this.quad.geometry, m), this.eye)
@@ -337,27 +343,35 @@ export class Bakery {
   }
   /** Everything, before the first picture. */
   *bake(gl: WebGLRenderer): Steps {
-    if (this.made) return
+    if (this.made) {
+      return
+    }
     for (let i = 0; i < NOISE; i++) {
       this.mCells.uniforms.uZ.value = (i + 0.5) / NOISE
       // The blurred ones are for whatever is too far off to see its finest edges.
       this.cells.texture.generateMipmaps = i === NOISE - 1
       this.draw(gl, this.mCells, this.cells, i)
-      if (i % 8 === 7) yield
+      if (i % 8 === 7) {
+        yield
+      }
     }
     this.cells.texture.generateMipmaps = false
-    for (let i = 0; i < FIRST; i++) yield* this.make(gl, this.heaps, i)
-    for (const i of [LID.deck, LID.sea]) yield* this.make(gl, this.sheets, i)
+    for (let i = 0; i < FIRST; i++) {
+      yield* this.make(gl, this.heaps, i)
+    }
+    for (const i of [LID.deck, LID.sea]) {
+      yield* this.make(gl, this.sheets, i)
+    }
     this.made = true
   }
   private *make(gl: WebGLRenderer, b: Block, i: number): Steps {
-    const form = b.forms[i]
+    const form = b.forms[i]!
     const made = yield* rough(form)
     yield
     if (b === this.heaps) {
       const q = this.out.uHeapBox.value
-      q[i * 2].set(made.box[0], made.box[1], made.box[2])
-      q[i * 2 + 1].set(made.box[3], made.box[4], made.box[5])
+      q[i * 2]!.set(made.box[0], made.box[1], made.box[2])
+      q[i * 2 + 1]!.set(made.box[3], made.box[4], made.box[5])
     }
     yield* this.carve(gl, b, i, form, made)
     b.ready.add(i)
@@ -369,47 +383,54 @@ export class Bakery {
   /** Whether these can be put up. If not, they are next. */
   has(heaps: Array<number>, sheets: Array<number>) {
     const list = [
-      ...heaps.map((i) => [this.heaps, i] as [Block, number]),
-      ...sheets.map((i) => [this.sheets, i] as [Block, number]),
+      ...heaps.map((i) => [this.heaps, i] satisfies [Block, number]),
+      ...sheets.map((i) => [this.sheets, i] satisfies [Block, number]),
     ].filter(([b, i]) => !b.ready.has(i))
-    if (list.length) this.asked = list
-    return !list.length
+    if (list.length !== 0) {
+      this.asked = list
+    }
+    return list.length === 0
   }
   /** Everything there is has been made. */
   get full() {
     return [this.heaps, this.sheets].every((b) => b.ready.size === b.forms.length)
   }
   more(gl: WebGLRenderer, time = 2.5) {
-    if (!this.made || (!this.work && this.full)) return
+    if (!this.made || (!this.work && this.full)) {
+      return
+    }
     const from = performance.now()
     while (performance.now() - from < time) {
       if (!this.work) {
         const next = [
           ...this.asked,
-          ...[this.heaps, this.sheets].flatMap((b) => b.forms.map((_, i) => [b, i] as [Block, number])),
+          ...[this.heaps, this.sheets].flatMap((b) => b.forms.map((_, i) => [b, i] satisfies [Block, number])),
         ].find(([b, i]) => !b.ready.has(i))
-        if (!next) return
+        if (!next) {
+          return
+        }
         this.work = this.make(gl, ...next)
       }
-      if (this.work.next().done) this.work = null
+      if (this.work.next().done) {
+        this.work = null
+      }
     }
   }
   private *carve(gl: WebGLRenderer, b: Block, i: number, form: Form, { data, far, off }: Rough): Steps {
     const { n, high, side } = b.plan
-    const [t, airy] = (
-      [
-        [data, ROUGH],
-        [far, AIRY],
-      ] as const
-    ).map(([data, [w, d]]) => {
+    const lump = (data: Rough['data'], [w, d]: readonly [number, number]) => {
       const t = new Data3DTexture(data, w, w, d)
       t.format = RedFormat
       t.minFilter = t.magFilter = LinearFilter
       t.unpackAlignment = 1
-      if (form.round) t.wrapS = t.wrapT = RepeatWrapping
+      if (form.round) {
+        t.wrapS = t.wrapT = RepeatWrapping
+      }
       t.needsUpdate = true
       return t
-    })
+    }
+    const t = lump(data, ROUGH)
+    const airy = lump(far, AIRY)
     const u = this.mField.uniforms
     u.uForm.value = t
     u.uAiry.value = airy
@@ -418,9 +439,13 @@ export class Bakery {
     u.uMid.value = form.mid
     u.uKind.value = form.kind
     // What goes on for ever needs noise that comes round with it.
-    if (form.round) u.uFreq.value.set(2, 3, 8, 16).divideScalar(form.wide)
+    if (form.round) {
+      u.uFreq.value.set(2, 3, 8, 16).divideScalar(form.wide)
+    }
     // Smooth ones that lie flat are told by this: they bend.
-    else u.uFreq.value.set(form.kind === 5 && form.fray < 0.2 ? 0.069 : 0.077, 0.147, 0.359, 0.782)
+    else {
+      u.uFreq.value.set(form.kind === 5 && form.fray < 0.2 ? 0.069 : 0.077, 0.147, 0.359, 0.782)
+    }
     u.uRound.value = !!form.round
     u.uCap.value.set(...(form.cap ?? [0, 0, 0, 0]))
     const spot = new Vector2(i % side, Math.floor(i / side) % side).multiplyScalar(n)
@@ -434,38 +459,49 @@ export class Bakery {
       u.uZ.value = (z + 0.5) / high
       field.texture.generateMipmaps = last && z === high - 1
       this.draw(gl, this.mField, field, from + z)
-      if (z % (this.made ? 3 : 12) === 0) yield
+      if (z % (this.made ? 3 : 12) === 0) {
+        yield
+      }
     }
     field.texture.generateMipmaps = false
     t.dispose()
     airy.dispose()
   }
   /** These are to be seen: only their light is kept up with the sun, and that of those that were there a minute ago. */
-  use(heaps: Array<number>, sheets: Array<number>) {
+  keep(heaps: Array<number>, sheets: Array<number>) {
     const now = performance.now()
     for (const [b, list] of [
       [this.heaps, heaps],
       [this.sheets, sheets],
-    ] as const)
+    ] as const) {
       for (const i of list) {
         const k = Math.floor(i / b.plan.side ** 2)
-        if (now - b.used[k] > 60000) this.stale = true
+        if (now - b.used[k]! > 60000) {
+          this.stale = true
+        }
         b.used[k] = now
       }
+    }
   }
   /** Turns one of those that stand alone: its light has to be done again. */
   turn(slot: number, angle: number) {
-    const q = this.heaps.mLight.uniforms.uSlot.value[slot] as Vector4
-    if (Math.abs(q.w - angle) < 0.01) return
+    const q = must(this.heaps.mLight.uniforms.uSlot.value[slot], 'slot')
+    if (Math.abs(q.w - angle) < 0.01) {
+      return
+    }
     q.w = angle
     this.stale = true
   }
   private stale = false
   /** Keeps the light up with the sun, a few layers at a time; `all` at once after a jump. `wait`: not yet, somebody is still using the one there is. True when it has changed. */
   light(gl: WebGLRenderer, sun: Vector3, all = false, wait = false): boolean {
-    if (!this.made) return false
+    if (!this.made) {
+      return false
+    }
     if (this.at < 0 || all) {
-      if (!this.stale && this.sun.distanceToSquared(sun) < 0.00008) return false
+      if (!this.stale && this.sun.distanceToSquared(sun) < 0.00008) {
+        return false
+      }
       this.stale = false
       this.want.copy(sun)
       this.at = 0
@@ -473,19 +509,28 @@ export class Bakery {
     }
     const most = Math.max(this.heaps.layers, this.sheets.layers)
     const old = performance.now() - 90000
-    for (let k = 0; k < (all ? most : 5) && this.at < most; this.at++)
+    for (let k = 0; k < (all ? most : 5) && this.at < most; this.at++) {
       for (const b of [this.heaps, this.sheets]) {
-        if (this.at >= b.layers) continue
-        const idle = b.used[Math.floor(this.at / (b.plan.high / 2))] < old
-        if (idle && this.at < b.layers - 1) continue
-        if (b === this.heaps || this.at >= this.heaps.layers) k++
+        if (this.at >= b.layers) {
+          continue
+        }
+        const idle = b.used[Math.floor(this.at / (b.plan.high / 2))]! < old
+        if (idle && this.at < b.layers - 1) {
+          continue
+        }
+        if (b === this.heaps || this.at >= this.heaps.layers) {
+          k++
+        }
         b.mLight.uniforms.uSun.value.copy(this.want)
         b.mLight.uniforms.uZ.value = (this.at + 0.5) / b.layers
         b.next.texture.generateMipmaps = this.at === b.layers - 1
         this.draw(gl, b.mLight, b.next, this.at)
         b.next.texture.generateMipmaps = false
       }
-    if (this.at < most || (wait && !all)) return false
+    }
+    if (this.at < most || (wait && !all)) {
+      return false
+    }
     this.at = -1
     this.sun.copy(this.want)
     this.heaps.swap()
@@ -495,6 +540,8 @@ export class Bakery {
     return true
   }
   dispose() {
-    for (const t of [this.cells, this.heaps, this.sheets, this.mCells, this.mField, this.quad.geometry]) t.dispose()
+    for (const t of [this.cells, this.heaps, this.sheets, this.mCells, this.mField, this.quad.geometry]) {
+      t.dispose()
+    }
   }
 }

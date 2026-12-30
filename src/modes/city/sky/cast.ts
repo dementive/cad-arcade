@@ -1,3 +1,4 @@
+import { must, or } from '../../../core/must'
 import { type Vector3, Vector4 } from 'three'
 import { swollen } from './cells'
 import { HEAPS, type Lid, type Shape, SLOT } from './heaps'
@@ -253,12 +254,15 @@ export class Stage {
   /** How free the way is that `lane` asks for, and which way that is. */
   private free = 0
   private readonly line: [number, number] = [1, 0]
-  private seats: Array<{ guest: Guest | null; wide: number; grown: number }> = Array.from({ length: GUESTS }, () => ({
-    guest: null,
-    wide: 1,
-    grown: 0,
-  }))
-  private turns = new Map<Kind, number>()
+  private readonly seats: Array<{ guest: Guest | null; wide: number; grown: number }> = Array.from(
+    { length: GUESTS },
+    () => ({
+      guest: null,
+      wide: 1,
+      grown: 0,
+    }),
+  )
+  private readonly turns = new Map<Kind, number>()
   private kind: Kind | null = null
   private fixed: Cast | null = null
   private round = 0
@@ -268,37 +272,56 @@ export class Stage {
   onShow: (cast: Cast) => void = () => {}
   private next: Cast | null = null
   /** `turn`: the light of one of them has to be done for another direction. `reach`: half as wide as the part is, `cell`: as wide as a square of the sky. */
+  private readonly seed: number
+  private readonly mid: Vector3
+  private readonly reach: number
+  private readonly base: number
+  private readonly cell: number
+  private readonly turn: (slot: number, angle: number) => void
+  private readonly ready: (cast: Cast) => boolean
   constructor(
-    private seed: number,
-    private mid: Vector3,
-    private reach: number,
-    private base: number,
-    private cell: number,
-    private turn: (slot: number, angle: number) => void,
-    private ready: (cast: Cast) => boolean,
-  ) {}
+    seed: number,
+    mid: Vector3,
+    reach: number,
+    base: number,
+    cell: number,
+    turn: (slot: number, angle: number) => void,
+    ready: (cast: Cast) => boolean,
+  ) {
+    this.seed = seed
+    this.mid = mid
+    this.reach = reach
+    this.base = base
+    this.cell = cell
+    this.turn = turn
+    this.ready = ready
+  }
   /** Just this one, or null to leave it to the weather. */
   show(id: string | null) {
     this.fixed = every.find((q) => q.id === id) ?? null
     this.kind = null
   }
   private choose(kind: Kind) {
-    if (this.fixed) return this.fixed
+    if (this.fixed) {
+      return this.fixed
+    }
     const list = CASTS[kind]
     const n = this.turns.get(kind) ?? this.seed % 97
     this.turns.set(kind, n + 1)
     return list[n % list.length]
   }
   private seat(i: number, sun: Vector3, wind: Vector4) {
-    const s = this.seats[i]
+    const s = this.seats[i]!
     const g = (s.guest = this.cast.guests?.[i] ?? null)
-    if (!g) return
+    if (!g) {
+      return
+    }
     const slot = SLOT[g.shape]
-    const form = HEAPS[slot]
+    const form = HEAPS[slot]!
     s.wide = (form.wide / 9.6) * this.cell * (g.size ?? 1)
     const a = Math.atan2(sun.y, sun.x) + (g.from * Math.PI) / 180
     const off = this.reach + s.wide * 0.3 + g.out * this.cell
-    this.at[i].set(
+    this.at[i]!.set(
       this.mid.x + Math.cos(a) * off,
       this.mid.y + Math.sin(a) * off,
       this.base + (g.up ?? 0) * this.cell,
@@ -314,9 +337,13 @@ export class Stage {
           : g.face === 'side'
             ? a + Math.PI / 2
             : 0
-    if (g.face === 'side' && Math.cos(face) * wind.x + Math.sin(face) * wind.y < 0) face += Math.PI
-    if (twin >= 0) face = Math.atan2(this.who[twin].w, this.who[twin].z)
-    this.who[i].set(slot, 0, Math.cos(face), Math.sin(face))
+    if (g.face === 'side' && Math.cos(face) * wind.x + Math.sin(face) * wind.y < 0) {
+      face += Math.PI
+    }
+    if (twin >= 0) {
+      face = Math.atan2(this.who[twin]!.w, this.who[twin]!.z)
+    }
+    this.who[i]!.set(slot, 0, Math.cos(face), Math.sin(face))
     this.turn(slot, face)
   }
   /** `here`: how far the weather has got to where the part is. True when it is another one than before. */
@@ -327,13 +354,13 @@ export class Stage {
       this.kind = kind
       this.round = round
       this.age = 0
-      this.next = this.choose(kind)
+      this.next = this.choose(kind) ?? null
     }
     // Some have to be made first.
     const other = !!this.next && this.ready(this.next)
     if (other) {
       this.told = this.cast === this.next
-      this.cast = this.next!
+      this.cast = must(this.next, 'next')
       this.next = null
     }
     if (!this.told && this.age > 11) {
@@ -344,7 +371,7 @@ export class Stage {
     const ease = now ? 1 : 1 - Math.exp(-dt * 0.11)
     this.free += ((cast.lane ? 1 : 0) - this.free) * ease
     {
-      const flat = Math.hypot(sun.x, sun.y) || 1
+      const flat = or(Math.hypot(sun.x, sun.y), 1)
       this.line[0] = sun.x / flat
       this.line[1] = sun.y / flat
     }
@@ -358,21 +385,27 @@ export class Stage {
       }
       const want = s.guest && s.guest === wants ? 1 : 0
       s.grown += (want - s.grown) * ease
-      if (!want && s.grown < 0.012) s.grown = 0
-      this.who[i].y = s.grown
+      if (want === 0 && s.grown < 0.012) {
+        s.grown = 0
+      }
+      this.who[i]!.y = s.grown
       // It swells up as a whole.
-      this.at[i].w = s.wide * swollen(s.grown)
-      if (s.grown > 0.02) this.count = i + 1
-      if (s.guest && STORMS.has(s.guest.shape) && s.grown > storm.w)
-        storm.set(this.at[i].x, this.at[i].y, s.wide, s.grown)
+      this.at[i]!.w = s.wide * swollen(s.grown)
+      if (s.grown > 0.02) {
+        this.count = i + 1
+      }
+      if (s.guest && STORMS.has(s.guest.shape) && s.grown > storm.w) {
+        storm.set(this.at[i]!.x, this.at[i]!.y, s.wide, s.grown)
+      }
     }
     for (const [k, v] of [
       ['x', cast.tails],
       ['y', cast.scales],
       ['z', cast.bars],
       ['w', cast.veil],
-    ] as const)
+    ] as const) {
       ice[k] += ((v ?? 0) - ice[k]) * ease * (now ? 1 : 0.5)
+    }
     if (cast.hole && hole.w < 0.01) {
       // Where one sees it from the streets, a little off the sun.
       const a = Math.atan2(sun.y, sun.x) + 1.1
@@ -397,21 +430,23 @@ export class Stage {
   room(x: number, y: number) {
     let k = 1
     const [u, v] = [x - this.mid.x, y - this.mid.y]
-    if (this.free > 0.01)
+    if (this.free > 0.01) {
       k -=
         this.free *
         Math.min(
           1,
-          Math.max(0, (Math.abs(u * this.line[0] + v * this.line[1]) / (Math.hypot(u, v) || 1) - 0.72) / 0.13),
+          Math.max(0, (Math.abs(u * this.line[0] + v * this.line[1]) / or(Math.hypot(u, v), 1) - 0.72) / 0.13),
         )
-    for (const [i, s] of this.seats.entries())
+    }
+    for (const [i, s] of this.seats.entries()) {
       if (s.grown > 0.01) {
-        const [a, b] = [this.at[i].x - this.mid.x, this.at[i].y - this.mid.y]
+        const [a, b] = [this.at[i]!.x - this.mid.x, this.at[i]!.y - this.mid.y]
         const far = Math.hypot(a, b)
         const along = Math.min(1, Math.max(0, (u * a + v * b) / (far * far)))
         const d = (Math.hypot(u - a * along, v - b * along) - this.cell * 0.4 * (1 - along)) / s.wide
         k *= 1 - s.grown * (1 - Math.min(1, Math.max(0, (d - 0.3) / 0.25)))
       }
+    }
     return k
   }
 }

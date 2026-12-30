@@ -12,8 +12,8 @@ export interface Mode {
   title: string
   blurb: string
   icon: IconName
-  move?: Move
-  color: string
+  move?: Move | undefined
+  color: `#${string}`
   /** Not on the menu yet; `?mode=` still opens it. */
   soon?: boolean
   Component: ComponentType<ModeProps>

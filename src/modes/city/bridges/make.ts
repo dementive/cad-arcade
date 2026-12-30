@@ -1,4 +1,5 @@
 /* Turns a bridge kind and its span into a built bridge, and puts every bridge of the city in the scene. */
+import { must } from '../../../core/must'
 import { BufferGeometry, Group, InstancedMesh, Matrix4 } from 'three'
 import type { Kit, Materials } from '../render/kit'
 import type { Steps } from '../plan/pace'
@@ -38,25 +39,36 @@ export const make = (kind: Kind, span: Span, at: Array<number>, z: (x: number) =
 /** Light on the ground and leaves, which the kit has a way with already. */
 export const dress = (k: Kit, made: Made, x: number, y: number, z: number, angle: number) => {
   k.at(x, y, z, angle, 0.45)
-  for (const q of made.lights)
+  for (const q of made.lights) {
     k.put('pool', q.x, q.y, q.z + 0.045, q.wide * 1.5, q.wide * 1.5, 1, '#ff9d45', [0.5, 0, 0, 0])
-  for (const [u, v, h, r, color] of made.leaves) k.put('leaf', u, v, h - r * 0.5, r * 2, r * 2, r * 1.5, color)
+  }
+  for (const [u, v, h, r, color] of made.leaves) {
+    k.put('leaf', u, v, h - r * 0.5, r * 2, r * 2, r * 1.5, color)
+  }
 }
 
-const _m = new Matrix4()
-const _r = new Matrix4()
+const m_ = new Matrix4()
+const r_ = new Matrix4()
 /** Where a part is when it has moved as far as `t`, 0 to 1. */
 export const moved = (place: Matrix4, { how, at, far, round }: Move, t: number, out: Matrix4) => {
   const a = far * t
-  if (how === 'tip') _r.makeRotationY(a)
-  else if (how === 'turn') _r.makeRotationZ(a)
-  else if (how === 'slide') _r.makeTranslation(a, 0, 0)
+  if (how === 'tip') {
+    r_.makeRotationY(a)
+  } else if (how === 'turn') {
+    r_.makeRotationZ(a)
+  } else if (how === 'slide') {
+    r_.makeTranslation(a, 0, 0)
+  }
   // A bar is drawn as it lies across the way. It is up until somebody has to wait.
-  else _r.makeRotationX(how === 'gate' ? far - a : a)
-  out.copy(place).multiply(_m.makeTranslation(...at))
-  if (round) out.multiply(_m.makeRotationZ(round))
-  out.multiply(_r)
-  return how === 'sway' ? out.multiply(_m.makeTranslation(-at[0], -at[1], -at[2])) : out
+  else {
+    r_.makeRotationX(how === 'gate' ? far - a : a)
+  }
+  out.copy(place).multiply(m_.makeTranslation(...at))
+  if (round !== undefined && round !== 0) {
+    out.multiply(m_.makeRotationZ(round))
+  }
+  out.multiply(r_)
+  return how === 'sway' ? out.multiply(m_.makeTranslation(-at[0], -at[1], -at[2])) : out
 }
 
 /** Every bridge as something to look at. What stands still casts its shadow with the houses, what moves with the cars. */
@@ -71,16 +83,23 @@ export function* raise(
   for (const b of bridges) {
     yield
     const base: V3 = [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2, b.a[2] - Math.min(b.deep, 2)]
-    if (b.still.corners) {
+    if (b.still.corners !== 0) {
       const mesh = meshOf(b.still, materials, [b.place], base, b.kind)
       group.add(mesh)
       if (shades) {
         // The sun sees all of it, however far off you are.
         const whole = new BufferGeometry()
-        for (const [name, a] of Object.entries(mesh.geometry.attributes)) whole.setAttribute(name, a)
+        for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
+          whole.setAttribute(name, a)
+        }
         const twin = new InstancedMesh(whole, materials.cast, 1)
         twin.instanceMatrix = mesh.instanceMatrix
-        shades.add(twin, mesh.boundingSphere!.center.clone(), mesh.boundingSphere!.radius, 2)
+        shades.add(
+          twin,
+          must(mesh.boundingSphere, 'boundingSphere').center.clone(),
+          must(mesh.boundingSphere, 'boundingSphere').radius,
+          2,
+        )
       }
     }
     moving.push(

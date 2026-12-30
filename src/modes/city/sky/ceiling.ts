@@ -126,7 +126,7 @@ export class Ceiling {
   get texture(): Texture {
     return this.map.texture
   }
-  private m = new ShaderMaterial({
+  private readonly m = new ShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: DRAW,
@@ -135,8 +135,8 @@ export class Ceiling {
     blending: NoBlending,
     toneMapped: false,
   })
-  private quad = new Mesh(new PlaneGeometry(2, 2), this.m)
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.m)
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   constructor() {
     this.quad.frustumCulled = false
   }

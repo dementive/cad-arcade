@@ -1,10 +1,11 @@
+import { or } from '../../../../core/must'
 import { Quaternion, Vector3 } from 'three'
 import type { Hit, More, What } from '../solid'
 
 /* Solid things that are not the city: airships that drift, gates that hang. A few boxes and a few fat lines each, in their own space. */
-const _a = new Vector3()
-const _b = new Vector3()
-const _i = new Quaternion()
+const a_ = new Vector3()
+const b_ = new Vector3()
+const i_ = new Quaternion()
 export type Slab = [cx: number, cy: number, cz: number, hx: number, hy: number, hz: number]
 export type Fat = [ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number]
 
@@ -12,20 +13,24 @@ export class Hulk implements More {
   readonly p = new Vector3()
   readonly q = new Quaternion()
   /** How far from `p` anything of it is. */
-  private reach = 0
-  constructor(
-    readonly boxes: Array<Slab>,
-    readonly fats: Array<Fat> = [],
-    readonly what: What = 'built',
-  ) {
-    for (const [x, y, z, a, b, c] of boxes)
+  private readonly reach: number = 0
+  readonly boxes: Array<Slab>
+  readonly fats: Array<Fat>
+  readonly what: What
+  constructor(boxes: Array<Slab>, fats: Array<Fat> = [], what: What = 'built') {
+    this.boxes = boxes
+    this.fats = fats
+    this.what = what
+    for (const [x, y, z, a, b, c] of boxes) {
       this.reach = Math.max(this.reach, Math.hypot(Math.abs(x) + a, Math.abs(y) + b, Math.abs(z) + c))
-    for (const [x, y, z, u, v, w, r] of fats)
+    }
+    for (const [x, y, z, u, v, w, r] of fats) {
       this.reach = Math.max(this.reach, Math.hypot(x, y, z) + r, Math.hypot(u, v, w) + r)
+    }
   }
   /** Into its own space. */
   inside(p: Vector3, out: Vector3) {
-    return out.copy(p).sub(this.p).applyQuaternion(_i.copy(this.q).conjugate())
+    return out.copy(p).sub(this.p).applyQuaternion(i_.copy(this.q).conjugate())
   }
   outside(p: Vector3, out: Vector3) {
     return out.copy(p).applyQuaternion(this.q).add(this.p)
@@ -37,11 +42,12 @@ export class Hulk implements More {
       along < -this.reach ||
       along > max + this.reach ||
       mx * mx + my * my + mz * mz - along * along > this.reach ** 2
-    )
+    ) {
       return false
-    _i.copy(this.q).conjugate()
-    const o = _a.set(-mx, -my, -mz).applyQuaternion(_i)
-    const d = _b.copy(dir).applyQuaternion(_i)
+    }
+    i_.copy(this.q).conjugate()
+    const o = a_.set(-mx, -my, -mz).applyQuaternion(i_)
+    const d = b_.copy(dir).applyQuaternion(i_)
     let [best, nx, ny, nz] = [max, 0, 0, 0]
     for (const [x, y, z, a, b, c] of this.boxes) {
       let [t0, t1, ax, s] = [0, best, -1, 0]
@@ -68,7 +74,9 @@ export class Hulk implements More {
           break
         }
       }
-      if (miss || ax < 0 || t0 >= best) continue
+      if (miss || ax < 0 || t0 >= best) {
+        continue
+      }
       best = t0
       nx = ax === 0 ? s : 0
       ny = ax === 1 ? s : 0
@@ -80,7 +88,7 @@ export class Hulk implements More {
       for (let k = 0; k < 24; k++) {
         const g = this.off(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, f)
         if (g < 0.02) {
-          if (k && t < best) {
+          if (k !== 0 && t < best) {
             best = t
             nx = N.x
             ny = N.y
@@ -89,10 +97,14 @@ export class Hulk implements More {
           break
         }
         t += g
-        if (t >= best) break
+        if (t >= best) {
+          break
+        }
       }
     }
-    if (best >= max) return false
+    if (best >= max) {
+      return false
+    }
     this.write(out, best, nx, ny, nz)
     out.x = from.x + dir.x * best
     out.y = from.y + dir.y * best
@@ -103,12 +115,19 @@ export class Hulk implements More {
     const [ux, uy, uz] = [bx - ax, by - ay, bz - az]
     const t = Math.min(
       1,
-      Math.max(0, ((x - ax) * ux + (y - ay) * uy + (z - az) * uz) / (ux * ux + uy * uy + uz * uz || 1)),
+      Math.max(
+        0,
+        ((x - ax) * ux + (y - ay) * uy + (z - az) * uz) /
+          (ux * ux + uy * uy + uz * uz !== 0 ? ux * ux + uy * uy + uz * uz : 1),
+      ),
     )
     N.set(x - ax - ux * t, y - ay - uy * t, z - az - uz * t)
     const l = N.length()
-    if (l > 1e-6) N.divideScalar(l)
-    else N.set(0, 0, 1)
+    if (l > 1e-6) {
+      N.divideScalar(l)
+    } else {
+      N.set(0, 0, 1)
+    }
     return l - r
   }
   private write(out: Hit, d: number, x: number, y: number, z: number) {
@@ -120,20 +139,26 @@ export class Hulk implements More {
     out.what = this.what
   }
   near(px: number, py: number, pz: number, max: number, out: Hit) {
-    if (Math.hypot(px - this.p.x, py - this.p.y, pz - this.p.z) > this.reach + max) return false
-    const o = _a.set(px - this.p.x, py - this.p.y, pz - this.p.z).applyQuaternion(_i.copy(this.q).conjugate())
+    if (Math.hypot(px - this.p.x, py - this.p.y, pz - this.p.z) > this.reach + max) {
+      return false
+    }
+    const o = a_.set(px - this.p.x, py - this.p.y, pz - this.p.z).applyQuaternion(i_.copy(this.q).conjugate())
     let [best, nx, ny, nz] = [max, 0, 0, 0]
     for (const [cx, cy, cz, a, b, c] of this.boxes) {
       const [x, y, z] = [o.x - cx, o.y - cy, o.z - cz]
       const [ex, ey, ez] = [Math.abs(x) - a, Math.abs(y) - b, Math.abs(z) - c]
-      if (ex > best || ey > best || ez > best) continue
+      if (ex > best || ey > best || ez > best) {
+        continue
+      }
       if (ex < 0 && ey < 0 && ez < 0) {
         const m = Math.max(ex, ey, ez)
-        if (m >= best) continue
+        if (m >= best) {
+          continue
+        }
         best = m
         nx = m === ex ? Math.sign(x) : 0
         ny = m === ey && m !== ex ? Math.sign(y) : 0
-        nz = !nx && !ny ? Math.sign(z) || 1 : 0
+        nz = nx === 0 && ny === 0 ? or(Math.sign(z), 1) : 0
         continue
       }
       const [qx, qy, qz] = [
@@ -142,11 +167,13 @@ export class Hulk implements More {
         ez > 0 ? ez * Math.sign(z) : 0,
       ]
       const l = Math.hypot(qx, qy, qz)
-      if (l >= best) continue
+      if (l >= best) {
+        continue
+      }
       best = l
-      nx = qx / (l || 1)
-      ny = qy / (l || 1)
-      nz = qz / (l || 1)
+      nx = qx / (l !== 0 ? l : 1)
+      ny = qy / (l !== 0 ? l : 1)
+      nz = qz / (l !== 0 ? l : 1)
     }
     for (const f of this.fats) {
       const d = this.off(o.x, o.y, o.z, f)
@@ -157,7 +184,9 @@ export class Hulk implements More {
         nz = N.z
       }
     }
-    if (best >= max) return false
+    if (best >= max) {
+      return false
+    }
     this.write(out, best, nx, ny, nz)
     out.x = px - out.nx * best
     out.y = py - out.ny * best

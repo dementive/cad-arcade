@@ -44,7 +44,7 @@ export const clock = { value: 1 }
 const thumps = { value: Array.from({ length: 4 }, () => new Vector4(0, 0, -99, 0)) }
 let turn = 0
 export const thump = (x: number, y: number, much: number) => {
-  thumps.value[turn++ % 4].set(x, y, clock.value, much)
+  thumps.value[turn++ % 4]!.set(x, y, clock.value, much)
 }
 
 const VERT_PARS = /* glsl */ `

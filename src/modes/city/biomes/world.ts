@@ -1,7 +1,7 @@
 /* The map of countries over a part: which country has how much of every place, kept as a grid of cells. */
-import { type Field } from '../streets/grid'
+import type { Field } from '../streets/grid'
 import type { Steps } from '../plan/pace'
-import { type Biome, type BiomeMap, type Zone } from './biome'
+import type { Biome, BiomeMap, Zone } from './biome'
 import { smooth } from './relief'
 
 /** The eight ways to the neighbors of a cell. */
@@ -168,7 +168,9 @@ export class World implements BiomeMap {
   readonly paved: Uint8Array
   /** Makes another country the town, and asks all others again what they want to be. */
   crown: (id: number) => void = () => {}
-  constructor(readonly f: Field) {
+  readonly f: Field
+  constructor(f: Field) {
+    this.f = f
     this.c = f.c * STEP
     this.w = Math.ceil(f.nx / STEP)
     this.h = Math.ceil(f.ny / STEP)
@@ -181,7 +183,8 @@ export class World implements BiomeMap {
     this.paved = new Uint8Array(n)
   }
   /** Whether one can walk from one cell to the next. */
-  open = (a: number, b: number) => Math.abs(this.z[a] - this.z[b]) < (this.slope[a] && this.slope[b] ? 2.6 : EASY)
+  open = (a: number, b: number) =>
+    Math.abs(this.z[a]! - this.z[b]!) < ((this.slope[a] ?? 0) !== 0 && (this.slope[b] ?? 0) !== 0 ? 2.6 : EASY)
   /** Below the ground here: the underside of the part, or a hollow in it. */
   under = (x: number, y: number, z: number) => this.cave >= 0 && z < this.f.heightAt(x, y) - 2.2
 
@@ -203,23 +206,31 @@ export class World implements BiomeMap {
     for (let q = 0; q < 4; q++) {
       const p = i + (q & 1)
       const r = j + (q >> 1)
-      if (p < 0 || r < 0 || p >= w || r >= h) continue
+      if (p < 0 || r < 0 || p >= w || r >= h) {
+        continue
+      }
       const n = p + w * r
       // Only ground on the same level: the floor knows nothing of the deck above it.
-      if (!(Math.abs(this.z[n] - z) < 2.2)) continue
-      const s = (q & 1 ? u - i : 1 - u + i) * (q >> 1 ? v - j : 1 - v + j)
-      for (let b = 0; b < k; b++) own[b] += share[n * k + b] * s
+      if (!(Math.abs(this.z[n]! - z) < 2.2)) {
+        continue
+      }
+      const s = ((q & 1) !== 0 ? u - i : 1 - u + i) * (q >> 1 !== 0 ? v - j : 1 - v + j)
+      for (let b = 0; b < k; b++) {
+        own[b]! += share[n * k + b]! * s
+      }
       all += s
     }
     if (all > 0.1) {
-      for (let b = 0; b < k; b++) own[b] /= all
+      for (let b = 0; b < k; b++) {
+        own[b]! /= all
+      }
       return own
     }
     own.fill(0)
     // At the foot or the brink of a wall: the nearest ground on this level, or else simply the nearest.
     let [best, d] = [near, 99]
     const [ni, nj] = [near % w, Math.floor(near / w)]
-    for (let b = -2; b <= 2; b++)
+    for (let b = -2; b <= 2; b++) {
       for (let a = -2; a <= 2; a++) {
         const n = near + a + w * b
         if (
@@ -227,28 +238,33 @@ export class World implements BiomeMap {
           ni + a >= w ||
           nj + b < 0 ||
           nj + b >= h ||
-          !(Math.abs(this.z[n] - z) < 2.2) ||
+          !(Math.abs(this.z[n]! - z) < 2.2) ||
           a * a + b * b >= d
-        )
+        ) {
           continue
+        }
         best = n
         d = a * a + b * b
       }
-    own[this.zone[best]] = 1
+    }
+    own[this.zone[best]!] = 1
     return own
   }
-  private own = new Float32Array(16)
+  private readonly own = new Float32Array(16)
   /** The two that have most of a place, and the share of the second. */
   blend(x: number, y: number, z: number): [number, number, number] {
     const s = this.shares(x, y, z)
     let a = 0
     let b = -1
-    for (let k = 1; k < this.zones.length; k++)
-      if (s[k] > s[a]) {
+    for (let k = 1; k < this.zones.length; k++) {
+      if (s[k]! > s[a]!) {
         b = a
         a = k
-      } else if (b < 0 || s[k] > s[b]) b = k
-    return b < 0 || !s[b] ? [a, a, 0] : [a, b, s[b] / (s[a] + s[b])]
+      } else if (b < 0 || s[k]! > s[b]!) {
+        b = k
+      }
+    }
+    return b < 0 || (s[b] ?? 0) === 0 ? [a, a, 0] : [a, b, s[b]! / (s[a]! + s[b]!)]
   }
   /**
    * What the planner made of it: the town ends at a street, and across the street something else begins. `who` says whose block a cell of the field is in,
@@ -262,16 +278,20 @@ export class World implements BiomeMap {
   ): Steps {
     const { f, w, h, zones, zone, share, paved } = this
     const k = zones.length
-    if (k < 2) return
+    if (k < 2) {
+      return
+    }
     const say = new Int16Array(w * h).fill(-1)
     const queue: Array<number> = []
     const far = new Uint8Array(w * h)
-    for (let j = Math.floor(box.y0 / STEP); j <= Math.min(h - 1, Math.floor(box.y1 / STEP)); j++)
+    for (let j = Math.floor(box.y0 / STEP); j <= Math.min(h - 1, Math.floor(box.y1 / STEP)); j++) {
       for (let i = Math.floor(box.x0 / STEP); i <= Math.min(w - 1, Math.floor(box.x1 / STEP)); i++) {
         const n = i + w * j
-        if (!(Math.abs(this.z[n] - z) < 1)) continue
+        if (!(Math.abs(this.z[n]! - z) < 1)) {
+          continue
+        }
         const votes = new Map<number, number>()
-        for (let b = 0; b < STEP; b++)
+        for (let b = 0; b < STEP; b++) {
           for (let a = 0; a < STEP; a++) {
             const [x, y] = [i * STEP + a, j * STEP + b]
             const q = x < f.nx && y < f.ny ? who(x + f.nx * y) : null
@@ -280,38 +300,48 @@ export class World implements BiomeMap {
               votes.set(v, (votes.get(v) ?? 0) + 1)
             }
           }
+        }
         const best = [...votes].sort((a, b) => b[1] - a[1])[0]
         if (best) {
           say[n] = best[0]
           queue.push(n)
         }
       }
+    }
     yield
     for (let q = 0; q < queue.length; q++) {
-      const n = queue[q]
-      if (far[n] > 5) continue
-      for (const p of [n - 1, n + 1, n - w, n + w])
-        if (p >= 0 && p < w * h && say[p] < 0 && Math.abs(this.z[p] - z) < 1) {
-          say[p] = say[n]
-          far[p] = far[n] + 1
+      const n = queue[q]!
+      if (far[n]! > 5) {
+        continue
+      }
+      for (const p of [n - 1, n + 1, n - w, n + w]) {
+        if (p >= 0 && p < w * h && say[p]! < 0 && Math.abs(this.z[p]! - z) < 1) {
+          say[p] = say[n]!
+          far[p] = far[n]! + 1
           queue.push(p)
         }
+      }
     }
     yield
     let moved = false
     for (const n of queue) {
-      const [id, town] = [say[n] >> 1, say[n] & 1]
-      paved[n] = town ? 1 : 2
-      let to = town ? id : -1
-      if (!town)
-        for (let b = 0; b < k; b++)
+      const [id, town] = [say[n]! >> 1, say[n]! & 1]
+      paved[n] = town !== 0 ? 1 : 2
+      let to = town !== 0 ? id : -1
+      if (town === 0) {
+        for (let b = 0; b < k; b++) {
           if (
-            zones[b].biome !== 'downtown' &&
-            share[n * k + b] > 0.02 &&
-            (to < 0 || share[n * k + b] > share[n * k + to])
-          )
+            zones[b]!.biome !== 'downtown' &&
+            share[n * k + b]! > 0.02 &&
+            (to < 0 || share[n * k + b]! > share[n * k + to]!)
+          ) {
             to = b
-      if (to < 0) to = id
+          }
+        }
+      }
+      if (to < 0) {
+        to = id
+      }
       if (zone[n] !== to) {
         zone[n] = to
         moved = true
@@ -321,22 +351,27 @@ export class World implements BiomeMap {
       const all: Array<number> = []
       const votes = zones.map(() => 0)
       const [i0, j0, far] = [(s.x - f.ox) / this.c - 0.5, (s.y - f.oy) / this.c - 0.5, (s.r + 2.5) / this.c]
-      for (let j = Math.max(0, Math.ceil(j0 - far)); j <= Math.min(h - 1, j0 + far); j++)
-        for (let i = Math.max(0, Math.ceil(i0 - far)); i <= Math.min(w - 1, i0 + far); i++)
-          if (Math.hypot(i - i0, j - j0) <= far && Math.abs(this.z[i + w * j] - z) < 1) {
+      for (let j = Math.max(0, Math.ceil(j0 - far)); j <= Math.min(h - 1, j0 + far); j++) {
+        for (let i = Math.max(0, Math.ceil(i0 - far)); i <= Math.min(w - 1, i0 + far); i++) {
+          if (Math.hypot(i - i0, j - j0) <= far && Math.abs(this.z[i + w * j]! - z) < 1) {
             all.push(i + w * j)
-            votes[zone[i + w * j]]++
+            votes[zone[i + w * j]!]!++
           }
+        }
+      }
       const to = votes.indexOf(Math.max(...votes))
-      for (const n of all)
+      for (const n of all) {
         if (zone[n] !== to) {
           zone[n] = to
-          paved[n] = zones[to].biome === 'downtown' ? 1 : 2
+          paved[n] = zones[to]!.biome === 'downtown' ? 1 : 2
           moved = true
         }
+      }
     }
     yield
-    if (!moved) return
+    if (!moved) {
+      return
+    }
     yield* this.mend()
     yield* this.done()
   }
@@ -346,15 +381,16 @@ export class World implements BiomeMap {
     yield* this.bands(this.zones.length)
     const area = this.zones.map(() => 0)
     let all = 0
-    for (let n = 0; n < this.zone.length; n++)
+    for (let n = 0; n < this.zone.length; n++) {
       if (!Number.isNaN(this.z[n])) {
-        area[this.zone[n]] += this.c ** 2
+        area[this.zone[n]!]! += this.c ** 2
         all += this.c ** 2
       }
+    }
     this.zones.forEach((q, i) => {
       if (i !== this.cave) {
-        q.area = area[i]
-        q.share = area[i] / all
+        q.area = area[i]!
+        q.share = area[i]! / all
       }
     })
   }
@@ -363,16 +399,19 @@ export class World implements BiomeMap {
     const { w, h, z, zone, zones } = this
     const size = w * h
     const kind = zones.map((q, i) => (i === this.cave ? 0 : HOT(q.biome) ? 1 : COLD(q.biome) ? -1 : 0))
-    if (!kind.includes(1) || !kind.includes(-1)) return
+    if (!kind.includes(1) || !kind.includes(-1)) {
+      return
+    }
     const wide = 7
     const near = [1, -1].map((side) => {
       const d = new Float32Array(size).fill(1e9)
       const from: Array<number> = []
-      for (let n = 0; n < size; n++)
-        if (!Number.isNaN(z[n]) && kind[zone[n]] === side) {
+      for (let n = 0; n < size; n++) {
+        if (!Number.isNaN(z[n]) && kind[zone[n]!] === side) {
           d[n] = 0
           from.push(n)
         }
+      }
       spread(
         w,
         h,
@@ -386,17 +425,23 @@ export class World implements BiomeMap {
     })
     yield
     const strip: Array<number> = []
-    for (let n = 0; n < size; n++)
-      if (!Number.isNaN(z[n]) && kind[zone[n]] && near[0][n] + near[1][n] < wide) strip.push(n)
-    if (!strip.length) return
+    for (let n = 0; n < size; n++) {
+      if (!Number.isNaN(z[n]) && (kind[zone[n]!] ?? 0) !== 0 && near[0]![n]! + near[1]![n]! < wide) {
+        strip.push(n)
+      }
+    }
+    if (strip.length === 0) {
+      return
+    }
     const on = new Set(strip)
     const d = new Float32Array(size).fill(1e9)
     const from: Array<number> = []
-    for (let n = 0; n < size; n++)
-      if (!Number.isNaN(z[n]) && !kind[zone[n]]) {
+    for (let n = 0; n < size; n++) {
+      if (!Number.isNaN(z[n]) && (kind[zone[n]!] ?? 0) === 0) {
         d[n] = 0
         from.push(n)
       }
+    }
     const by = Int32Array.from(zone)
     spread(
       w,
@@ -405,15 +450,18 @@ export class World implements BiomeMap {
       d,
       () => 1,
       (m, n) => {
-        by[m] = by[n]
+        by[m] = by[n]!
       },
       60,
     )
-    for (const n of on)
-      if (d[n] < 60 && !kind[by[n]]) {
-        zone[n] = by[n]
-        if (this.paved[n]) this.paved[n] = zones[by[n]].biome === 'downtown' ? 1 : 2
+    for (const n of on) {
+      if (d[n]! < 60 && (kind[by[n]!] ?? 0) === 0) {
+        zone[n] = by[n]!
+        if ((this.paved[n] ?? 0) !== 0) {
+          this.paved[n] = zones[by[n]!]!.biome === 'downtown' ? 1 : 2
+        }
       }
+    }
     yield
     yield* this.mend()
   }
@@ -425,60 +473,84 @@ export class World implements BiomeMap {
     const { w, h, z, zone, paved } = this
     const size = w * h
     let ground = 0
-    for (let n = 0; n < size; n++) if (!Number.isNaN(z[n])) ground++
+    for (let n = 0; n < size; n++) {
+      if (!Number.isNaN(z[n])) {
+        ground++
+      }
+    }
     const seen = new Uint8Array(size)
-    for (const wall of [0, 1])
+    for (const wall of [0, 1]) {
       for (let more = 6; more > 0; more--) {
         yield
         seen.fill(0)
         const small: Array<{ cells: Array<number>; to: Map<number, number> }> = []
         for (let s = 0; s < size; s++) {
-          if (seen[s] || Number.isNaN(z[s])) continue
+          if ((seen[s] ?? 0) !== 0 || Number.isNaN(z[s])) {
+            continue
+          }
           const cells = [s]
           const to = new Map<number, number>()
           seen[s] = 1
           for (let q = 0; q < cells.length; q++) {
-            const n = cells[q]
-            for (let side = 0; side < 4; side++)
-              for (let e = 1; e < (wall ? 5 : 2); e++) {
+            const n = cells[q]!
+            for (let side = 0; side < 4; side++) {
+              for (let e = 1; e < (wall !== 0 ? 5 : 2); e++) {
                 const i = (n % w) + (side === 0 ? e : side === 1 ? -e : 0)
                 const m = n + (side === 0 ? e : side === 1 ? -e : side === 2 ? e * w : -e * w)
-                if (i < 0 || i >= w || m < 0 || m >= size) break
-                if (Number.isNaN(z[m])) continue
-                if (!wall && !this.open(n, m)) break
-                if (zone[m] !== zone[n]) to.set(zone[m], (to.get(zone[m]) ?? 0) + 1)
-                else if (!seen[m]) {
+                if (i < 0 || i >= w || m < 0 || m >= size) {
+                  break
+                }
+                if (Number.isNaN(z[m])) {
+                  continue
+                }
+                if (wall === 0 && !this.open(n, m)) {
+                  break
+                }
+                if (zone[m] !== zone[n]) {
+                  to.set(zone[m]!, (to.get(zone[m]!) ?? 0) + 1)
+                } else if ((seen[m] ?? 0) === 0) {
                   seen[m] = 1
                   cells.push(m)
                 }
                 break
               }
+            }
           }
           const long = [...to.values()].reduce((a, b) => a + b, 0)
-          if (cells.length < SCRAP[wall] * ground && long > (wall ? 0 : 1)) small.push({ cells, to })
+          if (cells.length < SCRAP[wall]! * ground && long > (wall !== 0 ? 0 : 1)) {
+            small.push({ cells, to })
+          }
         }
-        if (!small.length) break
+        if (small.length === 0) {
+          break
+        }
         small.sort((a, b) => a.cells.length - b.cells.length)
         // One at a time where they touch: what a neighbor takes in may make it big enough.
         const taken = new Set<number>()
         for (const { cells, to } of small) {
-          const id = zone[cells[0]]
+          const id = zone[cells[0]!]!
           const into = [...to].filter(([o]) => !taken.has(o)).sort((a, b) => b[1] - a[1])[0]?.[0]
-          if (into === undefined) continue
+          if (into === undefined) {
+            continue
+          }
           for (const n of cells) {
             zone[n] = into
-            if (paved[n]) paved[n] = this.zones[into]?.biome === 'downtown' ? 1 : 2
+            if ((paved[n] ?? 0) !== 0) {
+              paved[n] = this.zones[into]?.biome === 'downtown' ? 1 : 2
+            }
           }
           taken.add(id)
         }
       }
+    }
     const d = new Float32Array(size).fill(1e9)
     const from: Array<number> = []
-    for (let n = 0; n < size; n++)
+    for (let n = 0; n < size; n++) {
       if (!Number.isNaN(z[n])) {
         d[n] = 0
         from.push(n)
       }
+    }
     spread(
       w,
       h,
@@ -486,7 +558,7 @@ export class World implements BiomeMap {
       d,
       () => 1,
       (m, n) => {
-        zone[m] = zone[n]
+        zone[m] = zone[n]!
       },
     )
   }
@@ -499,12 +571,15 @@ export class World implements BiomeMap {
     let ground = 0
     const edge: Array<Array<number>> = Array.from({ length: k }, () => [])
     const lone: Array<number> = []
-    const meets = (a: number, b: number) => this.open(a, b) && !(paved[a] && paved[b] && paved[a] !== paved[b])
+    const meets = (a: number, b: number) =>
+      this.open(a, b) && !((paved[a] ?? 0) !== 0 && (paved[b] ?? 0) !== 0 && paved[a] !== paved[b])
     for (let n = w; n < size - w; n++) {
-      if (Number.isNaN(z[n])) continue
+      if (Number.isNaN(z[n])) {
+        continue
+      }
       ground++
       let [any, soft] = [false, false]
-      for (const m of [n - 1, n + 1, n - w, n + w])
+      for (const m of [n - 1, n + 1, n - w, n + w]) {
         if (zone[m] !== zone[n] && this.open(n, m)) {
           any = true
           if (meets(n, m)) {
@@ -512,11 +587,14 @@ export class World implements BiomeMap {
             break
           }
         }
+      }
       if (any) {
         border[n] = 0.5
         lone.push(n)
       }
-      if (soft) edge[zone[n]].push(n)
+      if (soft) {
+        edge[zone[n]!]!.push(n)
+      }
     }
     spread(
       w,
@@ -531,7 +609,11 @@ export class World implements BiomeMap {
     const here = new Set(zone).size
     const band = Math.min(14, Math.max(6, 0.2 * Math.sqrt((ground * c * c) / here))) / c
     const own = new Float32Array(size).fill(1e9)
-    for (const l of edge) for (const n of l) own[n] = 0.5
+    for (const l of edge) {
+      for (const n of l) {
+        own[n] = 0.5
+      }
+    }
     spread(
       w,
       h,
@@ -545,35 +627,46 @@ export class World implements BiomeMap {
     for (let i = 0; i < k; i++) {
       yield
       d.fill(1e9)
-      for (const n of edge[i]) d[n] = 0
+      for (const n of edge[i]!) {
+        d[n] = 0
+      }
       spread(
         w,
         h,
-        edge[i].slice(),
+        edge[i]!.slice(),
         d,
         (a, b) => (meets(a, b) && zone[b] !== i ? 1 : Infinity),
         () => {},
         band + 1,
       )
-      for (let n = 0; n < size; n++)
+      for (let n = 0; n < size; n++) {
         share[n * k + i] =
-          zone[n] === i ? smooth(band, -band, -Math.min(99, own[n])) : d[n] < 1e8 ? smooth(band, -band, d[n] - 0.5) : 0
+          zone[n] === i
+            ? smooth(band, -band, -Math.min(99, own[n]!))
+            : d[n]! < 1e8
+              ? smooth(band, -band, d[n]! - 0.5)
+              : 0
+      }
     }
     for (let n = 0; n < size; n++) {
       let s = 0
-      for (let i = 0; i < k; i++) s += share[n * k + i]
-      for (let i = 0; i < k; i++) share[n * k + i] /= s
-      border[n] = Math.min(40, border[n]) * c
+      for (let i = 0; i < k; i++) {
+        s += share[n * k + i]!
+      }
+      for (let i = 0; i < k; i++) {
+        share[n * k + i]! /= s
+      }
+      border[n] = Math.min(40, border[n]!) * c
     }
   }
-  zoneAt = (x: number, y: number, z: number) => this.zones[this.blend(x, y, z)[0]]
+  zoneAt = (x: number, y: number, z: number) => this.zones[this.blend(x, y, z)[0]]!
   at = (x: number, y: number, z: number) => this.zoneAt(x, y, z).biome
   mix = (x: number, y: number, z: number): [Biome, Biome, number] => {
     const [a, b, t] = this.blend(x, y, z)
-    return [this.zones[a].biome, this.zones[b].biome, t]
+    return [this.zones[a]!.biome, this.zones[b]!.biome, t]
   }
   /** How far it is from here to another country, over open ground. */
-  inland = (x: number, y: number) => this.border[this.cell(x, y)]
+  inland = (x: number, y: number) => this.border[this.cell(x, y)]!
   private cell(x: number, y: number) {
     const [i, j] = [Math.floor((x - this.f.ox) / this.c), Math.floor((y - this.f.oy) / this.c)]
     return Math.min(this.w - 1, Math.max(0, i)) + this.w * Math.min(this.h - 1, Math.max(0, j))
@@ -591,22 +684,31 @@ export const spread = (
   most = Infinity,
 ) => {
   const lists: Array<Array<number>> = [[]]
-  for (const n of from) (lists[Math.floor(d[n])] ??= []).push(n)
-  for (let b = 0; b < lists.length; b++)
+  for (const n of from) {
+    ;(lists[Math.floor(d[n]!)] ??= []).push(n)
+  }
+  for (let b = 0; b < lists.length; b++) {
     for (let q = 0; q < (lists[b]?.length ?? 0); q++) {
-      const n = lists[b][q]
-      if (Math.floor(d[n]) !== b) continue
+      const n = lists[b]![q]!
+      if (Math.floor(d[n]!) !== b) {
+        continue
+      }
       const x = n % w
       for (const [dx, dy] of WAYS) {
-        if (x + dx < 0 || x + dx >= w) continue
+        if (x + dx < 0 || x + dx >= w) {
+          continue
+        }
         const m = n + dx + w * dy
-        if (m < 0 || m >= w * h) continue
-        const e = d[n] + cost(n, m) * (dx && dy ? Math.SQRT2 : 1)
-        if (e < d[m] - 1e-5 && e < most) {
+        if (m < 0 || m >= w * h) {
+          continue
+        }
+        const e = d[n]! + cost(n, m) * (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1)
+        if (e < d[m]! - 1e-5 && e < most) {
           d[m] = e
           take(m, n)
           ;(lists[Math.floor(e)] ??= []).push(m)
         }
       }
     }
+  }
 }

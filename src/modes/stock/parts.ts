@@ -1,4 +1,6 @@
 // The cut copies of the part as things to look at (the shelf and the live view) and the five metals.
+import { isMesh } from '../../core/surface'
+import { must } from '../../core/must'
 import {
   BackSide,
   Box3,
@@ -34,7 +36,7 @@ import {
 } from 'three'
 import type { Part } from '../../core/part'
 import { DEEP, type Look } from './look'
-import { canvas, melt, sign } from './models'
+import { canvas, isLine, melt, sign } from './models'
 import { LAYERS, N, W } from './rules'
 import { type Copy, FW, JAW, SKY, type World } from './world'
 
@@ -51,8 +53,8 @@ export const fitBox = (box: Box3, yaw: number, pitch: number, tan: number, aspec
   const mid = box.getCenter(new Vector3())
   const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)]
   let far = 0
-  for (const x of [box.min.x - mid.x, box.max.x - mid.x])
-    for (const y of [box.min.y - mid.y, box.max.y - mid.y])
+  for (const x of [box.min.x - mid.x, box.max.x - mid.x]) {
+    for (const y of [box.min.y - mid.y, box.max.y - mid.y]) {
       for (const z of [box.min.z - mid.z, box.max.z - mid.z]) {
         const deep = x * sy * cp + y * sp + z * cy * cp
         far = Math.max(
@@ -64,6 +66,8 @@ export const fitBox = (box: Box3, yaw: number, pitch: number, tan: number, aspec
             ),
         )
       }
+    }
+  }
   return { mid, far }
 }
 
@@ -95,25 +99,31 @@ const lettering = (world: World, name: string) => {
     // Half tiles, with a margin to the edge.
     const [w, h] = [slice.w * 2, slice.h * 2]
     const ok = new Uint8Array(w * h)
-    for (let j = 0; j < h; j++)
-      for (let i = 0; i < w; i++)
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
         ok[i + j * w] =
-          world.part[Math.floor((x0 + (i + 0.5) / 2) * N) + Math.floor((y0 + SKY + (j + 0.5) / 2) * N) * FW] < -0.22
+          world.part[Math.floor((x0 + (i + 0.5) / 2) * N) + Math.floor((y0 + SKY + (j + 0.5) / 2) * N) * FW]! < -0.22
             ? 1
             : 0
+      }
+    }
     const spot = (ratio: number, least: number, most: number, near?: { x: number; y: number }) => {
       let best: Text | null = null
       let score = 0
       const up = new Int16Array(w)
       for (let j = 0; j < h; j++) {
-        for (let i = 0; i < w; i++) up[i] = ok[i + j * w] ? up[i] + 1 : 0
         for (let i = 0; i < w; i++) {
-          let high = up[i]
+          up[i] = (ok[i + j * w] ?? 0) !== 0 ? up[i]! + 1 : 0
+        }
+        for (let i = 0; i < w; i++) {
+          let high = up[i]!
           for (let k = i; k < w && high > 0; k++) {
-            high = Math.min(high, up[k])
+            high = Math.min(high, up[k]!)
             const wide = k - i + 1
             const size = Math.min(most * 2, high, wide / ratio)
-            if (size < least * 2) continue
+            if (size < least * 2) {
+              continue
+            }
             const [cx, cy] = [(i + wide / 2) / 2, (j + 1 - high / 2) / 2]
             const s = near ? size / (4 + Math.hypot(cx - near.x, cy - near.y) ** 2) : size
             if (s > score) {
@@ -123,18 +133,28 @@ const lettering = (world: World, name: string) => {
           }
         }
       }
-      if (best)
-        for (let j = Math.floor((best.y - y0 - best.h / 2) * 2); j <= (best.y - y0 + best.h / 2) * 2; j++)
-          for (let i = Math.floor((best.x - x0 - best.w / 2) * 2) - 1; i <= (best.x - x0 + best.w / 2) * 2 + 1; i++)
-            if (i >= 0 && j >= 0 && i < w && j < h) ok[i + j * w] = 0
+      if (best) {
+        for (let j = Math.floor((best.y - y0 - best.h / 2) * 2); j <= (best.y - y0 + best.h / 2) * 2; j++) {
+          for (let i = Math.floor((best.x - x0 - best.w / 2) * 2) - 1; i <= (best.x - x0 + best.w / 2) * 2 + 1; i++) {
+            if (i >= 0 && j >= 0 && i < w && j < h) {
+              ok[i + j * w] = 0
+            }
+          }
+        }
+      }
       return best
     }
     const title = spot(Math.max(2.2, name.length * 0.62), 0.55, 2.3)
-    if (title) list.push({ ...title, text: name.toUpperCase() })
+    if (title) {
+      list.push({ ...title, text: name.toUpperCase() })
+    }
     const places = world.places
       .filter(
         (p) =>
-          p.inPart && p.size > 9 && world.copyOf[p.tiles[0]] && world.copies[world.copyOf[p.tiles[0]] - 1] === copy,
+          p.inPart &&
+          p.size > 9 &&
+          (world.copyOf[p.tiles[0]!] ?? 0) !== 0 &&
+          world.copies[world.copyOf[p.tiles[0]!]! - 1] === copy,
       )
       .map((p) => ({ text: p.name, x: p.x - x0, y: p.y - y0 }))
     // Holes nobody can get into are still on the drawing.
@@ -165,12 +185,13 @@ export const etch = (world: World, name: string) => {
   const spots = new Map<string, { x: number; y: number; w: number; h: number }>()
   let n = 0
   for (const t of list) {
-    const key = `${t.big}${t.text}`
-    if (!spots.has(key))
+    const key = `${String(t.big)}${t.text}`
+    if (!spots.has(key)) {
       spots.set(
         key,
         t.big ? { x: 0, y: 0, w: 1024, h: BIG } : { x: (n % 2) * 512, y: BIG + (n++ >> 1) * SMALL, w: 512, h: SMALL },
       )
+    }
   }
   const high = BIG + Math.ceil(n / 2) * SMALL
   const map = canvas(1024, high, (g) => {
@@ -193,7 +214,7 @@ export const etch = (world: World, name: string) => {
   })
   const [pos, uv, index]: [Array<number>, Array<number>, Array<number>] = [[], [], []]
   list.forEach((t, i) => {
-    const r = spots.get(`${t.big}${t.text}`)!
+    const r = must(spots.get(`${String(t.big)}${t.text}`))
     const width = Math.min(t.w, (t.h * r.w) / r.h)
     const height = (width * r.h) / r.w
     const [u0, u1, v1, v0] = [r.x / 1024, (r.x + r.w) / 1024, 1 - r.y / high, 1 - (r.y + r.h) / high]
@@ -226,25 +247,27 @@ export const etch = (world: World, name: string) => {
 
 /** The real part, five times over: what is behind each cut, what was sawn off in front, what is written on it, and the shelf. */
 export class Parts {
-  private bodies: Array<Group> = []
+  private readonly bodies: Array<Group> = []
   /** The half that was sawn off. Seen only from a step back. */
   readonly front: Mesh<BufferGeometry, MeshStandardMaterial>
   /** The wax round that half, before the first cut. */
   readonly block = new Group()
-  private wax: Array<ShaderMaterial> = []
-  private blade: Mesh
+  private readonly wax: Array<{ value: number }> = []
+  private readonly frontLines: LineSegments<BufferGeometry, LineBasicMaterial>
+  private readonly blockRim: LineSegments<EdgesGeometry, LineBasicMaterial>
+  private readonly blade: Mesh
   readonly depth: number
   readonly shelf = new Group()
-  private stands: Array<{ raw: Mesh; done: Mesh; pop: number }> = []
+  private readonly stands: Array<{ raw: Mesh; done: Mesh; pop: number; base: Matrix4; at: Vector3 }> = []
   readonly name: string
 
-  constructor(
-    scene: Scene,
-    readonly part: Part,
-    look: Look,
-    readonly world: World,
-    readonly lines: BufferGeometry,
-  ) {
+  readonly part: Part
+  readonly world: World
+  readonly lines: BufferGeometry
+  constructor(scene: Scene, part: Part, look: Look, world: World, lines: BufferGeometry) {
+    this.part = part
+    this.world = world
+    this.lines = lines
     this.name = nameOfPart(part)
     const behind = [new Plane(new Vector3(0, 0, -1), -DEEP)]
     const metal = look.lit(
@@ -294,43 +317,46 @@ export class Parts {
           clippingPlanes: [new Plane(new Vector3(0, 0, 1), 0)],
         },
         { own: 1.15 },
-      ) as MeshStandardMaterial,
+      ),
     )
     this.front.matrixAutoUpdate = false
     this.front.frustumCulled = false
-    this.front.add(
-      new LineSegments(
-        this.lines,
-        new LineBasicMaterial({
-          color: '#0b111d',
-          transparent: true,
-          opacity: 0.55,
-          clippingPlanes: this.front.material.clippingPlanes,
-        }),
-      ),
+    this.frontLines = new LineSegments(
+      this.lines,
+      new LineBasicMaterial({
+        color: '#0b111d',
+        transparent: true,
+        opacity: 0.55,
+        clippingPlanes: this.front.material.clippingPlanes,
+      }),
     )
-    this.front.children[0].frustumCulled = false
-    this.depth = Math.max(7, world.copies[0].slice.ahead + 3)
-    const [wide, high] = [W - JAW * 2, LAYERS[1].top - 3]
+    this.front.add(this.frontLines)
+    this.frontLines.frustumCulled = false
+    this.depth = Math.max(7, world.copies[0]!.slice.ahead + 3)
+    const [wide, high] = [W - JAW * 2, LAYERS[1]!.top - 3]
     const box = new BoxGeometry(wide, high, this.depth).translate(W / 2, -high / 2, this.depth / 2 + 0.03)
     for (const side of [BackSide, FrontSide]) {
+      const uOn = { value: 1 }
       const m = new ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side,
-        uniforms: { uOn: { value: 1 } },
+        uniforms: { uOn },
         vertexShader:
           'varying vec3 vN, vV; varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = position; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
         fragmentShader: `uniform float uOn; varying vec3 vN, vV, vP; void main() { float f = 1. - abs(dot(normalize(vN), normalize(vV))); vec3 c = mix(vec3(.03, .30, .26), vec3(.30, .85, .68), pow(f, 2.) * .8 + .12 * smoothstep(-34., 0., vP.y)); gl_FragColor = vec4(c, uOn * ${side === BackSide ? '.5' : '(.16 + .5 * pow(f, 2.5))'}); }`,
       })
-      this.wax.push(m)
+      this.wax.push(uOn)
       const mesh = new Mesh(box, m)
       mesh.renderOrder = side === BackSide ? -2 : 3
       this.block.add(mesh)
     }
-    const rim = new LineSegments(new EdgesGeometry(box), new LineBasicMaterial({ color: '#c9fff0', transparent: true }))
-    rim.renderOrder = 4
-    this.block.add(rim)
+    this.blockRim = new LineSegments(
+      new EdgesGeometry(box),
+      new LineBasicMaterial({ color: '#c9fff0', transparent: true }),
+    )
+    this.blockRim.renderOrder = 4
+    this.block.add(this.blockRim)
     this.blade = new Mesh(
       new BoxGeometry(W + 14, 0.7, 0.08),
       new MeshBasicMaterial({ color: new Color('#eaf6ff').multiplyScalar(1.5), toneMapped: false }),
@@ -350,12 +376,13 @@ export class Parts {
     const top = new Mesh(new BoxGeometry(8, 0.14, 1.5), wood)
     top.position.set(3.4, 0.82, 0)
     shelf.add(top)
-    for (const x of [-0.45, 3.4, 7.25])
+    for (const x of [-0.45, 3.4, 7.25]) {
       for (const z of [-0.6, 0.6]) {
         const leg = new Mesh(new BoxGeometry(0.12, 0.76, 0.12), steel)
         leg.position.set(x, 0.38, z)
         shelf.add(leg)
       }
+    }
     const board = new Mesh(
       new PlaneGeometry(4.4, 0.5),
       look.lit({ map: sign(4.4, 0.5, [['FINISHED PARTS', 1]], '#1f6b4a', '#fff'), roughness: 0.6 }, { own: 0.5 }),
@@ -384,18 +411,17 @@ export class Parts {
       const lift = 1.02 + (part.size.z * k) / 2
       const block = new Mesh(
         raw,
-        look.lit({ color: LAYERS[i].color, roughness: 0.7, metalness: i ? 0.4 : 0 }, { own: 0.12 }),
+        look.lit({ color: LAYERS[i]!.color, roughness: 0.7, metalness: i !== 0 ? 0.4 : 0 }, { own: 0.12 }),
       )
       block.position.set(i * 1.7, lift, 0)
       block.rotation.y = 0.5
-      const done = new Mesh(part.geometry, look.lit({ ...m, side: DoubleSide }, { own: i ? 0.4 : 0.75 }))
+      const done = new Mesh(part.geometry, look.lit({ ...m, side: DoubleSide }, { own: i !== 0 ? 0.4 : 0.75 }))
       done.matrixAutoUpdate = false
-      done.userData.base = turn
-      done.userData.at = new Vector3(i * 1.7, 1.02 + ((part.size.z * TILT.y + part.size.y * TILT.x) * k) / 2, 0.1)
+      const at = new Vector3(i * 1.7, 1.02 + ((part.size.z * TILT.y + part.size.y * TILT.x) * k) / 2, 0.1)
       const foot = new Mesh(new CylinderGeometry(0.5, 0.58, 0.1, 32), steel)
       foot.position.set(i * 1.7, 0.94, 0)
       shelf.add(block, done, foot)
-      this.stands.push({ raw: block, done, pop: 0 })
+      this.stands.push({ raw: block, done, pop: 0, base: turn, at })
     })
     melt(
       shelf,
@@ -407,7 +433,9 @@ export class Parts {
   stock(clean: Array<number>, pop = false) {
     this.stands.forEach((s, i) => {
       const on = clean.includes(i)
-      if (on && !s.done.visible && pop) s.pop = 1
+      if (on && !s.done.visible && pop) {
+        s.pop = 1
+      }
       s.done.visible = on
       s.raw.visible = !on
     })
@@ -415,49 +443,54 @@ export class Parts {
 
   /** The sawn-off half of copy `c`: how solid it is, and in the title how far the first cut has got and how far that half has slid away. */
   pose(c: number, solid: number, saw: number, slide: number, closed = 0) {
-    const { slice, x, y } = this.world.copies[c]
+    const { slice, x, y } = must(this.world.copies[c], 'copy')
     const e = slide * slide
     this.front.matrix
       .fromArray(slice.matrix)
       .premultiply(new Matrix4().makeTranslation(x + e * 46, -(y + slice.h) - e * 6, e * 34))
     this.front.matrixWorldNeedsUpdate = true
-    this.front.children[0].matrixWorldNeedsUpdate = true
+    this.frontLines.matrixWorldNeedsUpdate = true
     this.front.visible = solid > 0.01
     this.front.material.opacity = solid
     this.front.material.depthWrite = true
-    ;((this.front.children[0] as LineSegments).material as LineBasicMaterial).opacity = solid * 0.55
-    this.front.material.clippingPlanes![0].constant = -e * 34
+    this.frontLines.material.opacity = solid * 0.55
+    must(this.front.material.clippingPlanes, 'clippingPlanes')[0]!.constant = -e * 34
     this.block.visible = closed > 0.01
     this.block.position.set(e * 46, -e * 6, e * 34)
-    for (const m of this.wax) m.uniforms.uOn.value = closed
-    ;((this.block.children[2] as LineSegments).material as LineBasicMaterial).opacity = closed * 0.8
+    for (const m of this.wax) {
+      m.value = closed
+    }
+    this.blockRim.material.opacity = closed * 0.8
     this.blade.visible = saw > 0 && saw < 1
-    this.blade.position.y = 1.5 - saw * (LAYERS[1].top + 2)
+    this.blade.position.y = 1.5 - saw * (LAYERS[1]!.top + 2)
   }
 
   /** `y` and `high`: what the camera shows. No use drawing what nobody can see. */
   update(dt: number, time: number, y: number, high: number) {
     this.world.copies.forEach((c, i) => {
-      this.bodies[i].visible = y + high * 0.8 > c.y && y - high * 0.8 < c.y + c.slice.h
+      this.bodies[i]!.visible = y + high * 0.8 > c.y && y - high * 0.8 < c.y + c.slice.h
     })
     this.shelf.visible = y - high < 4
-    if (this.shelf.visible)
+    if (this.shelf.visible) {
       this.stands.forEach((s, i) => {
-        if (!s.done.visible) return
+        if (!s.done.visible) {
+          return
+        }
         s.pop = Math.max(0, s.pop - dt * 1.1)
         const k = 1 + Math.sin(s.pop * Math.PI) * 0.7
         s.done.matrix
-          .copy(s.done.userData.base as Matrix4)
+          .copy(s.base)
           .premultiply(new Matrix4().makeRotationY(time * 0.6 + i))
           .premultiply(LEAN)
           .premultiply(new Matrix4().makeScale(k, k, k))
           .setPosition(0, 0, 0)
         // The turn is about the part's own middle.
-        const at = s.done.userData.at as Vector3
+        const { at } = s
         const c = this.part.center.clone().applyMatrix4(s.done.matrix)
         s.done.matrix.setPosition(at.x - c.x, at.y - c.y + s.pop * 1.4, at.z - c.z)
         s.done.matrixWorldNeedsUpdate = true
       })
+    }
   }
   dispose() {
     this.lines.dispose()
@@ -468,33 +501,33 @@ export class Parts {
 export class Live {
   scene = new Scene()
   camera = new PerspectiveCamera(26, 1.3, 1, 900)
-  private root = new Group()
-  private body: Mesh
-  private edges: LineSegments
+  private readonly root = new Group()
+  private readonly body: Mesh
+  private readonly edges: LineSegments
   /** The lines of the half that was cut off. */
-  private front: LineSegments
-  private face: Mesh<PlaneGeometry, ShaderMaterial>
-  private crate: Mesh
-  private rim: LineSegments
-  private dot = new Group()
-  private ring: Mesh
+  private readonly front: LineSegments
+  private readonly face: Mesh<PlaneGeometry, ShaderMaterial>
+  private readonly box = { value: new Vector4() }
+  private readonly ringTime = { value: 0 }
+  private readonly crate: Mesh
+  private readonly rim: LineSegments
+  private readonly dot = new Group()
+  private readonly ring: Mesh
   private at = -1
-  private color = new Color()
-  private kept = new Color()
-  private size = new Vector2()
+  private readonly color = new Color()
+  private readonly kept = new Color()
+  private readonly size = new Vector2()
   /** The picture itself: drawn anew every third frame, and shown in every one. */
-  private shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 })
-  private sheet = new Scene()
-  private flat = new OrthographicCamera(-1, 1, 1, -1, 0, 2)
+  private readonly shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 })
+  private readonly sheet = new Scene()
+  private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 2)
   private frame = 0
 
-  constructor(
-    readonly part: Part,
-    look: Look,
-    readonly world: World,
-    env: Texture,
-    lines: BufferGeometry,
-  ) {
+  readonly part: Part
+  readonly world: World
+  constructor(part: Part, look: Look, world: World, env: Texture, lines: BufferGeometry) {
+    this.part = part
+    this.world = world
     const { scene, root } = this
     scene.environment = env
     scene.environmentIntensity = 1.5
@@ -542,7 +575,7 @@ export class Live {
         uniforms: {
           uField: look.uniforms.uField,
           uCoat: look.uniforms.uCoat,
-          uBox: { value: new Vector4() },
+          uBox: this.box,
           uStock: { value: this.color },
         },
         vertexShader: `uniform vec4 uBox; varying vec2 vT; void main() { vT = vec2(uBox.x + uv.x * uBox.z, uBox.y + (1. - uv.y) * uBox.w); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -578,7 +611,7 @@ export class Live {
       new ShaderMaterial({
         transparent: true,
         depthTest: false,
-        uniforms: { uT: { value: 0 } },
+        uniforms: { uT: this.ringTime },
         vertexShader:
           'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
@@ -605,9 +638,11 @@ export class Live {
     return Promise.all([picture, gl.compileAsync(this.sheet, this.flat)])
   }
   private show(c: number) {
-    if (this.at === c) return
+    if (this.at === c) {
+      return
+    }
     this.at = c
-    const { slice, x, y } = this.world.copies[c]
+    const { slice, x, y } = must(this.world.copies[c], 'copy')
     for (const o of [this.body, this.edges, this.front]) {
       o.matrix.fromArray(slice.matrix).premultiply(new Matrix4().makeTranslation(-slice.w / 2, -slice.h / 2, 0))
       o.matrixWorldNeedsUpdate = true
@@ -616,8 +651,8 @@ export class Live {
     this.front.visible = slice.ahead < slice.w * 0.25
     this.face.scale.set(slice.w, slice.h, 1)
     this.face.position.z = 0.05
-    this.face.material.uniforms.uBox.value.set(x, y, slice.w, slice.h)
-    this.color.set(LAYERS[c].color)
+    this.box.value.set(x, y, slice.w, slice.h)
+    this.color.set(LAYERS[c]!.color)
     const deep = Math.max(3, slice.behind + 1.5)
     for (const o of [this.crate, this.rim]) {
       o.scale.set(slice.w, slice.h, deep)
@@ -659,7 +694,7 @@ export class Live {
   }
   private aim(c: number, x: number, y: number, time: number, aspect: number) {
     this.show(c)
-    const { slice, x: x0, y: y0 } = this.world.copies[c]
+    const { slice, x: x0, y: y0 } = must(this.world.copies[c], 'copy')
     const { camera, dot } = this
     camera.aspect = aspect
     const tan = Math.tan((camera.fov * Math.PI) / 360)
@@ -688,7 +723,7 @@ export class Live {
       0.6,
     )
     dot.scale.setScalar(far * 0.0135)
-    ;((this.ring as Mesh).material as ShaderMaterial).uniforms.uT.value = (time * 0.7) % 1
+    this.ringTime.value = (time * 0.7) % 1
     this.ring.scale.setScalar(3.4)
   }
   dispose() {
@@ -697,8 +732,11 @@ export class Live {
     this.crate.geometry.dispose()
     this.rim.geometry.dispose()
     this.scene.traverse((o) => {
-      const m = (o as Mesh).material
-      if (m) for (const k of Array.isArray(m) ? m : [m]) k.dispose()
+      if (isMesh(o) || isLine(o)) {
+        for (const k of Array.isArray(o.material) ? o.material : [o.material]) {
+          k.dispose()
+        }
+      }
     })
   }
 }

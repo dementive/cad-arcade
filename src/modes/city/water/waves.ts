@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import {
   AddEquation,
   LinearFilter,
@@ -45,10 +46,18 @@ export class Waves {
   })
   /** The picture, how steep each size is on average (squared), and the way the wind has pushed so far. */
   readonly u = { uWaves: { value: this.to.texture }, uSteep: { value: new Vector4(0.001, 0.001, 0.001, 0) } }
-  private list: Array<{ x: number; y: number; long: number; w: number; at: number; turn: number; sheet: number }> = []
-  private waves = Array.from({ length: N * 2 }, () => new Vector4())
-  private quad: FullScreenQuad
-  private blow = { x: 0.8, y: 0.5, z: 0.2 }
+  private readonly list: Array<{
+    x: number
+    y: number
+    long: number
+    w: number
+    at: number
+    turn: number
+    sheet: number
+  }> = []
+  private readonly waves = Array.from({ length: N * 2 }, () => new Vector4())
+  private readonly quad: FullScreenQuad
+  private readonly blow = { x: 0.8, y: 0.5, z: 0.2 }
   readonly material: ShaderMaterial
 
   constructor() {
@@ -60,9 +69,9 @@ export class Waves {
         const long = from * (to / from) ** ((i + 0.5 + rng.range(-0.4, 0.4)) / N)
         const turn = i * 2.39996 + rng.range(-0.3, 0.3)
         const [x, y] = [Math.round(Math.cos(turn) * long), Math.round(Math.sin(turn) * long)]
-        const k = Math.hypot(x, y) || 1
+        const k = or(Math.hypot(x, y), 1)
         some.push({
-          x: x || (y ? 0 : 1),
+          x: x !== 0 ? x : y !== 0 ? 0 : 1,
           y,
           long: k,
           w: Math.sqrt((GRAVITY * 2 * Math.PI * k) / wide),
@@ -103,7 +112,9 @@ export class Waves {
     const { blow } = this
     // Water takes its time to follow the wind.
     const e = 1 - Math.exp(-dt * 0.5)
-    for (const k of ['x', 'y', 'z'] as const) blow[k] += (gale[k] - blow[k]) * e
+    for (const k of ['x', 'y', 'z'] as const) {
+      blow[k] += (gale[k] - blow[k]) * e
+    }
     const way = Math.atan2(blow.y, blow.x)
     const sum = [0, 0]
     for (const [i, q] of this.list.entries()) {
@@ -112,17 +123,19 @@ export class Waves {
       const c = Math.cos(q.turn - way)
       const with_ = 0.16 + 0.84 * Math.max(0, c) ** 1.5
       // A breath only makes small ones, a gale long ones too.
-      const units = SHEETS[q.sheet].wide / q.long
+      const units = SHEETS[q.sheet]!.wide / q.long
       const cut = Math.exp(-((units / (0.25 + 5 * blow.z)) ** 2))
       const s = with_ * (0.12 + 0.88 * cut)
-      this.waves[i].set(q.x, q.y, s, q.at)
-      sum[q.sheet] += s * s
+      this.waves[i]!.set(q.x, q.y, s, q.at)
+      sum[q.sheet]! += s * s
     }
     // How steep it is altogether, from what was measured at sea.
     const steep = 0.0016 + 0.052 * Math.max(0, blow.z) ** 1.6
     const share = [steep * 0.42, steep * 0.34 + 0.0004]
-    for (const [i, q] of this.list.entries()) this.waves[i].z *= Math.sqrt(share[q.sheet] / sum[q.sheet])
-    this.u.uSteep.value.set(share[0], share[1], share[1] * 0.7, blow.z)
+    for (const [i, q] of this.list.entries()) {
+      this.waves[i]!.z *= Math.sqrt(share[q.sheet]! / sum[q.sheet]!)
+    }
+    this.u.uSteep.value.set(share[0]!, share[1]!, share[1]! * 0.7, blow.z)
     const was = gl.getRenderTarget()
     gl.setRenderTarget(this.to)
     this.quad.render(gl)

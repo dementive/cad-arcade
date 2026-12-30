@@ -1,33 +1,20 @@
 /* Airliners and other aircraft of the airport. */
 import { box, faces, merge, slab } from '../render/models'
-import {
-  DARK,
-  GLASS,
-  LAMP,
-  Model,
-  STEEL,
-  WHITE,
-  ball,
-  both,
-  fin,
-  prop,
-  rod,
-  tips,
-  tube,
-  tire,
-  wing,
-} from './craft-parts'
+import type { Model } from './craft-parts'
+import { DARK, GLASS, LAMP, STEEL, WHITE, ball, both, fin, prop, rod, tips, tube, tire, wing } from './craft-parts'
 
 // ---------------------------------------------------------------- from the airport: wheels at (-0.2, -0.46), nothing outside of 3.9 by 3.9
 
 const legs = (y = 0.3, r = 0.07, front = 1.1) =>
-  [
-    [front, 0],
-    [-0.2, y],
-    [-0.2, -y],
-  ].flatMap(([x, v]) => [
+  (
+    [
+      [front, 0],
+      [-0.2, y],
+      [-0.2, -y],
+    ] as const
+  ).flatMap(([x, v]) => [
     box(x, v, -0.4, 0.045, 0.045, 0.2, STEEL),
-    ...(v ? [-0.045, 0.045] : [0]).flatMap((e) => tire(x, v + e, -0.46 + r, r)),
+    ...(v !== 0 ? [-0.045, 0.045] : [0]).flatMap((e) => tire(x, v + e, -0.46 + r, r)),
   ])
 export const rows = (x: number, y: number, z: number, long: number) =>
   both((s) => [box(x, s * y, z, long, 0.03, 0.055, GLASS, 0.5)])
@@ -57,10 +44,12 @@ export const jumbo = (): Model => ({
     ...both((s) => [
       wing(s, -0.45, [0.2, 1.95], [0.95, 0.22], 0.75, [-0.18, 0.02], '#d3d8da'),
       wing(s, -2, [0.08, 0.78], [0.42, 0.18], 0.3, [0.14, 0.2], '#d3d8da', 0.04),
-      ...[
-        [0.28, 0.66],
-        [-0.02, 1.2],
-      ].flatMap(([x, y]) => [
+      ...(
+        [
+          [0.28, 0.66],
+          [-0.02, 1.2],
+        ] as const
+      ).flatMap(([x, y]) => [
         tube(
           [
             [x - 0.2, 0.07],

@@ -14,7 +14,7 @@ export const REDWOOD = {
     tree('Coast redwood', 1.35, 12.6, 5, (k, rng) => {
       const h = rng.range(8.6, 12.4)
       k.plant('redwood', 0, 0, -0.1, h, rng.pick(['#3f5f34', '#47683a', '#38562f']), { bark: rng.pick(RED) })
-      for (const a of [0.4, 2.3, 4.1])
+      for (const a of [0.4, 2.3, 4.1]) {
         k.plant(
           'fern',
           Math.cos(a) * h * 0.062,
@@ -24,6 +24,7 @@ export const REDWOOD = {
           rng.pick(FERN),
           { turn: a },
         )
+      }
     }),
     tree('Young redwood', 0.56, 4.1, 3, (k, rng) => {
       k.plant('redwood', 0, 0, -0.06, rng.range(3, 4.1), rng.pick(['#4a6e3a', '#527840']), {
@@ -47,7 +48,7 @@ export const REDWOOD = {
       1.1,
       1,
       (k, rng) => {
-        k.put('stub', 0, 0, -0.16, 0.86, 0.82, 1.2, RED[2], STRAW)
+        k.put('stub', 0, 0, -0.16, 0.86, 0.82, 1.2, RED[2]!, STRAW)
           .put('ball', 0, -0.34, 0.22, 0.3, 0.2, 0.52, '#1c1512')
           .plant('fern', 0.34, -0.3, -0.04, 0.3, rng.pick(FERN))
           .plant('fern', 0.02, 0.02, 0.92, 0.26, rng.pick(FERN), { turn: 2 })
@@ -59,17 +60,20 @@ export const REDWOOD = {
   plants: [
     thing('Sword ferns', 'slope', 0.5, 0.46, 6, (k, rng) => {
       k.plant('fern', 0, 0, -0.05, rng.range(0.38, 0.48), rng.pick(FERN))
-      if (rng.chance(0.6)) k.plant('fern', 0.24, 0.12, -0.05, 0.28, rng.pick(FERN), { turn: 1.3 })
+      if (rng.chance(0.6)) {
+        k.plant('fern', 0.24, 0.12, -0.05, 0.28, rng.pick(FERN), { turn: 1.3 })
+      }
     }),
     thing('Sorrel carpet', 'slope', 0.62, 0.14, 5, (k, rng) => {
       for (const [x, y] of [
         [0, 0],
         [0.22, 0.1],
         [-0.16, 0.18],
-      ])
+      ] as const) {
         k.plant('sorrel', x, y, -0.05, rng.range(0.15, 0.2), rng.pick(['#5f9440', '#6a9c40', '#558a3c']), {
           turn: x * 9,
         })
+      }
     }),
     thing(
       'Nurse log',
@@ -78,7 +82,7 @@ export const REDWOOD = {
       0.52,
       2,
       (k, rng) => {
-        k.put('cyl', -0.62, 0, 0.09, 0.3, 0.3, 1.24, RED[2], STRAW, turned(0, 0, Math.PI / 2)).put(
+        k.put('cyl', -0.62, 0, 0.09, 0.3, 0.3, 1.24, RED[2]!, STRAW, turned(0, 0, Math.PI / 2)).put(
           'lumps',
           0.1,
           0,
@@ -92,8 +96,9 @@ export const REDWOOD = {
           [-0.4, 0.3],
           [0.02, 0.2],
           [0.36, 0.26],
-        ])
+        ] as const) {
           k.plant('fern', x, 0.02, 0.19, h, rng.pick(FERN), { turn: x * 9 })
+        }
         k.plant('spruce', 0.2, 0, 0.18, 0.34, '#4a6e3a', { wide: 1.3 })
       },
       { most: 5 },
@@ -121,8 +126,9 @@ export const REDWOOD = {
         [0.2, -0.06, 0.26],
         [-0.2, -0.02, 0.28],
         [0.06, -0.22, 0.22],
-      ])
+      ] as const) {
         k.plant('fern', x, -0.03, z, h, rng.pick(FERN), { turn: x * 9 })
+      }
     }),
   ],
 }
@@ -136,8 +142,9 @@ const sheaf = (name: string, colors: ReadonlyArray<string>, ear: string) =>
       [0.22, 0.12],
       [-0.2, 0.16],
       [0.04, -0.22],
-    ])
+    ] as const) {
       k.plant('rice', x, y, -0.07, rng.range(0.38, 0.46), rng.pick(colors), { second: ear, turn: x * 11, wide: 0.7 })
+    }
   })
 
 export const RICE = {
@@ -214,8 +221,9 @@ export const RICE = {
         [0, 0.08, 0.3],
         [0.2, -0.08, 0.24],
         [-0.2, -0.04, 0.26],
-      ])
+      ] as const) {
         k.plant('fern', x, -0.03, z, h, '#5f9a40', { turn: x * 9 })
+      }
     }),
   ],
 }
@@ -264,8 +272,9 @@ export const HIGHLAND = {
         [0, 0],
         [0.24, 0.12],
         [-0.22, 0.14],
-      ])
+      ] as const) {
         k.plant('heather', x, y, -0.05, rng.range(0.22, 0.3), a, { second: b, turn: x * 9 })
+      }
     }),
     thing('Gorse', 'slope', 0.48, 0.5, 5, (k, rng) => {
       k.plant('gorse', 0, 0, -0.08, rng.range(0.46, 0.6), '#4f7038', { second: rng.pick(['#f0c020', '#e8b428']) })
@@ -273,7 +282,9 @@ export const HIGHLAND = {
     thing('Bracken', 'slope', 0.44, 0.52, 6, (k, rng) => {
       const c = rng.pick(['#6f9440', '#7f9a40', '#a8803a', '#96702e'])
       k.plant('bracken', 0, 0, -0.04, rng.range(0.42, 0.54), c)
-      if (rng.chance(0.6)) k.plant('bracken', 0.2, 0.1, -0.04, 0.34, c, { turn: 2 })
+      if (rng.chance(0.6)) {
+        k.plant('bracken', 0.2, 0.1, -0.04, 0.34, c, { turn: 2 })
+      }
     }),
     thing('Cotton grass', 'slope', 0.32, 0.44, 3, (k, rng) => {
       k.plant('cotton', 0, 0, -0.06, rng.range(0.4, 0.5), '#a0a070', { second: '#fbfaf4' })

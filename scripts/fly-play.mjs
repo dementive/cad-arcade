@@ -18,15 +18,22 @@ for (const name of list) {
       const t = Date.now()
       g.air.drawAll()
       while (game === 'paper' ? g.sub.state === 'load' || !g.sub.setupDone : !g.sub.ready) {
-        if (Date.now() - t > 90000) throw new Error('never ready')
+        if (Date.now() - t > 90000) {
+          throw new Error('never ready')
+        }
         await new Promise((r) => setTimeout(r, 50))
       }
     }, game)
-    if (game === 'paper' && process.env.HAVE)
+    if (game === 'paper' && process.env.HAVE) {
       await page.evaluate((n) => {
         const s = window.__game.sub
-        for (let i = 0; i < n && i < s.lost.length; i++) if (!s.lost[i].got) s.found(i)
+        for (let i = 0; i < n && i < s.lost.length; i++) {
+          if (!s.lost[i].got) {
+            s.found(i)
+          }
+        }
       }, +process.env.HAVE)
+    }
     const r = await page.evaluate(
       async ([game, most, skill, secs]) => {
         const g = window.__game
@@ -54,10 +61,16 @@ for (const name of list) {
                 cam.hidden++
                 run++
                 cam.longest = Math.max(cam.longest, run / 10)
-              } else run = 0
-              if (!g.air.solid.free(c.position, 0.12)) cam.wall++
+              } else {
+                run = 0
+              }
+              if (!g.air.solid.free(c.position, 0.12)) {
+                cam.wall++
+              }
               const v = b.p.clone().project(c)
-              if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9 || v.z > 1) cam.out++
+              if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9 || v.z > 1) {
+                cam.out++
+              }
             }
           }
           await new Promise((r) => setTimeout(r, 0))
@@ -90,22 +103,31 @@ for (const name of list) {
     if (game === 'paper') {
       const l = r.log
       const sum = (k) => l.reduce((a, x) => a + x[k], 0)
-      if (l.length)
+      if (l.length) {
         console.log(
           `   ${l.length} throws in ${Math.round(r.secs / 60)} min, ${(r.secs / l.length).toFixed(0)} s each | far ${Math.round(sum('far') / l.length)} | sheets ${l.at(-1).sheets} | earned ${sum('total')} | gaps ${(sum('gaps') / l.length).toFixed(1)} nuts ${(sum('nuts') / l.length).toFixed(0)} orders ${l.at(-1).orders}`,
         )
-      if (process.env.LOG)
-        for (const x of l.slice(0, +process.env.LOG))
+      }
+      if (process.env.LOG) {
+        for (const x of l.slice(0, +process.env.LOG)) {
           console.log(
             '     ',
             x.throws,
             `${x.secs}s far ${x.far} $${x.total} x${x.mult} gaps ${x.gaps} nuts ${x.nuts} ${x.land} sheets ${x.sheets}`,
           )
-    } else for (const x of r.log) console.log('     ', x)
+        }
+      }
+    } else {
+      for (const x of r.log) {
+        console.log('     ', x)
+      }
+    }
   } catch (e) {
     console.log(name, 'FAILED', e.message.split('\n')[0].slice(0, 200))
   }
-  if (page?.errors.size) console.log('   errors:', [...page.errors.keys()].slice(0, 3).join(' | ').slice(0, 300))
+  if (page?.errors.size) {
+    console.log('   errors:', [...page.errors.keys()].slice(0, 3).join(' | ').slice(0, 300))
+  }
   await Promise.race([page?.context().close(), new Promise((r) => setTimeout(r, 6000))])
 }
 // A browser that does not want to go is not waited for.

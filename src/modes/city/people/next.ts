@@ -16,7 +16,7 @@ export const callUp = (n = 2, soon = 0.3) => {
   }
   queue.forEach((l) =>
     readyUp(
-      MIDDLE.map((i) => l[i].look),
+      MIDDLE.map((i) => l[i]!.look),
       soon,
     ),
   )

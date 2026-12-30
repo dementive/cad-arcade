@@ -1,4 +1,6 @@
+import { must } from '../../core/must'
 import {
+  type Vector3,
   AmbientLight,
   Box3,
   BufferGeometry,
@@ -19,7 +21,6 @@ import {
   Scene,
   ShaderMaterial,
   type Texture,
-  Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three'
@@ -55,21 +56,26 @@ const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAA
 
 const ask = (key: string, size: [number, number], take: Shot) => {
   const url = done.get(key)
-  if (url) return url
+  if (url) {
+    return url
+  }
   const old = wanted.get(key)
-  if (!old) wanted.set(key, { size, take, seen: !early })
-  else if (!early) old.seen = true
+  if (!old) {
+    wanted.set(key, { size, take, seen: !early })
+  } else if (!early) {
+    old.seen = true
+  }
   return NOTHING
 }
 
 class Studio {
-  private scene = new Scene()
-  private stage = new Group()
-  private flat = new Scene()
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private film = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 })
-  private print = new WebGLRenderTarget(4, 4)
-  private develop = new ShaderMaterial({
+  private readonly scene = new Scene()
+  private readonly stage = new Group()
+  private readonly flat = new Scene()
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly film = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 })
+  private readonly print = new WebGLRenderTarget(4, 4)
+  private readonly develop = new ShaderMaterial({
     uniforms: { t: { value: this.film.texture } },
     blending: NoBlending,
     depthTest: false,
@@ -78,16 +84,19 @@ class Studio {
     fragmentShader:
       'uniform sampler2D t; varying vec2 vU; void main(){ vec4 c = texture2D(t, vec2(vU.x, 1. - vU.y)); vec3 k = clamp(c.rgb / max(c.a, .001), 0., 1.); gl_FragColor = vec4(mix(k * 12.92, 1.055 * pow(k, vec3(.41667)) - .055, step(.0031308, k)), clamp(c.a, 0., 1.)); }',
   })
-  private paper = document.createElement('canvas')
-  private quad = new Mesh(new PlaneGeometry(2, 2), this.develop)
+  private readonly paper = document.createElement('canvas')
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.develop)
   closed = false
+  /** Asked again after waiting: it may have been closed meanwhile. */
+  private isClosed() {
+    return this.closed
+  }
   /** The one being taken now. */
   shot: Promise<unknown> = Promise.resolve()
 
-  constructor(
-    readonly gl: WebGLRenderer,
-    env: Texture,
-  ) {
+  readonly gl: WebGLRenderer
+  constructor(gl: WebGLRenderer, env: Texture) {
+    this.gl = gl
     const key = new DirectionalLight('#fff2dc', 2.4)
     key.position.set(3, -2, 5)
     this.scene.environment = env
@@ -104,15 +113,21 @@ class Studio {
       await new Promise((go) =>
         setTimeout(go, !next ? 150 : next[1].size[0] > 400 ? 16 : next[1].seen || now === 'title' ? 70 : 400),
       )
-      if (!next || hush || this.closed) continue
+      if (!next || hush || this.isClosed()) {
+        continue
+      }
       const [key, { size, take }] = next
       const shot = this.shoot(size, take)
       this.shot = shot.catch(() => {})
       const url = await shot
-      if (url) done.set(key, url)
+      if (url) {
+        done.set(key, url)
+      }
       wanted.delete(key)
     }
-    for (const x of [this.film, this.print, this.develop, this.quad.geometry]) x.dispose()
+    for (const x of [this.film, this.print, this.develop, this.quad.geometry]) {
+      x.dispose()
+    }
   }
   private async shoot([w, h]: [number, number], take: Shot) {
     const { gl, scene, stage, film, print, paper } = this
@@ -122,7 +137,9 @@ class Studio {
     film.setSize(w, h)
     print.setSize(w, h)
     await makeShaders(gl, scene, cam, film)
-    if (this.closed) return null
+    if (this.closed) {
+      return null
+    }
     const color = gl.getClearColor(new Color())
     const alpha = gl.getClearAlpha()
     gl.setClearColor('#000', 0)
@@ -138,7 +155,7 @@ class Studio {
     await gl.readRenderTargetPixelsAsync(print, 0, 0, w, h, dots)
     paper.width = w
     paper.height = h
-    paper.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(dots.buffer), w, h), 0, 0)
+    must(paper.getContext('2d')).putImageData(new ImageData(new Uint8ClampedArray(dots.buffer), w, h), 0, 0)
     const blob = await new Promise<Blob | null>((go) => paper.toBlob(go))
     return blob && URL.createObjectURL(blob)
   }
@@ -151,15 +168,19 @@ export const pacePictures = (when: typeof now) => void (now = when)
 /** While a scene is made ready the graphics chip has a queue, and reading a picture back waits for all of it. So: not now. */
 export const holdPictures = async (on: boolean) => {
   hush = on
-  if (on) await studio?.shot
+  if (on) {
+    await studio?.shot
+  }
 }
 export const openStudio = (gl: WebGLRenderer, env: Texture) => {
   closeStudio()
   studio = new Studio(gl, env)
-  studio.work().catch((e) => console.warn('No pictures:', e))
+  studio.work().catch((e: unknown) => console.warn('No pictures:', e))
 }
 export const closeStudio = () => {
-  if (studio) studio.closed = true
+  if (studio) {
+    studio.closed = true
+  }
   hush = false
   now = 'title'
   studio = null
@@ -176,12 +197,14 @@ const frame = (o: Object3D, from: Vector3, pad = 1.06) => {
   cam.lookAt(c)
   cam.updateMatrixWorld()
   let r = 0.3
-  for (const x of [b.min.x, b.max.x])
-    for (const y of [b.min.y, b.max.y])
+  for (const x of [b.min.x, b.max.x]) {
+    for (const y of [b.min.y, b.max.y]) {
       for (const z of [b.min.z, b.max.z]) {
         const p = V(x, y, z).applyMatrix4(cam.matrixWorldInverse)
         r = Math.max(r, Math.abs(p.x) / 1.1, Math.abs(p.y))
       }
+    }
+  }
   r *= pad * 0.94
   Object.assign(cam, { left: -r * 1.1, right: r * 1.1, top: r, bottom: -r })
   cam.updateProjectionMatrix()
@@ -208,7 +231,7 @@ export const alienPicture = (kind: AlienId) =>
 /** A map as the main camera shows it, small. */
 export const mapPicture = (part: Part, m: Omit<Card, 'kind'>) =>
   ask(`${part.id}${m.level}${m.u}`, [472, 268], () => {
-    const over = V(...(m.up as [number, number, number]))
+    const over = V(...m.up)
     const road = { ...lane(unpack(m.p), unpack(m.n), m.u), up: over }
     const body = new MeshStandardMaterial({
       color: '#5d6a8c',
@@ -230,20 +253,22 @@ export const mapPicture = (part: Part, m: Omit<Card, 'kind'>) =>
         pos.push(
           ...p
             .clone()
-            .addScaledVector(road.b[i], s * HALF * 1.1 * m.u)
-            .addScaledVector(road.n[i], 0.1 * m.u)
+            .addScaledVector(road.b[i]!, s * HALF * 1.1 * m.u)
+            .addScaledVector(road.n[i]!, 0.1 * m.u)
             .toArray(),
         )
         col.push(...c.lerpColors(from, to, Math.min(1, Math.max(0, (i / road.p.length - 0.3) / 0.45))).toArray())
       }
-      if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1)
+      if (i !== 0) {
+        index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1)
+      }
     })
     strip
       .setAttribute('position', new Float32BufferAttribute(pos, 3))
       .setAttribute('color', new Float32BufferAttribute(col, 3))
       .setIndex(index)
     const cam = new PerspectiveCamera(36, 472 / 268, 1, 6000)
-    const dir = V(...(m.dir as [number, number, number]))
+    const dir = V(...m.dir)
     const { eye, target } = vantage(road, dir, 36, 472 / 268)
     cam.up.copy(over)
     // There are no cards in the way here, so the road may sit in the middle, a little closer.

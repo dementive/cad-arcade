@@ -3,9 +3,9 @@ import type { Solid } from '../solid'
 import type { Body } from './wings'
 
 /* Slipping through: wherever there is something on both sides of you, anywhere in the city, it counts. How wide it was is what it pays. */
-const _d = new Vector3()
-const _u = new Vector3()
-const _r = new Vector3()
+const d_ = new Vector3()
+const u_ = new Vector3()
+const r_ = new Vector3()
 export interface Slip {
   w: number
   secs: number
@@ -18,12 +18,14 @@ export class Squeeze {
   private secs = 0
   private gone = 0
   private clock = 0
-  private at = new Vector3()
-  private had: Array<Vector3> = []
-  constructor(
-    readonly solid: Solid,
-    readonly wide: number,
-  ) {}
+  private readonly at = new Vector3()
+  private readonly had: Array<Vector3> = []
+  readonly solid: Solid
+  readonly wide: number
+  constructor(solid: Solid, wide: number) {
+    this.solid = solid
+    this.wide = wide
+  }
   reset() {
     this.now = this.secs = this.gone = 0
     this.best = 99
@@ -31,22 +33,28 @@ export class Squeeze {
   }
   update(dt: number, b: Body): Slip | null {
     this.clock -= dt
-    if (this.clock > 0) return null
+    if (this.clock > 0) {
+      return null
+    }
     const step = 0.055 - this.clock
     this.clock = 0.055
     const reach = this.wide * 0.75
     // Across the way it goes; not along the lean of the wings.
-    _r.crossVectors(b.fwd, _u.set(0, 0, 1)).normalize()
-    _u.crossVectors(_r, b.fwd).normalize()
+    r_.crossVectors(b.fwd, u_.set(0, 0, 1)).normalize()
+    u_.crossVectors(r_, b.fwd).normalize()
     let w = 99
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI
-      _d.set(0, 0, 0).addScaledVector(_r, Math.cos(a)).addScaledVector(_u, Math.sin(a))
-      const h = this.solid.ray(b.p, _d, reach, 0.2)
-      if (!h || (h.nz > 0.9 && i === 0)) continue
+      d_.set(0, 0, 0).addScaledVector(r_, Math.cos(a)).addScaledVector(u_, Math.sin(a))
+      const h = this.solid.ray(b.p, d_, reach, 0.2)
+      if (!h || (h.nz > 0.9 && i === 0)) {
+        continue
+      }
       const one = h.d
-      const g = this.solid.ray(b.p, _d.negate(), reach, 0.2)
-      if (g) w = Math.min(w, one + g.d)
+      const g = this.solid.ray(b.p, d_.negate(), reach, 0.2)
+      if (g) {
+        w = Math.min(w, one + g.d)
+      }
     }
     if (w < this.wide) {
       this.now = w
@@ -59,13 +67,19 @@ export class Squeeze {
       return null
     }
     this.now = 0
-    if (!this.secs) return null
+    if (this.secs === 0) {
+      return null
+    }
     this.gone += step
-    if (this.gone < 0.16) return null
+    if (this.gone < 0.16) {
+      return null
+    }
     const slip = { w: this.best, secs: this.secs, at: this.at.clone() }
     this.secs = 0
     this.best = 99
-    if (slip.secs < 0.1 || this.had.some((p) => p.distanceTo(slip.at) < 6)) return null
+    if (slip.secs < 0.1 || this.had.some((p) => p.distanceTo(slip.at) < 6)) {
+      return null
+    }
     this.had.push(slip.at)
     return slip
   }

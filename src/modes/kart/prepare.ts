@@ -1,4 +1,5 @@
 // Does the slow work before a race (the track, the light and the camera rails) in small slices so the page stays awake.
+import { must } from '../../core/must'
 import type { Part } from '../../core/part'
 import { makeRail, type Rail, RIGS } from './camera'
 import type { CoursePlan } from './courses'
@@ -14,7 +15,9 @@ import { buildTrack } from './track'
 export const breather = (slice = 24) => {
   let last = performance.now()
   return async () => {
-    if (performance.now() - last < slice) return
+    if (performance.now() - last < slice) {
+      return
+    }
     await new Promise((done) => setTimeout(done, slice < 10 ? 12 : 0))
     last = performance.now()
   }
@@ -39,7 +42,9 @@ export const prepare = async (part: Part, plan: CoursePlan, say: (text: string) 
   opens.set(part, known)
   const open = known.get(plan.bench) ?? (await makeOpen(part, plan.bench, pause))
   known.set(plan.bench, open)
-  if (!labels.has(part)) labels.set(part, makeLabels(part, findRounds(part)))
+  if (!labels.has(part)) {
+    labels.set(part, makeLabels(part, findRounds(part)))
+  }
   mark('light')
   say('Placing the cameras')
   await now()
@@ -47,7 +52,9 @@ export const prepare = async (part: Part, plan: CoursePlan, say: (text: string) 
   const blockers = withMore(track.world, [slabGeometry(track.paths)])
   const far: Array<Rail> = []
   const close: Array<Rail> = []
-  for (const p of track.paths) far.push(await makeRail(blockers, p, RIGS.far, pause))
+  for (const p of track.paths) {
+    far.push(await makeRail(blockers, p, RIGS.far, pause))
+  }
   mark('cameras')
   const share = (r: Array<{ hidden: number; close: number }>) =>
     r.map((x) => `${(x.hidden * 100).toFixed(1)}/${(x.close * 100).toFixed(1)}`).join(' ')
@@ -55,7 +62,9 @@ export const prepare = async (part: Part, plan: CoursePlan, say: (text: string) 
   // The closer camera can wait: nobody sees it before the race.
   void (async () => {
     const calm = breather(7)
-    for (const p of track.paths) close.push(await makeRail(blockers, p, RIGS.close, calm))
+    for (const p of track.paths) {
+      close.push(await makeRail(blockers, p, RIGS.close, calm))
+    }
   })()
-  return { part, track, open, far, close, labels: labels.get(part)! }
+  return { part, track, open, far, close, labels: must(labels.get(part)) }
 }

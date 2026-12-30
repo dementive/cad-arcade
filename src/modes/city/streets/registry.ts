@@ -1,8 +1,8 @@
 /** The register of buildings: outlines, heights, who fits in, and putting one up to measure what was really built. */
 import { type Mayor, quad, type Use } from '../plan/build'
-import { type P2 } from './grid'
-import * as H from '../places/houses'
-import { type ShapeName } from '../render/shapes'
+import { keysOf } from '../../../core/must'
+import type { P2 } from './grid'
+import type * as H from '../places/houses'
 import type { Model } from '../biomes/kits'
 import type { Country } from '../biomes/map'
 import { nearest, type Rail } from './mapper'
@@ -81,9 +81,11 @@ export const putUp = (
   const own = k.base[3]
   const built = put()
   // Whatever it was made of belongs to this address: its windows light up when somebody is in.
-  ;(Object.keys(k.bins) as Array<ShapeName>).forEach((n, i) => {
+  keysOf(k.bins).forEach((n, i) => {
     const q = k.bins[n].b
-    for (let j = mark[i] * 4 + 3; j < q.length; j += 4) q[j] = own
+    for (let j = mark[i]! * 4 + 3; j < q.length; j += 4) {
+      q[j] = own
+    }
   })
   const [a0, a1, b0, b1] = k.extent(mark, x, y, a)
   const [c, s] = [Math.cos(a), Math.sin(a)]
@@ -104,7 +106,9 @@ export const local = (m: Mayor, c: Country, t: Model, x: number, y: number, z: n
     t.put(m.level.kit, x, y, z, a, ZOOM, m.rng)
     return { h: t.h }
   })
-  if (got) m.nursery.note(c, t, x, y, z, a, ZOOM)
+  if (got) {
+    m.nursery.note(c, t, x, y, z, a, ZOOM)
+  }
   return got
 }
 /** The front door of something that faces -y. */

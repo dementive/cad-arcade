@@ -1,4 +1,6 @@
 // The models of the items and the banana, for the road and for their pictures.
+import { isMesh } from '../../core/surface'
+import { must } from '../../core/must'
 import { BANANA_MODEL_URL } from '@toolpath/viewer'
 import {
   BufferAttribute,
@@ -27,16 +29,21 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 /** The viewer's own banana, 1 long and lying down. The file is bare geometry, so it gets its skin here. */
 export const loadBanana = async () => {
   const gltf = await new GLTFLoader().loadAsync(BANANA_MODEL_URL)
-  let raw: BufferGeometry | null = null
+  const found: Array<BufferGeometry> = []
   gltf.scene.traverse((o) => {
-    if (o instanceof Mesh) raw ??= o.geometry
+    if (isMesh(o)) {
+      found.push(o.geometry)
+    }
   })
-  if (!raw) throw new Error('no banana')
-  const g = (raw as BufferGeometry).clone()
+  const raw = found[0]
+  if (raw === undefined) {
+    throw new Error('no banana')
+  }
+  const g = raw.clone()
   g.computeVertexNormals()
   g.center()
   g.computeBoundingBox()
-  const dims = g.boundingBox!.getSize(new Vector3()).toArray()
+  const dims = must(g.boundingBox, 'boundingBox').getSize(new Vector3()).toArray()
   const long = Math.max(...dims)
   const axis = dims.indexOf(long)
   const thin = dims.indexOf(Math.min(...dims))
@@ -46,15 +53,19 @@ export const loadBanana = async () => {
   const c = new Color()
   for (let i = 0; i < p.count; i++) {
     const t = Math.abs(p.getComponent(i, axis) / long) * 2
-    c.copy(skin[0])
-      .lerp(skin[1], MathUtils.clamp((t - 0.72) * 4, 0, 0.8))
-      .lerp(skin[2], MathUtils.clamp((t - 0.93) * 18, 0, 1))
+    c.copy(skin[0]!)
+      .lerp(skin[1]!, MathUtils.clamp((t - 0.72) * 4, 0, 0.8))
+      .lerp(skin[2]!, MathUtils.clamp((t - 0.93) * 18, 0, 1))
     colors.set([c.r, c.g, c.b], i * 3)
   }
   g.setAttribute('color', new BufferAttribute(colors, 3))
   // Lying down, whichever way the file has it.
-  if (thin === 0) g.rotateZ(Math.PI / 2)
-  if (thin === 2) g.rotateX(Math.PI / 2)
+  if (thin === 0) {
+    g.rotateZ(Math.PI / 2)
+  }
+  if (thin === 2) {
+    g.rotateX(Math.PI / 2)
+  }
   return g.scale(1 / long, 1 / long, 1 / long)
 }
 export const bananaSkin = () =>
@@ -128,8 +139,8 @@ const curl = (turns: number, r: number, at: [number, number, number], turn: [num
       const t = MathUtils.clamp(p.y / (turns * 0.42) + 0.5, 0, 0.999) * 4
       const i = Math.floor(t)
       return c
-        .copy(ramp[i])
-        .lerp(ramp[i + 1], t - i)
+        .copy(ramp[i]!)
+        .lerp(ramp[i + 1]!, t - i)
         .clone()
     },
     at,
@@ -164,8 +175,8 @@ export const THINGS: Record<ItemId, () => Group | Promise<Group>> = {
     const g = new Group()
     ;[-1, 0, 1].forEach((i) => {
       const b = turned(bolt(), 0.1, -0.3, -0.12 - i * 0.2)
-      b.position.set(i * 0.82, i ? -0.12 : 0.12, i ? -0.4 : 0.3)
-      b.scale.setScalar(i ? 0.86 : 1)
+      b.position.set(i * 0.82, i !== 0 ? -0.12 : 0.12, i !== 0 ? -0.4 : 0.3)
+      b.scale.setScalar(i !== 0 ? 0.86 : 1)
       g.add(b)
     })
     return g

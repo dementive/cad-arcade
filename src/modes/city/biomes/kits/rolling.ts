@@ -1,8 +1,7 @@
 import { sitting } from '../../people/still'
 import { ConeGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry } from 'three'
 import { paint } from '../../render/kit'
-import { box, faces, merge, slab } from '../../render/models'
-import { bar } from '../../world/wildlife'
+import { bar, box, faces, merge, slab } from '../../render/models'
 
 /* Pieces for whatever drives, floats or is worn: small geometries with their own paint, to be put together with `merge` from `models.ts`. */
 
@@ -66,11 +65,12 @@ export const hullOf = (
     [x, w, top],
   ])
   const [side, inner]: [Array<Array<number>>, Array<Array<number>>] = [[[0, 3, 2, 1]], [[1, 2, 3, 0]]]
-  for (let r = 0; r + 1 < ribs.length; r++)
+  for (let r = 0; r + 1 < ribs.length; r++) {
     for (let i = 0; i < 3; i++) {
       side.push([r * 4 + i, r * 4 + i + 1, (r + 1) * 4 + i + 1, (r + 1) * 4 + i])
       inner.push([r * 4 + i, (r + 1) * 4 + i, (r + 1) * 4 + i + 1, r * 4 + i + 1])
     }
+  }
   return [
     faces(v, side, skin),
     faces(
@@ -82,7 +82,7 @@ export const hullOf = (
       ribs
         .slice(1)
         .map(([x, w, top], i) =>
-          bar([ribs[i][0], s * ribs[i][1], ribs[i][2]], [x, s * w, top], 0.012, 0.012, trim, 0, 4),
+          bar([ribs[i]![0], s * ribs[i]![1], ribs[i]![2]], [x, s * w, top], 0.012, 0.012, trim, 0, 4),
         ),
     ),
   ]
@@ -95,12 +95,14 @@ export const sailOf = (v: Array<[number, number, number]>, color: string) => [
 /** An awning on four posts. */
 export const cloth = (x: number, y: number, z: number, l: number, w: number, color: string, h = 0.3) => [
   box(x, y, z + h, l, w, 0.015, color),
-  ...[
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([a, b]) => box(x + (a * l) / 2.1, y + (b * w) / 2.1, z, 0.012, 0.012, h, '#8a6a48')),
+  ...(
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const
+  ).map(([a, b]) => box(x + (a * l) / 2.1, y + (b * w) / 2.1, z, 0.012, 0.012, h, '#8a6a48')),
 ]
 /** A pipe from one point to another. */
 export const pipe = (
@@ -128,8 +130,12 @@ export const can = (
   top = r,
 ) => {
   const g = new CylinderGeometry(top, r, l, n)
-  if (axis === 'x') g.rotateZ(-Math.PI / 2)
-  if (axis === 'z') g.rotateX(Math.PI / 2)
+  if (axis === 'x') {
+    g.rotateZ(-Math.PI / 2)
+  }
+  if (axis === 'z') {
+    g.rotateX(Math.PI / 2)
+  }
   return paint(g.translate(x, y, z), c, glow)
 }
 export const orb = (x: number, y: number, z: number, l: number, w: number, h: number, c: string, glow = 0) =>
@@ -148,8 +154,8 @@ export const rider = (x: number, y: number, z: number, shirt = WHITE, skin?: str
     ? []
     : [
         sitting(x, y, z, shirt, {
-          skin,
-          ...(holds.length && { holds: [holds[0] ?? null, holds[1] ?? null] as [At | null, At | null] }),
+          ...(skin !== undefined && { skin }),
+          ...(holds.length !== 0 && { holds: [holds[0] ?? null, holds[1] ?? null] satisfies [At | null, At | null] }),
         }),
       ]
 type At = [number, number, number]

@@ -18,7 +18,9 @@ const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
   const file = path.startsWith(BASE) && join('dist', normalize(path.slice(BASE.length)) || 'index.html')
   const real = file && existsSync(file) && statSync(file).isDirectory() ? join(file, 'index.html') : file
-  if (!real || !existsSync(real)) return void res.writeHead(404).end()
+  if (!real || !existsSync(real)) {
+    return void res.writeHead(404).end()
+  }
   res.writeHead(200, { 'content-type': TYPES[extname(real)] ?? 'application/octet-stream' })
   createReadStream(real).pipe(res)
 }).listen(0, '127.0.0.1')
@@ -38,13 +40,19 @@ const PAGES = {
   fly: 'mode=city&play=fly',
   drive: 'mode=city&play=drive',
 }
+if (!existsSync('dist/index.html')) {
+  console.log('Nothing in dist/: build first.')
+  process.exit(1)
+}
 const only = process.argv[2]?.split(',')
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
 })
 let bad = 0
 for (const [name, query] of Object.entries(PAGES)) {
-  if (only && !only.includes(name)) continue
+  if (only && !only.includes(name)) {
+    continue
+  }
   const from = Date.now()
   const page = await browser.newPage({ viewport: { width: 320, height: 180 } })
   const wrong = new Set()
@@ -57,13 +65,17 @@ for (const [name, query] of Object.entries(PAGES)) {
     await page.waitForFunction(() => !document.querySelector('.getting'), null, { timeout: 900_000 })
     // A few pictures more: what breaks in the first moments of play breaks here.
     await page.evaluate(async () => {
-      for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame)
+      for (let i = 0; i < 5; i++) {
+        await new Promise(requestAnimationFrame)
+      }
     })
   } catch (e) {
     wrong.add(e.message)
   }
   console.log(wrong.size ? 'BROKEN' : 'ok', name, `${Math.round((Date.now() - from) / 1000)} s`)
-  for (const w of wrong) console.log('   ', w.slice(0, 400))
+  for (const w of wrong) {
+    console.log('   ', w.slice(0, 400))
+  }
   bad += wrong.size
   await page.close()
 }

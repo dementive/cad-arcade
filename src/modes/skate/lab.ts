@@ -3,7 +3,7 @@
 import { BoxGeometry, Matrix4, Vector3 } from 'three'
 import { buildSource } from '../../core/import'
 import type { Part } from '../../core/part'
-import { type Piece, pipe, profile } from './kit'
+import { isPoint, type Piece, pipe, profile } from './kit'
 import { type Built, buildPark, type Station } from './park'
 import { M } from './tune'
 
@@ -19,7 +19,7 @@ const curve = (h: number, r: number, n = 40): Array<P2> => {
   const lip = r * Math.sin(most)
   return Array.from({ length: n + 1 }, (_, i) => {
     const a = (most * i) / n
-    return [lip - r * Math.sin(a), r * (1 - Math.cos(a))] as P2
+    return [lip - r * Math.sin(a), r * (1 - Math.cos(a))] satisfies P2
   })
 }
 
@@ -140,14 +140,14 @@ const spots: Array<Spot> = [
     from: [-8, 4],
     way: 0,
     piece: (at) => {
-      const up = curve(3, 3).map(([u, z]) => [u - 5, z] as P2)
+      const up = curve(3, 3).map(([u, z]) => [u - 5, z] satisfies P2)
       return [
         side(
           'Half pipe',
           'wood',
           at(-8, 4),
           0,
-          [[-7.5, 0], [7.5, 0], [7.5, 3], ...up.map(([u, z]) => [-u, z] as P2).reverse(), ...up, [-7.5, 3]],
+          [[-7.5, 0], [7.5, 0], [7.5, 3], ...up.map(([u, z]) => [-u, z] satisfies P2).reverse(), ...up, [-7.5, 3]],
           14,
           [
             [-5, 3],
@@ -162,9 +162,9 @@ const spots: Array<Spot> = [
     from: [4, 4],
     way: 0,
     piece: (at) => {
-      const up = curve(2, 2.6).map(([u, z]) => [u + 0.05, z] as P2)
+      const up = curve(2, 2.6).map(([u, z]) => [u + 0.05, z] satisfies P2)
       return [
-        side('Spine', 'wood', at(18, 4), 0, [...up, ...up.map(([u, z]) => [-u, z] as P2).reverse()], 12, [
+        side('Spine', 'wood', at(18, 4), 0, [...up, ...up.map(([u, z]) => [-u, z] satisfies P2).reverse()], 12, [
           [-0.05, 2],
           [0.05, 2],
         ]),
@@ -215,7 +215,7 @@ const kick = (length: number, h: number): Array<P2> => {
   const r = (length * length + h * h) / (2 * h)
   return Array.from({ length: 12 }, (_, i) => {
     const u = -length * ((i + 1) / 13)
-    return [u, r - Math.sqrt(r * r - (length + u) ** 2)] as P2
+    return [u, r - Math.sqrt(r * r - (length + u) ** 2)] satisfies P2
   })
 }
 /** A side profile in metres. */
@@ -236,7 +236,7 @@ const side = (
     yaw,
     points.map(up),
     width * M,
-    rails.map((r) => (typeof r[0] === 'number' ? up(r as P2) : ((r as [P2, P2]).map(up) as [P2, P2]))),
+    rails.map((r): [P2, P2] | P2 => (isPoint(r) ? up(r) : [up(r[0]), up(r[1])])),
   )
 }
 const box = (name: string, look: Piece['look'], at: Vector3, length: number, width: number, h: number) => {
@@ -269,8 +269,8 @@ const quarter = (name: string, at: Vector3, yaw: number, h: number, r: number, w
 const slab = () => {
   const g = new BoxGeometry(LAB.x * M, LAB.y * M, LAB.thick * M).toNonIndexed()
   const faces = {
-    position: g.getAttribute('position').array as Float32Array,
-    normal: g.getAttribute('normal').array as Float32Array,
+    position: new Float32Array(g.getAttribute('position').array),
+    normal: new Float32Array(g.getAttribute('normal').array),
     ends: [2, 4, 6, 8, 10, 12],
   }
   return buildSource({ id: 'lab', name: 'Feel lab', faces, turn: new Matrix4() })
@@ -296,8 +296,8 @@ export const buildLab = async (
   return {
     ...park,
     stations,
-    spawn: stations[0].p,
-    spawnDirection: stations[0].direction,
+    spawn: stations[0]!.p,
+    spawnDirection: stations[0]!.direction,
     floorZ: GROUND,
     enclosed: false,
     letters: [],

@@ -19,35 +19,38 @@ export interface Piece {
   name: string
   look: 'steel' | 'black' | 'orange' | 'brass' | 'wood'
   /** Signed distance in park units, exact outside. */
-  sdf(x: number, y: number, z: number): number
+  sdf: (x: number, y: number, z: number) => number
   /** Height of its top above a point on the plan, or -Infinity beside it. */
-  top(x: number, y: number): number
+  top: (x: number, y: number) => number
   min: Vector3
   max: Vector3
   /** Edges worth grinding. */
   rails: Array<Array<Vector3>>
-  geometry(): BufferGeometry
+  geometry: () => BufferGeometry
 }
 
 type P2 = [number, number]
+export const isPoint = (r: [P2, P2] | P2): r is P2 => typeof r[0] === 'number'
 
 /** Exact distance to a polygon, negative inside. */
 const polygon = (v: Array<P2>, x: number, y: number) => {
   let d = Infinity
   let s = 1
   for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
-    const ex = v[j][0] - v[i][0]
-    const ey = v[j][1] - v[i][1]
-    const wx = x - v[i][0]
-    const wy = y - v[i][1]
+    const ex = v[j]![0] - v[i]![0]
+    const ey = v[j]![1] - v[i]![1]
+    const wx = x - v[i]![0]
+    const wy = y - v[i]![1]
     const t = Math.min(1, Math.max(0, (wx * ex + wy * ey) / (ex * ex + ey * ey)))
     const bx = wx - ex * t
     const by = wy - ey * t
     d = Math.min(d, bx * bx + by * by)
-    const a = y >= v[i][1]
-    const b = y < v[j][1]
+    const a = y >= v[i]![1]
+    const b = y < v[j]![1]
     const c = ex * wy > ey * wx
-    if ((a && b && c) || (!a && !b && !c)) s = -s
+    if ((a && b && c) || (!a && !b && !c)) {
+      s = -s
+    }
   }
   return s * Math.sqrt(d)
 }
@@ -92,22 +95,26 @@ export const profile = (
     },
     top: (x, y) => {
       const [u, v] = f.local(x, y)
-      if (Math.abs(v) > w || u < lo || u > hi) return -Infinity
+      if (Math.abs(v) > w || u < lo || u > hi) {
+        return -Infinity
+      }
       let z = -Infinity
       for (let i = 0, j = side.length - 1; i < side.length; j = i++) {
-        const [a, b] = [side[j], side[i]]
-        if (a[0] === b[0] || (u - a[0]) * (u - b[0]) > 0) continue
+        const [a, b] = [side[j]!, side[i]!]
+        if (a[0] === b[0] || (u - a[0]) * (u - b[0]) > 0) {
+          continue
+        }
         z = Math.max(z, a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]))
       }
       return z + at.z
     },
     ...box(side.flatMap(([u, z]) => [f.world(u, -w, z), f.world(u, w, z)])),
     rails: rails.flatMap((r) =>
-      typeof r[0] === 'number'
+      isPoint(r)
         ? // Across the piece at one point of the profile.
-          [[f.world(r[0], -w, r[1] as number), f.world(r[0], w, r[1] as number)]]
+          [[f.world(r[0], -w, r[1]), f.world(r[0], w, r[1])]]
         : // Both long edges of a straight run.
-          [-w, w].map((v) => (r as [P2, P2]).map(([u, z]) => f.world(u, v, z))),
+          [-w, w].map((v) => r.map(([u, z]) => f.world(u, v, z))),
     ),
     geometry: () => {
       const shape = new Shape(side.map((p) => new Vector2(...p)))
@@ -136,17 +143,19 @@ const slab = (
     sdf: (x, y, z) => extrude(polygon(plan, ...f.local(x, y)), Math.abs(z - at.z - height / 2) - height / 2),
     top: (x, y) => (polygon(plan, ...f.local(x, y)) <= 0 ? at.z + height : -Infinity),
     ...box(plan.flatMap(([u, v]) => [f.world(u, v, 0), f.world(u, v, height)])),
-    rails: [[...plan, plan[0]].map(([u, v]) => f.world(u, v, height))],
+    rails: [[...plan, plan[0]!].map(([u, v]) => f.world(u, v, height))],
     geometry: () => {
       const shape = new Shape(plan.map((p) => new Vector2(...p)))
       // The bore is drawn as a shallow dish: wheels would find a real one.
       const g = new ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
-      if (!hole) return g.applyMatrix4(f.matrix)
+      if (hole === 0) {
+        return g.applyMatrix4(f.matrix)
+      }
       const plug = new CylinderGeometry(hole, hole, 0.06, 40)
         .rotateX(Math.PI / 2)
         .translate(0, 0, height + 0.02)
         .toNonIndexed()
-      return mergeGeometries([g, plug])!.applyMatrix4(f.matrix)
+      return mergeGeometries([g, plug]).applyMatrix4(f.matrix)
     },
   }
 }
@@ -155,7 +164,7 @@ const slab = (
 export const pipe = (name: string, look: Piece['look'], points: Array<Vector3>, r: number, floor: number): Piece => {
   const seg = points
     .slice(1)
-    .map((b, i) => ({ a: points[i], d: b.clone().sub(points[i]), l: b.distanceToSquared(points[i]) }))
+    .map((b, i) => ({ a: points[i]!, d: b.clone().sub(points[i]!), l: b.distanceToSquared(points[i]!) }))
   const dist = (x: number, y: number, z: number) => {
     let best = Infinity
     for (const { a, d, l } of seg) {
@@ -209,7 +218,7 @@ export const pipe = (name: string, look: Piece['look'], points: Array<Vector3>, 
             .toNonIndexed(),
         )
       }
-      return mergeGeometries(parts)!
+      return mergeGeometries(parts)
     },
   }
 }
@@ -222,14 +231,14 @@ const curveUp = (from: number, length: number, height: number, n = 10): Array<P2
     return [
       from + (length * Math.sin(t * steep)) / Math.sin(steep),
       (height * (1 - Math.cos(t * steep))) / (1 - Math.cos(steep)),
-    ] as P2
+    ] satisfies P2
   })
 
 interface Recipe {
   /** Room it needs along and across, before any run-up. */
   length: number
   width: number
-  build(at: Vector3, yaw: number): Array<Piece>
+  build: (at: Vector3, yaw: number) => Array<Piece>
 }
 
 export const RECIPES: Record<string, Recipe> = {
@@ -318,7 +327,7 @@ export const RECIPES: Record<string, Recipe> = {
     build: (at, yaw) => {
       const up = curveUp(-9.6, 9, 7.6)
       return [
-        profile('Vee Block', 'steel', at, yaw, [...up, ...up.map(([u, z]) => [-u, z] as P2).reverse()], 34, [
+        profile('Vee Block', 'steel', at, yaw, [...up, ...up.map(([u, z]) => [-u, z] satisfies P2).reverse()], 34, [
           [-0.6, 7.6],
           [0.6, 7.6],
         ]),
@@ -366,7 +375,10 @@ export const RECIPES: Record<string, Recipe> = {
         'brass',
         at,
         yaw,
-        Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * 14, Math.sin((i * Math.PI) / 3) * 14] as P2),
+        Array.from(
+          { length: 6 },
+          (_, i) => [Math.cos((i * Math.PI) / 3) * 14, Math.sin((i * Math.PI) / 3) * 14] satisfies P2,
+        ),
         2.2,
         7,
       ),
@@ -442,7 +454,7 @@ export const RECIPES: Record<string, Recipe> = {
         [
           ...Array.from(
             { length: 41 },
-            (_, i) => [30 - i * 1.5, 0.05 + 1.7 * (1 - Math.cos((i / 40) * 6.283 * 3))] as P2,
+            (_, i) => [30 - i * 1.5, 0.05 + 1.7 * (1 - Math.cos((i / 40) * 6.283 * 3))] satisfies P2,
           ),
           [-30, 0],
           [30, 0],
@@ -461,7 +473,7 @@ export const cove = (at: Vector3, yaw: number, width: number, back: number, high
   side.push([high + 0.4, 0])
   for (let i = 0; i <= n; i++) {
     const t = ((i / n) * Math.PI) / 2
-    side.push([high - high * Math.sin(t), high - high * Math.cos(t) + (i ? 0 : 0.04)])
+    side.push([high - high * Math.sin(t), high - high * Math.cos(t) + (i !== 0 ? 0 : 0.04)])
   }
   side.push([-back, high])
   return profile('Cove Cut', 'wood', at, yaw, side, width, [[0, high]])
@@ -501,5 +513,5 @@ export const endMill = (r: number, flute: number, shank: number, flutes = 4) => 
   const s = new CylinderGeometry(r, r, shank, 40)
   s.setAttribute('color', new BufferAttribute(new Float32Array(s.getAttribute('position').count * 3).fill(0.85), 3))
   s.translate(0, shank / 2, 0)
-  return mergeGeometries([g, s])!.rotateX(Math.PI / 2)
+  return mergeGeometries([g, s]).rotateX(Math.PI / 2)
 }

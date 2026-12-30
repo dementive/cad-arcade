@@ -1,8 +1,8 @@
 // Names for the stretches of a made-up course, picked from what each stretch runs over.
-import { Vector3 } from 'three'
+import type { Vector3 } from 'three'
 import type { Part } from '../../core/part'
-import { type Round } from '../../core/rounds'
-import { type Field } from './field'
+import type { Round } from '../../core/rounds'
+import type { Field } from './field'
 
 export const TOPS = ['Face Mill Flats', 'High Plains', 'Datum Drive', 'Sunny Side', 'Upper Deck', 'Skim Cut']
 export const UNDERS = ['Underworld', 'Dark Side', 'Upside Down Under', 'Op 2']
@@ -29,9 +29,9 @@ export const nameSurface = (
   let kind = -1
   let runs = 0
   for (let i = 0; i < C.length; i++) {
-    const deep = [30, 60].every((d) => solid.read(C[i].clone().addScaledVector(N[i], d)) < d * 0.45)
-    const now = free[i] ? 5 : N[i].z > 0.6 ? (deep ? 3 : 0) : N[i].z < -0.6 ? 1 : 2
-    const round = rounds.find((r) => !used.has(r) && r.r > 2.2 && r.mouth.distanceTo(C[i]) < r.r + 9)
+    const deep = [30, 60].every((d) => solid.read(C[i]!.clone().addScaledVector(N[i]!, d)) < d * 0.45)
+    const now = free[i] ? 5 : N[i]!.z > 0.6 ? (deep ? 3 : 0) : N[i]!.z < -0.6 ? 1 : 2
+    const round = rounds.find((r) => !used.has(r) && r.r > 2.2 && r.mouth.distanceTo(C[i]!) < r.r + 9)
     const spaced = (i - last) * step > 105
     runs = now === kind ? runs + 1 : 0
     if (now === 5 && kind !== 5) {
@@ -47,7 +47,7 @@ export const nameSurface = (
       const name = [`${what} Ø${mm(round.r * 2)}`, `Past the ${what}`, `${what} Bend`, `${what} Corner`].find(
         (x) => !signs.some((s) => s.name === x),
       )
-      if (name)
+      if (name) {
         signs.push({
           at: i,
           name,
@@ -55,9 +55,10 @@ export const nameSurface = (
             ? `Ø${mm(round.r * 2)} ${round.through ? 'THRU' : `x ${mm(round.depth)}`}`
             : `Ø${mm(round.r * 2)} h6`,
         })
+      }
       last = i
     } else if (spaced && runs === 5 && now < 4) {
-      const name = pools[now].pop() ?? pools[4].pop()
+      const name = pools[now]!.pop() ?? pools[4]!.pop()
       if (name) {
         signs.push({
           at: i,
@@ -70,7 +71,7 @@ export const nameSurface = (
             'Ra 0.8',
             'NO BURRS PLEASE',
             '±0.05',
-          ][Math.floor(random() * 7)],
+          ][Math.floor(random() * 7)]!,
         })
         last = i
       }

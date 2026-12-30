@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import { add, arm, armward, footing, front, leg, throat, trunk } from './body.ts'
 import {
   ball,
@@ -45,7 +46,7 @@ export interface Cloth {
   to: V3
   cell: number
 }
-const all = (f: Frame, clay: Clay, z0: number, z1: number, y: number, cell = 0.0155, x = 0.21): Cloth => ({
+const all = (_f: Frame, clay: Clay, z0: number, z1: number, y: number, cell = 0.0155, x = 0.21): Cloth => ({
   clay,
   from: [-x, -y, z0],
   to: [x, y, z1],
@@ -57,7 +58,9 @@ const creases = (f: Frame, amount: number): Field => {
   const [l, r] = [armward(f, 1), armward(f, -1)]
   return (x, y, z) => {
     const [a, b, c] = y > 0 ? l(x, y, z) : r(x, y, z)
-    if (abs(b) > 0.12 || abs(c) > 0.12 || a < 0) return 0
+    if (abs(b) > 0.12 || abs(c) > 0.12 || a < 0) {
+      return 0
+    }
     const e = a - f.upper
     return (
       amount *
@@ -76,29 +79,34 @@ const hung = (f: Frame): Field => {
 }
 export interface TopCut {
   thick: number
-  loose?: number
+  loose?: number | undefined
   sleeve: number
-  cuff?: number
+  cuff?: number | undefined
   hem: number
   neck: 'crew' | 'v' | 'wide' | 'high' | 'none'
-  folds?: number
-  /** Further out here and there. */ swell?: Field
+  folds?: number | undefined
+  /** Further out here and there. */ swell?: Field | undefined
 }
 /** What covers the trunk, before its hem and its neck are cut. `sleeve`: 0 none, 1 down to the wrist. */
 export const top = (f: Frame, o: TopCut) => {
   const k = f.chest / 1.19
   const c = new Clay().add(hung(f))
   const long = (f.upper + f.fore) * o.sleeve
-  if (o.sleeve > 0.02) for (const s of [1, -1]) c.add(arm(f, s), 0.045 * k)
+  if (o.sleeve > 0.02) {
+    for (const s of [1, -1]) {
+      c.add(arm(f, s), 0.045 * k)
+    }
+  }
   const [l, r] = [armward(f, 1), armward(f, -1)]
   const loose = o.loose ?? 0
+  const cuff = o.cuff ?? 0
   c.push((x, y, z) => {
     const [a, b, d] = y > 0 ? l(x, y, z) : r(x, y, z)
     const on = a > 0.03 && b * b + d * d < 0.0145 ? step(0.03, 0.11, a) : 0
     const t = a / (f.upper + f.fore)
     // Loose over the waist, and gathered at the cuff.
     const body = loose * (bump(z - (o.hem + 0.09 * k), 0.12 * k) + 0.35)
-    const arm_ = loose * 0.75 * (o.cuff ? 1 - step(o.cuff - 0.12, o.cuff - 0.02, t) : 0.6 + 0.6 * t)
+    const arm_ = loose * 0.75 * (cuff !== 0 ? 1 - step(cuff - 0.12, cuff - 0.02, t) : 0.6 + 0.6 * t)
     return o.thick + mix(body, arm_, on)
   })
   if (o.folds !== 0) {
@@ -113,14 +121,18 @@ export const top = (f: Frame, o: TopCut) => {
         step(0.02, 0.09, abs(y) + 0.02),
     )
   }
-  if (o.swell) c.push(o.swell)
+  if (o.swell) {
+    c.push(o.swell)
+  }
   // The hem goes round the body; sleeves hang lower than some.
   const hem = half([0, 0, o.hem], [0.03, 0, -1])
   c.keep(
     (x, y, z) => {
       if (z < o.hem + 0.05) {
         const [a, b, d] = y > 0 ? l(x, y, z) : r(x, y, z)
-        if (a > 0.1 * k && b * b + d * d < 0.0145) return -1
+        if (a > 0.1 * k && b * b + d * d < 0.0145) {
+          return -1
+        }
       }
       return hem(x, y, z)
     },
@@ -141,18 +153,28 @@ export const top = (f: Frame, o: TopCut) => {
         const [a, b, d] = w(x, y, z)
         return y * s > 0 && b * b + d * d < wide * wide ? a - long : 1
       })
-    } else c.cut(bone(add(j.shoulder, j.along, 0.03), add(j.shoulder, j.along, 0.2), 0.06 * f.arm, 0.068), 0.01, true)
+    } else {
+      c.cut(bone(add(j.shoulder, j.along, 0.03), add(j.shoulder, j.along, 0.2), 0.06 * f.arm, 0.068), 0.01, true)
+    }
   }
-  if (o.neck !== 'none') c.cut(throat({ ...f }), 0)
-  if (o.neck === 'crew')
+  if (o.neck !== 'none') {
+    c.cut(throat({ ...f }), 0)
+  }
+  if (o.neck === 'crew') {
     c.cut(egg([0.012, 0, f.neck + 0.036 * k], [0.064 * k, 0.062 * f.arm ** 0.5 * k, 0.034 * k]), 0.006, true)
-  if (o.neck === 'v') c.cut(egg([0.03, 0, f.neck + 0.03 * k], [0.074 * k, 0.058 * k, 0.062 * k]), 0.006, true)
-  if (o.neck === 'wide') c.cut(egg([0.03, 0, f.neck + 0.018 * k], [0.09 * k, 0.095 * k, 0.05 * k]), 0.006, true)
-  if (o.neck === 'high')
+  }
+  if (o.neck === 'v') {
+    c.cut(egg([0.03, 0, f.neck + 0.03 * k], [0.074 * k, 0.058 * k, 0.062 * k]), 0.006, true)
+  }
+  if (o.neck === 'wide') {
+    c.cut(egg([0.03, 0, f.neck + 0.018 * k], [0.09 * k, 0.095 * k, 0.05 * k]), 0.006, true)
+  }
+  if (o.neck === 'high') {
     c.add(
       (x, y, z) => max(throat(f)(x, y, z) - 0.0135 - 0.002 * sin(z * 260), z - f.neck - 0.058 * k, f.neck - 0.03 - z),
       0.022,
     )
+  }
   return c
 }
 const armspan = (f: Frame, t: number) => f.shoulderY + (f.upper + f.fore) * Math.sin(OUT) * t + 0.09
@@ -169,7 +191,7 @@ const neckRing = (f: Frame, up: number, r: number, flat: number, open = 0): Fiel
   const k = f.chest / 1.19
   const w = f.sort === 'he' ? 0.0615 : f.sort === 'she' ? 0.0515 : 0.045
   const g = ring([0.0, 0, f.neck + up * k], w, r, [0, 0.3, 0], flat)
-  return open ? (x, y, z) => meet(g(x, y, z), x - 0.036 - abs(y) * open, 0.004) : g
+  return open !== 0 ? (x, y, z) => meet(g(x, y, z), x - 0.036 - abs(y) * open, 0.004) : g
 }
 /** The ribbed edge round the neck of a sweater or a tee. */
 export const crewEdge = (f: Frame): Cloth =>
@@ -180,9 +202,13 @@ const round = (d: Field, th: number, z: number, lift: number): V3 => {
   let r = 0.26
   for (let i = 0; i < 70; i++) {
     const e = d(c * r, q * r, z) - lift
-    if (e < 0.0004) break
+    if (e < 0.0004) {
+      break
+    }
     r -= e * 0.85
-    if (r < 0.02) break
+    if (r < 0.02) {
+      break
+    }
   }
   return [c * r, q * r, z]
 }
@@ -210,12 +236,12 @@ export const collar = (f: Frame, base: Field, big = 1, open = 0): Cloth => {
   for (const s of [1, -1]) {
     const p = l.map(([th, z], i) => round(neck, th * s, f.neck + z * k, i < 3 ? 0.007 : 0.0055))
     for (let i = 0; i < 4; i++) {
-      const o: V3 = [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2, 0]
+      const o: V3 = [(p[i]![0] + p[i + 1]![0]) / 2, (p[i]![1] + p[i + 1]![1]) / 2, 0]
       const g = sqrt(o[0] ** 2 + o[1] ** 2)
       c.add(
         strap(
-          p[i],
-          p[i + 1],
+          p[i]!,
+          p[i + 1]!,
           mix(0.015, 0.021, i / 4) * m,
           i === 3 ? 0.006 : mix(0.015, 0.021, (i + 1) / 4) * m,
           [o[0] / g, o[1] / g, i < 2 ? 0.5 : i < 3 ? 0.7 : 0.35],
@@ -249,7 +275,7 @@ export const strip = (
     0.0075,
   )
 export const pocket = (
-  f: Frame,
+  _f: Frame,
   base: Field,
   lift: number,
   y: number,
@@ -283,8 +309,8 @@ export interface LegCut {
   flare: number
   hem: number
   top: number
-  folds?: number
-  roll?: number
+  folds?: number | undefined
+  roll?: number | undefined
 }
 export const legs = (f: Frame, o: LegCut) => {
   const k = f.chest / 1.19
@@ -308,9 +334,12 @@ export const legs = (f: Frame, o: LegCut) => {
     })
   }
   c.keep(half([0, 0, o.top], [-0.06, 0, 1]), 0.006).keep(half([0, 0, o.hem], [0, 0, -1]), 0.007, true)
-  if (o.roll) {
+  if ((o.roll ?? 0) !== 0) {
     const L = leg(f, 1).field
-    c.add((x, y, z) => max(L(x, abs(y), z) - o.thick - o.flare - 0.007, z - o.hem - o.roll!, o.hem - z), 0.003)
+    c.add(
+      (x, y, z) => max(L(x, abs(y), z) - o.thick - o.flare - 0.007, z - o.hem - must(o.roll, 'roll'), o.hem - z),
+      0.003,
+    )
   }
   return c
 }
@@ -349,10 +378,10 @@ export const skirt = (
     hem: number
     thick: number
     wide: number
-    flutes?: number
-    deep?: number
-    slit?: number
-    /** How thick it is, for corners further apart. */ wall?: number
+    flutes?: number | undefined
+    deep?: number | undefined
+    slit?: number | undefined
+    /** How thick it is, for corners further apart. */ wall?: number | undefined
   },
 ): Clay => {
   const [bx, by] = f.belly
@@ -369,9 +398,10 @@ export const skirt = (
       const a = mix(bx * 1.04, sx * 1.1, h) + o.thick + o.wide * q * 0.82 - inset
       const b = mix(by * 1.02, sy * 1.03, h) + o.thick + o.wide * q - inset
       const th = atan2(y / b, (x + 0.006) / a)
-      const w = n
-        ? (o.deep ?? 0.012) * t * t * (cos(th * n + sin(th * 2) * 0.7) * 0.7 + 0.3 * cos(th * (n - 3) + 1.3))
-        : 0
+      const w =
+        n !== 0
+          ? (o.deep ?? 0.012) * t * t * (cos(th * n + sin(th * 2) * 0.7) * 0.7 + 0.3 * cos(th * (n - 3) + 1.3))
+          : 0
       const e = sqrt(((x + 0.006) / a) ** 2 + (y / b) ** 2)
       return ((e - 1) * min(a, b) - w) * 0.8
     }
@@ -381,7 +411,9 @@ export const skirt = (
     .keep(half([0, 0, o.hem], [0, 0, -1]), 0.005, true)
   const inner = shape(o.wall ?? 0.036)
   c.cut((x, y, z) => max(inner(x, y, z), z - o.hem - l * 0.55), 0.003)
-  if (o.slit) c.cut((x, y, z) => max(abs(y) - o.slit! * clamp((o.top - z) / l + 0.12), -x, z - o.top + 0.03), 0.006)
+  if ((o.slit ?? 0) !== 0) {
+    c.cut((x, y, z) => max(abs(y) - must(o.slit, 'slit') * clamp((o.top - z) / l + 0.12), -x, z - o.top + 0.03), 0.006)
+  }
   return c
 }
 
@@ -422,7 +454,7 @@ export const lapels = (
 export interface Shoe {
   upper: Cloth
   sole: Cloth
-  extra?: Cloth
+  extra?: Cloth | undefined
 }
 export type ShoeKind = 'sneaker' | 'shoe' | 'boot' | 'flat'
 const paces = (f: Frame, s: number) => {
@@ -459,13 +491,16 @@ export const shoe = (f: Frame, s: number, kind: ShoeKind): Shoe => {
     .add(ball(at.at(-0.03, 0, 0.048), 0.0385 * m))
     .add(bone(at.at(-0.02, 0, 0.055), at.at(0.075, s * -0.002, 0.036), 0.041 * m, 0.04 * m), 0.03)
     .add(egg(at.at(0.112, s * -0.004, 0.026), [0.062 * m, 0.048 * m, (flat ? 0.03 : 0.041) * m]), 0.03)
-  if (kind === 'sneaker')
+  if (kind === 'sneaker') {
     c.add(bone(at.at(-0.022, 0, 0.066), at.at(0.012, 0, 0.074), 0.037 * m, 0.034 * m), 0.02).add(
       strap(at.at(0.03, 0, 0.075), at.at(0.085, 0, 0.054), 0.026 * m, 0.024 * m, [0.45, 0, 1], 0.4),
       0.008,
     )
-  if (kind === 'shoe') c.add(bone(at.at(-0.024, 0, 0.06), at.at(0.01, 0, 0.066), 0.036 * m, 0.034 * m), 0.02)
-  if (kind === 'boot')
+  }
+  if (kind === 'shoe') {
+    c.add(bone(at.at(-0.024, 0, 0.06), at.at(0.01, 0, 0.066), 0.036 * m, 0.034 * m), 0.02)
+  }
+  if (kind === 'boot') {
     c.add(
       bone(
         [j.ankle[0] - 0.004, j.ankle[1], 0.06],
@@ -475,7 +510,8 @@ export const shoe = (f: Frame, s: number, kind: ShoeKind): Shoe => {
       ),
       0.025,
     ).push((x, _, z) => 0.0028 * bump(z - 0.1, 0.03) * sin(z * 190 + x * 30))
-  if (kind !== 'boot')
+  }
+  if (kind !== 'boot') {
     c.cut(
       bone(
         add(j.ankle, [-0.004, 0, flat ? -0.012 : 0.016]),
@@ -485,8 +521,13 @@ export const shoe = (f: Frame, s: number, kind: ShoeKind): Shoe => {
       ),
       0.008,
     )
-  if (flat) c.cut(egg(at.at(0.045, 0, 0.072), [0.062 * m, 0.026 * m, 0.032 * m]), 0.008)
-  if (kind === 'boot') c.keep(half([0, 0, 0.19 * m], [0.1, 0, 1]), 0.006)
+  }
+  if (flat) {
+    c.cut(egg(at.at(0.045, 0, 0.072), [0.062 * m, 0.026 * m, 0.032 * m]), 0.008)
+  }
+  if (kind === 'boot') {
+    c.keep(half([0, 0, 0.19 * m], [0.1, 0, 1]), 0.006)
+  }
   c.push((x, y, z) => -max(0, line(x, y) + 0.001) * 0.8 * step(0.07, 0.02, z))
   c.keep(half([0, 0, h * 0.6], [0, 0, -1]), 0.002)
   const bb: [V3, V3] = [
@@ -499,7 +540,7 @@ export const shoe = (f: Frame, s: number, kind: ShoeKind): Shoe => {
     const a = line(x, y) + (kind === 'sneaker' ? (z < 0.012 ? 0.002 : 0) : 0)
     const b = max(z - h - toe * 0.6, up * 0 + toe - z)
     const [p, q] = [max(a + 0.004, 0), max(b + 0.004, 0)]
-    return max(sqrt(p * p + q * q) + min(max(a, b) + 0.004, 0) - 0.004, up ? up - z : -1)
+    return max(sqrt(p * p + q * q) + min(max(a, b) + 0.004, 0) - 0.004, up !== 0 ? up - z : -1)
   })
   return {
     upper: { clay: c, from: bb[0], to: bb[1], cell: 0.0095 },
@@ -539,11 +580,11 @@ export const coat = (f: Frame, o: TopCut, kind: 'short' | 'quilt' | 'long') => {
   return c
 }
 /** A hood that lies on the back. */
-export const hood = (f: Frame, base: Field): Cloth => {
+export const hood = (f: Frame, _base: Field): Cloth => {
   const k = f.chest / 1.19
   const g = f.neck
   const c = new Clay()
-  for (const s of [1, -1])
+  for (const s of [1, -1]) {
     c.add(
       bone([0.062 * k, s * 0.036 * k, g - 0.026 * k], [0.014 * k, s * 0.076 * k, g + 0.014 * k], 0.013 * k, 0.021 * k),
       0.012,
@@ -551,12 +592,12 @@ export const hood = (f: Frame, base: Field): Cloth => {
       bone([0.014 * k, s * 0.076 * k, g + 0.014 * k], [-0.062 * k, s * 0.058 * k, g + 0.018 * k], 0.021 * k, 0.027 * k),
       0.016,
     )
+  }
   c.add(egg([-0.092 * k, 0, g - 0.012 * k], [0.05 * k, 0.088 * k, 0.05 * k]), 0.03).add(
     egg([-0.108 * k, 0, g - 0.075 * k], [0.032 * k, 0.062 * k, 0.05 * k]),
     0.03,
   )
   c.cut(egg([-0.03 * k, 0, g + 0.05 * k], [0.072 * k, 0.056 * k, 0.055 * k]), 0.012)
-  void base
   return all(f, c, g - 0.16 * k, g + 0.09 * k, 0.13 * k, 0.0105, 0.17)
 }
 export const tie = (f: Frame, base: Field, low: number): Cloth => {
@@ -627,7 +668,7 @@ export const apron = (f: Frame, base: Field, skirts: boolean) => {
         ) * 0.9,
     ),
   )
-  for (const s of [1, -1])
+  for (const s of [1, -1]) {
     bib.add((x, y, z) => {
       const e = under(x, y, z) - 0.0075
       return (
@@ -638,6 +679,7 @@ export const apron = (f: Frame, base: Field, skirts: boolean) => {
         ) * 0.9
       )
     }, 0.002)
+  }
   const out = skirts ? 0.05 : 0.014
   const [bx, by] = f.belly
   const [sx, sy] = f.seat
@@ -676,11 +718,11 @@ export const pack = (
   kind: 'pack' | 'side',
   base: Field,
 ): Array<{
-  slot?: 'white'
-  tone?: number | [number, number, number]
+  slot?: 'white' | undefined
+  tone?: number | [number, number, number] | undefined
   stuff: 'cotton' | 'leather' | 'metal'
   cloth: Cloth
-  small?: boolean
+  small?: boolean | undefined
 }> => {
   const k = f.chest / 1.19
   const strap_ = (w: (x: number, y: number, z: number) => number): Cloth =>
@@ -702,7 +744,7 @@ export const pack = (
       .add(box([back - 0.05 * k, 0, f.chest - 0.035 * k], [0.046 * k, 0.098 * k, 0.135 * k], 0.036 * k))
       .add(box([back - 0.094 * k, 0, f.chest - 0.085 * k], [0.02 * k, 0.07 * k, 0.062 * k], 0.018 * k), 0.012)
     const m = new Clay()
-    for (const s of [1, -1])
+    for (const s of [1, -1]) {
       m.add((x, y, z) => {
         const e = base(x, y, z) - 0.0085
         return (
@@ -713,6 +755,7 @@ export const pack = (
           ) * 0.85
         )
       }, 0)
+    }
     return [
       { stuff: 'cotton', cloth: all(f, c, f.waist - 0.03, f.neck + 0.03, 0.12, 0.0135, 0.3) },
       { stuff: 'cotton', tone: 0.6, cloth: all(f, m, f.waist, f.neck + 0.08, 0.15, 0.0105, 0.22) },
@@ -730,7 +773,7 @@ export const pack = (
     {
       stuff: 'leather',
       tone: 0.6,
-      cloth: strap_((x, y, z) => {
+      cloth: strap_((_x, y, z) => {
         const t = (f.neck - z) / (f.neck - f.hip)
         return max(abs(y - mix(0.085, -0.15, t) * k) * 0.72 - 0.0125 * k, f.hip + 0.05 * k - z)
       }),

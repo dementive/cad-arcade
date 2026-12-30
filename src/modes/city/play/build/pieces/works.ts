@@ -61,14 +61,14 @@ export const mill: Kind = {
     }
     const d = {
       trim: '#7a5636',
-      shut: DOORS[Math.floor(g(i, 2) * DOORS.length)],
+      shut: DOORS[Math.floor(g(i, 2) * DOORS.length)]!,
       shape: 'arch' as const,
       seed: i.seed,
       stone: false,
       green: country(s.biome).green,
       beam: '#5a4230',
     }
-    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side] : -Math.PI / 2 + 1.1
+    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side]! : -Math.PI / 2 + 1.1
     wall(da, 0.3, () => {
       doorAt(k, 'd', 0, 0, d, { drop: 0.1 - low(i, s, Math.cos(da) * 1.4, Math.sin(da) * 1.4) })
       lampAt(k, 'dl', 0.34, 0.62)
@@ -135,20 +135,20 @@ export const wetSide = (i: Item, s: Site) => {
   let best = [0, -1]
   if (s.alone) return 0
   for (let q = 0; q < 4; q++) {
-    const [u, v] = [
+    const [u = 0, v = 0] = [
       [0, -i.d / 2 - 0.6],
       [i.l / 2 + 0.6, 0],
       [0, i.d / 2 + 0.6],
       [-i.l / 2 - 0.6, 0],
-    ][q]
+    ][q]!
     let n = 0
     for (const e of [-0.35, 0, 0.35]) {
       const w = s.water(...global(i, u + (q % 2 ? 0 : e * i.l), v + (q % 2 ? e * i.d : 0)))
       if (w === w) n++
     }
-    if (n > best[1]) best = [q, n]
+    if (n > best[1]!) best = [q, n]
   }
-  return best[1] > 0 ? best[0] : -1
+  return best[1]! > 0 ? best[0]! : -1
 }
 export const sawmill: Kind = {
   name: 'Sawmill',
@@ -356,7 +356,7 @@ export const tannery: Kind = {
           12,
           false,
         )
-      k.of(M.glowing, ['#3d8f4a', '#5b8f2e', '#2f8f7a'][q], 0.55)
+      k.of(M.glowing, ['#3d8f4a', '#5b8f2e', '#2f8f7a'][q]!, 0.55)
       disc(k, u, v, z + 0.36, 0.31, 12)
       k.mark('stink', [u, v, z + 0.5])
     }
@@ -404,7 +404,7 @@ export const bakery: Kind = {
       )
       for (let q = 0; q < 8; q++) {
         const u = i.l * 0.2 - 0.45 + (q % 4) * 0.27
-        k.of(M.straw, ['#c98a3e', '#b8732e', '#d9a558'][q % 3])
+        k.of(M.straw, ['#c98a3e', '#b8732e', '#d9a558'][q % 3]!)
         if (q % 3) k.ball(u, -0.42 + (q > 3 ? 0.15 : 0), 0.37, 0.1, 0.06, 0.05, 0.1, q, 6)
         else k.bar([u - 0.1, -0.42 + (q > 3 ? 0.15 : 0), 0.36], [u + 0.12, -0.4 + (q > 3 ? 0.15 : 0), 0.36], 0.05)
       }

@@ -53,7 +53,7 @@ export interface Site {
   arches: Array<Arch>
   biome: Biome
   /** The side from which a bridge goes over to the neighbor. */
-  bridge?: number
+  bridge?: number | undefined
   /** Only a picture of it: nothing round it. */
   alone?: boolean
 }

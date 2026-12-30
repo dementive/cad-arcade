@@ -1,4 +1,5 @@
 /** The geometry of every shape the kit can place, at full detail, with fewer corners and as a dot, and from how far each simpler version will do. */
+import { must } from '../../../core/must'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -34,7 +35,7 @@ const prism = () => {
     [3, 0, 4],
   ]
   const g = new BufferGeometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(f.flat().flatMap((i) => v[i])), 3))
+  g.setAttribute('position', new BufferAttribute(new Float32Array(f.flat().flatMap((i) => must(v[i], 'corner'))), 3))
   g.computeVertexNormals()
   return g
 }
@@ -45,7 +46,9 @@ const solid = (v: Array<[number, number, number]>, f: Array<Array<number>>) => {
     'position',
     new BufferAttribute(
       new Float32Array(
-        f.flatMap((q) => (q.length > 3 ? [q[0], q[1], q[2], q[0], q[2], q[3]] : q)).flatMap((i) => v[i]),
+        f
+          .flatMap((q) => (q.length > 3 ? [q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!] : q))
+          .flatMap((i) => must(v[i], 'corner')),
       ),
       3,
     ),
@@ -72,7 +75,7 @@ const gambrel = () => {
   const y = [-0.5, -0.36, 0, 0.36, 0.5]
   const z = [0, 0.62, 1, 0.62, 0]
   const v: Array<[number, number, number]> = [-0.5, 0.5].flatMap((x) =>
-    y.map((q, i): [number, number, number] => [x, q, z[i]]),
+    y.map((q, i): [number, number, number] => [x, q, z[i]!]),
   )
   return solid(v, [
     ...[0, 1, 2, 3].map((i) => [i, i + 5, i + 6, i + 1]),
@@ -87,7 +90,7 @@ const gambrel = () => {
 /** No underside: nobody ever sees it. */
 export const box = () => {
   const g = new BoxGeometry(1, 1, 1).translate(0, 0, 0.5)
-  g.setIndex(Array.from(g.index!.array).filter((_, i) => i < 30))
+  g.setIndex(Array.from(must(g.index, 'index').array).filter((_, i) => i < 30))
   g.clearGroups()
   return g
 }
@@ -99,7 +102,9 @@ const vault = (n: number) =>
       .toNonIndexed(),
     ...[-1, 1].map((s) => {
       const v: Array<[number, number, number]> = [[s / 2, 0, 0]]
-      for (let i = 0; i <= n; i++) v.push([s / 2, Math.cos((i / n) * Math.PI) * 0.5, Math.sin((i / n) * Math.PI)])
+      for (let i = 0; i <= n; i++) {
+        v.push([s / 2, Math.cos((i / n) * Math.PI) * 0.5, Math.sin((i / n) * Math.PI)])
+      }
       const g = solid(
         v,
         Array.from({ length: n }, (_, i) => (s > 0 ? [0, i + 2, i + 1] : [0, i + 1, i + 2]).reverse()),
@@ -107,10 +112,10 @@ const vault = (n: number) =>
       g.setAttribute('uv', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2))
       return g
     }),
-  ])!
+  ])
 const drum = (n: number) => () => {
   const g = up(new CylinderGeometry(0.5, 0.5, 1, n, 1)).translate(0, 0, 0.5)
-  g.setIndex(Array.from(g.index!.array).slice(0, n * 9))
+  g.setIndex(Array.from(must(g.index, 'index').array).slice(0, n * 9))
   g.clearGroups()
   return g
 }

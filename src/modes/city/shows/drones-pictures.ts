@@ -1,8 +1,10 @@
 /** The pictures the drones make: each is a list of points in the air, from a gear to a heart, and how they flow from one to the next. */
 
-import { type Here } from './here'
+import { or } from '../../../core/must'
+import type { Here } from './here'
 import { type Dot, type V3, order, TAU, type Stroke, ring, sample, write, arc } from './strokes'
-import { Color, EdgesGeometry, Vector3 } from 'three'
+import type { Vector3 } from 'three'
+import { Color, EdgesGeometry } from 'three'
 
 export const N = 720
 /** Seconds each picture holds, how long the flowing change between two takes, and how long they need to rise and to sink. */
@@ -30,9 +32,9 @@ export interface Stage {
   pic: number
 }
 
-const lerp = (a: string, b: string, t: number, to: Color) => to.set(a).lerp(_b.set(b), Math.min(1, Math.max(0, t)))
-const _b = new Color()
-const _c = new Color()
+const lerp = (a: string, b: string, t: number, to: Color) => to.set(a).lerp(b_.set(b), Math.min(1, Math.max(0, t)))
+const b_ = new Color()
+const c_ = new Color()
 
 /** Dots into a stage: in order, around the middle, centred, painted. */
 const stage = (
@@ -57,22 +59,24 @@ const stage = (
   const mean = new Color(0, 0, 0)
   d.forEach((q, i) => {
     pos.set([q.p[0] - cx, q.p[1], q.p[2] - cz], i * 3)
-    paint([q.p[0] - cx, q.p[1], q.p[2] - cz], q.k, q.f, _c)
-    col.set([_c.r, _c.g, _c.b], i * 3)
-    mean.r += _c.r / N
-    mean.g += _c.g / N
-    mean.b += _c.b / N
+    paint([q.p[0] - cx, q.p[1], q.p[2] - cz], q.k, q.f, c_)
+    col.set([c_.r, c_.g, c_.b], i * 3)
+    mean.r += c_.r / N
+    mean.g += c_.g / N
+    mean.b += c_.b / N
     flag[i] = q.f
-    if (q.n) nrm.set(q.n, i * 3)
+    if (q.n) {
+      nrm.set(q.n, i * 3)
+    }
   })
   return { pos, col, flag, nrm, kind, mean, pic: 1 }
 }
 
 /** Flat, in the plane across the upright axis, at height `z`. */
 const hexagon = (r: number, z: number): Array<V3> =>
-  Array.from({ length: 7 }, (_, i) => [Math.cos((i / 6) * TAU) * r, Math.sin((i / 6) * TAU) * r, z] as V3)
+  Array.from({ length: 7 }, (_, i) => [Math.cos((i / 6) * TAU) * r, Math.sin((i / 6) * TAU) * r, z] satisfies V3)
 const disc = (r: number, z: number, n = 28): Array<V3> =>
-  Array.from({ length: n + 1 }, (_, i) => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r, z] as V3)
+  Array.from({ length: n + 1 }, (_, i) => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * r, z] satisfies V3)
 
 // ---------------------------------------------------------------- the pictures
 
@@ -90,7 +94,7 @@ export const gear = () => {
       at(15, a + step * 0.58)
       at(15, a + step * 0.8)
     }
-    p.push(p[0])
+    p.push(p[0]!)
     return p
   }
   const holes: Array<Stroke> = Array.from({ length: 6 }, (_, i) => {
@@ -121,15 +125,15 @@ export const gear = () => {
 
 /** Which way a point on a post round the upright axis faces, and the same with a lean up or down for the rim of a face. */
 const radial = ([x, y]: V3): V3 => {
-  const l = Math.hypot(x, y) || 1
+  const l = or(Math.hypot(x, y), 1)
   return [x / l, y / l, 0]
 }
 const rimUp = ([x, y]: V3): V3 => {
-  const l = Math.hypot(x, y) || 1
+  const l = or(Math.hypot(x, y), 1)
   return [(x / l) * 0.7, (y / l) * 0.7, 0.7]
 }
 const rimDown = ([x, y]: V3): V3 => {
-  const l = Math.hypot(x, y) || 1
+  const l = or(Math.hypot(x, y), 1)
   return [(x / l) * 0.7, (y / l) * 0.7, -0.7]
 }
 const faceUp = (): V3 => [0, 0, 1]
@@ -149,12 +153,14 @@ export const mill = () => {
     p: Array.from({ length: 41 }, (_, i) => {
       const t = i / 40
       const a = a0 + t * twist
-      return [Math.cos(a) * r, Math.sin(a) * r, z0 + (z1 - z0) * t] as V3
+      return [Math.cos(a) * r, Math.sin(a) * r, z0 + (z1 - z0) * t] satisfies V3
     }),
     w,
     n: radial,
   })
-  for (let k = 0; k < 4; k++) strokes.push(flute((k / 4) * TAU, 1.15), flute((k / 4) * TAU + 0.62, 0.95))
+  for (let k = 0; k < 4; k++) {
+    strokes.push(flute((k / 4) * TAU, 1.15), flute((k / 4) * TAU + 0.62, 0.95))
+  }
   // The flat end, with the two edges that cross at its middle, and the ring where the flutes stop.
   strokes.push(
     { p: disc(r, z0, 32), w: 1, n: rimDown },
@@ -247,7 +253,7 @@ export const nutAndBolt = () => {
     p: Array.from({ length: Math.ceil(turns * 24) + 1 }, (_, i) => {
       const t = i / Math.ceil(turns * 24)
       const a = t * turns * TAU
-      return [Math.cos(a) * R, Math.sin(a) * R, -20 + t * turns * PITCH] as V3
+      return [Math.cos(a) * R, Math.sin(a) * R, -20 + t * turns * PITCH] satisfies V3
     }),
     w: 0.8,
     n: radial,
@@ -321,22 +327,27 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
   }
   for (let i = 0; i < m; i++) {
     const [a, b] = [node(i * 2), node(i * 2 + 1)]
-    if (a !== b) ends.push([a, b])
+    if (a !== b) {
+      ends.push([a, b])
+    }
   }
   const into: Array<Array<number>> = at.map(() => [])
   ends.forEach(([a, b], i) => {
-    into[a].push(i)
-    into[b].push(i)
+    into[a]!.push(i)
+    into[b]!.push(i)
   })
   const dir = (i: number, from: number): V3 => {
-    const [a, b] = ends[i][0] === from ? [at[ends[i][0]], at[ends[i][1]]] : [at[ends[i][1]], at[ends[i][0]]]
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1
+    const [e0, e1] = ends[i]!
+    const [a, b] = e0 === from ? [at[e0]!, at[e1]!] : [at[e1]!, at[e0]!]
+    const l = or(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), 1)
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]
   }
   // Which segment goes on from this one past `node`: the only other, or at a junction the straightest, if it is straight enough.
   const next = (i: number, past: number): number => {
-    const rest = into[past].filter((j) => j !== i)
-    if (!rest.length) return -1
+    const rest = into[past]!.filter((j) => j !== i)
+    if (rest.length === 0) {
+      return -1
+    }
     const back = dir(i, past)
     let [best, bc] = [-1, -0.75]
     for (const j of rest) {
@@ -353,18 +364,25 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
   const seen = new Uint8Array(ends.length)
   const chains: Array<Array<number>> = []
   for (let i = 0; i < ends.length; i++) {
-    if (seen[i]) continue
+    if ((seen[i] ?? 0) !== 0) {
+      continue
+    }
     seen[i] = 1
     const chain = [i]
     for (const side of [1, 0]) {
-      let [cur, past] = [i, ends[i][side]]
+      let [cur, past] = [i, ends[i]![side]!]
       for (;;) {
         const j = next(cur, past)
-        if (j < 0 || seen[j]) break
+        if (j < 0 || (seen[j] ?? 0) !== 0) {
+          break
+        }
         seen[j] = 1
-        if (side) chain.push(j)
-        else chain.unshift(j)
-        past = ends[j][0] === past ? ends[j][1] : ends[j][0]
+        if (side !== 0) {
+          chain.push(j)
+        } else {
+          chain.unshift(j)
+        }
+        past = ends[j]![0] === past ? ends[j]![1] : ends[j]![0]
         cur = j
       }
     }
@@ -376,9 +394,9 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
       (t, i) =>
         t +
         Math.hypot(
-          at[ends[i][1]][0] - at[ends[i][0]][0],
-          at[ends[i][1]][1] - at[ends[i][0]][1],
-          at[ends[i][1]][2] - at[ends[i][0]][2],
+          at[ends[i]![1]]![0] - at[ends[i]![0]]![0],
+          at[ends[i]![1]]![1] - at[ends[i]![0]]![1],
+          at[ends[i]![1]]![2] - at[ends[i]![0]]![2],
         ),
       0,
     )
@@ -393,12 +411,12 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
   for (let t = 0; t < tris; t++) {
     const v = [0, 1, 2].map((e) => (idx ? idx.getX(t * 3 + e) : t * 3 + e))
     const [ax, ay, bx, by, cx, cy] = [
-      (pos.getX(v[0]) - part.min.x) / gx,
-      (pos.getY(v[0]) - part.min.y) / gy,
-      (pos.getX(v[1]) - part.min.x) / gx,
-      (pos.getY(v[1]) - part.min.y) / gy,
-      (pos.getX(v[2]) - part.min.x) / gx,
-      (pos.getY(v[2]) - part.min.y) / gy,
+      (pos.getX(v[0]!) - part.min.x) / gx,
+      (pos.getY(v[0]!) - part.min.y) / gy,
+      (pos.getX(v[1]!) - part.min.x) / gx,
+      (pos.getY(v[1]!) - part.min.y) / gy,
+      (pos.getX(v[2]!) - part.min.x) / gx,
+      (pos.getY(v[2]!) - part.min.y) / gy,
     ]
     const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
     // Small triangles may hold no cell middle: mark where their corners are.
@@ -406,11 +424,15 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
       [ax, ay],
       [bx, by],
       [cx, cy],
-    ]) {
+    ] as const) {
       const [i, j] = [Math.floor(x), Math.floor(y)]
-      if (i >= 0 && j >= 0 && i < G && j < G) room[j * G + i] = 1
+      if (i >= 0 && j >= 0 && i < G && j < G) {
+        room[j * G + i] = 1
+      }
     }
-    if (Math.abs(area) < 1e-9) continue
+    if (Math.abs(area) < 1e-9) {
+      continue
+    }
     for (
       let j = Math.max(0, Math.floor(Math.min(ay, by, cy)));
       j <= Math.min(G - 1, Math.floor(Math.max(ay, by, cy)));
@@ -427,34 +449,43 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
           ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area,
           ((ax - px) * (by - py) - (bx - px) * (ay - py)) / area,
         ]
-        if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) room[j * G + i] = 1
+        if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) {
+          room[j * G + i] = 1
+        }
       }
     }
   }
   const empty = (x: number, y: number) => {
     const [i, j] = [Math.floor((x - part.min.x) / gx), Math.floor((y - part.min.y) / gy)]
-    return i < 0 || j < 0 || i >= G || j >= G || !room[j * G + i]
+    return i < 0 || j < 0 || i >= G || j >= G || (room[j * G + i] ?? 0) === 0
   }
   const outer = (x: number, y: number) => {
-    for (let a = 0; a < 8; a++)
-      if (empty(x + Math.cos((a * TAU) / 8) * gx * 3, y + Math.sin((a * TAU) / 8) * gy * 3)) return true
+    for (let a = 0; a < 8; a++) {
+      if (empty(x + Math.cos((a * TAU) / 8) * gx * 3, y + Math.sin((a * TAU) / 8) * gy * 3)) {
+        return true
+      }
+    }
     return false
   }
   const mid = (i: number) =>
-    [(at[ends[i][0]][0] + at[ends[i][1]][0]) / 2, (at[ends[i][0]][1] + at[ends[i][1]][1]) / 2] as const
+    [(at[ends[i]![0]]![0] + at[ends[i]![1]]![0]) / 2, (at[ends[i]![0]]![1] + at[ends[i]![1]]![1]) / 2] as const
   const outerShare = (c: Array<number>) => {
     let o = 0
     for (const i of c) {
       const [x, y] = mid(i)
-      if (outer(x, y)) o += 1
+      if (outer(x, y)) {
+        o += 1
+      }
     }
     return o / c.length
   }
   // Drop what is shorter than 4% of the part, and when that leaves too little, a little less.
   let keep: Array<Array<number>> = []
   for (const f of [0.04, 0.025, 0.012, 0]) {
-    keep = chains.filter((_, i) => lens[i] >= long * f)
-    if (keep.length >= 6 && keep.reduce((t, c) => t + len(c), 0) > long * 2.5) break
+    keep = chains.filter((_, i) => lens[i]! >= long * f)
+    if (keep.length >= 6 && keep.reduce((t, c) => t + len(c), 0) > long * 2.5) {
+      break
+    }
   }
   // The outline comes first (the edges round the top and the foot, and the corners between them); the rest only as far as there are lights for it.
   const shares = new Map(keep.map((c) => [c, outerShare(c)] as const))
@@ -464,18 +495,21 @@ const wire = (h: Here): { seg: Array<number>; weight: Array<number> } => {
   keep = [...first]
   for (const c of rest) {
     const l = len(c)
-    if (total + l > long * 14) continue
+    if (total + l > long * 14) {
+      continue
+    }
     total += l
     keep.push(c)
   }
   const seg: Array<number> = []
   const weight: Array<number> = []
-  for (const c of keep)
+  for (const c of keep) {
     for (const i of c) {
-      const [a, b] = [at[ends[i][0]], at[ends[i][1]]]
+      const [a, b] = [at[ends[i]![0]]!, at[ends[i]![1]]!]
       seg.push(a[0], a[1], a[2], b[0], b[1], b[2])
       weight.push(outer((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) ? 2.2 : 1)
     }
+  }
   return { seg, weight }
 }
 
@@ -485,19 +519,22 @@ export const thePart = (h: Here) => {
   const { seg, weight } = wire(h)
   const m = weight.length
   const cut = new Float64Array(m + 1)
-  for (let i = 0; i < m; i++)
+  for (let i = 0; i < m; i++) {
     cut[i + 1] =
-      cut[i] +
-      Math.hypot(seg[i * 6 + 3] - seg[i * 6], seg[i * 6 + 4] - seg[i * 6 + 1], seg[i * 6 + 5] - seg[i * 6 + 2]) *
-        weight[i]
+      cut[i]! +
+      Math.hypot(seg[i * 6 + 3]! - seg[i * 6]!, seg[i * 6 + 4]! - seg[i * 6 + 1]!, seg[i * 6 + 5]! - seg[i * 6 + 2]!) *
+        weight[i]!
+  }
   const dots: Array<Dot> = []
   const stretch = 1
   let i = 0
   for (let j = 0; j < N && m > 0; j++) {
-    const to = ((j + 0.5) / N) * cut[m]
-    while (i < m - 1 && cut[i + 1] < to) i++
-    const t = (to - cut[i]) / Math.max(1e-9, cut[i + 1] - cut[i])
-    const [x, y, z] = [0, 1, 2].map((e) => seg[i * 6 + e] + (seg[i * 6 + 3 + e] - seg[i * 6 + e]) * t)
+    const to = ((j + 0.5) / N) * cut[m]!
+    while (i < m - 1 && cut[i + 1]! < to) {
+      i++
+    }
+    const t = (to - cut[i]!) / Math.max(1e-9, cut[i + 1]! - cut[i]!)
+    const [x = 0, y = 0, z = 0] = [0, 1, 2].map((e) => seg[i * 6 + e]! + (seg[i * 6 + 3 + e]! - seg[i * 6 + e]!) * t)
     // x to the right, y up the picture, the top of the part toward us.
     dots.push({
       p: [x - part.center.x, -(z - part.center.z) * stretch, y - part.center.y],
@@ -506,7 +543,9 @@ export const thePart = (h: Here) => {
     })
   }
   // A part with no sharp edge at all: a box.
-  while (dots.length < N) dots.push({ p: [(h.rng.next() - 0.5) * 40, 0, (h.rng.next() - 0.5) * 20], f: 0, k: 0 })
+  while (dots.length < N) {
+    dots.push({ p: [(h.rng.next() - 0.5) * 40, 0, (h.rng.next() - 0.5) * 20], f: 0, k: 0 })
+  }
   let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity]
   for (const d of dots) {
     x0 = Math.min(x0, d.p[0])
@@ -547,10 +586,10 @@ export const pad = (x: number, y: number, z: number, r: number, c: Vector3, swir
   const dots: Array<Dot> = Array.from({ length: N }, (_, i) => {
     const [rr, a] = [r * Math.sqrt((i + 0.5) / N), i * 2.39996]
     const [dx, dy] = [Math.cos(a) * rr, Math.sin(a) * rr]
-    return { p: [dx, dy, 0] as V3, f: 0, k: 0 }
+    return { p: [dx, dy, 0] satisfies V3, f: 0, k: 0 }
   })
   // Same order as the pictures: by angle round the middle (which here is the xz plane of the picture, so turn the disc onto it first).
-  const turned = order(dots.map((d) => ({ ...d, p: [d.p[0], 0, d.p[1]] as V3 })))
+  const turned = order(dots.map((d) => ({ ...d, p: [d.p[0], 0, d.p[1]] satisfies V3 })))
   const pos = new Float32Array(N * 3)
   const col = new Float32Array(N * 3)
   const flag = new Float32Array(N)

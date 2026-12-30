@@ -62,27 +62,39 @@ export class Play {
   /** Milliseconds that the rules and the bots took, smoothed. */
   cost = 0
   private fly: { t: number; time: number; a: Spherical; b: Spherical; from: Vector3; to: Vector3 } | null = null
-  private mouse = new Vector2(-1, -1)
-  private caster = new Raycaster()
+  private readonly mouse = new Vector2(-1, -1)
+  private readonly caster = new Raycaster()
   /** The cell that a held arrow comes from. */
   private hand: { id: number; from: number } | null = null
   private pressed: Vector2 | null = null
-  private keys = new Set<string>()
-  private away: Array<() => void> = []
+  private readonly keys = new Set<string>()
+  private readonly away: Array<() => void> = []
   private look = 0
   /** 1 for every cell that can be seen from the usual side. */
   private plain?: Uint8Array
-  private size = new Vector2(1, 1)
-  private note: HTMLElement
+  private readonly size = new Vector2(1, 1)
+  private readonly note: HTMLElement
+  readonly gl: WebGLRenderer
+  readonly camera: PerspectiveCamera
+  readonly world: World
+  readonly map: FitMap
+  readonly board: Board
+  readonly groups: Array<Group>
   constructor(
-    readonly gl: WebGLRenderer,
-    readonly camera: PerspectiveCamera,
-    readonly world: World,
-    readonly map: FitMap,
-    readonly board: Board,
-    readonly groups: Array<Group>,
+    gl: WebGLRenderer,
+    camera: PerspectiveCamera,
+    world: World,
+    map: FitMap,
+    board: Board,
+    groups: Array<Group>,
     layer: HTMLElement,
   ) {
+    this.gl = gl
+    this.camera = camera
+    this.world = world
+    this.map = map
+    this.board = board
+    this.groups = groups
     const el = gl.domElement
     this.controls = new OrbitControls(camera, el)
     Object.assign(this.controls, {
@@ -98,42 +110,49 @@ export class Play {
     this.labels = new Labels(this, layer)
     this.note = document.createElement('div')
     this.note.className = 'note'
-    this.note.innerHTML = '<b></b><small></small>'
+    this.note.append(document.createElement('b'), document.createElement('small'))
     layer.append(this.note)
     camera.up.set(0, 0, 1)
     this.home(true)
-    const on = <K extends keyof HTMLElementEventMap>(
-      target: HTMLElement | Window,
+    const onEl = <K extends keyof HTMLElementEventMap>(
       type: K,
       f: (e: HTMLElementEventMap[K]) => void,
       capture = false,
     ) => {
-      target.addEventListener(type, f as EventListener, capture)
-      this.away.push(() => target.removeEventListener(type, f as EventListener, capture))
+      el.addEventListener(type, f, capture)
+      this.away.push(() => el.removeEventListener(type, f, capture))
+    }
+    const onWin = <K extends keyof WindowEventMap>(type: K, f: (e: WindowEventMap[K]) => void) => {
+      window.addEventListener(type, f)
+      this.away.push(() => window.removeEventListener(type, f))
     }
     // Before the orbit controls hear of it: an arrow must never move the camera.
-    on(el, 'pointerdown', (e) => this.down(e), true)
-    on(window, 'pointermove', (e) => {
+    onEl('pointerdown', (e) => this.down(e), true)
+    onWin('pointermove', (e) => {
       this.mouse.set(e.clientX, e.clientY)
-      if (this.look > 0.02) this.look = 0.02
+      if (this.look > 0.02) {
+        this.look = 0.02
+      }
     })
-    on(window, 'pointerup', (e) => this.up(e))
-    on(window, 'pointercancel', () => this.drop())
-    on(window, 'blur' as never, () => {
+    onWin('pointerup', (e) => this.up(e))
+    onWin('pointercancel', () => this.drop())
+    onWin('blur', () => {
       this.drop()
       this.keys.clear()
     })
-    on(window, 'keydown', (e) => {
+    onWin('keydown', (e) => {
       if (e.code in TURN && !e.metaKey && !e.ctrlKey) {
-        if (!e.repeat) this.spun++
+        if (!e.repeat) {
+          this.spun++
+        }
         this.keys.add(e.code)
         e.preventDefault()
       }
     })
-    on(window, 'keyup', (e) => this.keys.delete(e.code))
-    on(el, 'dblclick', (e) => this.double(e))
-    on(el, 'wheel', () => (this.fly = null))
-    on(el, 'contextmenu', (e) => e.preventDefault())
+    onWin('keyup', (e) => this.keys.delete(e.code))
+    onEl('dblclick', (e) => this.double(e))
+    onEl('wheel', () => (this.fly = null))
+    onEl('contextmenu', (e) => e.preventDefault())
   }
 
   /** A new round. Without a level it is only something to look at behind the menu. */
@@ -144,15 +163,15 @@ export class Play {
     // The place it proposes to you can be seen from where the camera is when a round begins, and so can the land around it.
     const plain = (this.plain ??= this.seenFromHome())
     const starts = startsFor(this.board, sides, random, (c) => {
-      const { ways } = this.board.cells[c]
-      return plain[c] * 4 + ways.reduce((a, w) => a + plain[w.to], 0) / ways.length
+      const { ways } = this.board.cells[c]!
+      return plain[c]! * 4 + ways.reduce((a, w) => a + plain[w.to]!, 0) / ways.length
     })
     paintCast(
       cast,
-      starts.map((c) => this.board.cells[c].at),
+      starts.map((c) => this.board.cells[c]!.at),
     )
     this.level = level ?? this.level
-    const l = LEVELS[level ?? 1]
+    const l = LEVELS[level ?? 1]!
     this.cast = cast
     this.game = new Game(
       this.board,
@@ -169,15 +188,19 @@ export class Play {
     this.given = this.spun = 0
     this.history = []
     this.drop()
-    if (level !== null) this.goTo(starts[YOU], 1.4, true)
+    if (level !== null) {
+      this.goTo(starts[YOU]!, 1.4, true)
+    }
   }
   /** For checks: somebody sensible plays your side. */
   lend() {
-    this.bots.push(new Bot(this.cast[YOU], YOU, LEVELS[1], Math.random))
+    this.bots.push(new Bot(this.cast[YOU]!, YOU, LEVELS[1]!, Math.random))
   }
   /** The round starts, wherever your flag is now. */
   start() {
-    if (this.phase !== 'pick') return
+    if (this.phase !== 'pick') {
+      return
+    }
     this.phase = 'play'
     this.onSound('grab')
   }
@@ -224,7 +247,9 @@ export class Play {
     if (now) {
       this.controls.target.copy(this.spot())
       this.place(to, this.spot())
-    } else this.glide(to, this.spot(), 1.1)
+    } else {
+      this.glide(to, this.spot(), 1.1)
+    }
   }
   /** Spherical with Z up: `theta` goes round, 0 is the front. */
   private place(s: Spherical, target: Vector3) {
@@ -242,8 +267,12 @@ export class Play {
   private glide(to: Spherical, target: Vector3, time: number) {
     const a = this.here()
     // The short way round.
-    while (to.theta - a.theta > Math.PI) to.theta -= Math.PI * 2
-    while (to.theta - a.theta < -Math.PI) to.theta += Math.PI * 2
+    while (to.theta - a.theta > Math.PI) {
+      to.theta -= Math.PI * 2
+    }
+    while (to.theta - a.theta < -Math.PI) {
+      to.theta += Math.PI * 2
+    }
     this.fly = { t: 0, time, a, b: to, from: this.controls.target.clone(), to: target }
   }
   /** Where F goes: the other side of what you look at, round the middle of the part when it is seen whole. */
@@ -262,7 +291,7 @@ export class Play {
     this.glide(to, target, 0.75)
   }
   goTo(cell: number, time = 0.9, wide = false) {
-    const { n, p } = this.map.cells[cell]
+    const { n, p } = this.map.cells[cell]!
     const center = this.spot()
     const v = n
       .clone()
@@ -290,9 +319,13 @@ export class Play {
   }
   private double(e: MouseEvent) {
     // Two quick orders are two orders. Only beside your own business does it fly there.
-    if (this.phase === 'title' || this.phase === 'pick') return
+    if (this.phase === 'title' || this.phase === 'pick') {
+      return
+    }
     const hit = this.ray(e.clientX, e.clientY)
-    if (!hit || this.game.owner[hit.cell] !== YOU) return
+    if (!hit || this.game.owner[hit.cell] !== YOU) {
+      return
+    }
     const now = this.here()
     now.radius = Math.max(90, now.radius * 0.55)
     this.glide(now, hit.p, 0.7)
@@ -309,15 +342,21 @@ export class Play {
   }
   private down(e: PointerEvent) {
     this.fly = null
-    if (this.hand) return
+    if (this.hand) {
+      return
+    }
     this.controls.enabled = true
     // Shift turns the part wherever you press. The controls slide with Shift, unless told the opposite.
     this.controls.mouseButtons.LEFT = e.shiftKey ? MOUSE.PAN : MOUSE.ROTATE
     this.mouse.set(e.clientX, e.clientY)
     this.pressed = e.button === 0 && !e.shiftKey ? this.mouse.clone() : null
-    if (this.phase !== 'play' || !this.pressed) return
+    if (this.phase !== 'play' || !this.pressed) {
+      return
+    }
     const cell = this.ray(e.clientX, e.clientY)?.cell ?? -1
-    if (cell < 0 || this.game.owner[cell] !== YOU) return
+    if (cell < 0 || this.game.owner[cell] !== YOU) {
+      return
+    }
     // From your own land you pull an arrow, as on any map in any war room.
     this.controls.enabled = false
     this.hand = { id: e.pointerId, from: cell }
@@ -326,36 +365,51 @@ export class Play {
   private up(e: PointerEvent) {
     const { pressed, hand } = this
     this.pressed = null
-    if (hand && e.pointerId !== hand.id) return
+    if (hand && e.pointerId !== hand.id) {
+      return
+    }
     this.mouse.set(e.clientX, e.clientY)
     const still = pressed !== null && pressed.distanceTo(this.mouse) < 7
     if (hand) {
       this.point()
       this.drop()
-      if (!still) this.go()
+      if (!still) {
+        this.go()
+      }
       return
     }
     if (!still) {
       this.spun++
       return
     }
-    if (e.target !== this.gl.domElement) return
-    const cell = this.ray(e.clientX, e.clientY)?.cell ?? -1
-    if (cell < 0) return
-    if (this.phase === 'pick') {
-      if (cell === this.game.owner.indexOf(YOU) || this.game.settle(YOU, cell)) this.start()
-      else this.onSound('cancel')
+    if (e.target !== this.gl.domElement) {
       return
     }
-    if (this.phase !== 'play') return
+    const cell = this.ray(e.clientX, e.clientY)?.cell ?? -1
+    if (cell < 0) {
+      return
+    }
+    if (this.phase === 'pick') {
+      if (cell === this.game.owner.indexOf(YOU) || this.game.settle(YOU, cell)) {
+        this.start()
+      } else {
+        this.onSound('cancel')
+      }
+      return
+    }
+    if (this.phase !== 'play') {
+      return
+    }
     this.point()
     this.go()
   }
   /** Gives the order that the mouse is on. */
   private go() {
     const { aim } = this
-    if (!aim || aim.side === YOU) return
-    if (!aim.cells.length || !this.game.order(YOU, aim.side, SHARES[this.share], aim.cell)) {
+    if (!aim || aim.side === YOU) {
+      return
+    }
+    if (aim.cells.length === 0 || !this.game.order(YOU, aim.side, SHARES[this.share]!, aim.cell)) {
       this.onSound('cancel')
       this.refuse()
       return
@@ -365,7 +419,8 @@ export class Play {
   }
   private refuse() {
     this.note.classList.remove('no')
-    void this.note.offsetWidth
+    // oxlint-disable-next-line no-unused-expressions -- reading the width makes the browser start the animation again
+    this.note.offsetWidth
     this.note.classList.add('no')
   }
   private drop() {
@@ -389,7 +444,7 @@ export class Play {
     const c = game.owner.findIndex((o, i) => o === YOU && game.taker[i] === who)
     return c >= 0
       ? c
-      : game.owner.findIndex((o, i) => o === YOU && board.cells[i].ways.some((w) => game.owner[w.to] === who))
+      : game.owner.findIndex((o, i) => o === YOU && board.cells[i]!.ways.some((w) => game.owner[w.to] === who))
   }
   /** An arrow is being pulled. */
   get pulling() {
@@ -404,11 +459,15 @@ export class Play {
     this.over = cell
     const before = this.aim
     this.aim = null
-    if (cell < 0 || this.phase !== 'play' || game.out[YOU]) return
-    const side = game.owner[cell]
-    const aim: Aim = { cell, side, n: Math.floor(game.people[YOU] * SHARES[this.share]), cells: [], why: '' }
+    if (cell < 0 || this.phase !== 'play' || game.out[YOU]) {
+      return
+    }
+    const side = game.owner[cell]!
+    const aim: Aim = { cell, side, n: Math.floor(game.people[YOU]! * SHARES[this.share]!), cells: [], why: '' }
     this.aim = aim
-    if (side === YOU) return
+    if (side === YOU) {
+      return
+    }
     if (!game.touches(YOU, side)) {
       aim.why = side === NOBODY ? 'No way there yet' : 'No border with them yet'
       return
@@ -416,23 +475,36 @@ export class Play {
     const out = game.pushes.find((p) => p.who === YOU && p.target === side)
     const back = side === NOBODY ? undefined : game.pushes.find((p) => p.who === side && p.target === YOU)
     aim.cells = game.preview(YOU, side, Math.max(0, aim.n + (out?.n ?? 0) - (back?.n ?? 0)), cell)
-    if (!aim.cells.length)
+    if (aim.cells.length === 0) {
       aim.why = back ? `Not enough: ${count(back.n)} are coming the other way` : 'Not enough for one place'
-    if (before?.side !== side && this.hand) this.onSound('snap')
+    }
+    if (before?.side !== side && this.hand) {
+      this.onSound('snap')
+    }
   }
   /** The arrow, from the land it was pulled out of to what it is on now. */
   private pull() {
     const { hand, aim, map, world, game } = this
-    if (!hand) return
-    if (game.owner[hand.from] !== YOU) return this.drop()
-    if (!aim || aim.side === YOU || (this.pressed && this.pressed.distanceTo(this.mouse) < 11))
-      return world.arrow.hide()
+    if (!hand) {
+      return
+    }
+    if (game.owner[hand.from] !== YOU) {
+      this.drop()
+      return
+    }
+    if (!aim || aim.side === YOU || (this.pressed && this.pressed.distanceTo(this.mouse) < 11)) {
+      world.arrow.hide()
+      return
+    }
     // The shortest way over the cells.
     const back = new Map<number, number>([[hand.from, -1]])
     const queue = [hand.from]
-    for (const c of queue) {
-      if (c === aim.cell) break
-      for (const l of map.cells[c].links) {
+    for (let q = 0; q < queue.length; q++) {
+      const c = queue[q]!
+      if (c === aim.cell) {
+        break
+      }
+      for (const l of map.cells[c]!.links) {
         const o = l.a === c ? l.b : l.a
         if (!back.has(o)) {
           back.set(o, c)
@@ -441,18 +513,25 @@ export class Play {
       }
     }
     const path = [aim.cell]
-    for (let c = back.get(aim.cell) ?? -1; c >= 0; c = back.get(c)!) path.unshift(c)
-    if (path.length < 2) return world.arrow.hide()
+    for (let c = back.get(aim.cell) ?? -1; c >= 0; c = back.get(c) ?? -1) {
+      path.unshift(c)
+    }
+    if (path.length < 2) {
+      world.arrow.hide()
+      return
+    }
     world.arrow.show(
-      path.slice(1).map((c, i) => world.roads.get(path[i], c)),
-      world.colors[YOU],
+      path.slice(1).map((c, i) => world.roads.get(path[i]!, c)),
+      world.colors[YOU]!,
       aim.cells.length > 0,
       path.join(),
     )
   }
 
   toggle(paused = !this.paused) {
-    if (this.phase !== 'play' || paused === this.paused) return
+    if (this.phase !== 'play' || paused === this.paused) {
+      return
+    }
     this.paused = paused
     this.onSound(paused ? 'pause' : 'resume')
   }
@@ -472,7 +551,9 @@ export class Play {
         f.a.theta + (f.b.theta - f.a.theta) * e,
       )
       this.place(s, controls.target)
-      if (f.t >= 1) this.fly = null
+      if (f.t >= 1) {
+        this.fly = null
+      }
     } else if (this.phase === 'title' || this.phase === 'over') {
       const s = this.here()
       s.theta += dt * 0.09
@@ -480,8 +561,8 @@ export class Play {
     }
     let [px, py] = [0, 0]
     for (const k of this.keys) {
-      px += TURN[k][0]
-      py += TURN[k][1]
+      px += TURN[k]![0]
+      py += TURN[k]![1]
     }
     if (this.hand && !this.fly) {
       // Held near the edge, the arrow turns the part towards what lies that way.
@@ -490,7 +571,7 @@ export class Play {
       px += push(this.mouse.x, width)
       py += push(this.mouse.y, height)
     }
-    if ((px || py) && !this.fly) {
+    if ((px !== 0 || py !== 0) && !this.fly) {
       const s = this.here()
       s.theta -= px * dt * 1.6
       s.phi = Math.min(3, Math.max(0.12, s.phi + py * dt * 1.3))
@@ -509,11 +590,16 @@ export class Play {
     const running = !this.paused && (this.phase === 'play' || this.phase === 'title')
     const t0 = performance.now()
     if (running) {
-      for (const b of this.bots) b.update(game, dt)
+      for (const b of this.bots) {
+        b.update(game, dt)
+      }
       const n = Math.max(1, Math.ceil(dt / 0.034))
-      for (let i = 0; i < n; i++) game.step(dt / n)
-      if (game.time >= this.history.length * 2)
+      for (let i = 0; i < n; i++) {
+        game.step(dt / n)
+      }
+      if (game.time >= this.history.length * 2) {
         this.history.push(Float32Array.from({ length: game.sides }, (_, s) => game.share(s)))
+      }
     }
     this.cost += (performance.now() - t0 - this.cost) * 0.05
     for (const e of game.events) {
@@ -536,7 +622,9 @@ export class Play {
   }
   /** Where the camera would be after F, for the picture in the corner: the same place, seen from the other side. */
   opposite(eye: Vector3, target: Vector3) {
-    if (this.farTick++ % 3) return
+    if (this.farTick++ % 3 !== 0) {
+      return
+    }
     const { to, target: at } = this.otherSide()
     target.copy(at)
     eye
@@ -560,46 +648,55 @@ export class Play {
       this.gl.domElement.style.cursor = this.hand
         ? 'grabbing'
         : this.phase === 'pick'
-          ? this.over >= 0 && game.owner[this.over] <= NOBODY
+          ? this.over >= 0 && game.owner[this.over]! <= NOBODY
             ? 'pointer'
             : 'grab'
-          : aim && aim.side !== YOU && aim.cells.length
+          : aim && aim.side !== YOU && aim.cells.length !== 0
             ? 'pointer'
             : 'grab'
     }
     const { aim, over } = this
     const plan = new Set(aim?.cells)
-    const group = this.phase === 'play' && !this.hand && aim?.side === YOU ? board.cells[aim.cell].group : -1
+    const group = this.phase === 'play' && !this.hand && aim?.side === YOU ? board.cells[aim.cell]!.group : -1
     const k = Math.min(1, dt * 14)
     const live = this.phase === 'play'
     for (let i = 0; i < board.cells.length; i++) {
       const lit = i === over && (live || this.phase === 'pick') ? (plan.has(i) ? 0.2 : 0.4) : 0
-      mood.lit[i] += (lit - mood.lit[i]) * k
-      mood.plan[i] += ((plan.has(i) ? 1 : 0) - mood.plan[i]) * k
-      mood.group[i] += ((board.cells[i].group === group ? 1 : 0) - mood.group[i]) * k
-      mood.trouble[i] += ((live && game.owner[i] === YOU && game.taker[i] > YOU ? 1 : 0) - mood.trouble[i]) * k
+      mood.lit[i]! += (lit - mood.lit[i]!) * k
+      mood.plan[i]! += ((plan.has(i) ? 1 : 0) - mood.plan[i]!) * k
+      mood.group[i]! += ((board.cells[i]!.group === group ? 1 : 0) - mood.group[i]!) * k
+      mood.trouble[i]! += ((live && game.owner[i] === YOU && game.taker[i]! > YOU ? 1 : 0) - mood.trouble[i]!) * k
     }
   }
   /** What a click would do, in words next to the mouse. */
   private say(width: number) {
     const { note, aim, game } = this
-    const [big, small] = [note.children[0], note.children[1]]
+    const [big, small] = [note.children[0]!, note.children[1]!]
     let [text, more, kind] = ['', '', '']
     if (aim && aim.side !== YOU) {
       const n = aim.cells.length
       text = aim.why || `${count(aim.n)} go, ${n === 1 ? '1 place' : `${n} places`}`
       kind = aim.why ? 'bad' : 'good'
-      if (aim.side >= 0) more = `${this.cast[aim.side].name} has ${count(game.people[aim.side])}`
+      if (aim.side >= 0) {
+        more = `${this.cast[aim.side]!.name} has ${count(game.people[aim.side]!)}`
+      }
     } else if (this.phase === 'pick' && this.over >= 0) {
-      const o = game.owner[this.over]
-      text = o === NOBODY ? 'Start here' : o === YOU ? 'Your flag. Start here' : `Taken: ${this.cast[o].name}`
+      const o = game.owner[this.over]!
+      text = o === NOBODY ? 'Start here' : o === YOU ? 'Your flag. Start here' : `Taken: ${this.cast[o]!.name}`
       kind = o > YOU ? 'bad' : 'good'
     }
-    if (big.textContent !== text) big.textContent = text
-    if (small.textContent !== more) small.textContent = more
-    if (note.dataset.kind !== kind) note.dataset.kind = kind
-    if (text)
+    if (big.textContent !== text) {
+      big.textContent = text
+    }
+    if (small.textContent !== more) {
+      small.textContent = more
+    }
+    if (note.dataset.kind !== kind) {
+      note.dataset.kind = kind
+    }
+    if (text) {
       note.style.transform = `translate3d(${Math.max(110, Math.min(width - 110, this.mouse.x)).toFixed(0)}px, ${Math.max(40, this.mouse.y - 46).toFixed(0)}px, 0) translate(-50%, -50%)`
+    }
   }
   dispose() {
     this.away.forEach((f) => f())

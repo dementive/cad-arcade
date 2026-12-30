@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -26,6 +27,7 @@ import {
   Scene,
   ShaderMaterial,
   Sphere,
+  type Texture,
   Vector2,
   Vector3,
   Vector4,
@@ -71,6 +73,19 @@ interface Box {
   half: number
 }
 type Form = Stock['forms'][number] & { far: number; /** What its picture has to hold. */ box: Box }
+/** What the shaders of the forest share, from the first kit on. */
+interface Own {
+  uPlants: { value: DataTexture }
+  uTrees: { value: DataTexture }
+  uForms: { value: DataTexture }
+  uLeaf: { value: DataTexture }
+  uLie: { value: DataTexture }
+  uBark: { value: DataArrayTexture }
+  uLeafSize: { value: Vector2 }
+  uShotA: { value: Texture | null }
+  uShotB: { value: Texture | null }
+  uShotSize: { value: Vector2 }
+}
 interface Tree {
   m: Array<number>
   b: Array<number>
@@ -84,9 +99,9 @@ interface Tree {
   owner: Object3D | null
 }
 
-const _c = new Color()
-const _m = new Matrix4()
-const _f = new Frustum()
+const c_ = new Color()
+const m_ = new Matrix4()
+const f_ = new Frustum()
 const hash = (s: number, k: number) => {
   const v = Math.sin(s * 127.1 + k * 311.7) * 43758.5453
   return v - Math.floor(v)
@@ -112,7 +127,9 @@ const picture = <T extends DataTexture | DataArrayTexture>(t: T) => {
 
 /** How many of its leaves are drawn when it is so many pixels high, and how much larger each is for it. */
 const thinned = (plant: Form['plant'], high: number): [keep: number, grown: number] => {
-  if (!plant.thin) return [1, 1]
+  if (!plant.thin) {
+    return [1, 1]
+  }
   const keep = Math.min(1, (high / 460) ** 0.75 * Math.max(0.6, 1500 / plant.leaves))
   return [keep, Math.min(2.1, keep ** -0.42)]
 }
@@ -123,8 +140,11 @@ const stout = (plant: Form['plant'], high: number) => {
   let [lo, hi] = [0, plant.wood]
   while (lo < hi) {
     const m = (lo + hi) >> 1
-    if (plant.thick[m] > fine) lo = m + 1
-    else hi = m
+    if (plant.thick[m]! > fine) {
+      lo = m + 1
+    } else {
+      hi = m
+    }
   }
   return lo
 }
@@ -139,8 +159,8 @@ const roomFor = ({ plant, at }: Stock['forms'][number], far: number, data: Float
   let [wide, lo, hi] = [plant.wide, z - half, z + half]
   const from = (at + plant.wood) * FLOATS
   for (let i = from; i < from + Math.ceil(plant.leaves * keep) * FLOATS; i += 16) {
-    wide = Math.max(wide, Math.hypot(data[i] + data[i + 4] * grown - x, data[i + 1] + data[i + 5] * grown - y))
-    const h = data[i + 2] + data[i + 6] * grown
+    wide = Math.max(wide, Math.hypot(data[i]! + data[i + 4]! * grown - x, data[i + 1]! + data[i + 5]! * grown - y))
+    const h = data[i + 2]! + data[i + 6]! * grown
     lo = Math.min(lo, h)
     hi = Math.max(hi, h)
   }
@@ -157,24 +177,34 @@ export class Forest {
   private near!: Mesh<InstancedBufferGeometry, ShaderMaterial>
   private far!: Mesh<InstancedBufferGeometry, ShaderMaterial>
   private shots?: WebGLRenderTarget
-  private own: Record<string, { value: unknown }> = {}
-  private pick = new InstancedBufferAttribute(new Float32Array(4 * 4096), 4)
-  private more = new InstancedBufferAttribute(new Float32Array(2 * 4096), 2)
-  private spots = new InstancedBufferAttribute(new Float32Array(2), 2)
+  private own?: Own
+  /** Where the trees stand on their sheet, as the shaders read it. */
+  private table = new Float32Array(0)
+  private pickData = new Float32Array(4 * 4096)
+  private moreData = new Float32Array(2 * 4096)
+  private spotData = new Float32Array(2)
+  private pick = new InstancedBufferAttribute(this.pickData, 4)
+  private more = new InstancedBufferAttribute(this.moreData, 2)
+  private spots = new InstancedBufferAttribute(this.spotData, 2)
   /** For every tree: its middle, how far it reaches, how high it is, which form, how large. */
   private where = new Float64Array(0)
-  private was = new Matrix4()
+  private readonly was = new Matrix4()
   private seen = ''
+  /** What stands where: the kind of every tree, and the table of where they stand as the graphics chip reads it (none before they are planted). */
+  standing(): { trees: ReadonlyArray<{ kind: string }>; table: Float32Array | undefined } {
+    return { trees: this.trees, table: this.own === undefined ? undefined : this.table }
+  }
   /** How many squares and trees were drawn last time. */
   drawn = { squares: 0, near: 0, far: 0 }
-  private asked = new Set<KindName>()
+  private readonly asked = new Set<KindName>()
   /** Raises the plants beside the page, from the first kit on. */
-  private helper?: Worker
+  private helper?: Worker | undefined
   /** `alone`: without a helper, for whoever cannot wait. */
-  constructor(
-    readonly u: Uniforms,
-    private alone = false,
-  ) {
+  readonly u: Uniforms
+  private readonly alone: boolean
+  constructor(u: Uniforms, alone = false) {
+    this.u = u
+    this.alone = alone
     this.group.name = STILL
   }
 
@@ -191,24 +221,30 @@ export class Forest {
           c: c.slice(i * 3, i * 3 + 3),
           owner,
           plain,
-          kind: plain ? PLAIN[name]! : NAMES[style[0]],
-          second: plain ? _c.setRGB(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]).getHex() : style[1],
-          bark: style[2],
-          snow: style[3] % 1,
-          glow: Math.floor(style[3]) / 20,
+          kind: plain ? PLAIN[name]! : NAMES[style[0]!]!,
+          second: plain ? c_.setRGB(c[i * 3]!, c[i * 3 + 1]!, c[i * 3 + 2]!).getHex() : style[1]!,
+          bark: style[2]!,
+          snow: style[3]! % 1,
+          glow: Math.floor(style[3]!) / 20,
         })
       }
     }
     const fresh = [...new Set(this.trees.map((t) => t.kind))].filter((n) => !this.asked.has(n))
-    if (this.alone || !fresh.length) return
-    for (const n of fresh) this.asked.add(n)
+    if (this.alone || fresh.length === 0) {
+      return
+    }
+    for (const n of fresh) {
+      this.asked.add(n)
+    }
     this.helper ??= new Worker(new URL('./nursery.worker.ts', import.meta.url), { type: 'module' })
     this.helper.postMessage(fresh)
   }
   /** Everything the helper has raised, or nothing if it did not come to work. */
   private async fetch() {
     const { helper } = this
-    if (!helper) return null
+    if (!helper) {
+      return null
+    }
     const stock = await new Promise<Stock | null>((done) => {
       helper.onmessage = ({ data }: MessageEvent<Stock>) => done(data)
       helper.onerror = () => done(null)
@@ -225,56 +261,67 @@ export class Forest {
     const kinds = [...new Set(trees.map((t) => t.kind))]
     this.sides = [...new Set(trees.map((t) => t.owner))].filter((o): o is Object3D => !!o)
     yield 'Planting trees…'
-    let stock: Stock | null = null
-    if (this.helper)
+    const fetched: Array<Stock | null> = []
+    if (this.helper) {
       yield this.fetch().then((q) => {
-        stock = q
+        fetched.push(q)
       })
+    }
+    let stock = fetched[0] ?? null
     if (!stock) {
       const own = new Nursery()
       yield* own.raise(kinds)
       stock = own.pack()
     }
-    const { forms: list, plants, bark, leaves } = stock as Stock
+    const { forms: list, plants, bark, leaves } = stock
     this.forms = list.map((f) => {
       const far = Math.round(((KINDS[f.name] as Kind).far ?? 0) * 0.78)
-      return { ...f, far, box: far ? roomFor(f, far, plants) : f.plant }
+      return { ...f, far, box: far !== 0 ? roomFor(f, far, plants) : f.plant }
     })
     const first = new Map<KindName, number>()
-    for (const [i, f] of list.entries()) if (!first.has(f.name)) first.set(f.name, i)
+    for (const [i, f] of list.entries()) {
+      if (!first.has(f.name)) {
+        first.set(f.name, i)
+      }
+    }
     yield
     const n = trees.length
     const wide = 1024
     const table = new Float32Array(Math.max(1, Math.ceil((n * 8) / wide)) * wide * 4)
     this.where = new Float64Array(n * 8)
+    this.table = table
     for (const [i, t] of trees.entries()) {
-      if (i % 500 === 499) yield
+      if (i % 500 === 499) {
+        yield
+      }
       const kind = KINDS[t.kind] as Kind
-      const seed = t.b[3] % 1
-      const g = first.get(t.kind)! + Math.floor(hash(seed + i * 0.0137, 3) * kind.seeds)
-      const { plant } = this.forms[g]
+      const seed = t.b[3]! % 1
+      const g = must(first.get(t.kind)) + Math.floor(hash(seed + i * 0.0137, 3) * kind.seeds)
+      const { plant } = this.forms[g]!
       const m = t.m
       // Kits speak of boxes one wide; a plant has its own width.
-      for (let k = 0; k < 8; k++) m[k] /= kind.w
-      const l = [0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))
-      const size = Math.cbrt(l[0] * l[1] * l[2])
+      for (let k = 0; k < 8; k++) {
+        m[k]! /= kind.w
+      }
+      const l = [0, 4, 8].map((k) => Math.hypot(m[k]!, m[k + 1]!, m[k + 2]!))
+      const size = Math.cbrt(l[0]! * l[1]! * l[2]!)
       const q = i * 32
       const [d, e, h] = [hash(seed, 1) - 0.5, hash(seed, 2) - 0.5, hash(seed, 5) - 0.5]
       // No two of a kind have quite the same green.
       const tint = [1 + d * 0.2 + e * 0.16, 1 + d * 0.2, 1 + d * 0.2 - e * 0.2]
-      table.set([m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]], q)
-      table.set([t.c[0] * tint[0], t.c[1] * tint[1], t.c[2] * tint[2], seed], q + 12)
-      _c.setHex(t.second)
-      table.set([_c.r * (1 + h * 0.16), _c.g * (1 + h * 0.16), _c.b * (1 + h * 0.16), t.snow], q + 16)
-      _c.setHex(t.bark)
-      table.set([_c.r, _c.g, _c.b, size], q + 20)
+      table.set([m[0]!, m[4]!, m[8]!, m[12]!, m[1]!, m[5]!, m[9]!, m[13]!, m[2]!, m[6]!, m[10]!, m[14]!], q)
+      table.set([t.c[0]! * tint[0]!, t.c[1]! * tint[1]!, t.c[2]! * tint[2]!, seed], q + 12)
+      c_.setHex(t.second)
+      table.set([c_.r * (1 + h * 0.16), c_.g * (1 + h * 0.16), c_.b * (1 + h * 0.16), t.snow], q + 16)
+      c_.setHex(t.bark)
+      table.set([c_.r, c_.g, c_.b, size], q + 20)
       table.set(t.b, q + 24)
       const c = plant.mid
-      const mid = [0, 1, 2].map((k) => m[12 + k] + m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2])
-      const reach = Math.hypot(Math.max(l[0], l[1]) * plant.wide, l[2] * plant.half)
-      table.set([t.glow, g, kind.soft ?? 1, Math.max(0.05, l[2] * (plant.mid[2] + plant.half))], q + 28)
+      const mid = [0, 1, 2].map((k) => m[12 + k]! + m[k]! * c[0] + m[4 + k]! * c[1] + m[8 + k]! * c[2])
+      const reach = Math.hypot(Math.max(l[0]!, l[1]!) * plant.wide, l[2]! * plant.half)
+      table.set([t.glow, g, kind.soft ?? 1, Math.max(0.05, l[2]! * (plant.mid[2] + plant.half))], q + 28)
       this.where.set(
-        [...mid, reach, 2 * Math.max(Math.max(l[0], l[1]) * plant.wide, l[2] * plant.half), g, size, 0],
+        [...mid, reach, 2 * Math.max(Math.max(l[0]!, l[1]!) * plant.wide, l[2]! * plant.half), g, size, 0],
         i * 8,
       )
     }
@@ -282,7 +329,7 @@ export class Forest {
     const forms = new Float32Array(this.forms.length * 16)
     const rind = picture(new DataArrayTexture(bark, BARK, BARK, BARKS.length))
     rind.wrapS = rind.wrapT = RepeatWrapping
-    this.own = {
+    const own: Own = {
       uPlants: { value: floats(plants, (LINE * FLOATS) / 4, plants.length / LINE / FLOATS) },
       uTrees: { value: floats(table, wide, table.length / 4 / wide) },
       uForms: { value: floats(forms, this.forms.length * 4, 1) },
@@ -294,11 +341,12 @@ export class Forest {
       uShotB: { value: null },
       uShotSize: { value: new Vector2(1, 1) },
     }
+    this.own = own
     this.lay(forms)
     const make = (vertexShader: string, fragmentShader: string, more: object = {}) => {
-      const s = { uniforms: {} as Record<string, { value: unknown }>, vertexShader, fragmentShader }
+      const s = { uniforms: {} satisfies Record<string, { value: unknown }>, vertexShader, fragmentShader }
       relight(s, u, 'vec4(0.)')
-      Object.assign(s.uniforms, this.own)
+      Object.assign(s.uniforms, own)
       return new ShaderMaterial({ ...s, side: 2, blending: NoBlending, ...more })
     }
     const lot = new InstancedBufferGeometry()
@@ -310,7 +358,8 @@ export class Forest {
     this.near = new Mesh(lot, make(NEAR_V, NEAR_F, { alphaToCoverage: true }))
     this.lists(4096)
     const one = this.square()
-    this.spots = new InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 2), 2)
+    this.spotData = new Float32Array(Math.max(1, n) * 2)
+    this.spots = new InstancedBufferAttribute(this.spotData, 2)
     this.spots.setUsage(DynamicDrawUsage)
     one.setAttribute('aFar', this.spots)
     this.far = new Mesh(one, make(FAR_V, FAR_F, { alphaToCoverage: true }))
@@ -320,8 +369,12 @@ export class Forest {
       m.name = 'forest'
     }
     this.group.add(this.near, this.far)
-    if (shades) yield* this.cast(shades)
-    if (!n) this.group.visible = false
+    if (shades) {
+      yield* this.cast(shades)
+    }
+    if (n === 0) {
+      this.group.visible = false
+    }
     this.trees = trees.map((t) => ({ ...t, m: [], b: [], c: [] }))
   }
   private square() {
@@ -332,10 +385,12 @@ export class Forest {
   }
   private lists(n: number) {
     const [a, b] = [new Float32Array(n * 4), new Float32Array(n * 2)]
-    a.set((this.pick.array as Float32Array).subarray(0, a.length))
-    b.set((this.more.array as Float32Array).subarray(0, b.length))
-    this.pick = new InstancedBufferAttribute(a, 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute
-    this.more = new InstancedBufferAttribute(b, 2).setUsage(DynamicDrawUsage) as InstancedBufferAttribute
+    a.set(this.pickData.subarray(0, a.length))
+    b.set(this.moreData.subarray(0, b.length))
+    this.pickData = a
+    this.moreData = b
+    this.pick = new InstancedBufferAttribute(a, 4).setUsage(DynamicDrawUsage)
+    this.more = new InstancedBufferAttribute(b, 2).setUsage(DynamicDrawUsage)
     const g = this.near.geometry
     g.setAttribute('aPick', this.pick)
     g.setAttribute('aMore', this.more)
@@ -348,7 +403,7 @@ export class Forest {
     const W = 2048
     let [x, y, row] = [0, 0, 0]
     const boxes = new Map<Form, [number, number, number, number]>()
-    for (const f of this.forms.filter((q) => q.far).sort((a, b) => b.far - a.far)) {
+    for (const f of this.forms.filter((q) => q.far !== 0).sort((a, b) => b.far - a.far)) {
       const { wide, half } = f.box
       const [h, w] = [f.far, Math.max(12, Math.ceil(f.far * Math.min(1, wide / Math.max(half, wide * 0.8))))]
       if (x + w * GRID > W) {
@@ -361,7 +416,7 @@ export class Forest {
       row = Math.max(row, h * GRID)
     }
     const H = Math.max(16, y + row)
-    ;(this.own.uShotSize.value as Vector2).set(W, H)
+    must(this.own, 'own').uShotSize.value.set(W, H)
     this.forms.forEach((f, i) => {
       const { mid, wide, half } = f.box
       const [a, b, w, h] = boxes.get(f) ?? [0, 0, 1, 1]
@@ -371,8 +426,9 @@ export class Forest {
   }
   /** Takes a picture of every kind of tree from twenty-five sides: what it is made of, not how it is lit. */
   *bake(gl: WebGLRenderer): Steps {
-    const { own, forms } = this
-    const size = own.uShotSize.value as Vector2
+    const { forms } = this
+    const own = must(this.own, 'own')
+    const size = own.uShotSize.value
     const target = (w: number, h: number, mips: boolean, depth: boolean) =>
       new WebGLRenderTarget(w, h, {
         count: 2,
@@ -382,16 +438,18 @@ export class Forest {
         magFilter: LinearFilter,
       })
     const shots = (this.shots = target(size.x, size.y, true, false))
-    own.uShotA.value = shots.textures[0]
-    own.uShotB.value = shots.textures[1]
+    own.uShotA.value = shots.textures[0]!
+    own.uShotB.value = shots.textures[1]!
     // One at a time: together they would hold up the page.
-    for (const k of ['uPlants', 'uLeaf', 'uLie', 'uBark']) {
-      gl.initTexture(own[k].value as DataTexture)
+    for (const k of ['uPlants', 'uLeaf', 'uLie', 'uBark'] as const) {
+      gl.initTexture(own[k].value)
       yield
     }
-    const list = forms.filter((f) => f.far)
-    if (!list.length) return
-    const [tw, th] = [0, 1].map((k) => Math.max(...list.map((f) => this.boxes.get(f)![2 + k])) * GRID * 2)
+    const list = forms.filter((f) => f.far !== 0)
+    if (list.length === 0) {
+      return
+    }
+    const [tw = 0, th = 0] = [0, 1].map((k) => Math.max(...list.map((f) => must(this.boxes.get(f))[2 + k]!)) * GRID * 2)
     const big = target(tw, th, false, true)
     const uniforms = {
       ...own,
@@ -419,9 +477,8 @@ export class Forest {
       blending: NoBlending,
     })
     const most = Math.max(...list.map((f) => Math.ceil((f.plant.wood + f.plant.leaves) / LOT) + 1)) * GRID * GRID
-    const picks = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(
-      DynamicDrawUsage,
-    ) as InstancedBufferAttribute
+    const pickData = new Float32Array(most * 4)
+    const picks = new InstancedBufferAttribute(pickData, 4).setUsage(DynamicDrawUsage)
     const g = new InstancedBufferGeometry()
     g.setAttribute('position', this.near.geometry.getAttribute('position'))
     g.setIndex(this.near.geometry.getIndex())
@@ -444,10 +501,12 @@ export class Forest {
     gl.setClearColor(0, 0)
     gl.setRenderTarget(shots)
     gl.clear(true, false, false)
-    for (const t of shots.textures) t.generateMipmaps = false
+    for (const t of shots.textures) {
+      t.generateMipmaps = false
+    }
     for (const [k, f] of list.entries()) {
       const { plant } = f
-      const [x, y, w, h] = this.boxes.get(f)!
+      const [x, y, w, h] = must(this.boxes.get(f))
       // Just what the near one still has when this takes over.
       const [keep, grown] = thinned(plant, f.far * 0.82)
       uniforms.uKeep.value.set(keep, grown)
@@ -455,14 +514,18 @@ export class Forest {
         [f.at, stout(plant, f.far * 0.82)],
         [f.at + plant.wood, Math.ceil(plant.leaves * keep)],
       ]
-      const p = picks.array as Float32Array
+      const p = pickData
       let n = 0
-      for (const [from, some] of parts)
-        for (let i = 0; i < some; i += LOT)
-          for (let v = 0; v < GRID * GRID; v++) p.set([0, from + i, Math.min(LOT, some - i), v], n++ * 4)
+      for (const [from = 0, some = 0] of parts) {
+        for (let i = 0; i < some; i += LOT) {
+          for (let v = 0; v < GRID * GRID; v++) {
+            p.set([0, from + i, Math.min(LOT, some - i), v], n++ * 4)
+          }
+        }
+      }
       picks.needsUpdate = true
       g.instanceCount = n
-      uniforms.uForm0.value.set(f.box.mid[0], f.box.mid[1], f.box.mid[2], f.box.wide)
+      uniforms.uForm0.value.set(f.box.mid[0]!, f.box.mid[1]!, f.box.mid[2]!, f.box.wide)
       uniforms.uTall.value = f.box.half
       uniforms.uPx.value = h * 2
       big.viewport.set(0, 0, w * GRID * 2, h * GRID * 2)
@@ -471,7 +534,11 @@ export class Forest {
       gl.render(one, eye)
       part.set((w * GRID * 2) / tw, (h * GRID * 2) / th)
       shots.viewport.set(x, y, w * GRID, h * GRID)
-      if (k === list.length - 1) for (const t of shots.textures) t.generateMipmaps = true
+      if (k === list.length - 1) {
+        for (const t of shots.textures) {
+          t.generateMipmaps = true
+        }
+      }
       gl.setRenderTarget(shots)
       gl.render(two, eye)
       if (k < list.length - 1) {
@@ -495,7 +562,7 @@ export class Forest {
   /** Two triangles a tree, with holes where the sun gets through. */
   private *cast(shades: Shades): Steps {
     const material = new ShaderMaterial({
-      uniforms: { ...this.u, ...this.own },
+      uniforms: { ...this.u, ...must(this.own, 'own') },
       vertexShader: CAST_V,
       fragmentShader: CAST_F,
       side: 2,
@@ -505,15 +572,20 @@ export class Forest {
     const { where } = this
     const tiles = new Map<string, Array<number>>()
     for (let i = 0; i < where.length / 8; i++) {
-      if (!this.forms[where[i * 8 + 5]].far) continue
+      if (this.forms[where[i * 8 + 5]!]!.far === 0) {
+        continue
+      }
       const o = i * 8
       for (const key of [
-        `${Math.floor(where[o] / 22)},${Math.floor(where[o + 1] / 22)},${Math.floor(where[o + 2] / 40)}`,
+        `${Math.floor(where[o]! / 22)},${Math.floor(where[o + 1]! / 22)},${Math.floor(where[o + 2]! / 40)}`,
         `all${Math.floor(i / 1500)}`,
       ]) {
         const l = tiles.get(key)
-        if (l) l.push(i)
-        else tiles.set(key, [i])
+        if (l) {
+          l.push(i)
+        } else {
+          tiles.set(key, [i])
+        }
       }
     }
     for (const [key, ids] of tiles) {
@@ -527,7 +599,7 @@ export class Forest {
       shades.add(
         new Mesh(g, material),
         box.center,
-        box.radius + Math.max(...ids.map((i) => where[i * 8 + 3])),
+        box.radius + Math.max(...ids.map((i) => where[i * 8 + 3]!)),
         2,
         key.startsWith('all'),
       )
@@ -538,98 +610,115 @@ export class Forest {
 
   /** For Build: where every one stands and how wide it is, and to take one away or put it back. */
   get feet() {
-    const t = (this.own.uTrees?.value as DataTexture | undefined)?.image.data as Float32Array | undefined
-    return t
+    const t = this.table
+    return t.length !== 0
       ? Array.from({ length: this.trees.length }, (_, i) => ({
-          x: t[i * 32 + 3],
-          y: t[i * 32 + 7],
-          z: t[i * 32 + 11],
-          r: this.where[i * 8 + 3],
-          h: this.where[i * 8 + 4],
+          x: t[i * 32 + 3]!,
+          y: t[i * 32 + 7]!,
+          z: t[i * 32 + 11]!,
+          r: this.where[i * 8 + 3]!,
+          h: this.where[i * 8 + 4]!,
         }))
       : []
   }
-  private felled = new Map<number, { row: Array<number>; high: number }>()
+  private readonly felled = new Map<number, { row: Array<number>; high: number }>()
   fell(i: number, gone: boolean) {
-    const map = this.own.uTrees.value as DataTexture
-    const t = map.image.data as Float32Array
+    const map = must(this.own, 'own').uTrees.value
+    const t = this.table
     const was = this.felled.get(i)
-    if (gone === !!was) return
+    if (gone === !!was) {
+      return
+    }
     if (was) {
       t.set(was.row, i * 32)
       this.where[i * 8 + 4] = was.high
       this.felled.delete(i)
     } else {
-      this.felled.set(i, { row: Array.from(t.slice(i * 32, i * 32 + 12)), high: this.where[i * 8 + 4] })
-      for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) t[i * 32 + k] = 0
+      this.felled.set(i, { row: Array.from(t.slice(i * 32, i * 32 + 12)), high: this.where[i * 8 + 4]! })
+      for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) {
+        t[i * 32 + k] = 0
+      }
       this.where[i * 8 + 4] = 0
     }
     map.needsUpdate = true
     this.seen = ''
   }
-  private heads = new Int32Array(96)
+  private readonly heads = new Int32Array(96)
   private next = new Int32Array(0)
   /** Who is near, who is far, and who is not in the picture at all. */
   update(camera: PerspectiveCamera) {
     const { where, trees, forms, near, far, u } = this
     const n = trees.length
-    if (!n) return
+    if (n === 0) {
+      return
+    }
     const px = u.uPixel.value
-    _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    m_.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     const seen = this.sides.reduce((s, o) => s + (o.visible ? '1' : '0'), `${px} `)
-    if (_m.equals(this.was) && this.seen === seen) return
-    this.was.copy(_m)
+    if (m_.equals(this.was) && this.seen === seen) {
+      return
+    }
+    this.was.copy(m_)
     this.seen = seen
-    _f.setFromProjectionMatrix(_m)
+    f_.setFromProjectionMatrix(m_)
     const e = camera.matrixWorld.elements
     const [ex, ey, ez] = [e[12], e[13], e[14]]
-    const { planes } = _f
+    const { planes } = f_
     const { heads, spots } = this
-    if (this.next.length < n) this.next = new Int32Array(n)
+    if (this.next.length < n) {
+      this.next = new Int32Array(n)
+    }
     const { next } = this
     heads.fill(-1)
-    const farList = spots.array as Float32Array
+    const farList = this.spotData
     let away = 0
     // Rows of the same distance, nearest first: what is hidden is not worked out.
     for (let i = 0; i < n; i++) {
       const o = i * 8
-      const owner = trees[i].owner
-      if (owner && !owner.visible) continue
-      const [x, y, z, r] = [where[o], where[o + 1], where[o + 2], where[o + 3]]
+      const owner = trees[i]!.owner
+      if (owner && !owner.visible) {
+        continue
+      }
+      const [x, y, z, r] = [where[o]!, where[o + 1]!, where[o + 2]!, where[o + 3]!]
       let out = false
       for (let k = 0; k < 6; k++) {
-        const q = planes[k]
+        const q = planes[k]!
         if (q.normal.x * x + q.normal.y * y + q.normal.z * z + q.constant < -r * 1.1) {
           out = true
           break
         }
       }
-      if (out) continue
+      if (out) {
+        continue
+      }
       const d = Math.max(0.3, Math.sqrt((x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2))
-      const high = where[o + 4] / (d * px)
-      if (high < 1.6) continue
+      const high = where[o + 4]! / (d * px)
+      if (high < 1.6) {
+        continue
+      }
       where[o + 7] = high
       const b = Math.min(95, Math.max(0, Math.floor(Math.log2(d) * 9)))
-      next[i] = heads[b]
+      next[i] = heads[b]!
       heads[b] = i
     }
     let [count, squares, trunks] = [0, 0, 0]
-    let [pick, more] = [this.pick.array as Float32Array, this.more.array as Float32Array]
-    for (let b = 0; b < 96; b++)
-      for (let i = heads[b]; i >= 0; i = next[i]) {
+    let [pick, more] = [this.pickData, this.moreData]
+    for (let b = 0; b < 96; b++) {
+      for (let i = heads[b]!; i >= 0; i = next[i]!) {
         const o = i * 8
-        const high = where[o + 7]
-        const f = forms[where[o + 5]]
+        const high = where[o + 7]!
+        const f = forms[where[o + 5]!]!
         const { plant } = f
         // The picture is as sharp as the real thing up to about its own size.
-        const near = f.far
-          ? Math.min(1, Math.max(0, (high - f.far * 0.74) / (f.far * 0.16)))
-          : Math.min(1, (high - 1.6) / 5)
-        if (f.far && near < 1) {
+        const near =
+          f.far !== 0 ? Math.min(1, Math.max(0, (high - f.far * 0.74) / (f.far * 0.16))) : Math.min(1, (high - 1.6) / 5)
+        if (f.far !== 0 && near < 1) {
           farList[away * 2] = i
           farList[away++ * 2 + 1] = near > 0 ? 1 - near : 1
         }
-        if (near <= 0) continue
+        if (near <= 0) {
+          continue
+        }
         trunks++
         const [keep, grown] = thinned(plant, high)
         const lo = stout(plant, high)
@@ -637,12 +726,12 @@ export class Forest {
         for (const [from, some] of [
           [f.at, lo],
           [f.at + plant.wood, leaves],
-        ])
+        ] as const) {
           for (let q = 0; q < some; q += LOT) {
             if ((count + 1) * 4 > pick.length) {
               this.lists(this.pick.count * 2)
-              pick = this.pick.array as Float32Array
-              more = this.more.array as Float32Array
+              pick = this.pickData
+              more = this.moreData
             }
             const p = count * 4
             pick[p] = i
@@ -653,12 +742,14 @@ export class Forest {
             more[count++ * 2 + 1] = grown
             squares += Math.min(LOT, some - q)
           }
+        }
       }
+    }
     for (const [a, k] of [
       [this.pick, count],
       [this.more, count],
       [spots, away],
-    ] as Array<[InstancedBufferAttribute, number]>) {
+    ] satisfies Array<[InstancedBufferAttribute, number]>) {
       a.clearUpdateRanges()
       a.addUpdateRange(0, k * a.itemSize)
       a.needsUpdate = true
@@ -672,6 +763,11 @@ export class Forest {
   dispose() {
     this.helper?.terminate()
     this.shots?.dispose()
-    for (const q of Object.values(this.own)) (q.value as { dispose?: () => void } | null)?.dispose?.()
+    const { own } = this
+    if (own) {
+      for (const t of [own.uPlants, own.uTrees, own.uForms, own.uLeaf, own.uLie, own.uBark, own.uShotA, own.uShotB]) {
+        t.value?.dispose()
+      }
+    }
   }
 }

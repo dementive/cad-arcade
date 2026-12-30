@@ -2,25 +2,8 @@
 import { CylinderGeometry } from 'three'
 import { paint } from '../render/kit'
 import { box, merge, slab } from '../render/models'
-import {
-  DARK,
-  GLASS,
-  Geo,
-  Model,
-  RED,
-  STEEL,
-  ball,
-  both,
-  crew,
-  fin,
-  lift,
-  prop,
-  rod,
-  screw,
-  tube,
-  tire,
-  wing,
-} from './craft-parts'
+import type { Geo, Model } from './craft-parts'
+import { DARK, GLASS, RED, STEEL, ball, both, crew, fin, lift, prop, rod, screw, tube, tire, wing } from './craft-parts'
 
 // ---------------------------------------------------------------- things with rotors
 
@@ -164,12 +147,14 @@ export const drone = (hull: string, extra: Array<Geo> = []): Model => ({
   size: 0.45,
   body: merge([
     slab(0, 0, -0.05, 0.3, 0.22, 0.22, 0.14, 0.1, hull),
-    ...[
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ].flatMap(([a, b]) => [
+    ...(
+      [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ] as const
+    ).flatMap(([a, b]) => [
       rod([a * 0.08, b * 0.06, 0], [a * 0.32, b * 0.32, 0.02], 0.02, DARK),
       paint(new CylinderGeometry(0.03, 0.03, 0.06, 6).rotateX(Math.PI / 2).translate(a * 0.32, b * 0.32, 0.04), STEEL),
     ]),

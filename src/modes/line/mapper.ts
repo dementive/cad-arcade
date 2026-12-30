@@ -1,4 +1,5 @@
-import { type Level, STEP } from './base'
+import type { Vector3Tuple } from 'three'
+import { type Level, scopeOf, STEP } from './base'
 import type { Field } from './bot'
 import { bodyOf, type Job } from './job'
 import { lay, settle } from './lay'
@@ -13,11 +14,11 @@ export interface Card {
   level: Level
   name: string
   u: number
-  up: Array<number>
+  up: Vector3Tuple
   p: Float32Array
   n: Float32Array
-  dir: Array<number>
-  /** How strong the aliens are, if that is known. */ kind?: number
+  dir: Vector3Tuple
+  /** How strong the aliens are, if that is known. */ kind?: number | undefined
 }
 export type Word =
   /** Nobody has looked for roads on this part yet: these searches have to be done. */
@@ -29,27 +30,29 @@ export type Word =
 /** First a part, with the roads this browser remembers and the map that is wanted first; then what the search found, if one was asked for. */
 export type Order = { job: Job; roads: Array<Saved> | null; first: Level } | { tracks: Array<Track> }
 
-const me = self as unknown as {
-  onmessage: (e: MessageEvent<Order>) => void
-  postMessage: (x: Word) => void
-  close: () => void
-}
+const me = scopeOf<Order, Word>()
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- roads.json is written by this game from Saved values
+const table = known as unknown as Record<string, Array<Saved>>
 let part: ReturnType<typeof bodyOf>
 let first: Level = 'medium'
 me.onmessage = ({ data }) => {
   if ('tracks' in data) {
     const roads = maps(data.tracks, part.name).map((t) => settle(part, t))
-    if (!roads.length) throw new Error('No room for a road on this part.')
+    if (roads.length === 0) {
+      throw new Error('No room for a road on this part.')
+    }
     me.postMessage({ type: 'found', roads })
-    return show(roads)
+    show(roads)
+    return
   }
   part = bodyOf(data.job)
   first = data.first
-  const roads = [(known as unknown as Record<string, Array<Saved>>)[keyOf(part)], data.roads]
-    .map((r) => ownOf(part, r))
-    .find((r) => r.length)
-  if (roads) show(roads)
-  else me.postMessage({ type: 'ask', searches: quick(part) })
+  const roads = [table[keyOf(part)], data.roads].map((r) => ownOf(part, r)).find((r) => r.length !== 0)
+  if (roads) {
+    show(roads)
+  } else {
+    me.postMessage({ type: 'ask', searches: quick(part) })
+  }
 }
 const show = (roads: Array<Saved>) => {
   const all = roads.map((r) => ({ kind: r.kind, plan: lay(part, r) }))
@@ -71,7 +74,9 @@ const show = (roads: Array<Saved>) => {
   for (const { kind, plan } of all) {
     const { dump, field } = finish(part, plan)
     me.postMessage({ type: 'map', dump })
-    if (kind) continue
+    if ((kind ?? 0) !== 0) {
+      continue
+    }
     const spots = field().map(({ p, high, dist, air }) => ({ p: { x: p.x, y: p.y, z: p.z }, high, dist, air }))
     me.postMessage({
       type: 'field',

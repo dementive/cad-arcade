@@ -2,6 +2,7 @@
  * From the plan of the streets to everything that moves on them: kerbs with round corners, lanes, turns, who waits for
  * whom, lights, pavements and crossings. The ground is drawn from the same numbers.
  */
+import { must, or } from '../../../core/must'
 import type { P2 } from './grid'
 import { heightOn, lineSample } from './roads'
 import type {
@@ -31,9 +32,12 @@ const laneWide = (e: SEdge) => WIDTH[e.cls].half - WIDTH[e.cls].median
 
 const pathOf = (pts: Array<Pt>): Path => {
   const at = [0]
-  for (let i = 1; i < pts.length; i++)
-    at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]))
-  return { pts, at, length: at[at.length - 1] }
+  for (let i = 1; i < pts.length; i++) {
+    at.push(
+      at[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1], pts[i]![2] - pts[i - 1]![2]),
+    )
+  }
+  return { pts, at, length: at[at.length - 1]! }
 }
 /** Somewhere along a path, and which way it goes there. */
 export const along = (p: Path, s: number) => {
@@ -41,13 +45,16 @@ export const along = (p: Path, s: number) => {
   let hi = p.at.length - 1
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
-    if (p.at[mid] <= s) lo = mid
-    else hi = mid
+    if (p.at[mid]! <= s) {
+      lo = mid
+    } else {
+      hi = mid
+    }
   }
-  const [a, b] = [p.pts[lo], p.pts[hi]]
-  const l = p.at[hi] - p.at[lo] || 1e-6
-  const t = Math.min(1, Math.max(0, (s - p.at[lo]) / l))
-  const flat = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6
+  const [a, b] = [p.pts[lo]!, p.pts[hi]!]
+  const l = p.at[hi]! - p.at[lo]! !== 0 ? p.at[hi]! - p.at[lo]! : 1e-6
+  const t = Math.min(1, Math.max(0, (s - p.at[lo]!) / l))
+  const flat = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-6)
   return {
     x: a[0] + (b[0] - a[0]) * t,
     y: a[1] + (b[1] - a[1]) * t,
@@ -60,12 +67,14 @@ export const along = (p: Path, s: number) => {
 export const nearest = (p: Path, x: number, y: number) => {
   let best = { s: 0, d: Infinity }
   for (let i = 1; i < p.pts.length; i++) {
-    const [ax, ay] = p.pts[i - 1]
-    const [bx, by] = p.pts[i]
-    const l = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9
+    const [ax, ay] = p.pts[i - 1]!
+    const [bx, by] = p.pts[i]!
+    const l = or((bx - ax) ** 2 + (by - ay) ** 2, 1e-9)
     const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l))
     const d = Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y)
-    if (d < best.d) best = { s: p.at[i - 1] + (p.at[i] - p.at[i - 1]) * t, d }
+    if (d < best.d) {
+      best = { s: p.at[i - 1]! + (p.at[i]! - p.at[i - 1]!) * t, d }
+    }
   }
   return best
 }
@@ -81,7 +90,7 @@ export const beside = (e: SEdge, s: number, side: number): P2 => {
   lineSample(e.path, e.at, Math.min(e.len, s + 0.3), O)
   dx += O.dx
   dy += O.dy
-  const l = Math.hypot(dx, dy) || 1
+  const l = or(Math.hypot(dx, dy), 1)
   return [x - (dy / l) * side, y + (dx / l) * side]
 }
 /** The same, but measured outwards from one of its nodes. */
@@ -106,9 +115,13 @@ export const curve = (a: P2, d: P2, b: P2, f: P2, step = 0.18, pull = 0): Array<
     ]
     const turn = Math.acos(Math.max(-1, Math.min(1, d[0] * f[0] + d[1] * f[1])))
     const q = ((4 / 3) * Math.tan(turn / 4)) / Math.tan(turn / 2)
-    if (u > 0 && v < 0) [h, k] = [u * q, -v * q]
+    if (u > 0 && v < 0) {
+      ;[h, k] = [u * q, -v * q]
+    }
   }
-  if (pull) [h, k] = [pull, pull]
+  if (pull !== 0) {
+    ;[h, k] = [pull, pull]
+  }
   const n = Math.max(3, Math.ceil(l / step))
   return Array.from({ length: n + 1 }, (_, i): P2 => {
     const t = i / n
@@ -122,7 +135,9 @@ export const curve = (a: P2, d: P2, b: P2, f: P2, step = 0.18, pull = 0): Array<
 
 /** Where two kerbs `h` and `g` from their middles meet, and how far back a corner of this radius starts, along each. */
 const setback = (h: number, g: number, turn: number, radius: number): [number, number] => {
-  if (turn > 2.7) return [1.1, 1.1]
+  if (turn > 2.7) {
+    return [1.1, 1.1]
+  }
   const [c, s] = [Math.cos(turn), Math.sin(turn)]
   const back = radius * Math.tan((Math.PI - turn) / 2)
   return [(g + h * c) / s + back, (h + g * c) / s + back]
@@ -168,35 +183,47 @@ export class Mapper {
   gaps: Array<{ e: SEdge; side: number; s: number; w: number }> = []
   /** The number the street map gives each street. */
   edgeId = new Map<SEdge, number>()
-  constructor(readonly net: Streets) {}
+  readonly net: Streets
+  constructor(net: Streets) {
+    this.net = net
+  }
 
   /** Nobody can get to this rail: it goes, and everything that hangs on it. */
   kill(from: Rail) {
     const todo = [from]
     from.dead = true
-    for (const r of todo) {
+    for (let i_todo = 0; i_todo < todo.length; i_todo++) {
+      const r = todo[i_todo]!
       const ends = new Set([r.a, r.b, ...r.cuts.map((c) => c.node)])
-      for (const q of this.rails)
+      for (const q of this.rails) {
         if (!q.dead && (ends.has(q.a) || ends.has(q.b) || q.cuts.some((c) => ends.has(c.node)))) {
           q.dead = true
           todo.push(q)
         }
+      }
     }
   }
   /** A node was moved: whatever ends there follows. */
   fix(n: number) {
-    const q = this.nodes[n]
-    for (const r of this.rails)
+    const q = this.nodes[n]!
+    for (const r of this.rails) {
       if (r.a === n || r.b === n) {
         const pts = [...r.path.pts]
-        if (r.a === n) pts[0] = [q.x, q.y, q.z]
-        if (r.b === n) pts[pts.length - 1] = [q.x, q.y, q.z]
+        if (r.a === n) {
+          pts[0] = [q.x, q.y, q.z]
+        }
+        if (r.b === n) {
+          pts[pts.length - 1] = [q.x, q.y, q.z]
+        }
         r.path = pathOf(pts)
       }
+    }
   }
   /** Take back a node nothing was joined to. */
   drop(n: number) {
-    if (n === this.nodes.length - 1) this.nodes.pop()
+    if (n === this.nodes.length - 1) {
+      this.nodes.pop()
+    }
   }
 
   walkNode(x: number, y: number, z: number) {
@@ -204,7 +231,7 @@ export class Mapper {
     return this.nodes.length - 1
   }
   rail(a: number, b: number, pts: Array<Pt>, kind: WalkLink['kind'], width: number, more: Partial<WalkLink> = {}) {
-    const [p, q] = [this.nodes[a], this.nodes[b]]
+    const [p, q] = [this.nodes[a]!, this.nodes[b]!]
     pts[0] = [p.x, p.y, p.z]
     pts[pts.length - 1] = [q.x, q.y, q.z]
     const r: Rail = {
@@ -225,10 +252,16 @@ export class Mapper {
   }
   /** A new place to turn off, part of the way along. */
   cut(r: Rail, s: number) {
-    if (s < 0.05) return r.a
-    if (s > r.path.length - 0.05) return r.b
+    if (s < 0.05) {
+      return r.a
+    }
+    if (s > r.path.length - 0.05) {
+      return r.b
+    }
     const had = r.cuts.find((c) => Math.abs(c.s - s) < 0.05)
-    if (had) return had.node
+    if (had) {
+      return had.node
+    }
     const o = along(r.path, s)
     const node = this.walkNode(o.x, o.y, o.z)
     r.cuts.push({ s, node })
@@ -242,19 +275,25 @@ export class Mapper {
     for (const n of this.net.nodes) {
       n.arms.sort((a, b) => a.angle - b.angle)
       const k = n.arms.length
-      for (const a of n.arms) a.t = 0
-      if (n.kind === 'mouth') continue
+      for (const a of n.arms) {
+        a.t = 0
+      }
+      if (n.kind === 'mouth') {
+        continue
+      }
       if (n.kind === 'head') {
-        n.arms[0].t = n.arms[0].e.cls === 'lane' ? 0.6 : HEAD + 0.55
+        n.arms[0]!.t = n.arms[0]!.e.cls === 'lane' ? 0.6 : HEAD + 0.55
         continue
       }
       if (n.kind === 'round') {
-        for (const a of n.arms) a.t = CIRCLE.kerb + 0.75
+        for (const a of n.arms) {
+          a.t = CIRCLE.kerb + 0.75
+        }
         continue
       }
       n.arms.forEach((a, i) => {
-        const b = n.arms[(i + 1) % k]
-        const turn = k === 1 ? TAU : (b.angle - a.angle + TAU) % TAU || TAU
+        const b = n.arms[(i + 1) % k]!
+        const turn = k === 1 ? TAU : (b.angle - a.angle + TAU) % TAU !== 0 ? (b.angle - a.angle + TAU) % TAU : TAU
         const [u, v] = setback(WIDTH[a.e.cls].half, WIDTH[b.e.cls].half, turn, a.e.cls === 'lane' ? 0.3 : KERB)
         a.t = Math.max(a.t, u)
         b.t = Math.max(b.t, v)
@@ -263,19 +302,21 @@ export class Mapper {
     for (const e of this.net.edges) {
       const [a, b] = this.ends(e)
       const [s0, s1] = [a.t + CROSS + 1.3, e.len - b.t - CROSS - 1.3]
-      e.bays = WIDTH[e.cls].bay && !e.tunnel && !e.bridge && s1 - s0 > 3.4 ? [s0, s1] : null
+      e.bays = WIDTH[e.cls].bay !== 0 && !e.tunnel && !e.bridge && s1 - s0 > 3.4 ? [s0, s1] : null
     }
   }
   ends(e: SEdge): [Arm, Arm] {
     return [
-      this.net.nodes[e.a].arms.find((q) => q.e === e && q.out)!,
-      this.net.nodes[e.b].arms.find((q) => q.e === e && !q.out)!,
+      must(this.net.nodes[e.a]!.arms.find((q) => q.e === e && q.out)),
+      must(this.net.nodes[e.b]!.arms.find((q) => q.e === e && !q.out)),
     ]
   }
   /** From the middle to the kerb: wider where cars park. */
   kerb(e: SEdge, s: number) {
     const { half, bay } = WIDTH[e.cls]
-    if (!e.bays) return half
+    if (!e.bays) {
+      return half
+    }
     const t = Math.min(1, Math.max(0, Math.min(s - e.bays[0], e.bays[1] - s) / 0.45))
     return half + bay * t * t * (3 - 2 * t)
   }
@@ -286,10 +327,12 @@ export class Mapper {
     this.shape()
     net.edges.forEach((e) => {
       const w = WIDTH[e.cls]
-      this.roads.push({ id: e.id, name: e.name, kind: e.cls, tunnel: e.tunnel, bridge: !!e.bridge, z: e.zs[0] })
-      if (!w.speed) return
+      this.roads.push({ id: e.id, name: e.name, kind: e.cls, tunnel: e.tunnel, bridge: !!e.bridge, z: e.zs[0]! })
+      if (w.speed === 0) {
+        return
+      }
       const [a, b] = this.ends(e)
-      const [s0, s1] = [a.t && a.t + 0.1, e.len - (b.t && b.t + 0.1)]
+      const [s0, s1] = [a.t !== 0 ? a.t + 0.1 : 0, e.len - (b.t !== 0 ? b.t + 0.1 : 0)]
       const off = laneAt(e)
       const n = Math.max(2, Math.ceil((s1 - s0) / 0.5))
       const go: Array<Pt> = Array.from({ length: n + 1 }, (_, i) => {
@@ -302,7 +345,7 @@ export class Mapper {
       })
       const lane = (pts: Array<Pt>, end: number) => {
         const path = pathOf(pts)
-        const stops = net.nodes[end].kind === 'junction' || net.nodes[end].kind === 'round'
+        const stops = net.nodes[end]!.kind === 'junction' || net.nodes[end]!.kind === 'round'
         this.lanes.push({
           id: this.lanes.length,
           path,
@@ -321,17 +364,21 @@ export class Mapper {
       }
       this.laneOf.set(e, [lane(go, e.b), lane(back, e.a)])
     })
-    for (const n of net.nodes) this.junction(n)
+    for (const n of net.nodes) {
+      this.junction(n)
+    }
     this.foot()
-    for (const j of this.junctions) this.phases(j)
+    for (const j of this.junctions) {
+      this.phases(j)
+    }
   }
   /** The lane that arrives at a node on this arm, and the one that leaves. */
-  arrive = (a: Arm) => this.laneOf.get(a.e)![a.out ? 1 : 0]
-  leave = (a: Arm) => this.laneOf.get(a.e)![a.out ? 0 : 1]
+  arrive = (a: Arm) => must(this.laneOf.get(a.e))[a.out ? 1 : 0]
+  leave = (a: Arm) => must(this.laneOf.get(a.e))[a.out ? 0 : 1]
 
-  private join(from: number, to: number) {
-    this.lanes[from].next.push(to)
-    this.lanes[to].prev.push(from)
+  private link(from: number, to: number) {
+    this.lanes[from]!.next.push(to)
+    this.lanes[to]!.prev.push(from)
   }
   private turn(
     j: Junction,
@@ -345,18 +392,20 @@ export class Mapper {
     // As slow as the tightest bit of it asks for.
     let tight = Infinity
     for (let i = 2; i < pts.length - 2; i++) {
-      const [a, b, c] = [pts[i - 2], pts[i], pts[i + 2]]
+      const [a, b, c] = [pts[i - 2]!, pts[i]!, pts[i + 2]!]
       const [u, v] = [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(c[1] - b[1], c[0] - b[0])]
       const g = Math.abs(((v - u + 9.42478) % TAU) - Math.PI)
-      if (g > 0.01) tight = Math.min(tight, Math.hypot(c[0] - a[0], c[1] - a[1]) / 2 / g)
+      if (g > 0.01) {
+        tight = Math.min(tight, Math.hypot(c[0] - a[0], c[1] - a[1]) / 2 / g)
+      }
     }
-    const fast = Math.min(...[from, to].filter((q) => q >= 0).map((q) => this.lanes[q].speed), 1.8)
+    const fast = Math.min(...[from, to].filter((q) => q >= 0).map((q) => this.lanes[q]!.speed), 1.8)
     const lane: DriveLane = {
       id: this.lanes.length,
       path: pathOf(pts.map(([x, y]): Pt => [x, y, z + ROAD])),
       kind: 'turn',
       turn,
-      road: from >= 0 ? this.lanes[from].road : -1,
+      road: from >= 0 ? this.lanes[from]!.road : -1,
       width,
       speed: Math.min(fast, Math.sqrt(0.45 * tight)),
       next: [],
@@ -368,19 +417,25 @@ export class Mapper {
     }
     this.lanes.push(lane)
     j.turns.push(lane.id)
-    if (from >= 0) this.join(from, lane.id)
-    if (to >= 0) this.join(lane.id, to)
+    if (from >= 0) {
+      this.link(from, lane.id)
+    }
+    if (to >= 0) {
+      this.link(lane.id, to)
+    }
     return lane
   }
 
   private junction(n: SNode) {
-    const arms = n.arms.filter((a) => WIDTH[a.e.cls].speed)
-    if (!arms.length) return
+    const arms = n.arms.filter((a) => WIDTH[a.e.cls].speed !== 0)
+    if (arms.length === 0) {
+      return
+    }
     if (n.kind === 'mouth') {
       // The street and its tunnel are one lane after another.
       if (arms.length === 2) {
-        this.join(this.arrive(arms[0]), this.leave(arms[1]))
-        this.join(this.arrive(arms[1]), this.leave(arms[0]))
+        this.link(this.arrive(arms[0]!), this.leave(arms[1]!))
+        this.link(this.arrive(arms[1]!), this.leave(arms[0]!))
       }
       return
     }
@@ -389,28 +444,32 @@ export class Mapper {
     const j: Junction = { id: this.junctions.length, x: n.x, y: n.y, z: n.z, control: 'open', turns: [], phases: [] }
     this.junctions.push(j)
     this.junctionOf.set(n.id, j.id)
-    for (const a of arms) this.lanes[this.arrive(a)].junction = j.id
+    for (const a of arms) {
+      this.lanes[this.arrive(a)]!.junction = j.id
+    }
     const end = (l: number, last: boolean) => {
-      const p = this.lanes[l].path
-      const [a, b] = last ? [p.pts[p.pts.length - 2], p.pts[p.pts.length - 1]] : [p.pts[0], p.pts[1]]
+      const p = this.lanes[l]!.path
+      const [a, b] = last ? [p.pts[p.pts.length - 2]!, p.pts[p.pts.length - 1]!] : [p.pts[0]!, p.pts[1]!]
       const d = Math.hypot(b[0] - a[0], b[1] - a[1])
       const at = last ? b : a
-      return { p: [at[0], at[1]] as P2, d: [(b[0] - a[0]) / d, (b[1] - a[1]) / d] as P2 }
+      return { p: [at[0], at[1]] satisfies P2, d: [(b[0] - a[0]) / d, (b[1] - a[1]) / d] satisfies P2 }
     }
     if (n.kind === 'head') {
       // Round the turning circle.
-      const [a] = arms
+      const a = arms[0]!
       const [i, o] = [end(this.arrive(a), true), end(this.leave(a), false)]
       const h = Math.atan2(i.d[1], i.d[0])
       const rad = HEAD - 0.42
       const on = (g: number): P2 => [n.x + Math.cos(h + g) * rad, n.y + Math.sin(h + g) * rad]
       const g0 = -2.25
       const loop: Array<P2> = []
-      for (let k = 0; k <= 18; k++) loop.push(on(g0 + (-2 * g0 * k) / 18))
+      for (let k = 0; k <= 18; k++) {
+        loop.push(on(g0 + (-2 * g0 * k) / 18))
+      }
       const tan = (g: number): P2 => [-Math.sin(h + g), Math.cos(h + g)]
       this.turn(
         j,
-        [...curve(i.p, i.d, loop[0], tan(g0)), ...loop.slice(1), ...curve(loop[18], tan(-g0), o.p, o.d).slice(1)],
+        [...curve(i.p, i.d, loop[0]!, tan(g0)), ...loop.slice(1), ...curve(loop[18]!, tan(-g0), o.p, o.d).slice(1)],
         n.z,
         'back',
         laneWide(a.e),
@@ -427,7 +486,7 @@ export class Mapper {
       const on = (g: number): P2 => [n.x + Math.cos(g) * R, n.y + Math.sin(g) * R]
       const tan = (g: number): P2 => [-Math.sin(g), Math.cos(g)]
       const piece = (g0: number, g1: number) => {
-        const s = (g1 - g0 + TAU) % TAU || TAU
+        const s = (g1 - g0 + TAU) % TAU !== 0 ? (g1 - g0 + TAU) % TAU : TAU
         const m = Math.max(3, Math.ceil((s * R) / 0.2))
         return Array.from({ length: m + 1 }, (_, i) => on(g0 + (s * i) / m))
       }
@@ -435,12 +494,12 @@ export class Mapper {
       const links = arms.map((a, i) =>
         this.turn(
           j,
-          piece(a.angle + swing, arms[(i + 1) % k].angle - swing),
+          piece(a.angle + swing, arms[(i + 1) % k]!.angle - swing),
           n.z,
           'straight',
           0.8,
-          pass[i].id,
-          pass[(i + 1) % k].id,
+          pass[i]!.id,
+          pass[(i + 1) % k]!.id,
         ),
       )
       arms.forEach((a, i) => {
@@ -452,7 +511,7 @@ export class Mapper {
           'right',
           0.7,
           this.arrive(a),
-          links[i].id,
+          links[i]!.id,
         )
         this.turn(
           j,
@@ -460,25 +519,27 @@ export class Mapper {
           n.z,
           'right',
           0.7,
-          links[(i + k - 1) % k].id,
+          links[(i + k - 1) % k]!.id,
           this.leave(a),
         )
         // Whoever is on the circle goes first.
-        const [e, p] = [enter.path.length, pass[i].path.length]
-        enter.conflicts.push({ lane: pass[i].id, s: e, otherS: p, yields: true })
-        pass[i].conflicts.push({ lane: enter.id, s: p, otherS: e, yields: false })
+        const [e, p] = [enter.path.length, pass[i]!.path.length]
+        enter.conflicts.push({ lane: pass[i]!.id, s: e, otherS: p, yields: true })
+        pass[i]!.conflicts.push({ lane: enter.id, s: p, otherS: e, yields: false })
       })
       return
     }
     // ---- an ordinary crossing
     const k = arms.length
-    j.control = k > 2 && busy === k ? 'signals' : k > 2 && busy ? 'give-way' : 'open'
+    j.control = k > 2 && busy === k ? 'signals' : k > 2 && busy !== 0 ? 'give-way' : 'open'
     /** How much right somebody has to go first: the bigger road, then the straight one, then whoever turns least. */
     const through = (a: Arm) => arms.some((b) => b !== a && Math.abs(((b.angle - a.angle + TAU) % TAU) - Math.PI) < 0.6)
     const right = new Map<number, number>()
-    for (const a of arms)
+    for (const a of arms) {
       for (const b of arms) {
-        if (a === b && k > 1) continue
+        if (a === b && k > 1) {
+          continue
+        }
         const [i, o] = [end(this.arrive(a), true), end(this.leave(b), false)]
         const turn = ((Math.atan2(o.d[1], o.d[0]) - Math.atan2(i.d[1], i.d[0]) + 9.42478) % TAU) - Math.PI
         const way = turn > 0.55 ? 'left' : turn < -0.55 ? 'right' : 'straight'
@@ -496,22 +557,31 @@ export class Mapper {
           (a.e.cls === 'avenue' ? 40 : a.e.cls === 'collector' ? 30 : 0) +
             (through(a) ? 10 : 0) +
             (way === 'straight' ? 4 : way === 'right' ? 3 : 0) +
-            (arms.indexOf(a) % 2 ? 0.5 : 0) +
+            (arms.indexOf(a) % 2 !== 0 ? 0.5 : 0) +
             arms.indexOf(a) * 0.01,
         )
       }
-    for (const p of j.turns)
+    }
+    for (const p of j.turns) {
       for (const q of j.turns) {
-        if (q <= p) continue
-        const [a, b] = [this.lanes[p], this.lanes[q]]
+        if (q <= p) {
+          continue
+        }
+        const [a, b] = [this.lanes[p]!, this.lanes[q]!]
         // From the same lane: they follow each other, they do not meet.
-        if (a.prev[0] === b.prev[0]) continue
+        if (a.prev[0] === b.prev[0]) {
+          continue
+        }
         const hit = meet(a.path, b.path)
-        if (!hit) continue
-        const yields = right.get(p)! < right.get(q)!
+        if (!hit) {
+          continue
+        }
+        const [rp, rq] = [right.get(p), right.get(q)]
+        const yields = rp !== undefined && rq !== undefined && rp < rq
         a.conflicts.push({ lane: q, s: hit[0], otherS: hit[1], yields })
         b.conflicts.push({ lane: p, s: hit[1], otherS: hit[0], yields: !yields })
       }
+    }
   }
 
   /** Pavements down both sides of every street, round every corner, and across every arm. */
@@ -523,15 +593,19 @@ export class Mapper {
     const lane = (e: SEdge) => e.cls === 'lane'
     const mid = new Map<Arm, number>()
     const off = (e: SEdge) => lineOf(e.cls) - WIDTH[e.cls].pave / 2
-    const out = (a: Arm) => (a.t ? a.t + CROSS : 0)
+    const out = (a: Arm) => (a.t !== 0 ? a.t + CROSS : 0)
     for (const n of net.nodes) {
       if (n.arms.every((a) => lane(a.e))) {
         const c = this.walkNode(n.x, n.y, n.z + PZ)
-        for (const a of n.arms) mid.set(a, c)
+        for (const a of n.arms) {
+          mid.set(a, c)
+        }
         continue
       }
       for (const a of n.arms) {
-        if (lane(a.e) || a.e.tunnel) continue
+        if (lane(a.e) || a.e.tunnel) {
+          continue
+        }
         const s = out(a)
         const w = off(a.e)
         const [l, r] = [armAt(a, s, w), armAt(a, s, -w)]
@@ -539,15 +613,15 @@ export class Mapper {
       }
       const arms = n.arms.filter((a) => pair.has(a))
       const j = this.junctionOf.get(n.id) ?? -1
-      const signals = j >= 0 && this.junctions[j].control === 'signals'
+      const signals = j >= 0 && this.junctions[j]!.control === 'signals'
       arms.forEach((a, i) => {
-        const b = arms[(i + 1) % arms.length]
-        const [p, q] = [pair.get(a)![0], pair.get(b)![1]]
+        const b = arms[(i + 1) % arms.length]!
+        const [p, q] = [must(pair.get(a))[0], must(pair.get(b))[1]]
         // Round the corner to the next street, or round the end of this one.
         if (n.kind !== 'mouth') {
           let pts: Array<P2>
           const [ad, bd] = [armDir(a, out(a)), armDir(b, out(b))]
-          const [from, to] = [this.nodes[p], this.nodes[q]]
+          const [from, to] = [this.nodes[p]!, this.nodes[q]!]
           if (n.kind === 'head') {
             const rad = HEAD + 0.24
             const g0 = Math.atan2(-ad[1], -ad[0]) - 2.2
@@ -556,9 +630,9 @@ export class Mapper {
               n.y + Math.sin(g0 + (4.4 * k) / 24) * rad,
             ])
             pts = [
-              ...curve([from.x, from.y], [-ad[0], -ad[1]], ring[0], [-Math.sin(g0), Math.cos(g0)]),
+              ...curve([from.x, from.y], [-ad[0], -ad[1]], ring[0]!, [-Math.sin(g0), Math.cos(g0)]),
               ...ring.slice(1),
-              ...curve(ring[24], [-Math.sin(g0 + 4.4), Math.cos(g0 + 4.4)], [to.x, to.y], ad).slice(1),
+              ...curve(ring[24]!, [-Math.sin(g0 + 4.4), Math.cos(g0 + 4.4)], [to.x, to.y], ad).slice(1),
             ]
           } else if (n.kind === 'round') {
             const rad = CIRCLE.kerb + 0.3
@@ -570,11 +644,13 @@ export class Mapper {
               n.y + Math.sin(g0 + (s * k) / m) * rad,
             ])
             pts = [
-              ...curve([from.x, from.y], [-ad[0], -ad[1]], ring[0], [-Math.sin(g0), Math.cos(g0)]),
+              ...curve([from.x, from.y], [-ad[0], -ad[1]], ring[0]!, [-Math.sin(g0), Math.cos(g0)]),
               ...ring.slice(1),
-              ...curve(ring[m], [-Math.sin(g1), Math.cos(g1)], [to.x, to.y], bd).slice(1),
+              ...curve(ring[m]!, [-Math.sin(g1), Math.cos(g1)], [to.x, to.y], bd).slice(1),
             ]
-          } else pts = curve([from.x, from.y], [-ad[0], -ad[1]], [to.x, to.y], bd, 0.25)
+          } else {
+            pts = curve([from.x, from.y], [-ad[0], -ad[1]], [to.x, to.y], bd, 0.25)
+          }
           this.rail(
             p,
             q,
@@ -583,10 +659,12 @@ export class Mapper {
             WIDTH[a.e.cls].pave,
           )
         }
-        if (n.kind === 'head') return
+        if (n.kind === 'head') {
+          return
+        }
         // Straight across.
-        const [l, r] = pair.get(a)!
-        const [u, v] = [this.nodes[l], this.nodes[r]]
+        const [l, r] = must(pair.get(a))
+        const [u, v] = [this.nodes[l]!, this.nodes[r]!]
         const c = this.rail(
           l,
           r,
@@ -602,28 +680,30 @@ export class Mapper {
         c.junction = signals ? j : -1
         const s = a.out ? out(a) : a.e.len - out(a)
         this.crossings.push({ e: a.e, s, node: n.id, rail: c, kind: signals ? 'signals' : 'plain' })
-        const [go, back] = this.laneOf.get(a.e)!
+        const [go, back] = must(this.laneOf.get(a.e))
         c.lanes = [go, back]
         for (const id of c.lanes) {
           const hit = nearest(
-            this.lanes[id].path,
+            this.lanes[id]!.path,
             n.kind === 'mouth' ? n.x : (u.x + v.x) / 2,
             n.kind === 'mouth' ? n.y : (u.y + v.y) / 2,
           )
-          this.lanes[id].crossings.push({
+          this.lanes[id]!.crossings.push({
             walk: c.id,
             from: Math.max(0, hit.s - CROSSING / 2),
-            to: Math.min(this.lanes[id].path.length, hit.s + CROSSING / 2),
+            to: Math.min(this.lanes[id]!.path.length, hit.s + CROSSING / 2),
           })
         }
       })
     }
     for (const e of net.edges) {
-      if (e.tunnel) continue
+      if (e.tunnel) {
+        continue
+      }
       const [a, b] = this.ends(e)
       if (lane(e)) {
-        const pts = e.path.map(([x, y], i): Pt => [x, y, e.zs[i] + PZ])
-        const r = this.rail(mid.get(a)!, mid.get(b)!, pts, 'path', WIDTH[e.cls].half * 1.7)
+        const pts = e.path.map(([x, y], i): Pt => [x, y, e.zs[i]! + PZ])
+        const r = this.rail(must(mid.get(a)), must(mid.get(b)), pts, 'path', WIDTH[e.cls].half * 1.7)
         this.paveOf.set(e, [r, r])
         continue
       }
@@ -635,8 +715,8 @@ export class Mapper {
           const s = s0 + ((s1 - s0) * i) / n
           return [...beside(e, s, w * k), high(e, s) - ROAD + PZ]
         })
-      const [al, ar] = pair.get(a)!
-      const [bl, br] = pair.get(b)!
+      const [al, ar] = must(pair.get(a))
+      const [bl, br] = must(pair.get(b))
       const name = { street: e.name }
       this.paveOf.set(e, [
         this.rail(al, br, side(1), 'pavement', WIDTH[e.cls].pave, name),
@@ -644,11 +724,13 @@ export class Mapper {
       ])
     }
     // A footway through every tunnel: long, dry, and the only way if you missed the bus.
-    for (const e of net.edges)
+    for (const e of net.edges) {
       if (e.tunnel) {
-        const ends = [e.a, e.b].map((n) => net.nodes[n].arms.find((q) => pair.has(q))!)
-        if (!ends[0] || !ends[1]) continue
-        const [p, q] = [pair.get(ends[0])![1], pair.get(ends[1])![0]]
+        const ends = [e.a, e.b].map((n) => must(net.nodes[n]!.arms.find((q) => pair.has(q))))
+        if (!ends[0] || !ends[1]) {
+          continue
+        }
+        const [p, q] = [must(pair.get(ends[0]))[1], must(pair.get(ends[1]))[0]]
         const n = Math.ceil(e.len / 0.8)
         this.rail(
           p,
@@ -662,30 +744,44 @@ export class Mapper {
           { tunnel: true },
         )
       }
+    }
   }
 
   /** Green for everything that does not meet: first the ones that go straight, then whoever is left. */
   private phases(j: Junction) {
-    if (j.control !== 'signals') return
+    if (j.control !== 'signals') {
+      return
+    }
     const walks = this.crossings.filter((c) => c.kind === 'signals' && c.rail.junction === j.id).map((c) => c.rail)
     const over = (t: DriveLane, w: Rail) => [...t.prev, ...t.next].some((l) => w.lanes.includes(l))
-    const turns = j.turns.map((t) => this.lanes[t])
+    const turns = j.turns.map((t) => this.lanes[t]!)
     const clash = (a: DriveLane, b: DriveLane) => a.conflicts.some((c) => c.lane === b.id)
     const order = [...turns].sort((a, b) => rankOf(a) - rankOf(b))
     const waiting = new Set<DriveLane | Rail>([...order, ...walks])
-    while (waiting.size) {
+    while (waiting.size !== 0) {
       const go: Array<DriveLane> = []
       const cross: Array<Rail> = []
       const fits = (q: DriveLane | Rail) =>
         'next' in q ? go.every((t) => !clash(t, q)) && cross.every((w) => !over(q, w)) : go.every((t) => !over(t, q))
       const add = (q: DriveLane | Rail) => {
-        if (!fits(q)) return
-        if ('next' in q) go.push(q)
-        else cross.push(q)
+        if (!fits(q)) {
+          return
+        }
+        if ('next' in q) {
+          go.push(q)
+        } else {
+          cross.push(q)
+        }
         waiting.delete(q)
       }
-      for (const q of [...waiting]) add(q)
-      for (const q of [...order, ...walks]) if (!('next' in q ? go.includes(q) : cross.includes(q))) add(q)
+      for (const q of Array.from(waiting)) {
+        add(q)
+      }
+      for (const q of [...order, ...walks]) {
+        if (!('next' in q ? go.includes(q) : cross.includes(q))) {
+          add(q)
+        }
+      }
       j.phases.push({
         turns: go.map((t) => t.id),
         walks: cross.map((w) => w.id),
@@ -694,22 +790,24 @@ export class Mapper {
     }
   }
 
-  level = (j: number) => this.junctions[j].control
+  level = (j: number) => this.junctions[j]!.control
 
   /** Everything numbered, every cut made, every door on its link. */
   finish(): StreetMap {
     const walks: Array<WalkLink> = []
     const first = new Map<number, Array<number>>()
     for (const r of this.rails) {
-      if (r.dead) continue
+      if (r.dead) {
+        continue
+      }
       const cuts = [{ s: 0, node: r.a }, ...r.cuts.sort((a, b) => a.s - b.s), { s: r.path.length, node: r.b }]
       const ids: Array<number> = []
       for (let i = 1; i < cuts.length; i++) {
-        const [c, d] = [cuts[i - 1], cuts[i]]
-        const [p, q] = [this.nodes[c.node], this.nodes[d.node]]
+        const [c, d] = [cuts[i - 1]!, cuts[i]!]
+        const [p, q] = [this.nodes[c.node]!, this.nodes[d.node]!]
         const pts: Array<Pt> = [
           [p.x, p.y, p.z],
-          ...r.path.pts.filter((_, k) => r.path.at[k] > c.s + 0.03 && r.path.at[k] < d.s - 0.03),
+          ...r.path.pts.filter((_, k) => r.path.at[k]! > c.s + 0.03 && r.path.at[k]! < d.s - 0.03),
           [q.x, q.y, q.z],
         ]
         const id = walks.length
@@ -727,19 +825,31 @@ export class Mapper {
         p.links.push(id)
         q.links.push(id)
         ids.push(id)
-        for (const pin of r.pins)
-          if (pin.s >= c.s && (pin.s < d.s || i === cuts.length - 1))
-            pin.set(id, Math.min(walks[id].path.length, pin.s - c.s))
+        for (const pin of r.pins) {
+          if (pin.s >= c.s && (pin.s < d.s || i === cuts.length - 1)) {
+            pin.set(id, Math.min(walks[id]!.path.length, pin.s - c.s))
+          }
+        }
       }
       first.set(r.id, ids)
     }
     // Crossings are never cut, so their one link has their number.
-    for (const l of this.lanes) for (const c of l.crossings) c.walk = first.get(c.walk)![0]
-    for (const j of this.junctions) for (const p of j.phases) p.walks = p.walks.map((w) => first.get(w)![0])
+    for (const l of this.lanes) {
+      for (const c of l.crossings) {
+        c.walk = must(first.get(c.walk))[0]!
+      }
+    }
+    for (const j of this.junctions) {
+      for (const p of j.phases) {
+        p.walks = p.walks.map((w) => must(first.get(w))[0]!)
+      }
+    }
     // Nodes nobody uses are left out, and the rest counted again.
-    const used = this.nodes.filter((n) => n.links.length)
+    const used = this.nodes.filter((n) => n.links.length !== 0)
     const id = new Map(used.map((n, i) => [n.id, i]))
-    for (const w of walks) [w.a, w.b] = [id.get(w.a)!, id.get(w.b)!]
+    for (const w of walks) {
+      ;[w.a, w.b] = [must(id.get(w.a)), must(id.get(w.b))]
+    }
     used.forEach((n, i) => {
       n.id = i
     })
@@ -765,12 +875,16 @@ const meet = (a: Path, b: Path): [number, number] | null => {
   const pick = (p: Path, q: Path) => {
     for (let s = 0; s <= p.length + 0.05; s += 0.1) {
       const o = along(p, Math.min(s, p.length))
-      if (nearest(q, o.x, o.y).d < near) return Math.min(s, p.length)
+      if (nearest(q, o.x, o.y).d < near) {
+        return Math.min(s, p.length)
+      }
     }
     return -1
   }
   const s = pick(a, b)
-  if (s < 0) return null
+  if (s < 0) {
+    return null
+  }
   const r = pick(b, a)
   return r < 0 ? null : [s, r]
 }

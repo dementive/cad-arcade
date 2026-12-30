@@ -258,15 +258,25 @@ const FACTS = [
 /** Who dares ask for it gets a story about today, about the shop, or about the part. */
 export const gazette = (now: Now | null, talk: Record<string, string | undefined>) => {
   const dice = Math.random()
-  if (holidays() && dice < 0.2) return pick(FESTIVE)
-  if (now?.rain && dice < 0.5) return pick(WET)
-  if (now?.chips && dice < 0.5) return pick(CHIPPY)
+  if (holidays() && dice < 0.2) {
+    return pick(FESTIVE)
+  }
+  if (now?.rain && dice < 0.5) {
+    return pick(WET)
+  }
+  if (now?.chips && dice < 0.5) {
+    return pick(CHIPPY)
+  }
   if (now && dice < 0.55) {
     const here = TIMES.find(([a, b]) => now.hour >= a && now.hour < b)
-    if (here) return pick(here[2])
+    if (here) {
+      return pick(here[2])
+    }
   }
-  if (dice < 0.7) return pickFor(FACTS, talk)
-  return pick([SPORT, COUNCIL, SCHOOL, CHURCH, COURT, ADS, ADS, WEATHER_WORDS][Math.floor(Math.random() * 8)])
+  if (dice < 0.7) {
+    return pickFor(FACTS, talk)
+  }
+  return pick([SPORT, COUNCIL, SCHOOL, CHURCH, COURT, ADS, ADS, WEATHER_WORDS][Math.floor(Math.random() * 8)]!)
 }
 export const aftermath = (what: string) => AFTER[what] ?? []
 
@@ -457,15 +467,16 @@ export const describe = (
 ) => {
   const at = place || 'nowhere in particular'
   const mix = (list: Array<string>, salt: number) =>
-    list[Math.abs(Math.imul(seed + salt, 0x9e3779b1) >> 8) % list.length]
+    list[Math.abs(Math.imul(seed + salt, 0x9e3779b1) >> 8) % list.length]!
   const words = { ...facts, at, why: reason }
-  const lines = DOING.find(([test]) => test.test(activity))?.[1].filter((l) => place || !l.includes('{at}'))
-  const text = lines?.length
-    ? mix(lines, 1)
-    : `${activity[0]?.toUpperCase() ?? ''}${activity.slice(1)}${place ? ` at ${place}` : ''}`
+  const lines = DOING.find(([test]) => test.test(activity))?.[1].filter((l) => place !== '' || !l.includes('{at}'))
+  const text =
+    lines && lines.length !== 0
+      ? mix(lines, 1)
+      : `${activity[0]?.toUpperCase() ?? ''}${activity.slice(1)}${place ? ` at ${place}` : ''}`
   const why = REASONS.find(([test]) => test.test(reason))?.[1]
   const said = text.replace(/\{(\w+)\}/g, (_, k: string) => (words as Record<string, string | undefined>)[k] ?? '')
-  return reason ? `${said}. ${why ? mix(why, 2) : `${reason[0].toUpperCase()}${reason.slice(1)}.`}` : said
+  return reason ? `${said}. ${why ? mix(why, 2) : `${reason[0]!.toUpperCase()}${reason.slice(1)}.`}` : said
 }
 
 /** While it is being built. The planner says what it is doing; this is how the site office writes it down. */

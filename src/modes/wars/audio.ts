@@ -6,12 +6,12 @@ import type { Event, Sim } from './sim'
  * are from what you look at, so forty people hitting each other sounds like a fight and not like static.
  */
 export class WarAudio {
-  private last = new Map<string, number>()
-  private hiss: AudioBuffer
-  private music: GainNode
-  private bus: GainNode
-  private crowd = noise(420, 'bandpass')
-  private timer = 0
+  private readonly last = new Map<string, number>()
+  private readonly hiss: AudioBuffer
+  private readonly music: GainNode
+  private readonly bus: GainNode
+  private readonly crowd = noise(420, 'bandpass')
+  private readonly timer: number = 0
   private next = 0
   private beat = 0
   private heat = 0
@@ -31,7 +31,9 @@ export class WarAudio {
     this.music.connect(out)
     this.hiss = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate)
     const d = this.hiss.getChannelData(0)
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    for (let i = 0; i < d.length; i++) {
+      d[i] = Math.random() * 2 - 1
+    }
     this.next = ctx.currentTime + 0.1
     this.timer = window.setInterval(() => this.schedule(), 60)
   }
@@ -43,7 +45,9 @@ export class WarAudio {
   }
   private ready(name: string, gap: number) {
     const now = audio().ctx.currentTime
-    if (now - (this.last.get(name) ?? -9) < gap) return false
+    if (now - (this.last.get(name) ?? -9) < gap) {
+      return false
+    }
     this.last.set(name, now)
     return true
   }
@@ -103,13 +107,15 @@ export class WarAudio {
       [2.76, 0.55],
       [5.4, 0.3],
       [8.9, 0.14],
-    ] as const)
+    ] as const) {
       this.tone(base * r, base * r * 0.995, seconds / (0.6 + r * 0.25), 'sine', volume * v, delay)
+    }
   }
 
   click(ok = true) {
-    if (ok) this.tone(620, 880, 0.07, 'triangle', 0.22)
-    else {
+    if (ok) {
+      this.tone(620, 880, 0.07, 'triangle', 0.22)
+    } else {
       this.tone(210, 150, 0.09, 'square', 0.07)
       this.tone(150, 110, 0.1, 'square', 0.07, 0.08)
     }
@@ -119,10 +125,12 @@ export class WarAudio {
     const [a, b] = which === 'attack' ? [1500, 2300] : which === 'hold' ? [1800, 1800] : [2200, 1350]
     this.tone(a, b, 0.2, 'triangle', 0.13)
     this.tone(a * 1.02, b * 1.02, 0.2, 'sine', 0.1)
-    if (which === 'hold') this.tone(1800, 1800, 0.16, 'triangle', 0.13, 0.24)
+    if (which === 'hold') {
+      this.tone(1800, 1800, 0.16, 'triangle', 0.13, 0.24)
+    }
   }
 
-  hear(events: Array<Event>, sim: Sim, focus: number) {
+  hear(events: Array<Event>, _sim: Sim, focus: number) {
     for (const e of events) {
       const at = 's' in e ? e.s : 'u' in e ? e.u.s : 'shot' in e ? e.shot.to.s : focus
       const v = Math.max(0.16, 1 - Math.abs(at - focus) / 120)
@@ -130,13 +138,17 @@ export class WarAudio {
       if (e.is === 'hire') {
         if (this.ready('hire', 0.1)) {
           this.wash(700, 0.12, 0.14 * v)
-          this.tone(e.u.team ? 300 : 440, e.u.team ? 260 : 660, 0.12, 'triangle', 0.13 * v)
-          if (e.u.k.role === 'heavy') this.tone(90, 55, 0.35, 'triangle', 0.4 * v, 0.1)
+          this.tone(e.u.team !== 0 ? 300 : 440, e.u.team !== 0 ? 260 : 660, 0.12, 'triangle', 0.13 * v)
+          if (e.u.k.role === 'heavy') {
+            this.tone(90, 55, 0.35, 'triangle', 0.4 * v, 0.1)
+          }
         }
       } else if (e.is === 'swing') {
-        if (e.u.k.role === 'heavy' && this.ready('whoosh', 0.15)) this.wash(300, 0.4, 0.09 * v, 'bandpass', 0.1, 1100)
+        if (e.u.k.role === 'heavy' && this.ready('whoosh', 0.15)) {
+          this.wash(300, 0.4, 0.09 * v, 'bandpass', 0.1, 1100)
+        }
       } else if (e.is === 'contact') {
-        if (e.big && this.ready('slam', 0.09)) {
+        if (e.big !== 0 && this.ready('slam', 0.09)) {
           if (e.u.k.id === 'programmer') {
             this.tone(1900 * j, 240, 0.3, 'sawtooth', 0.09 * v)
             this.tone(120, 45, 0.3, 'sine', 0.4 * v)
@@ -148,33 +160,43 @@ export class WarAudio {
         }
       } else if (e.is === 'hurt') {
         if (e.by === 'coolant') {
-          if (this.ready('wet', 0.12)) this.wash(2600, 0.12, 0.06 * v, 'bandpass')
+          if (this.ready('wet', 0.12)) {
+            this.wash(2600, 0.12, 0.06 * v, 'bandpass')
+          }
         } else if (this.ready('hit', 0.055)) {
-          const metal = e.u.k.robot || (e.u.k.role === 'heavy' && e.u.k.id !== 'oldhand')
-          if (metal) this.clang(560 * j, 0.16, 0.06 * v)
-          else {
+          const metal = e.u.k.robot === true || (e.u.k.role === 'heavy' && e.u.k.id !== 'oldhand')
+          if (metal) {
+            this.clang(560 * j, 0.16, 0.06 * v)
+          } else {
             this.tone(230 * j, 90, 0.09, 'triangle', 0.24 * v)
             this.wash(1700, 0.05, 0.13 * v)
           }
-          if (e.edge && this.ready('edge', 0.2)) this.tone(1300 * j, 900, 0.06, 'square', 0.035 * v)
+          if (e.edge && this.ready('edge', 0.2)) {
+            this.tone(1300 * j, 900, 0.06, 'square', 0.035 * v)
+          }
         }
       } else if (e.is === 'shoot') {
         const { kind } = e.shot
-        if (kind === 'punch' && this.ready('throw', 0.08)) this.wash(1500, 0.13, 0.08 * v, 'bandpass', 0, 3200)
-        else if (kind === 'oilcan' && this.ready('oil', 0.09)) this.tone(340 * j, 720, 0.09, 'sine', 0.17 * v)
-        else if ((kind === 'coolant' || kind === 'jet') && this.ready('jet', 0.13))
+        if (kind === 'punch' && this.ready('throw', 0.08)) {
+          this.wash(1500, 0.13, 0.08 * v, 'bandpass', 0, 3200)
+        } else if (kind === 'oilcan' && this.ready('oil', 0.09)) {
+          this.tone(340 * j, 720, 0.09, 'sine', 0.17 * v)
+        } else if ((kind === 'coolant' || kind === 'jet') && this.ready('jet', 0.13)) {
           this.wash(3400, 0.16, 0.055 * v, 'highpass')
-        else if (kind === 'probe' && this.ready('probe', 0.1)) {
+        } else if (kind === 'probe' && this.ready('probe', 0.1)) {
           this.tone(2500, 1900, 0.05, 'square', 0.06 * v)
           this.wash(5000, 0.22, 0.12 * v, 'highpass', 0.01)
           this.tone(170, 60, 0.16, 'sine', 0.3 * v)
-        } else if (kind === 'drone' && this.ready('drop', 0.12)) this.tone(900 * j, 330, 0.3, 'sine', 0.06 * v)
-        else if (kind === 'rivet' && this.ready('rivet', 0.09)) {
+        } else if (kind === 'drone' && this.ready('drop', 0.12)) {
+          this.tone(900 * j, 330, 0.3, 'sine', 0.06 * v)
+        } else if (kind === 'rivet' && this.ready('rivet', 0.09)) {
           this.tone(420 * j, 160, 0.05, 'square', 0.05 * v)
           this.wash(3200, 0.05, 0.1 * v, 'bandpass')
-        } else if (kind === 'screw' && this.ready('screw', 0.07)) this.tone(1500 * j, 2300, 0.05, 'square', 0.022 * v)
-        else if (kind === 'grease' && this.ready('grease', 0.09)) this.tone(210 * j, 420, 0.08, 'sine', 0.16 * v)
-        else if (kind === 'bucket' || kind === 'pallet') {
+        } else if (kind === 'screw' && this.ready('screw', 0.07)) {
+          this.tone(1500 * j, 2300, 0.05, 'square', 0.022 * v)
+        } else if (kind === 'grease' && this.ready('grease', 0.09)) {
+          this.tone(210 * j, 420, 0.08, 'sine', 0.16 * v)
+        } else if (kind === 'bucket' || kind === 'pallet') {
           this.tone(150, 420, 0.18, 'triangle', 0.18 * v)
           this.wash(900, 0.22, 0.14 * v, 'bandpass', 0.02, 2200)
         } else if (kind === 'drill') {
@@ -183,7 +205,9 @@ export class WarAudio {
         } else if (kind === 'tailstock' || kind === 'bar') {
           this.tone(150 * j, 38, 0.32, 'sine', 0.6 * v)
           this.wash(1300, 0.24, 0.24 * v)
-          if (kind === 'bar') this.clang(700, 0.35, 0.05 * v)
+          if (kind === 'bar') {
+            this.clang(700, 0.35, 0.05 * v)
+          }
         }
       } else if (e.is === 'land') {
         if (e.shot.kind === 'drone' && this.ready('crate', 0.1)) {
@@ -192,16 +216,24 @@ export class WarAudio {
         } else if (e.shot.kind === 'pallet' && this.ready('pallet', 0.08)) {
           this.wash(900, 0.18, 0.28 * v)
           this.tone(210 * j, 80, 0.16, 'triangle', 0.32 * v)
-        } else if (e.shot.kind === 'bucket')
-          for (let i = 0; i < 4; i++) this.clang((1700 + Math.random() * 1200) * j, 0.12, 0.05 * v, i * 0.035)
+        } else if (e.shot.kind === 'bucket') {
+          for (let i = 0; i < 4; i++) {
+            this.clang((1700 + Math.random() * 1200) * j, 0.12, 0.05 * v, i * 0.035)
+          }
+        }
       } else if (e.is === 'zap') {
         if (e.id === 'setter') {
-          if (this.ready('setter', 0.09)) this.tone(2300 * j, 1700, 0.04, 'square', 0.022 * v)
+          if (this.ready('setter', 0.09)) {
+            this.tone(2300 * j, 1700, 0.04, 'square', 0.022 * v)
+          }
         } else if (e.id === 'edm') {
-          for (let i = 0; i < 5; i++) this.wash(4200, 0.05, 0.2 * v, 'highpass', i * 0.045)
+          for (let i = 0; i < 5; i++) {
+            this.wash(4200, 0.05, 0.2 * v, 'highpass', i * 0.045)
+          }
           this.tone(95, 60, 0.35, 'sawtooth', 0.13 * v)
-        } else if (e.id === 'waterjet') this.wash(5200, 0.4, 0.2 * v, 'highpass', 0, 2600)
-        else {
+        } else if (e.id === 'waterjet') {
+          this.wash(5200, 0.4, 0.2 * v, 'highpass', 0, 2600)
+        } else {
           this.tone(1250, 210, 0.42, 'sawtooth', 0.075 * v)
           this.tone(90, 40, 0.35, 'sine', 0.4 * v)
         }
@@ -211,8 +243,9 @@ export class WarAudio {
             this.tone(110, 32, 0.6, 'sine', 0.6 * v)
             this.wash(700, 0.5, 0.3 * v)
             this.clang(190, 0.8, 0.1 * v, 0.05)
-          } else if (e.u.k.robot) this.tone(900, 90, 0.4, 'square', 0.06 * v)
-          else {
+          } else if (e.u.k.robot) {
+            this.tone(900, 90, 0.4, 'square', 0.06 * v)
+          } else {
             this.tone(330 * j, 130, 0.17, 'triangle', 0.15 * v)
             this.tone(120, 60, 0.12, 'sine', 0.3 * v, 0.16)
           }
@@ -224,7 +257,7 @@ export class WarAudio {
         }
       } else if (e.is === 'wall') {
         if (this.ready(`wall${e.team}`, 0.13)) {
-          this.tone(e.team ? 190 : 120, 50, 0.2, 'triangle', (e.team ? 0.24 : 0.42) * (0.5 + v * 0.5))
+          this.tone(e.team !== 0 ? 190 : 120, 50, 0.2, 'triangle', (e.team !== 0 ? 0.24 : 0.42) * (0.5 + v * 0.5))
           this.wash(600, 0.12, 0.16 * v)
         }
       } else if (e.is === 'tap') {
@@ -238,16 +271,21 @@ export class WarAudio {
         this.clang(230, 1, 0.14 * v)
       } else if (e.is === 'vise') {
         this.tone(1500, 500, 0.6, 'sine', 0.05 * v)
-      } else if (e.is === 'air') this.wash(900, 0.55, 0.34 * v, 'bandpass', 0, 2600)
-      else if (e.is === 'slot' || e.is === 'turret') {
-        if (e.team) continue
+      } else if (e.is === 'air') {
+        this.wash(900, 0.55, 0.34 * v, 'bandpass', 0, 2600)
+      } else if (e.is === 'slot' || e.is === 'turret') {
+        if (e.team !== 0) {
+          continue
+        }
         if (e.is === 'turret' && !e.id) {
           this.tone(1320, 1980, 0.09, 'square', 0.04)
           this.wash(700, 0.16, 0.14)
           continue
         }
         this.clang(e.is === 'slot' ? 420 : 610, 0.4, 0.12)
-        for (let i = 0; i < 4; i++) this.wash(2200, 0.05, 0.12, 'bandpass', 0.1 + i * 0.07)
+        for (let i = 0; i < 4; i++) {
+          this.wash(2200, 0.05, 0.12, 'bandpass', 0.1 + i * 0.07)
+        }
       } else if (e.is === 'age') {
         const up = e.team === 0
         this.tone(70, 32, 0.9, 'sine', up ? 0.8 : 0.5, 0.75)
@@ -255,29 +293,40 @@ export class WarAudio {
         const notes = up ? [523, 659, 784, 1047, 1319] : [392, 370, 349, 330]
         notes.forEach((f, i) => {
           this.tone(f, f, up ? 0.5 : 0.3, 'triangle', up ? 0.17 : 0.09, 0.12 + i * 0.11)
-          if (up) this.tone(f * 2, f * 2, 0.35, 'square', 0.022, 0.12 + i * 0.11)
+          if (up) {
+            this.tone(f * 2, f * 2, 0.35, 'square', 0.022, 0.12 + i * 0.11)
+          }
         })
       } else if (e.is === 'special') {
         if (e.id === 'key') {
-          for (let i = 0; i < 9; i++) this.wash(500, 0.13, 0.22, 'bandpass', 0.35 + i * 0.14, 1500)
+          for (let i = 0; i < 9; i++) {
+            this.wash(500, 0.13, 0.22, 'bandpass', 0.35 + i * 0.14, 1500)
+          }
           this.clang(310, 1.3, 0.16, 0.3)
         } else if (e.id === 'rapid') {
           this.tone(180, 2100, 0.6, 'sawtooth', 0.09)
           this.tone(2100, 1750, 2.1, 'sawtooth', 0.055, 0.6)
           this.wash(3000, 2.1, 0.2, 'bandpass', 0.6)
-        } else if (e.id === 'simul')
-          [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, f * 1.5, 0.2, 'sawtooth', 0.06, i * 0.07))
-        else if (e.id === 'dark') {
+        } else if (e.id === 'simul') {
+          ;[523, 784, 1047, 1568].forEach((f, i) => this.tone(f, f * 1.5, 0.2, 'sawtooth', 0.06, i * 0.07))
+        } else if (e.id === 'dark') {
           this.clang(90, 1.6, 0.4)
           this.tone(220, 36, 1.9, 'sawtooth', 0.12)
-        } else this.tone(2600, 500, 0.7, 'sine', 0.09)
-      } else if (e.is === 'lookout') this.tone(e.team ? 440 : 660, e.team ? 330 : 990, 0.25, 'triangle', 0.13)
-      else if (e.is === 'late') for (let i = 0; i < 3; i++) this.tone(480, 480, 0.35, 'sawtooth', 0.08, i * 0.5)
-      else if (e.is === 'claim') {
+        } else {
+          this.tone(2600, 500, 0.7, 'sine', 0.09)
+        }
+      } else if (e.is === 'lookout') {
+        this.tone(e.team !== 0 ? 440 : 660, e.team !== 0 ? 330 : 990, 0.25, 'triangle', 0.13)
+      } else if (e.is === 'late') {
+        for (let i = 0; i < 3; i++) {
+          this.tone(480, 480, 0.35, 'sawtooth', 0.08, i * 0.5)
+        }
+      } else if (e.is === 'claim') {
         this.tone(110, 28, 1.1, 'sine', 0.9)
         this.wash(700, 1, 0.5, 'lowpass', 0, 140)
-        for (let i = 0; i < 6; i++)
-          this.tone(i % 2 ? 620 : 830, i % 2 ? 620 : 830, 0.16, 'square', 0.05, 0.25 + i * 0.17)
+        for (let i = 0; i < 6; i++) {
+          this.tone(i % 2 !== 0 ? 620 : 830, i % 2 !== 0 ? 620 : 830, 0.16, 'square', 0.05, 0.25 + i * 0.17)
+        }
       } else if (e.is === 'over') {
         this.tone(100, 26, 1.8, 'sine', 0.9)
         this.wash(900, 1.8, 0.5, 'lowpass', 0, 120)
@@ -299,8 +348,12 @@ export class WarAudio {
   /** A work song: anvil, bass and a tune that picks up when the fight does. */
   private schedule() {
     const { ctx } = audio()
-    if (ctx.state !== 'running') return
-    if (this.next < ctx.currentTime - 0.3) this.next = ctx.currentTime + 0.05
+    if (ctx.state !== 'running') {
+      return
+    }
+    if (this.next < ctx.currentTime - 0.3) {
+      this.next = ctx.currentTime + 0.05
+    }
     const roots = [38, 38, 41, 36, 38, 38, 43, 45]
     const tune = '62 . 65 . 69 . 67 65 . . 62 . 60 . 62 . 65 . 69 . 72 . 70 69 . . 67 . 65 . 67 .'.split(' ')
     const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
@@ -308,14 +361,23 @@ export class WarAudio {
       const k = this.beat
       const d = Math.max(0, this.next - ctx.currentTime)
       const step = k % 16
-      const root = roots[Math.floor(k / 16) % 8]
+      const root = roots[Math.floor(k / 16) % 8]!
       const hot = this.heat
-      if (step % 8 === 0) this.tone(95, 38, 0.17, 'sine', 0.6, d, this.music)
-      if (step % 8 === 4) this.wash(1500, 0.1, 0.1 + hot * 0.12, 'highpass', d, 1500, this.music)
-      if (step === 6 || step === 14)
-        for (const r of [1, 2.7]) this.tone(1180 * r, 1170 * r, 0.16, 'sine', 0.07 / r, d, this.music)
-      if (hot > 0.25 && step % 2 === 0) this.wash(7000, 0.03, 0.05, 'highpass', d, 7000, this.music)
-      if (step % 4 === 0 || step === 6 || step === 11)
+      if (step % 8 === 0) {
+        this.tone(95, 38, 0.17, 'sine', 0.6, d, this.music)
+      }
+      if (step % 8 === 4) {
+        this.wash(1500, 0.1, 0.1 + hot * 0.12, 'highpass', d, 1500, this.music)
+      }
+      if (step === 6 || step === 14) {
+        for (const r of [1, 2.7]) {
+          this.tone(1180 * r, 1170 * r, 0.16, 'sine', 0.07 / r, d, this.music)
+        }
+      }
+      if (hot > 0.25 && step % 2 === 0) {
+        this.wash(7000, 0.03, 0.05, 'highpass', d, 7000, this.music)
+      }
+      if (step % 4 === 0 || step === 6 || step === 11) {
         this.tone(
           f(root),
           f(root),
@@ -325,8 +387,9 @@ export class WarAudio {
           d,
           this.music,
         )
-      const n = tune[Math.floor(k / 2) % 32]
-      if (k % 2 === 0 && n !== '.' && Math.floor(k / 64) % 3 !== 2)
+      }
+      const n = tune[Math.floor(k / 2) % 32]!
+      if (k % 2 === 0 && n !== '.' && Math.floor(k / 64) % 3 !== 2) {
         this.tone(
           f(+n),
           f(+n),
@@ -336,6 +399,7 @@ export class WarAudio {
           d,
           this.music,
         )
+      }
       this.next += 60 / (104 + this.age * 5 + hot * 10) / 4
       this.beat++
     }

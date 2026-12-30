@@ -1,5 +1,6 @@
 // The things that move about in the park: the bearing ball, coolant, swarf and the cutter on its rounds.
 
+import { must } from '../../core/must'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import {
@@ -47,11 +48,12 @@ const swarf = () => {
     g.translate(Math.cos(angle) * out, Math.sin(angle) * out, 0.35 + (2.1 - out) * 0.5 * random())
     curls.push(g)
   }
-  return mergeGeometries(curls)!
+  return mergeGeometries(curls)
 }
 
 /** The things that move about: bearing ball, coolant, swarf and a cutter on its rounds. */
 export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
+  'use no memo' // changes three.js objects and the live game in frames
   const ball = useRef<Mesh>(null)
   const columns = useRef<Array<Mesh | null>>([])
   const cutter = useRef<Group>(null)
@@ -61,7 +63,7 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
     const c = document.createElement('canvas')
     c.width = 512
     c.height = 256
-    const g = c.getContext('2d')!
+    const g = must(c.getContext('2d'))
     g.fillStyle = '#d3dae3'
     g.fillRect(0, 0, 512, 256)
     // A laser-marked equator, so you can see it roll.
@@ -75,7 +77,9 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
     }
     g.fillStyle = '#4a5462'
     g.font = '700 17px "Courier New", monospace'
-    for (let i = 0; i < 4; i++) g.fillText('GRADE 25', i * 128 + 12, 134)
+    for (let i = 0; i < 4; i++) {
+      g.fillText('GRADE 25', i * 128 + 12, 134)
+    }
     const map = new CanvasTexture(c)
     map.colorSpace = SRGBColorSpace
     map.anisotropy = 8
@@ -94,7 +98,7 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
     () => () => {
       made.map.dispose()
       made.chips.geometry.dispose()
-      ;(made.chips.material as MeshStandardMaterial).dispose()
+      made.chips.material.dispose()
       made.chips.dispose()
       made.mill.dispose()
       made.nut.dispose()
@@ -102,11 +106,13 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
     [made],
   )
   useFrame((_, delta) => {
-    ball.current!.position.copy(toys.ball.p)
-    ball.current!.quaternion.copy(toys.ball.q)
+    must(ball.current, 'current').position.copy(toys.ball.p)
+    must(ball.current, 'current').quaternion.copy(toys.ball.q)
     toys.jets.forEach((j, i) => {
       const m = columns.current[i]
-      if (!m) return
+      if (!m) {
+        return
+      }
       m.visible = j.power > 0.03
       const wob = 1 + Math.sin(toys.time * 31 + i) * 0.07
       m.scale.set(wob, Math.max(0.05, j.power) * (11 + Math.sin(toys.time * 23) * 0.6), 2 - wob)
@@ -121,15 +127,19 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
     made.chips.instanceMatrix.needsUpdate = true
     if (toys.mill && cutter.current) {
       const { points } = toys.mill.rail
-      cutter.current.position.copy(points[0]).z -= 2.4
-      cutter.current.quaternion.setFromUnitVectors(Z, d.subVectors(points[1], points[0]).normalize())
-      spin.current!.rotation.z += delta * 9
+      cutter.current.position.copy(points[0]!).z -= 2.4
+      cutter.current.quaternion.setFromUnitVectors(Z, d.subVectors(points[1]!, points[0]!).normalize())
+      must(spin.current, 'current').rotation.z += delta * 9
     }
     rings.current.forEach((m, i) => {
-      if (!m) return
+      if (!m) {
+        return
+      }
       const r = sim.rings[i]
       m.visible = !!r
-      if (!r) return
+      if (!r) {
+        return
+      }
       m.position.copy(r.p)
       m.quaternion.setFromUnitVectors(Z, r.d)
       m.scale.setScalar(Math.min(1, (sim.act?.t ?? 0) * 7))
@@ -154,7 +164,11 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
           <mesh ref={(m) => void (columns.current[i] = m)} position={[0, 0.3, 0]}>
             <cylinderGeometry
               args={[1.35, 0.62, 1, 18, 1, true]}
-              onUpdate={(g) => g.boundingBox || g.translate(0, 0.5, 0).computeBoundingBox()}
+              onUpdate={(g) => {
+                if (g.boundingBox === null) {
+                  g.translate(0, 0.5, 0).computeBoundingBox()
+                }
+              }}
             />
             <meshStandardMaterial
               color="#d9fff5"
@@ -184,7 +198,12 @@ export const Toys = ({ toys, sim }: { toys: Moving; sim: Sim }) => {
               .add(toys.mill.b)
               .multiplyScalar(0.5)
               .setZ(toys.mill.a.z - 2.4)}
-            ref={(m) => void m?.quaternion.setFromUnitVectors(Y, d.subVectors(toys.mill!.b, toys.mill!.a).normalize())}
+            ref={(m) =>
+              void m?.quaternion.setFromUnitVectors(
+                Y,
+                d.subVectors(must(toys.mill, 'mill').b, must(toys.mill, 'mill').a).normalize(),
+              )
+            }
             castShadow
           >
             <cylinderGeometry args={[0.5, 0.5, toys.mill.a.distanceTo(toys.mill.b), 14]} />

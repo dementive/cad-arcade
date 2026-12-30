@@ -1,5 +1,6 @@
 /* Small helpers the bridge kinds share: curves, spacing and the paint of steel and stone. */
 import { STONE } from './shapes'
+import type { Biome } from '../biomes/biome'
 import type { Span } from './span'
 
 export const TAU = Math.PI * 2
@@ -41,17 +42,15 @@ const PAINTS: Partial<Record<string, string>> = {
   highland: '#5f7a4c',
 }
 export const steel = (s: Span) => PAINTS[s.biome] ?? '#5d6f78'
-export const stone = (s: Span) =>
-  (
-    ({
-      desert: '#c79b68',
-      savanna: '#bb9a70',
-      volcano: '#625c5a',
-      alps: '#9aa0a2',
-      tundra: '#9ba4aa',
-      jungle: '#8c917c',
-      swamp: '#868a72',
-      coast: '#cfc4ac',
-      blossom: '#aaa498',
-    }) as Partial<Record<string, string>>
-  )[s.biome] ?? STONE
+const STONES: Partial<Record<Biome, string>> = {
+  desert: '#c79b68',
+  savanna: '#bb9a70',
+  volcano: '#625c5a',
+  alps: '#9aa0a2',
+  tundra: '#9ba4aa',
+  jungle: '#8c917c',
+  swamp: '#868a72',
+  coast: '#cfc4ac',
+  blossom: '#aaa498',
+}
+export const stone = (s: Span) => STONES[s.biome] ?? STONE

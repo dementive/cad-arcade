@@ -1,7 +1,8 @@
 /** Holes in walls: tunnels for trains and roads, caves and water coming out of small openings. */
+import { must } from '../../../core/must'
 import { Vector3 } from 'three'
 import { raycast } from '../../../core/surface'
-import { type Mayor } from '../plan/build'
+import type { Mayor } from '../plan/build'
 import type { Feature } from '../plan/features'
 import { BLOCKS, held, METAL, PLANKS, lamp } from '../render/kit'
 import { cards, loreCard } from '../plan/lore'
@@ -37,7 +38,9 @@ export const tunnels = (m: Mayor) => {
   const reach = (q: Feature) =>
     Math.max(
       0,
-      ...(q.real ?? []).filter((s) => s.diameter && s.reach > s.diameter * 8).map((s) => s.reach / s.diameter!),
+      ...(q.real ?? [])
+        .filter((s) => (s.diameter ?? 0) !== 0 && s.reach > (s.diameter ?? 0) * 8)
+        .map((s) => s.reach / must(s.diameter, 'diameter')),
     )
   let remote = m.trade ? Math.max(0, ...list.map(reach)) : 0
   let drains = 0
@@ -46,7 +49,9 @@ export const tunnels = (m: Mayor) => {
   let grotto = false
   let n = 0
   for (const q of list) {
-    if (n > 26) break
+    if (n > 26) {
+      break
+    }
     const mouth = (sign: number) => {
       const at = q.at.clone().addScaledVector(q.up, sign > 0 ? 0 : -q.depth)
       return { x: at.x, y: at.y, z: at.z, nx: q.up.x * sign, ny: q.up.y * sign }
@@ -57,7 +62,9 @@ export const tunnels = (m: Mayor) => {
     const b = mouth(-1)
     const oa = open(a)
     const ob = q.through && open(b)
-    if (!oa && !ob) continue
+    if (!oa && !ob) {
+      continue
+    }
     n++
     const d = `Ø${m.mm(q.r * 2)} ${q.through ? 'cross hole, right through' : `cross hole, ${m.mm(q.depth)} deep`}`
     const r = q.wide?.r ?? q.r
@@ -106,8 +113,9 @@ export const tunnels = (m: Mayor) => {
             new Vector3(-e.nx, -e.ny, 0),
             1.3,
           )
-        )
+        ) {
           ok++
+        }
       }
       return ok > 9
     }
@@ -122,8 +130,9 @@ export const tunnels = (m: Mayor) => {
       solid
     ) {
       const outs = [a, b].map((e) => (braced(e) ? 7 : -0.5))
-      const [p0, p1] = [a, b].map((e, i) => new Vector3(e.x + e.nx * outs[i], e.y + e.ny * outs[i], e.z - drop))
-      level.shuttles.push({ a: p0, b: p1, into: Math.max(0, outs[0]), outof: outs[0] + q.depth, r: snug })
+      const p0 = new Vector3(a.x + a.nx * outs[0]!, a.y + a.ny * outs[0]!, a.z - drop)
+      const p1 = new Vector3(b.x + b.nx * outs[1]!, b.y + b.ny * outs[1]!, b.z - drop)
+      level.shuttles.push({ a: p0, b: p1, into: Math.max(0, outs[0]!), outof: outs[0]! + q.depth, r: snug })
       if (wideBore || stepped) {
         k.at((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2 - drop, Math.atan2(a.ny, a.nx), 0.5).put(
           'box',
@@ -135,10 +144,12 @@ export const tunnels = (m: Mayor) => {
           0.16,
           '#a9a39a',
         )
-        for (const s of [-0.18, 0.18]) k.put('box', 0, s, 0, q.depth, 0.05, 0.05, '#c3c7cc', METAL)
-        if (stepped)
+        for (const s of [-0.18, 0.18]) {
+          k.put('box', 0, s, 0, q.depth, 0.05, 0.05, '#c3c7cc', METAL)
+        }
+        if (stepped) {
           floors.forEach((f, i) => {
-            if (i % 2 && f < Infinity && f - drop > 0.4)
+            if (i % 2 !== 0 && f < Infinity && f - drop > 0.4) {
               k.put(
                 'block',
                 q.depth * (0.5 - (i + 0.5) / 20),
@@ -150,14 +161,18 @@ export const tunnels = (m: Mayor) => {
                 '#8f867a',
                 held(BLOCKS),
               )
+            }
           })
+        }
       }
       const place = m.place(d, 'the Cross Hole Line. It was the cheapest tunnel ever dug', a.x, a.y, a.z, r)
-      for (const [e, out] of [
+      for (const [e, out = 0] of [
         [a, outs[0]],
         [b, outs[1]],
       ] as const) {
-        if (rimmed(e)) S.portal(k, e, e.z, r)
+        if (rimmed(e)) {
+          S.portal(k, e, e.z, r)
+        }
         if (out < 0) {
           // No wall to hang a platform on: the station is indoors, on the floor of the bore.
           k.at(e.x, e.y, e.z - drop, Math.atan2(e.ny, e.nx), 0.5)
@@ -178,9 +193,13 @@ export const tunnels = (m: Mayor) => {
         // Track on a braced pier, and a platform.
         k.at(e.x, e.y, e.z - drop, Math.atan2(e.ny, e.nx), 0.5)
         k.put('block', out / 2, 0, -0.16, out, 0.9, 0.16, '#8f867a', BLOCKS)
-        for (const s of [-0.18, 0.18]) k.put('box', out / 2, s, 0, out, 0.05, 0.05, '#c3c7cc', METAL)
+        for (const s of [-0.18, 0.18]) {
+          k.put('box', out / 2, s, 0, out, 0.05, 0.05, '#c3c7cc', METAL)
+        }
         S.halt(k, 1.7, out - 0.1)
-        for (let u = 0.3; u < out; u += 0.6) k.put('box', u, 0, -0.02, 0.1, 0.7, 0.04, '#6a5140')
+        for (let u = 0.3; u < out; u += 0.6) {
+          k.put('box', u, 0, -0.02, 0.1, 0.7, 0.04, '#6a5140')
+        }
         // Three timber trusses down to stones in the wall, under the track and under the platform.
         for (const v of [-1.2, -0.38, 0.38]) {
           k.bar('box', [out * 0.86, v, -0.2], [0, v, -out * 0.55], 0.26, '#7d6345', held())
@@ -198,8 +217,9 @@ export const tunnels = (m: Mayor) => {
             held(),
           )
         }
-        for (const t of [0.3, 0.6])
+        for (const t of [0.3, 0.6]) {
           k.put('block', out * t, -0.41, -out * 0.55 * (1 - t / 0.86) - 0.3, 0.16, 1.7, 0.16, '#7d6345', held())
+        }
         m.spot(
           'landmark',
           e.x + e.nx * 3.5,
@@ -212,7 +232,7 @@ export const tunnels = (m: Mayor) => {
         )
         level.glows.push({ x: e.x + e.nx * 3, y: e.y + e.ny * 3, z: e.z, a: 1.6 })
       }
-      if (level.shuttles.length === 1)
+      if (level.shuttles.length === 1) {
         level.sights.push({
           id: 'tunnel',
           label: 'Cross Hole Line',
@@ -222,15 +242,20 @@ export const tunnels = (m: Mayor) => {
           far: 20,
           lift: 0.3,
         })
+      }
       continue
     }
     for (const [e, ok] of [
       [a, oa],
       [b, ob],
     ] as const) {
-      if (!ok || !rimmed(e)) continue
-      if (remote && reach(q) === remote) {
-        const s = q.real!.find((v) => v.diameter && v.reach / v.diameter === remote)!
+      if (!ok || !rimmed(e)) {
+        continue
+      }
+      if (remote !== 0 && reach(q) === remote) {
+        const s = must(
+          must(q.real, 'real').find((v) => (v.diameter ?? 0) !== 0 && v.reach / (v.diameter ?? 0) === remote),
+        )
         remote = 0
         const place = m.place(
           `${d}. A tool needs ${m.mm(s.reach * part.scale)} mm of reach for it, ${reach(q).toFixed(0)} diameters`,
@@ -249,7 +274,7 @@ export const tunnels = (m: Mayor) => {
           .put('box', 1.05, 0.45, 0.42, 0.24, 0.15, 0.16, '#c8462c')
           .put('box', 1.05, -0.5, 0, 0.04, 0.04, 0.75, '#3a3d44')
           .put('ball', 1.05, -0.5, 0.75, 0.16, 0.16, 0.16, '#ffd08a', lamp(8, 0.1))
-        cards.set('The Last Address', loreCard('remote', m.trade!.talk))
+        cards.set('The Last Address', loreCard('remote', must(m.trade, 'trade').talk))
         m.spot(
           'landmark',
           e.x + e.nx * 0.4,
@@ -265,7 +290,7 @@ export const tunnels = (m: Mayor) => {
           y: e.y + e.ny * 0.08 + e.nx * (r + 1.2),
           z: e.z - 0.2,
           head: `REACH ${say(s.reach)} mm`,
-          line: `Ø${say(s.diameter!)}. ${reach(q).toFixed(0)} diameters from anybody`,
+          line: `Ø${say(must(s.diameter, 'diameter'))}. ${reach(q).toFixed(0)} diameters from anybody`,
           paint: ['#3b2a1a', '#f0cf8a'],
           w: 1,
           wall: [e.nx, e.ny],
@@ -284,16 +309,18 @@ export const tunnels = (m: Mayor) => {
       }
       // The first blind one people can stand up in is the pretty one.
       const glows = !grotto && !q.through && q.depth > 2 && r > 0.9
-      if (glows) grotto = true
+      if (glows) {
+        grotto = true
+      }
       const place = m.place(
         d,
         glows
           ? 'a glowing cave. The crystals grew from the coolant nobody blew out'
           : q.r > 2
-            ? HANGAR[hangars++ % HANGAR.length]
+            ? HANGAR[hangars++ % HANGAR.length]!
             : drains < 5 && q.r < 1.7
               ? 'the storm drain'
-              : CAVE[caves++ % CAVE.length],
+              : CAVE[caves++ % CAVE.length]!,
         e.x,
         e.y,
         e.z,
@@ -336,8 +363,8 @@ export const tunnels = (m: Mayor) => {
           .put('box', -0.8, r * 0.7, 0, 0.05, 0.05, 0.62, '#6d5a45')
           .put('box', -0.8, r * 0.7, 0.6, 0.12, 0.12, 0.15, '#ffb765', lamp(9, 0.2))
           .put('pool', 0.3, 0, 0.02, r * 3, r * 3, 1, '#ff9d45', [1.4, 0.05, 0, 0])
-        if (!glows)
-          for (let i = 0; i < 4; i++)
+        if (!glows) {
+          for (let i = 0; i < 4; i++) {
             k.put(
               'box',
               rng.range(-deep + 0.6, 0.3),
@@ -349,13 +376,14 @@ export const tunnels = (m: Mayor) => {
               rng.pick(['#9a7a52', '#7d6345', '#5f7a56']),
               PLANKS,
             )
-        else {
+          }
+        } else {
           // Crystals, each rooted in the wall of the bore wherever that really is.
           const tints = ['#7fe8ff', '#a08cff', '#ff8fd8', '#8fffd0']
           for (let i = 0; i < 30; i++) {
             // Thickest low on the walls, beside the floor; a few hang from the roof.
             const [u, side] = [rng.range(0.4, Math.min(q.depth - 0.3, 5.5)), rng.chance(0.5) ? 1 : -1]
-            const g = i % 4 ? Math.PI / 2 - side * rng.range(1.2, 1.95) : Math.PI / 2 - side * rng.range(0, 0.8)
+            const g = i % 4 !== 0 ? Math.PI / 2 - side * rng.range(1.2, 1.95) : Math.PI / 2 - side * rng.range(0, 0.8)
             const [c, s] = [Math.cos(g), Math.sin(g)]
             const wall = raycast(
               part,
@@ -363,18 +391,20 @@ export const tunnels = (m: Mayor) => {
               new Vector3(-e.ny * c, e.nx * c, s),
               r * 1.2,
             )
-            if (!wall) continue
+            if (!wall) {
+              continue
+            }
             const [w, tint, big] = [
               wall.distance + 0.06,
-              tints[Math.floor(u * 0.8) % tints.length],
+              tints[Math.floor(u * 0.8) % tints.length]!,
               rng.range(0.28, 0.5) * Math.min(r, 2.2),
             ]
             // A bunch from one root: one long, the others leaning away from it.
-            const root = [-u, w * c, w * s + r * 0.6] as [number, number, number]
+            const root = [-u, w * c, w * s + r * 0.6] satisfies [number, number, number]
             k.bar('rock', root, [root[0], root[1] - big * 0.3 * c, root[2] - big * 0.3 * s], big * 0.95, '#77747f')
             for (let j = 0; j < 5; j++) {
-              const [turn, len] = [j * 1.257 + i, j ? rng.range(0.35, 0.7) : 1]
-              const [along, round] = [j ? Math.cos(turn) * 0.42 : 0, j ? Math.sin(turn) * 0.42 : 0]
+              const [turn, len] = [j * 1.257 + i, j !== 0 ? rng.range(0.35, 0.7) : 1]
+              const [along, round] = [j !== 0 ? Math.cos(turn) * 0.42 : 0, j !== 0 ? Math.sin(turn) * 0.42 : 0]
               k.bar(
                 'spire',
                 root,
@@ -383,7 +413,7 @@ export const tunnels = (m: Mayor) => {
                   root[1] - big * len * c - round * big * s,
                   root[2] - big * len * s + round * big * c,
                 ],
-                big * (j ? 0.2 : 0.27),
+                big * (j !== 0 ? 0.2 : 0.27),
                 tint,
                 lamp(3, 0.16),
               )
@@ -391,7 +421,7 @@ export const tunnels = (m: Mayor) => {
           }
         }
         // One stone under a small floor, three under a wide one.
-        for (const v of r > 1.6 ? [-0.5, 0, 0.5] : [0])
+        for (const v of r > 1.6 ? [-0.5, 0, 0.5] : [0]) {
           S.outrigger(
             k.at(
               e.x - e.ny * v * r,
@@ -404,7 +434,8 @@ export const tunnels = (m: Mayor) => {
             r > 1.6 ? r * 0.26 : r,
             r * 0.4 + 0.8,
           )
-        if (glows)
+        }
+        if (glows) {
           level.sights.push({
             id: 'grotto',
             label: 'Glow Grotto',
@@ -415,6 +446,7 @@ export const tunnels = (m: Mayor) => {
             far: Math.max(5, r * 4.5),
             lift: 0.12,
           })
+        }
         m.spot(
           'cliff',
           e.x,
@@ -425,7 +457,7 @@ export const tunnels = (m: Mayor) => {
           glows
             ? 'Glow Grotto (mind the crystals)'
             : q.r > 2
-              ? `Hangar ${hangars} (${['nothing in it', 'also nothing in it', 'something in it, under a sheet', 'do not ask'][(hangars - 1) % 4]})`
+              ? `Hangar ${hangars} (${['nothing in it', 'also nothing in it', 'something in it, under a sheet', 'do not ask'][(hangars - 1) % 4]!})`
               : ['The Smugglers’ Hole', 'The Rival Smugglers’ Hole', 'The Hermitage', 'Bat Row', 'The Cheese Bore'][
                   (caves - 1) % 5
                 ],

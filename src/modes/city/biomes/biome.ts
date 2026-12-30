@@ -40,9 +40,9 @@ export interface Zone {
 export interface BiomeMap {
   zones: Array<Zone>
   /** The biome at a place, also over water, walls and air: what flies there and what falls there. */
-  at(x: number, y: number, z: number): Biome
+  at: (x: number, y: number, z: number) => Biome
   /** The two biomes that mix at a place, and how much of the second (0 to 0.5). */
-  mix(x: number, y: number, z: number): [Biome, Biome, number]
+  mix: (x: number, y: number, z: number) => [Biome, Biome, number]
 }
 
 /** Where a model may stand. */
@@ -58,8 +58,8 @@ export interface Thing {
   /** How often it comes, next to the others in its list. */
   weight: number
   /** At most this many in one zone. Big things are rare things. */
-  most?: number
-  put(kit: Kit, x: number, y: number, z: number, angle: number, scale: number, rng: Rng): void
+  most?: number | undefined
+  put: (kit: Kit, x: number, y: number, z: number, angle: number, scale: number, rng: Rng) => void
 }
 
 /** Everything a biome is made of. Built and loaded only when the part has that biome. */

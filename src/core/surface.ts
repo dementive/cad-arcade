@@ -1,10 +1,14 @@
 // Queries on the part's surface (nearest point, ray hits) and a walker that rolls along it.
-import { DoubleSide, Quaternion, Ray, Vector3 } from 'three'
+import { must } from './must'
+import { DoubleSide, type Intersection, Mesh, type Object3D, Quaternion, Ray, Vector3 } from 'three'
 import type { Part } from './part'
 
-const _q = new Quaternion()
-const _v = new Vector3()
-const _prev = new Vector3()
+const q_ = new Quaternion()
+const v_ = new Vector3()
+const prev_ = new Vector3()
+
+/** A mesh, typed with the geometry any mesh has: `instanceof Mesh` alone leaves the geometry `any`. */
+export const isMesh = (o: Object3D): o is Mesh => o instanceof Mesh
 
 export interface SurfacePoint {
   point: Vector3
@@ -14,14 +18,25 @@ export interface SurfacePoint {
 
 /** The nearest point of the part to `p`, from either side. */
 export const closest = (part: Part, p: Vector3): SurfacePoint => {
-  const hit = part.bvh.closestPointToPoint(p)!
+  const hit = must(part.bvh.closestPointToPoint(p))
   return { point: hit.point.clone(), distance: hit.distance, triangle: hit.faceIndex }
 }
 
+/** The library's types leave out that nothing may be hit. */
+const first = (part: Pick<Part, 'bvh'>, ray: Ray, far: number): Intersection | null =>
+  part.bvh.raycastFirst(ray, DoubleSide, 0, far)
+
 /** First hit of a ray, or null. `normal` faces out of the solid. */
-export const raycast = (part: Part, origin: Vector3, direction: Vector3, far = Infinity) => {
-  const hit = part.bvh.raycastFirst(new Ray(origin, direction), DoubleSide, 0, far)
-  return hit ? { point: hit.point, distance: hit.distance, triangle: hit.faceIndex!, normal: hit.face!.normal } : null
+export const raycast = (part: Pick<Part, 'bvh'>, origin: Vector3, direction: Vector3, far = Infinity) => {
+  const hit = first(part, new Ray(origin, direction), far)
+  return hit
+    ? {
+        point: hit.point,
+        distance: hit.distance,
+        triangle: must(hit.faceIndex, 'faceIndex'),
+        normal: must(hit.face, 'face').normal,
+      }
+    : null
 }
 
 /**
@@ -46,13 +61,22 @@ export class SurfaceWalker {
   altVelocity = 0
   triangle = 0
 
+  readonly part: Part
+  readonly radius: number
+  readonly gravity: number
+  readonly smoothing: number
   constructor(
-    readonly part: Part,
-    readonly radius: number,
-    readonly gravity = 120,
+    part: Part,
+    radius: number,
+    gravity = 120,
     /** How fast `up` catches `normal`, per second. */
-    readonly smoothing = 10,
-  ) {}
+    smoothing = 10,
+  ) {
+    this.part = part
+    this.radius = radius
+    this.gravity = gravity
+    this.smoothing = smoothing
+  }
 
   get grounded() {
     return this.alt <= 0
@@ -71,7 +95,7 @@ export class SurfaceWalker {
   }
 
   turn(radians: number) {
-    this.forward.applyQuaternion(_q.setFromAxisAngle(this.normal, radians))
+    this.forward.applyQuaternion(q_.setFromAxisAngle(this.normal, radians))
   }
 
   jump(speed: number) {
@@ -91,31 +115,37 @@ export class SurfaceWalker {
     if (this.alt > 0 || this.altVelocity > 0) {
       this.altVelocity -= this.gravity * dt
       this.alt = Math.max(0, this.alt + this.altVelocity * dt)
-      if (this.alt === 0) this.altVelocity = 0
+      if (this.alt === 0) {
+        this.altVelocity = 0
+      }
     }
     const distance = Math.hypot(speed, side) * dt
     // Small enough steps that the centre can never cross a surface.
     const steps = Math.max(1, Math.ceil(distance / (this.radius * 0.3)))
     for (let i = 0; i < steps; i++) {
       const ds = dt / steps
-      const right = this.right(_v)
+      const right = this.right(v_)
       this.center.addScaledVector(right, side * ds).addScaledVector(this.forward, speed * ds)
-      _prev.copy(this.normal)
+      prev_.copy(this.normal)
       this.settle()
-      this.forward.applyQuaternion(_q.setFromUnitVectors(_prev, this.normal))
+      this.forward.applyQuaternion(q_.setFromUnitVectors(prev_, this.normal))
       this.straighten()
     }
     this.up.lerp(this.normal, 1 - Math.exp(-this.smoothing * dt))
-    if (this.up.lengthSq() < 1e-4) this.up.copy(this.normal)
+    if (this.up.lengthSq() < 1e-4) {
+      this.up.copy(this.normal)
+    }
     this.up.normalize()
   }
 
   private settle() {
-    const hit = this.part.bvh.closestPointToPoint(this.center)!
+    const hit = must(this.part.bvh.closestPointToPoint(this.center))
     this.contact.copy(hit.point)
     this.triangle = hit.faceIndex
-    _v.subVectors(this.center, hit.point)
-    if (_v.lengthSq() > 1e-10) this.normal.copy(_v).normalize()
+    v_.subVectors(this.center, hit.point)
+    if (v_.lengthSq() > 1e-10) {
+      this.normal.copy(v_).normalize()
+    }
     this.center.copy(this.contact).addScaledVector(this.normal, this.radius + this.alt)
   }
 
@@ -123,7 +153,9 @@ export class SurfaceWalker {
     this.forward.addScaledVector(this.normal, -this.forward.dot(this.normal))
     if (this.forward.lengthSq() < 1e-8) {
       this.forward.set(1, 0, 0).cross(this.normal)
-      if (this.forward.lengthSq() < 1e-4) this.forward.set(0, 1, 0).cross(this.normal)
+      if (this.forward.lengthSq() < 1e-4) {
+        this.forward.set(0, 1, 0).cross(this.normal)
+      }
     }
     this.forward.normalize()
   }

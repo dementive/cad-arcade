@@ -78,7 +78,7 @@ export const aim = (town: Town, camera: Camera, nx: number, ny: number, items = 
     const [cx, cy, cz] = [i.x - _o.x, i.y - _o.y, i.z + 1 - _o.z]
     const along = cx * _d.x + cy * _d.y + cz * _d.z
     if (along < 0 || cx * cx + cy * cy + cz * cz - along * along > (r + 3) ** 2) continue
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     // The line of sight as the house sees it: only where it runs over the floor plan is there anything to look for.
     const c = Math.cos(i.turn),
       e = Math.sin(i.turn)
@@ -131,7 +131,7 @@ export interface Seat {
 const SOIL = new Set(['field', 'terrace', 'orchard', 'garden'])
 export const settle = (town: Town, i: Item, loose: boolean, at?: Aim | null): Seat => {
   const { land } = town
-  const k = KINDS[i.kind]
+  const k = KINDS[i.kind]!
   const seat: Seat = { z: i.z, ok: true, why: '', wet: 0, hang: 0, slope: 0 }
   const no = (why: string) => {
     seat.ok = false
@@ -159,7 +159,7 @@ export const settle = (town: Town, i: Item, loose: boolean, at?: Aim | null): Se
   if (k.on === 'cliff') {
     if (!at?.cliff) {
       no('Wants a bare wall')
-      if (g.length) seat.z = g[Math.floor(g.length / 2)]
+      if (g.length) seat.z = g[Math.floor(g.length / 2)]!
       return seat
     }
     seat.z = Math.min(at.cliff.top - 0.9, Math.max(at.z, at.cliff.foot + 1.9)) - 0.4
@@ -193,16 +193,16 @@ export const settle = (town: Town, i: Item, loose: boolean, at?: Aim | null): Se
   }
   if (base > -Infinity) {
     const same = g.filter((q) => Math.abs(q - base) < 1.05)
-    seat.slope = same.length ? same[0] - same[same.length - 1] : 0
+    seat.slope = same.length ? same[0]! - same[same.length - 1]! : 0
     // On a slope a little into it: the back in the hill, the door on the ground.
-    base = Math.max(base - seat.slope * 0.35, same[Math.floor(same.length / 2)])
+    base = Math.max(base - seat.slope * 0.35, same[Math.floor(same.length / 2)]!)
     if (wet > 2 && level > -Infinity) base = Math.max(base, level + 0.22)
     if (g.filter((q) => q > base + 1.5).length > all * 0.08) no('Too steep')
     else if (g.filter((q) => q > base + 0.7).length > all * 0.24) no('Too steep')
   } else if (wet > all * 0.4 && level > -Infinity) base = level + 0.3
   else {
     no(off > all * 0.5 ? 'Nothing below' : 'Too steep')
-    base = g.length ? g[Math.floor(g.length / 2)] : (at?.z ?? i.z)
+    base = g.length ? g[Math.floor(g.length / 2)]! : (at?.z ?? i.z)
   }
   seat.z = base + 0.03
   seat.hang = (g.filter((q) => q < base - 1.35).length + off) / all
@@ -224,16 +224,16 @@ export const settle = (town: Town, i: Item, loose: boolean, at?: Aim | null): Se
   return seat
 }
 const clash = (town: Town, i: Item, seat: Seat, loose: boolean, no: (why: string) => void) => {
-  const k = KINDS[i.kind]
+  const k = KINDS[i.kind]!
   for (const o of town.near(i.x, i.y, reachOf(i), i.id)) {
-    const q = KINDS[o.kind]
-    const up = (j: Item, kk = KINDS[j.kind]) => (kk.top ? kk.top(j, 0, 0) : j.h * 0.98 + j.d * 0.4)
+    const q = KINDS[o.kind]!
+    const up = (j: Item, kk = KINDS[j.kind]!) => (kk.top ? kk.top(j, 0, 0) : j.h * 0.98 + j.d * 0.4)
     if (seat.z > o.z + Math.max(0.6, up(o)) || o.z > seat.z + Math.max(0.6, up(i))) continue
     let hits = 0
     const n = 6
     const [small, big] = i.l * i.d < o.l * o.d ? [i, o] : [o, i]
-    const round = KINDS[big.kind].round
-    const m = KINDS[small.kind].round
+    const round = KINDS[big.kind]!.round
+    const m = KINDS[small.kind]!.round
     for (let a = 0; a < n; a++)
       for (let b = 0; b < n; b++) {
         const [cu, cv] = [(a + 0.5) / n - 0.5, (b + 0.5) / n - 0.5]
@@ -324,7 +324,7 @@ export const sidestep = (
   free: boolean,
   was: { x: number; y: number; t: number } | null,
 ): { x: number; y: number; t: number; seat: Seat } | null => {
-  const k = KINDS[i.kind]
+  const k = KINDS[i.kind]!
   const { land } = town
   const test = (x: number, y: number, t: number) => {
     const seat = settle(town, { ...i, x: i.x + x, y: i.y + y, turn: i.turn + t }, loose, hit)
@@ -391,7 +391,7 @@ const near4 = (a: number, to: number) => {
 export const snap = (town: Town, i: Item, turnToo: boolean, hold: 'mid' | 'end' = 'mid'): Snap => {
   const { land } = town
   const out: Snap = { x: i.x, y: i.y, turn: i.turn, key: '', lines: [] }
-  const k = KINDS[i.kind]
+  const k = KINDS[i.kind]!
   if (k.on === 'cliff') return out
   const r = Math.max(i.l, i.d) / 2
   // ---- which way
@@ -405,7 +405,7 @@ export const snap = (town: Town, i: Item, turnToo: boolean, hold: 'mid' | 'end' 
     const c = cost + (turnToo ? 0 : d)
     if (c < best.cost) best = { cost: c, turn: t, key }
   }
-  const around = town.near(i.x, i.y, r + 2.6, i.id).filter((o) => !KINDS[o.kind].round)
+  const around = town.near(i.x, i.y, r + 2.6, i.id).filter((o) => !KINDS[o.kind]!.round)
   for (const o of around) {
     const [u, v] = local(o, i.x, i.y)
     const gap = Math.max(Math.abs(u) - o.l / 2, Math.abs(v) - o.d / 2, 0) - Math.min(i.l, i.d) / 2
@@ -417,10 +417,10 @@ export const snap = (town: Town, i: Item, turnToo: boolean, hold: 'mid' | 'end' 
     const c = town.course(w.id)
     if (!c) continue
     for (let s = 1; s + 1 < c.steps.length; s++) {
-      const p = c.steps[s]
+      const p = c.steps[s]!
       const d = Math.hypot(p.x - i.x, p.y - i.y)
-      if (d < r + 2 && (!road || d < road.d) && Math.abs(c.walk[s] - land.at(i.x, i.y)) < 1.4) {
-        const [a, b] = [c.steps[Math.max(0, s - 3)], c.steps[Math.min(c.steps.length - 1, s + 3)]]
+      if (d < r + 2 && (!road || d < road.d) && Math.abs(c.walk[s]! - land.at(i.x, i.y)) < 1.4) {
+        const [a, b] = [c.steps[Math.max(0, s - 3)]!, c.steps[Math.min(c.steps.length - 1, s + 3)]!]
         road = { x: p.x, y: p.y, a: Math.atan2(b.y - a.y, b.x - a.x), d, w: w.w }
       }
     }

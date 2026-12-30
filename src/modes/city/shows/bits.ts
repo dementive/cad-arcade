@@ -7,11 +7,11 @@ import {
   InstancedBufferAttribute,
   type IUniform,
   Matrix4,
-  ShaderMaterial,
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { shine } from '../render/resolve'
+import { Pass } from '../sky/pass'
 import type { Here } from './here'
 
 /* Small things for the shows that are built of many thin parts: tubes, lattice, and a few shaders that only add light. */
@@ -22,30 +22,32 @@ export const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 export type V3 = [number, number, number]
-const _c = new Color()
-const _a = new Vector3()
-const _b = new Vector3()
-const _u = new Vector3()
-const _v = new Vector3()
+const c_ = new Color()
+const a_ = new Vector3()
+const b_ = new Vector3()
+const u_ = new Vector3()
+const v_ = new Vector3()
 
 /** Many thin parts in one geometry, painted like the city's own models (`glow`: see `paint` in kit.ts). */
 export class Mesher {
-  private p: Array<number> = []
-  private n: Array<number> = []
-  private c: Array<number> = []
+  private readonly p: Array<number> = []
+  private readonly n: Array<number> = []
+  private readonly c: Array<number> = []
   /** A prism between two points, open at the ends. */
   tube(a: V3, b: V3, r: number, color: ColorRepresentation, glow = 0, sides = 5) {
-    _a.set(...a)
-    _b.set(...b)
-    _u.copy(_b).sub(_a)
-    if (_u.lengthSq() < 1e-12) return this
-    _u.normalize()
-    const tall = Math.abs(_u.z) > 0.9
-    _v.set(tall ? 1 : 0, 0, tall ? 0 : 1)
+    a_.set(...a)
+    b_.set(...b)
+    u_.copy(b_).sub(a_)
+    if (u_.lengthSq() < 1e-12) {
+      return this
+    }
+    u_.normalize()
+    const tall = Math.abs(u_.z) > 0.9
+    v_.set(tall ? 1 : 0, 0, tall ? 0 : 1)
     // Two directions across the tube.
-    const s = new Vector3().crossVectors(_u, _v).normalize()
-    const t = new Vector3().crossVectors(_u, s).normalize()
-    _c.set(color)
+    const s = new Vector3().crossVectors(u_, v_).normalize()
+    const t = new Vector3().crossVectors(u_, s).normalize()
+    c_.set(color)
     const ring = (i: number): [number, number, number] => {
       const q = (i / sides) * Math.PI * 2
       return [Math.cos(q), Math.sin(q), 0]
@@ -55,7 +57,7 @@ export class Mesher {
       const [c1, s1] = ring(i + 1)
       const d0 = [s.x * c0 + t.x * s0, s.y * c0 + t.y * s0, s.z * c0 + t.z * s0]
       const d1 = [s.x * c1 + t.x * s1, s.y * c1 + t.y * s1, s.z * c1 + t.z * s1]
-      const P = (d: Array<number>, e: V3): V3 => [e[0] + d[0] * r, e[1] + d[1] * r, e[2] + d[2] * r]
+      const P = (d: Array<number>, e: V3): V3 => [e[0] + d[0]! * r, e[1] + d[1]! * r, e[2] + d[2]! * r]
       const v: Array<[V3, Array<number>]> = [
         [P(d0, a), d0],
         [P(d0, b), d0],
@@ -66,8 +68,8 @@ export class Mesher {
       ]
       for (const [q, d] of v) {
         this.p.push(...q)
-        this.n.push(d[0], d[1], d[2])
-        this.c.push(_c.r, _c.g, _c.b, glow)
+        this.n.push(d[0]!, d[1]!, d[2]!)
+        this.c.push(c_.r, c_.g, c_.b, glow)
       }
     }
     return this
@@ -88,12 +90,12 @@ export class Mesher {
       .normalize()
       .multiplyScalar(w / 2)
     const corner = (k: number, at: number): V3 => {
-      const [i, j] = [
+      const [i = 0, j = 0] = [
         [1, 1],
         [-1, 1],
         [-1, -1],
         [1, -1],
-      ][k % 4]
+      ][k % 4]!
       return [
         a[0] + ax.x * at + s.x * i + t.x * j,
         a[1] + ax.y * at + s.y * i + t.y * j,
@@ -101,11 +103,21 @@ export class Mesher {
       ]
     }
     const n = Math.max(1, Math.round(len / pitch))
-    for (let k = 0; k < 4; k++) this.tube(corner(k, 0), corner(k, len), r, color, o.glow ?? 0)
+    for (let k = 0; k < 4; k++) {
+      this.tube(corner(k, 0), corner(k, len), r, color, o.glow ?? 0)
+    }
     for (let i = 0; i < n; i++) {
       const [x0, x1] = [(i / n) * len, ((i + 1) / n) * len]
-      for (let k = 0; k < 4; k++)
-        this.tube(corner(i % 2 ? k + 1 : k, x0), corner(i % 2 ? k : k + 1, x1), r * 0.62, color, o.glow ?? 0, 4)
+      for (let k = 0; k < 4; k++) {
+        this.tube(
+          corner(i % 2 !== 0 ? k + 1 : k, x0),
+          corner(i % 2 !== 0 ? k : k + 1, x1),
+          r * 0.62,
+          color,
+          o.glow ?? 0,
+          4,
+        )
+      }
     }
     return this
   }
@@ -124,7 +136,7 @@ export const join = (list: Array<BufferGeometry>) =>
       g.deleteAttribute('uv')
       return g.index ? g.toNonIndexed() : g
     }),
-  )!
+  )
 
 /** Value noise in space, for glsl. */
 export const NOISE = /* glsl */ `
@@ -139,9 +151,13 @@ float vnoise2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f
 float fbm2(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vnoise2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
 `
 /** Something that only adds light and writes no depth. */
-export const glowing = (uniforms: Record<string, IUniform>, vertexShader: string, fragmentShader: string) =>
+export const glowing = <U extends Record<string, IUniform>>(
+  uniforms: U,
+  vertexShader: string,
+  fragmentShader: string,
+) =>
   shine(
-    new ShaderMaterial({
+    new Pass({
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
@@ -161,7 +177,9 @@ export const faded = (h: Here, g: BufferGeometry) => {
   let last = -1
   const fade = (k: number) => {
     const v = k >= 0.999 ? 0 : Math.max(1e-4, k)
-    if (v === last) return
+    if (v === last) {
+      return
+    }
     last = v
     a.setX(0, v)
     a.needsUpdate = true
@@ -170,4 +188,10 @@ export const faded = (h: Here, g: BufferGeometry) => {
   }
   fade(0)
   return { mesh, fade }
+}
+
+/** The numbers of an attribute that holds floats, if it does. */
+export const floats = (a: { array: ArrayLike<number> } | null | undefined): Float32Array | undefined => {
+  const array = a?.array
+  return array instanceof Float32Array ? array : undefined
 }

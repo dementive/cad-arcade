@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import { Matrix4 } from 'three'
 import type { V3 } from './clay.ts'
 import { type Frame, FRAMES, joints, type Sort } from './frame.ts'
@@ -126,17 +127,25 @@ const wayOf = (sort: Sort, m: Move): Way => ({
 })
 const speed = (m: Move) => (m === 'run' ? 3 : m === 'brisk' ? 1.65 : m === 'old' ? 0.85 : 1.25)
 
+/** Fails when a record that was filled one key at a time has a key missing. */
+function whole<K extends string, V>(keys: ReadonlyArray<K>, part: Partial<Record<K, V>>): asserts part is Record<K, V> {
+  for (const k of keys) {
+    if (part[k] === undefined) {
+      throw new Error(`Nothing was baked for ${k}`)
+    }
+  }
+}
 export const bake = (): Moves => {
   const width = BONES * 3
   const rows = SORTS.length * MOVES.reduce((s, m) => s + FRAMES_OF[m], 0)
   const data = new Float32Array(width * rows * 4)
-  const at = {} as Moves['at']
+  const at: Partial<Moves['at']> = {}
   const out = new Float32Array(BONES * 16)
   const shut = new Float32Array(SORTS.length * 2 * 12)
   let row = 0
   for (const sort of SORTS) {
     const rig = new Rig(FRAMES[sort])
-    at[sort] = {} as Record<Move, Lines>
+    const mine: Partial<Record<Move, Lines>> = {}
     const asleep = rig.rest()
     asleep[S.lid] = 1
     rig.pose(asleep, PLAIN, out)
@@ -145,8 +154,11 @@ export const bake = (): Moves => {
       H.fromArray(out, BONE.HEAD * 16)
         .invert()
         .multiply(L.fromArray(out, (BONE.LIDS + i) * 16))
-      for (let r = 0; r < 3; r++)
-        for (let c = 0; c < 4; c++) shut[(SORTS.indexOf(sort) * 2 + i) * 12 + r * 4 + c] = H.elements[c * 4 + r]
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+          shut[(SORTS.indexOf(sort) * 2 + i) * 12 + r * 4 + c] = H.elements[c * 4 + r]!
+        }
+      }
     }
     for (const m of MOVES) {
       const n = FRAMES_OF[m]
@@ -154,16 +166,19 @@ export const bake = (): Moves => {
       const walks = m === 'walk' || m === 'brisk' || m === 'old' || m === 'run' || m === 'brolly' || m === 'push'
       const v = speed(m) * Math.sqrt(rig.f.hip / 0.86)
       const long = LONG[m] ?? 1
-      at[sort][m] = { at: row, n, long, far: walks ? strideOf(rig, v, way) : 0 }
+      mine[m] = { at: row, n, long, far: walks ? strideOf(rig, v, way) : 0 }
       const still = (t: number): Stance => {
         const s = rig.rest()
         const told = { t, way, build: PLAIN, since: 9, says: m === 'talk', rolled: 0 }
-        if (m === 'cycle') pose(rig, s, 'cycle', { ...told, rolled: (t / 1.5) * Math.PI * 2 })
-        else if (m === 'ball') {
+        if (m === 'cycle') {
+          pose(rig, s, 'cycle', { ...told, rolled: (t / 1.5) * Math.PI * 2 })
+        } else if (m === 'ball') {
           pose(rig, s, 'stand', told)
           const q = Math.sin((t / long) * Math.PI * 2)
-          s[S.pz] -= 0.035 + 0.02 * q
-          for (const i of [0, 1]) rig.arm(s, i, 1.0 + 0.75 * Math.max(0, q), 0.28, 0.2, 1.1 - 0.8 * Math.max(0, q))
+          s[S.pz]! -= 0.035 + 0.02 * q
+          for (const i of [0, 1]) {
+            rig.arm(s, i, 1.0 + 0.75 * Math.max(0, q), 0.28, 0.2, 1.1 - 0.8 * Math.max(0, q))
+          }
           s[S.smile] = 0.9
           s[S.open] = 0.3
         } else if (m === 'fan') {
@@ -172,7 +187,9 @@ export const bake = (): Moves => {
           if (q > 0.01) {
             const u = rig.rest()
             pose(rig, u, 'sit', told)
-            for (const i of [0, 1]) rig.arm(u, i, 2.7, 0.4, 0.1, 0.35 + 0.2 * Math.sin(t * 15 + i))
+            for (const i of [0, 1]) {
+              rig.arm(u, i, 2.7, 0.4, 0.1, 0.35 + 0.2 * Math.sin(t * 15 + i))
+            }
             u[S.open] = 0.7
             u[S.smile] = 1
             blend(s, u, q, s)
@@ -182,10 +199,13 @@ export const bake = (): Moves => {
           pose(rig, s, 'sit', told)
           s[S.root] = -0.62
           const q = Math.sin((t / long) * Math.PI * 2)
-          for (const i of [0, 1]) rig.arm(s, i, 0.35 + 0.16 * q * (i ? -1 : 1), 1.05, 0, 0.35)
-          for (const i of [0, 1])
-            rig.plant(s, i, 0.75 + 0.02 * q * (i ? -1 : 1), 0.12, 0.23 + 0.03 * q * (i ? 1 : -1), 0.2)
-          s[S.head + 1] += 0.3
+          for (const i of [0, 1]) {
+            rig.arm(s, i, 0.35 + 0.16 * q * (i !== 0 ? -1 : 1), 1.05, 0, 0.35)
+          }
+          for (const i of [0, 1]) {
+            rig.plant(s, i, 0.75 + 0.02 * q * (i !== 0 ? -1 : 1), 0.12, 0.23 + 0.03 * q * (i !== 0 ? 1 : -1), 0.2)
+          }
+          s[S.head + 1]! += 0.3
           s[S.lid] = 0.55
           s[S.smile] = 0.7
         } else if (m === 'glide') {
@@ -232,13 +252,17 @@ export const bake = (): Moves => {
           s[S.pelvis + 1] = -0.3
           rig.plant(s, 0, 0.7, 0.24, 0.02, 0, 0.45)
           rig.plant(s, 1, 0.55, 0.17, 0, 0, 0.3)
-          for (const i of [0, 1]) rig.arm(s, i, -0.6, 0.42, 0, 0.12)
+          for (const i of [0, 1]) {
+            rig.arm(s, i, -0.6, 0.42, 0, 0.12)
+          }
           s[S.head] = 0.28 * Math.sin((t / long) * Math.PI * 4)
           s[S.head + 1] = 0.05
           s[S.brow] = 0.6
           s[S.open] = 0.25
           s[S.smile] = 0.2
-        } else pose(rig, s, POSE[m]!, told)
+        } else {
+          pose(rig, s, POSE[m]!, told)
+        }
         return s
       }
       for (let i = 0; i < n; i++, row++) {
@@ -252,8 +276,12 @@ export const bake = (): Moves => {
             q.set(s)
             pose(rig, q, m, { t: 1, way, build: PLAIN, since: 9, says: false, rolled: 0 })
             for (const i of m === 'push' ? [0, 1] : [1]) {
-              for (let k = 0; k < 4; k++) s[S.arm + i * 4 + k] = q[S.arm + i * 4 + k]
-              for (const k of [S.elbow, S.twist, S.bend, S.curl, S.thumb]) s[k + i] = q[k + i]
+              for (let k = 0; k < 4; k++) {
+                s[S.arm + i * 4 + k] = q[S.arm + i * 4 + k]!
+              }
+              for (const k of [S.elbow, S.twist, S.bend, S.curl, S.thumb]) {
+                s[k + i] = q[k + i]!
+              }
             }
           }
         } else {
@@ -266,12 +294,19 @@ export const bake = (): Moves => {
         }
         rig.pose(s, PLAIN, out)
         const o = row * width * 4
-        for (let b = 0; b < BONES; b++)
-          for (let r = 0; r < 3; r++)
-            for (let c = 0; c < 4; c++) data[o + (b * 3 + r) * 4 + c] = out[b * 16 + c * 4 + r]
+        for (let b = 0; b < BONES; b++) {
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 4; c++) {
+              data[o + (b * 3 + r) * 4 + c] = out[b * 16 + c * 4 + r]!
+            }
+          }
+        }
       }
     }
+    whole(MOVES, mine)
+    at[sort] = mine
   }
+  whole(SORTS, at)
   return { shut, data, width, height: rows, at }
 }
 
@@ -291,7 +326,7 @@ export interface Lite {
 const [SKIN, HAIR, SHOE, TOP, LOW] = [1, 2, 6, 11, 12]
 /** `fine`: 0 from so far that a few corners will do, 1 across the street, 2 with a face. `limbs` tells which part is which: 1 and 2 are the legs, 3 and 4 the arms. */
 export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite => {
-  const mote = !fine
+  const mote = fine === 0
   const f: Frame = FRAMES[sort]
   const k = f.chest / 1.19
   const o: Lite = { p: [], n: [], slot: [], ids: [], ws: [], i: [], limb: [] }
@@ -300,10 +335,12 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
   const hang = new Map<Hang, ReturnType<typeof binder>>()
   const corner = (p: V3, n: V3, slot: number, how: Hang) => {
     let b = hang.get(how)
-    if (!b) hang.set(how, (b = binder(f, how)))
+    if (!b) {
+      hang.set(how, (b = binder(f, how)))
+    }
     b(p[0], p[1], p[2], id, w, 0)
     o.p.push(...p)
-    const l = Math.hypot(...n) || 1
+    const l = or(Math.hypot(...n), 1)
     o.n.push(n[0] / l, n[1] / l, n[2] / l)
     o.slot.push(slot)
     o.ids.push(...id)
@@ -315,31 +352,39 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
     const n = mote ? 4 : fine > 1 ? Math.round(many * 1.5) : many
     const rings =
       mote && all.length > 3
-        ? all.filter((r, i) => !i || i === all.length - 1 || r.slot !== all[i - 1].slot || r.slot !== all[i + 1].slot)
+        ? all.filter(
+            (r, i) => i === 0 || i === all.length - 1 || r.slot !== all[i - 1]!.slot || r.slot !== all[i + 1]!.slot,
+          )
         : all
     const from = o.p.length / 3
-    for (const r of rings)
+    for (const r of rings) {
       for (let i = 0; i < n; i++) {
         const [c, s] = [Math.cos((i / n) * 6.2832), Math.sin((i / n) * 6.2832)]
         corner(
-          [0, 1, 2].map((q) => r.at[q] + u[q] * c * r.a + v[q] * s * r.b) as V3,
-          [0, 1, 2].map((q) => u[q] * c * r.b + v[q] * s * r.a) as V3,
+          [
+            r.at[0] + u[0] * c * r.a + v[0] * s * r.b,
+            r.at[1] + u[1] * c * r.a + v[1] * s * r.b,
+            r.at[2] + u[2] * c * r.a + v[2] * s * r.b,
+          ],
+          [u[0] * c * r.b + v[0] * s * r.a, u[1] * c * r.b + v[1] * s * r.a, u[2] * c * r.b + v[2] * s * r.a],
           r.slot,
           how,
         )
       }
-    for (let j = 0; j < rings.length - 1; j++)
+    }
+    for (let j = 0; j < rings.length - 1; j++) {
       for (let i = 0; i < n; i++) {
         const [a, b] = [from + j * n + i, from + j * n + ((i + 1) % n)]
         o.i.push(a, b, a + n, b, b + n, a + n)
       }
+    }
   }
   const [X, Y]: [V3, V3] = [
     [1, 0, 0],
     [0, 1, 0],
   ]
   const ring = (z: number, [a, b]: readonly [number, number], slot: number, x = 0) => ({
-    at: [x, 0, z] as V3,
+    at: [x, 0, z] satisfies V3,
     a,
     b,
     slot,
@@ -356,7 +401,7 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
     ring(f.chin + 0.03, [0.045 * k, 0.045 * k], SKIN),
   ]
   tube(body, X, Y, 8, 'body')
-  if (skirt)
+  if (skirt) {
     tube(
       [
         ring(f.knee - 0.03, [f.seat[0] * 1.75, f.seat[1] * 1.55], LOW),
@@ -368,6 +413,7 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
       9,
       'skirt',
     )
+  }
   for (const s of [1, -1]) {
     const j = joints(f, s)
     const [q, h] = [f.arm, f.hand]
@@ -426,7 +472,7 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
   const round = (c: V3, r: V3, slot: number, n: number) => {
     const [N, M] = mote ? [5, 2] : fine > 1 ? [n * 2, n] : [n, 4]
     const from = o.p.length / 3
-    for (let j = 0; j <= M; j++)
+    for (let j = 0; j <= M; j++) {
       for (let i = 0; i < N; i++) {
         const [e, a] = [-Math.PI / 2 + (j / M) * Math.PI, (i / N) * 6.2832]
         const q: V3 = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)]
@@ -437,15 +483,19 @@ export const lite = (sort: Sort, skirt: boolean, fine = 1, bob = false): Lite =>
           'skull',
         )
       }
-    for (let j = 0; j < M; j++)
+    }
+    for (let j = 0; j < M; j++) {
       for (let i = 0; i < N; i++) {
         const [a, b] = [from + j * N + i, from + j * N + ((i + 1) % N)]
         o.i.push(a, b, a + N, b, b + N, a + N)
       }
+    }
   }
   round([0.012, 0, 0.13], [0.112, 0.108, 0.142], SKIN, 8)
   round([-0.032, 0, 0.192], [0.135, 0.131, 0.128], HAIR, 8)
-  if (bob) round([-0.055, 0, 0.12], [0.105, 0.13, 0.15], HAIR, 7)
+  if (bob) {
+    round([-0.055, 0, 0.12], [0.105, 0.13, 0.15], HAIR, 7)
+  }
   if (fine > 1) {
     // This head is a plain egg: what is in a face lies on it, or it would be in it.
     const skin = (y: number, z: number) => 0.012 + 0.112 * Math.sqrt(1 - (y / 0.108) ** 2 - ((z - 0.13) / 0.142) ** 2)

@@ -1,5 +1,5 @@
 import { breathe } from '../../core/Loading'
-import { makeShaders } from './shaders'
+import { isDrawn, makeShaders } from './shaders'
 import {
   HalfFloatType,
   LinearFilter,
@@ -10,6 +10,7 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  type Texture,
   Vector2,
   Vector4,
   type WebGLRenderer,
@@ -17,6 +18,7 @@ import {
 } from 'three'
 
 /* The last passes over the picture: glow, tone and the bending of space. */
+const texture = (): { value: Texture | null } => ({ value: null })
 
 export const LENSES = 4
 export const FOLDS = 3
@@ -38,27 +40,44 @@ export class Look {
     fold: Array.from({ length: FOLDS }, () => new Vector4()),
     crease: Array.from({ length: FOLDS }, () => new Vector4()),
   }
-  private main: WebGLRenderTarget
-  private down: Array<WebGLRenderTarget> = []
-  private up: Array<WebGLRenderTarget> = []
-  private quad: Mesh
-  private scene = new Scene()
-  private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private shrink: ShaderMaterial
-  private grow: ShaderMaterial
-  private last: ShaderMaterial
+  private readonly main: WebGLRenderTarget
+  private readonly down: Array<WebGLRenderTarget> = []
+  private readonly up: Array<WebGLRenderTarget> = []
+  private readonly quad: Mesh
+  private readonly scene = new Scene()
+  private readonly cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly shrink: ShaderMaterial
+  private readonly grow: ShaderMaterial
+  private readonly last: ShaderMaterial
+  private readonly shrinkU: { t: { value: Texture | null }; px: { value: Vector2 }; first: { value: number } }
+  private readonly growU: { t: { value: Texture | null }; b: { value: Texture | null }; px: { value: Vector2 } }
+  private readonly lastU: {
+    t: { value: Texture | null }
+    b: { value: Texture | null }
+    asp: { value: number }
+    alarm: { value: number }
+    px: { value: Vector2 }
+  }
   private w = 0
   private h = 0
   /** Red at the edges after a leak. */
   alarm = 0
 
-  constructor(readonly gl: WebGLRenderer) {
+  readonly gl: WebGLRenderer
+  constructor(gl: WebGLRenderer) {
+    this.gl = gl
     const opt = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false }
     this.main = new WebGLRenderTarget(4, 4, { ...opt, depthBuffer: true, samples: gl.getPixelRatio() >= 1.5 ? 0 : 4 })
-    for (let i = 0; i < LEVELS; i++) this.down.push(new WebGLRenderTarget(4, 4, opt))
-    for (let i = 0; i < LEVELS - 1; i++) this.up.push(new WebGLRenderTarget(4, 4, opt))
+    for (let i = 0; i < LEVELS; i++) {
+      this.down.push(new WebGLRenderTarget(4, 4, opt))
+    }
+    for (let i = 0; i < LEVELS - 1; i++) {
+      this.up.push(new WebGLRenderTarget(4, 4, opt))
+    }
+    const shrinkU = { t: texture(), px: { value: new Vector2() }, first: { value: 0 } }
+    this.shrinkU = shrinkU
     this.shrink = new ShaderMaterial({
-      uniforms: { t: { value: null }, px: { value: new Vector2() }, first: { value: 0 } },
+      uniforms: shrinkU,
       vertexShader: VERT,
       depthTest: false,
       depthWrite: false,
@@ -66,24 +85,28 @@ export class Look {
         vec3 g(vec2 o){ vec3 c = min(texture2D(t, vU + o * px).rgb, vec3(12.)); if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.95, 1.6, l); } return c; }
         void main(){ vec3 c = g(vec2(0.)) * .25 + (g(vec2(-1., -1.)) + g(vec2(1., -1.)) + g(vec2(-1., 1.)) + g(vec2(1., 1.))) * .1875; gl_FragColor = vec4(c, 1.); }`,
     })
+    const growU = { t: texture(), b: texture(), px: { value: new Vector2() } }
+    this.growU = growU
     this.grow = new ShaderMaterial({
-      uniforms: { t: { value: null }, b: { value: null }, px: { value: new Vector2() } },
+      uniforms: growU,
       vertexShader: VERT,
       depthTest: false,
       depthWrite: false,
       fragmentShader: `uniform sampler2D t, b; uniform vec2 px; varying vec2 vU; void main(){ vec3 c = vec3(0.); for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) { float w = float((2 - abs(x)) * (2 - abs(y))) / 16.; c += texture2D(b, vU + vec2(x, y) * px).rgb * w; } gl_FragColor = vec4(texture2D(t, vU).rgb + c * .85, 1.); }`,
     })
+    const lastU = {
+      t: texture(),
+      b: texture(),
+      lens: { value: this.warp.lens },
+      fold: { value: this.warp.fold },
+      crease: { value: this.warp.crease },
+      asp: { value: 1.6 },
+      alarm: { value: 0 },
+      px: { value: new Vector2() },
+    }
+    this.lastU = lastU
     this.last = new ShaderMaterial({
-      uniforms: {
-        t: { value: null },
-        b: { value: null },
-        lens: { value: this.warp.lens },
-        fold: { value: this.warp.fold },
-        crease: { value: this.warp.crease },
-        asp: { value: 1.6 },
-        alarm: { value: 0 },
-        px: { value: new Vector2() },
-      },
+      uniforms: lastU,
       vertexShader: VERT,
       depthTest: false,
       depthWrite: false,
@@ -127,7 +150,9 @@ export class Look {
   size(w: number, h: number) {
     w = Math.max(2, Math.floor(w))
     h = Math.max(2, Math.floor(h))
-    if (w === this.w && h === this.h) return
+    if (w === this.w && h === this.h) {
+      return
+    }
     this.w = w
     this.h = h
     this.main.setSize(w, h)
@@ -140,8 +165,14 @@ export class Look {
     this.size(this.gl.domElement.width, this.gl.domElement.height)
     await makeShaders(this.gl, scene, camera, this.main, (k) => tell(k * 0.7), stop)
     const all: Array<Object3D> = []
-    scene.traverseVisible((o) => void ((o as Mesh).material && all.push(o)))
-    for (const o of all) o.visible = false
+    scene.traverseVisible((o) => {
+      if (isDrawn(o)) {
+        all.push(o)
+      }
+    })
+    for (const o of all) {
+      o.visible = false
+    }
     let last = performance.now()
     for (const [k, o] of all.entries()) {
       o.visible = true
@@ -149,31 +180,45 @@ export class Look {
       this.gl.setRenderTarget(this.main)
       this.gl.render(scene, camera)
       this.gl.setRenderTarget(null)
-      if (performance.now() - last < 12) continue
+      if (performance.now() - last < 12) {
+        continue
+      }
       tell(0.7 + (0.3 * k) / all.length)
       await breathe()
-      if (stop()) break
+      if (stop()) {
+        break
+      }
       last = performance.now()
     }
-    for (const o of all) o.visible = true
+    for (const o of all) {
+      o.visible = true
+    }
     await this.idle(stop)
-    if (!stop()) this.render(scene, camera)
+    if (!stop()) {
+      this.render(scene, camera)
+    }
   }
   /** When the graphics chip has done all it was asked. It is asked now and then, never waited for. */
   private async idle(stop: () => boolean) {
-    const gl = this.gl.getContext() as WebGL2RenderingContext
+    const gl = this.gl.getContext()
+    if (!(gl instanceof WebGL2RenderingContext)) {
+      return
+    }
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    if (!sync) return
+    if (!sync) {
+      return
+    }
     gl.flush()
     const t = performance.now()
-    do await new Promise((go) => setTimeout(go, 8))
-    while (!stop() && performance.now() - t < 3000 && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED)
+    do {
+      await new Promise((go) => setTimeout(go, 8))
+    } while (!stop() && performance.now() - t < 3000 && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED)
     gl.deleteSync(sync)
   }
 
   /** The shaders of something that is about to go into the scene. */
   ready(root: Object3D, scene: Scene, camera: PerspectiveCamera, stop: () => boolean) {
-    return makeShaders(this.gl, root as Scene, camera, this.main, undefined, stop, scene)
+    return makeShaders(this.gl, root, camera, this.main, undefined, stop, scene)
   }
 
   render(scene: Scene, camera: PerspectiveCamera) {
@@ -187,31 +232,38 @@ export class Look {
     }
     let from = this.main
     this.down.forEach((to, i) => {
-      this.shrink.uniforms.t.value = from.texture
-      this.shrink.uniforms.px.value.set(1 / from.width, 1 / from.height)
-      this.shrink.uniforms.first.value = i ? 0 : 1
+      this.shrinkU.t.value = from.texture
+      this.shrinkU.px.value.set(1 / from.width, 1 / from.height)
+      this.shrinkU.first.value = i !== 0 ? 0 : 1
       pass(this.shrink, to)
       from = to
     })
     for (let i = LEVELS - 2; i >= 0; i--) {
-      this.grow.uniforms.t.value = this.down[i].texture
-      this.grow.uniforms.b.value = from.texture
-      this.grow.uniforms.px.value.set(1 / from.width, 1 / from.height)
-      pass(this.grow, this.up[i])
-      from = this.up[i]
+      this.growU.t.value = this.down[i]!.texture
+      this.growU.b.value = from.texture
+      this.growU.px.value.set(1 / from.width, 1 / from.height)
+      pass(this.grow, this.up[i]!)
+      from = this.up[i]!
     }
-    this.last.uniforms.t.value = this.main.texture
-    this.last.uniforms.b.value = from.texture
-    this.last.uniforms.asp.value = this.w / this.h
-    this.last.uniforms.alarm.value = this.alarm
-    if (this.main.samples) this.last.uniforms.px.value.set(0, 0)
-    else this.last.uniforms.px.value.set(1 / this.w, 1 / this.h)
+    this.lastU.t.value = this.main.texture
+    this.lastU.b.value = from.texture
+    this.lastU.asp.value = this.w / this.h
+    this.lastU.alarm.value = this.alarm
+    if (this.main.samples !== 0) {
+      this.lastU.px.value.set(0, 0)
+    } else {
+      this.lastU.px.value.set(1 / this.w, 1 / this.h)
+    }
     pass(this.last, null)
   }
 
   dispose() {
-    for (const t of [this.main, ...this.down, ...this.up]) t.dispose()
-    for (const m of [this.shrink, this.grow, this.last]) m.dispose()
+    for (const t of [this.main, ...this.down, ...this.up]) {
+      t.dispose()
+    }
+    for (const m of [this.shrink, this.grow, this.last]) {
+      m.dispose()
+    }
     this.quad.geometry.dispose()
   }
 }

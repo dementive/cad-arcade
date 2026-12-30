@@ -27,7 +27,9 @@ const FILES: Record<Biome, () => Promise<{ default: Pack }>> = {
 const have = new Map<Biome, Pack>()
 export const load = async (b: Biome): Promise<Pack> => {
   const got = have.get(b)
-  if (got) return got
+  if (got) {
+    return got
+  }
   const pack = (await FILES[b]()).default
   have.set(b, pack)
   return pack

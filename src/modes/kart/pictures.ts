@@ -1,4 +1,5 @@
 // Small pictures for the menu: the drivers' portraits and the course on the part.
+import { isMesh } from '../../core/surface'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -74,11 +75,13 @@ export const preview = (part: Part, plan: CoursePlan, known?: Track) => {
   scene.add(sun)
   // Copies, because this renderer goes away again.
   const body = new BufferGeometry()
-  for (const name of ['position', 'normal'])
+  for (const name of ['position', 'normal']) {
     body.setAttribute(name, new BufferAttribute(part.geometry.getAttribute(name).array, 3))
+  }
   scene.add(new Mesh(body, new MeshStandardMaterial({ color: '#c9cdd3', metalness: 0.5, roughness: 0.45 })))
-  for (const skin of track.skins)
+  for (const skin of track.skins) {
     scene.add(new Mesh(skin.geometry.clone(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })))
+  }
   const { main } = track
   const pts = main.C.filter((_, i) => i % 4 === 0)
   const line = (r: number, color: string, order: number) => {
@@ -112,7 +115,9 @@ export const preview = (part: Part, plan: CoursePlan, known?: Track) => {
   gl.render(scene, camera)
   const out = gl.domElement.toDataURL('image/jpeg', 0.85)
   scene.traverse((o) => {
-    if (o instanceof Mesh) o.geometry.dispose()
+    if (isMesh(o)) {
+      o.geometry.dispose()
+    }
   })
   close()
   return out

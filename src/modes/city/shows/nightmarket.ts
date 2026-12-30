@@ -7,7 +7,7 @@ import { paint } from '../render/kit'
 import { faces, box } from '../render/models'
 import { Mesher, type V3, join, faded, smooth } from './bits'
 import { fire } from './fire'
-import { type Event } from './here'
+import type { Event } from './here'
 import { near } from './near'
 import {
   DEPTH,
@@ -46,14 +46,18 @@ export const nightmarket: Event = {
   weight: 1,
   room: 1.8,
   *open(h, group: Group) {
-    let q = null as ReturnType<typeof h.clearings>[number] | null
+    let q: ReturnType<typeof h.clearings>[number] | undefined
     let at = 3.5
     for (const r of [3.5, 3.1, 2.7, 2.35, 2.05, 1.8]) {
       ;[q] = h.clearings(r, 1, 0, true)
       at = r
-      if (q) break
+      if (q) {
+        break
+      }
     }
-    if (!q) return null
+    if (!q) {
+      return null
+    }
     const s = Math.min(1, at / 3.5)
     const free = h.hold(q)
     const th = h.rng.next() * Math.PI * 2
@@ -95,9 +99,9 @@ export const nightmarket: Event = {
     const first = Math.floor(rand() * KINDS.length)
     const spots: Array<{ x: number; y: number; face: number; kind: Kind }> = []
     let n = 0
-    for (const row of rowsAt)
+    for (const row of rowsAt) {
       for (let i = 0; i < per; i++) {
-        const kind = kinds[(first + n * 4 + Math.floor(n / KINDS.length)) % kinds.length]
+        const kind = kinds[(first + n * 4 + Math.floor(n / KINDS.length)) % kinds.length]!
         const x = (i - (per - 1) / 2) * pitch
         spots.push({ x, y: row.y, face: row.face, kind })
         parts.push(
@@ -106,8 +110,11 @@ export const nightmarket: Event = {
             .translate(x, row.y, 0),
         )
         n++
-        if (n % 3 === 0) yield
+        if (n % 3 === 0) {
+          yield
+        }
       }
+    }
     yield
     // Poles, and the garlands of bulbs that sag between them over the lanes.
     const bulbs: Array<BufferGeometry> = []
@@ -147,7 +154,7 @@ export const nightmarket: Event = {
               [0, 1, 2],
               [2, 1, 0],
             ],
-            FLAGS[(i + Math.floor(a[0] * 7)) % FLAGS.length],
+            FLAGS[(i + Math.floor(a[0] * 7)) % FLAGS.length]!,
           ),
         )
       }
@@ -169,8 +176,12 @@ export const nightmarket: Event = {
     const pm = new Mesher()
     const poleTop = 0.8
     const poles: Array<[number, number]> = []
-    for (const ly of lanes) for (const px of [-xEnd, xEnd]) poles.push([px, ly])
-    for (const [px, py] of poles)
+    for (const ly of lanes) {
+      for (const px of [-xEnd, xEnd]) {
+        poles.push([px, ly])
+      }
+    }
+    for (const [px, py] of poles) {
       pm.tube([px, py, 0], [px, py, poleTop], 0.012, '#5a3f2a', 0, 6).tube(
         [px, py, poleTop - 0.05],
         [px + (px > 0 ? -0.05 : 0.05), py, poleTop + 0.02],
@@ -179,6 +190,7 @@ export const nightmarket: Event = {
         0,
         4,
       )
+    }
     for (const ly of lanes) {
       string([-xEnd, ly, poleTop], [xEnd, ly, poleTop], 0.1)
       string([-xEnd, ly + 0.14, poleTop - 0.05], [xEnd, ly + 0.14, poleTop - 0.05], 0.09, 0.09)
@@ -190,26 +202,29 @@ export const nightmarket: Event = {
       string([x, la, 0.495], [x, lb, 0.495], 0.06, 0.08)
     }
     for (const px of [-xEnd, xEnd]) {
-      string([px, lanes[0], poleTop], [px - Math.sign(px) * 0.3, la, 0.495], 0.04)
-      string([px, lanes[0], poleTop], [px - Math.sign(px) * 0.3, lb, 0.495], 0.04)
+      string([px, lanes[0]!, poleTop], [px - Math.sign(px) * 0.3, la, 0.495], 0.04)
+      string([px, lanes[0]!, poleTop], [px - Math.sign(px) * 0.3, lb, 0.495], 0.04)
     }
-    if (rows > 2)
+    if (rows > 2) {
       for (let i = 0; i <= per; i++) {
         const x = (i - per / 2) * pitch
-        string([x, y3 + DEPTH / 2 + 0.035, 0.495], [x, lanes[1] + 0.2, 0.62], 0.04, 0.09)
+        string([x, y3 + DEPTH / 2 + 0.035, 0.495], [x, lanes[1]! + 0.2, 0.62], 0.04, 0.09)
       }
+    }
     // The lanterns that hang over the lanes and sway: where they hang from.
     const hang: Array<V3> = []
     for (let i = 0; i < per; i++) {
       const x = (i + 0.5 - per / 2) * pitch
       hang.push([x, la + (lb - la) * 0.5, 0.5 + 0.0], [x + 0.05, la + (lb - la) * 0.3, 0.52])
     }
-    for (const [px, py] of poles) hang.push([px, py + (py > 0 ? -0.04 : 0.04), poleTop - 0.06])
+    for (const [px, py] of poles) {
+      hang.push([px, py + (py > 0 ? -0.04 : 0.04), poleTop - 0.06])
+    }
     parts.push(pm.build(), wire.build(), join(bulbs), join(flags))
     yield
     // A table with stools, and the cooking fire at the end of the last lane.
     const fx = rows > 2 ? 0.95 : 0.9
-    const fy = lanes[lanes.length - 1] + (rows > 2 ? 0.2 : 0.25)
+    const fy = lanes[lanes.length - 1]! + (rows > 2 ? 0.2 : 0.25)
     const stove = [
       box(fx, fy, 0, 0.24, 0.24, 0.12, '#7a4a3a'),
       box(fx, fy, 0.12, 0.26, 0.26, 0.02, '#5a3a2e'),
@@ -264,8 +279,9 @@ export const nightmarket: Event = {
         [1, -1],
         [1, 1],
         [-1, 1],
-      ])
+      ] as const) {
         tm.tube([t.x + a * 0.13, t.y + b * 0.1, 0], [t.x + a * 0.13, t.y + b * 0.1, 0.16], 0.007, '#6b4a30', 0, 5)
+      }
       tm.tube([t.x, t.y, 0.16], [t.x, t.y, 0.46], 0.006, '#5a3f2a', 0, 5)
       for (let i = 0; i < 8; i++) {
         const a0 = (i / 8) * Math.PI * 2,
@@ -281,7 +297,7 @@ export const nightmarket: Event = {
               [0, 1, 2],
               [2, 1, 0],
             ],
-            i % 2 ? '#f2e8d4' : '#c8402c',
+            i % 2 !== 0 ? '#f2e8d4' : '#c8402c',
           ),
         )
         parts.push(ball(t.x + Math.cos(a0) * 0.17, t.y + Math.sin(a0) * 0.17, 0.375, 0.009, '#ffe2a8', 3, 1))
@@ -296,13 +312,14 @@ export const nightmarket: Event = {
         [0.12, -0.19],
         [-0.12, 0.19],
         [0.12, 0.19],
-      ])
+      ] as const) {
         parts.push(
           paint(
             new CylinderGeometry(0.04, 0.036, 0.07, 8).rotateX(Math.PI / 2).translate(t.x + a, t.y + b, 0.07),
             '#7a5636',
           ),
         )
+      }
       parts.push(
         lathe(BOWL, t.x - 0.08, t.y, 0.176, '#e8e2d4'),
         lathe(BOWL, t.x + 0.08, t.y + 0.03, 0.176, '#3d6a8f'),
@@ -360,13 +377,13 @@ export const nightmarket: Event = {
     lant.castShadow = false
     const dummy = new Object3D()
     const col = new Color()
-    hang.forEach((p, i) => {
-      lant.setColorAt(i, col.set(LANTERNS[i % LANTERNS.length]))
+    hang.forEach((_p, i) => {
+      lant.setColorAt(i, col.set(LANTERNS[i % LANTERNS.length]!))
     })
     const hangW = hang.map((p) => W(p[0], p[1], p[2]))
     group.add(lant)
     // The cat sits on the fish stall's counter, tail round its paws; the tail is the part that moves.
-    const fishSpot = spots.find((p) => p.kind === 'fish') ?? spots[0]
+    const fishSpot = spots.find((p) => p.kind === 'fish') ?? spots[0]!
     const cat = join([
       paint(new SphereGeometry(0.02, 10, 8).scale(1, 0.85, 1.35).translate(0, 0, 0.03), '#d9863a'),
       paint(new SphereGeometry(0.0125, 8, 6).scale(0.8, 0.8, 1.1).translate(0.011, 0, 0.03), '#f2e8d4'),
@@ -420,8 +437,8 @@ export const nightmarket: Event = {
     // ---- fire, steam, people.
     const flames = [fire(h, 0, 0, 0, 0.5 * s), fire(h, 0, 0, 0, 0.36 * s)]
     const fp = W(fx, fy, 0.145)
-    flames[0].mesh.position.copy(fp)
-    flames[1].mesh.position.set(fp.x + 0.03 * s, fp.y - 0.02 * s, fp.z)
+    flames[0]!.mesh.position.copy(fp)
+    flames[1]!.mesh.position.set(fp.x + 0.03 * s, fp.y - 0.02 * s, fp.z)
     for (const f of flames) {
       group.add(f.mesh)
       yield* h.ready(f.mesh)
@@ -447,46 +464,53 @@ export const nightmarket: Event = {
       )
       const fy2 = p.y + p.face * (DEPTH / 2 + 0.17)
       const r = rand()
-      if (r < 0.6)
+      if (r < 0.6) {
         put(
           p.x + (rand() - 0.5) * 0.3,
           fy2,
           [0, -p.face],
           r < 0.25 ? 'think' : r < 0.4 ? 'talk' : r < 0.5 ? 'phone' : 'stand',
         )
-      if ((p.kind === 'noodles' || p.kind === 'grill') && s > 0.6)
-        for (let j = 1; j < 4; j++)
+      }
+      if ((p.kind === 'noodles' || p.kind === 'grill') && s > 0.6) {
+        for (let j = 1; j < 4; j++) {
           put(
-            p.x + (j % 2 ? 0.07 : -0.05) + (rand() - 0.5) * 0.04,
+            p.x + (j % 2 !== 0 ? 0.07 : -0.05) + (rand() - 0.5) * 0.04,
             fy2 + p.face * j * 0.17,
-            [0.1 * (j % 2 ? 1 : -1), -p.face],
+            [0.1 * (j % 2 !== 0 ? 1 : -1), -p.face],
             j === 3 ? 'talk' : 'wait',
           )
+        }
+      }
     })
     // Along the lanes: pairs talking, somebody photographing the lanterns, an old man with his shopping.
     for (let i = 0; i < Math.round(8 * s * (per / 5) + 2); i++) {
-      const ly = lanes[i % lanes.length] + (rand() - 0.5) * 0.14
+      const ly = lanes[i % lanes.length]! + (rand() - 0.5) * 0.14
       const lx = (rand() - 0.5) * 2 * (xEnd - 0.3)
       const r = rand()
       if (r < 0.45) {
         put(lx, ly, [1, 0.3], 'talk')
         put(lx + 0.12, ly + 0.02, [-1, -0.2], 'talk')
-      } else put(lx, ly, [rand() - 0.5, rand() - 0.5], r < 0.7 ? 'phone' : r < 0.85 ? 'old' : 'stand')
+      } else {
+        put(lx, ly, [rand() - 0.5, rand() - 0.5], r < 0.7 ? 'phone' : r < 0.85 ? 'old' : 'stand')
+      }
     }
     // Round the fire: the cook, and the ones who eat at the tables.
     put(fx - 0.2, fy - 0.02, [1, 0.1], 'push')
     for (const t of tables) {
       put(t.x - 0.2, t.y, [1, 0], 'stand')
       put(t.x + 0.21, t.y + 0.04, [-1, 0], 'talk')
-      if (s > 0.6) put(t.x, t.y - 0.25, [0, 1], 'stand')
+      if (s > 0.6) {
+        put(t.x, t.y - 0.25, [0, 1], 'stand')
+      }
     }
     const home = h.gather(crowd)
     yield
 
     let t = 0
-    const target = W(0, lanes[0], 0.28)
-    const lampA = W(0, lanes[0], 0.5)
-    const lampB = W(0, lanes[lanes.length - 1], 0.5)
+    const target = W(0, lanes[0]!, 0.28)
+    const lampA = W(0, lanes[0]!, 0.5)
+    const lampB = W(0, lanes[lanes.length - 1]!, 0.5)
     const fireP = W(fx, fy, 0.3)
     const steamAt = spots
       .filter((p) => p.kind === 'noodles' || p.kind === 'grill')
@@ -504,7 +528,7 @@ export const nightmarket: Event = {
         const wind = Math.sin(time * 0.37) * 0.5 + Math.sin(time * 0.91 + 1) * 0.3
         for (let i = 0; i < L; i++) {
           const [a, b] = [Math.sin(time * 1.3 + i * 1.7) * 0.1 + wind * 0.1, Math.cos(time * 1.1 + i * 2.3) * 0.08]
-          dummy.position.copy(hangW[i])
+          dummy.position.copy(hangW[i]!)
           dummy.rotation.set(a, b, 0)
           dummy.scale.setScalar(s * Math.max(0.001, up))
           dummy.updateMatrix()
@@ -524,8 +548,9 @@ export const nightmarket: Event = {
             size: s,
             tint: '#ffd9a8',
           })
-          for (const p of steamAt)
+          for (const p of steamAt) {
             h.motes.burst('grill', p.x, p.y, p.z, dt * 1.6 * up, { v: [0, 0, 0.3], size: 0.7 * s, tint: '#ffe2b8' })
+          }
         }
         const k = 0.88 + 0.08 * Math.sin(time * 9.1) + 0.05 * Math.sin(time * 23 + 1)
         const night = 0.25 + 0.75 * h.night
@@ -544,7 +569,9 @@ export const nightmarket: Event = {
         }),
       end() {
         home()
-        for (const f of flames) f.dispose()
+        for (const f of flames) {
+          f.dispose()
+        }
         free()
       },
     }

@@ -1,3 +1,4 @@
+import { or } from '../../../../core/must'
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry } from 'three'
 
 /*
@@ -33,13 +34,13 @@ export interface Bones {
   lean?: number
 }
 
-const _c = new Color()
+const c_ = new Color()
 const known = new Map<string, V3>()
 const linear = (hex: string): V3 => {
   let c = known.get(hex)
   if (!c) {
-    _c.set(hex)
-    known.set(hex, (c = [_c.r, _c.g, _c.b]))
+    c_.set(hex)
+    known.set(hex, (c = [c_.r, c_.g, c_.b]))
   }
   return c
 }
@@ -55,18 +56,18 @@ export const under =
     blend(belly, top, (up - from) / soft + 0.5)
 
 const unit = (x: number, y: number, z: number): V3 => {
-  const l = Math.hypot(x, y, z) || 1
+  const l = or(Math.hypot(x, y, z), 1)
   return [x / l, y / l, z / l]
 }
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 
 export class Clay {
-  private pos: Array<number> = []
-  private nor: Array<number> = []
-  private col: Array<number> = []
-  private joints: Array<number> = []
+  private readonly pos: Array<number> = []
+  private readonly nor: Array<number> = []
+  private readonly col: Array<number> = []
+  private readonly joints: Array<number> = []
   private parts: Array<number> = []
-  private index: Array<number> = []
+  private readonly index: Array<number> = []
   part = BODY
   joint: [number, number, number, number] = [0, 0, 0, 0]
   /** Paint alpha: above 0 it glows after dark, from 2 always. */
@@ -77,7 +78,10 @@ export class Clay {
   flow: ((x: number, y: number, z: number) => [number, number, number, number]) | null = null
   bones: Bones = { fore: 0.1, hind: -0.1, hip: 0.1, neck: [0, 0], skull: [0, 0], nose: [0, 0], belly: 0 }
   /** `far`: as few corners as it takes to be known from afar. */
-  constructor(readonly far = false) {}
+  readonly far: boolean
+  constructor(far = false) {
+    this.far = far
+  }
 
   /** Whatever is made in there has this drawn on it. */
   marked(mark: Clay['mark'], make: () => void) {
@@ -104,7 +108,7 @@ export class Clay {
     const from = this.pos.length / 3
     this.on(WING, [0, 0, 0, 0], make)
     for (let i = from; i < this.pos.length / 3; i++) {
-      const [x, y, z] = [this.pos[i * 3] - root[0], this.pos[i * 3 + 1], this.pos[i * 3 + 2] - root[1]]
+      const [x, y, z] = [this.pos[i * 3]! - root[0], this.pos[i * 3 + 1]!, this.pos[i * 3 + 2]! - root[1]]
       const out = Math.max(0, Math.abs(y) - hinge)
       this.joints.splice(i * 4, 4, hinge, span, out, x)
       this.parts[i * 3 + 2] = lean
@@ -128,7 +132,9 @@ export class Clay {
   }
   /** Only worth it from close by. */
   fine(make: () => void) {
-    if (!this.far) make()
+    if (!this.far) {
+      make()
+    }
     return this
   }
   /** Left and right. */
@@ -145,27 +151,31 @@ export class Clay {
     this.joints.push(...(this.flow ? this.flow(...p) : this.joint))
     const m = this.mark
     if (m) {
-      const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.color.slice(1 + i, 3 + i), 16))
+      const [r = 0, g = 0, b = 0] = [0, 2, 4].map((i) => parseInt(m.color.slice(1 + i, 3 + i), 16))
       this.parts.push(this.part, r * 65536 + g * 256 + b, MARKS[m.what] * 1000 + m.fine)
-    } else this.parts.push(this.part, 0, 0)
+    } else {
+      this.parts.push(this.part, 0, 0)
+    }
     return this.pos.length / 3 - 1
   }
   /** Skin over a row of slices. Smooth, closed at both ends. */
   loft(rings: Array<Ring>, coat: Coat, sides = 10) {
     if (this.far) {
       sides = Math.max(4, Math.min(6, sides - 4))
-      if (rings.length > 5) rings = rings.filter((_, i) => i === 0 || i === rings.length - 1 || i % 2 === 1)
+      if (rings.length > 5) {
+        rings = rings.filter((_, i) => i === 0 || i === rings.length - 1 || i % 2 === 1)
+      }
     }
     const n = rings.length
     const paint = typeof coat === 'string' ? () => coat : coat
     const at = this.pos.length / 3
     const way = rings.map((_, i): V3 => {
-      const [a, b] = [rings[Math.max(0, i - 1)], rings[Math.min(n - 1, i + 1)]]
+      const [a, b] = [rings[Math.max(0, i - 1)]!, rings[Math.min(n - 1, i + 1)]!]
       return unit(b[0] - a[0], b[1] - a[1], b[2] - a[2])
     })
     const p = (i: number, k: number): V3 => {
-      const [x, y, z, w, h] = rings[i]
-      const t = way[i]
+      const [x, y, z, w, h] = rings[i]!
+      const t = way[i]!
       const s: V3 = Math.abs(t[1]) > 0.97 ? [1, 0, 0] : unit(-t[0] * t[1], 1 - t[1] * t[1], -t[2] * t[1])
       const u = cross(t, s)
       const a = (k / sides) * Math.PI * 2
@@ -174,7 +184,7 @@ export class Clay {
     }
     // Up stays up, whichever way along it was made.
     const flip = way.map((t) => (Math.abs(t[1]) < 0.97 && t[0] < 0 ? -1 : 1))
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       for (let k = 0; k < sides; k++) {
         // Out from the middle line, tipped where the body gets thinner.
         const a = (k / sides) * Math.PI * 2
@@ -187,11 +197,13 @@ export class Clay {
         ]
         let m = cross([r[0] - l[0], r[1] - l[1], r[2] - l[2]], [on[0] - back[0], on[1] - back[1], on[2] - back[2]])
         m = unit(...m)
-        if (m[0] * (q[0] - rings[i][0]) + m[1] * (q[1] - rings[i][1]) + m[2] * (q[2] - rings[i][2]) < 0)
+        if (m[0] * (q[0] - rings[i]![0]) + m[1] * (q[1] - rings[i]![1]) + m[2] * (q[2] - rings[i]![2]) < 0) {
           m = [-m[0], -m[1], -m[2]]
-        this.corner(q, m, paint(i / (n - 1), Math.sin(a) * flip[i], Math.cos(a)))
+        }
+        this.corner(q, m, paint(i / (n - 1), Math.sin(a) * flip[i]!, Math.cos(a)))
       }
-    for (let i = 0; i + 1 < n; i++)
+    }
+    for (let i = 0; i + 1 < n; i++) {
       for (let k = 0; k < sides; k++) {
         const [a, b, c, d] = [
           at + i * sides + k,
@@ -201,17 +213,18 @@ export class Clay {
         ]
         this.index.push(a, b, c, a, c, d)
       }
+    }
     for (const [i, s] of [
       [0, -1],
       [n - 1, 1],
     ] as const) {
-      const [x, y, z, w, h] = rings[i]
-      const t = way[i]
+      const [x, y, z, w, h] = rings[i]!
+      const t = way[i]!
       const e = Math.min(w, h) * 0.35 * s
       const m = this.corner(
         [x + t[0] * e, y + t[1] * e, z + t[2] * e],
         [t[0] * s, t[1] * s, t[2] * s],
-        paint(i ? 1 : 0, 0, 0),
+        paint(i !== 0 ? 1 : 0, 0, 0),
       )
       for (let k = 0; k < sides; k++) {
         const [a, b] = [at + i * sides + k, at + i * sides + ((k + 1) % sides)]
@@ -272,12 +285,16 @@ export class Clay {
     )
   }
   /** Something flat with straight edges: an ear, a fin, a feather. Seen from both sides. */
-  flat(p: Array<V3>, color: string) {
-    const [a, b, c] = p
+  sheet(p: Array<V3>, color: string) {
+    const [a, b, c] = [p[0]!, p[1]!, p[2]!]
     const m = unit(...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]))
     const at = this.pos.length / 3
-    for (const q of p) this.corner(q, m, color)
-    for (let i = 1; i + 1 < p.length; i++) this.index.push(at, at + i, at + i + 1)
+    for (const q of p) {
+      this.corner(q, m, color)
+    }
+    for (let i = 1; i + 1 < p.length; i++) {
+      this.index.push(at, at + i, at + i + 1)
+    }
     return this
   }
   /** A box, its top smaller than its foot or not. */
@@ -315,26 +332,28 @@ export class Clay {
       [3, 0, 4, 7],
       [4, 5, 6, 7],
       [3, 2, 1, 0],
-    ])
-      this.flat(
-        f.map((i) => v[i]),
+    ]) {
+      this.sheet(
+        f.map((i) => v[i]!),
         color,
       )
+    }
     return this
   }
   /** Everything since `from` turned about a place. For parts that are easier made straight. */
   turn(from: number, at: V3, axis: 'x' | 'y' | 'z', a: number) {
     const [c, s] = [Math.cos(a), Math.sin(a)]
-    const [i, j] = { x: [1, 2], y: [2, 0], z: [0, 1] }[axis]
-    for (let k = from * 3; k < this.pos.length; k += 3)
+    const [i = 0, j = 0] = { x: [1, 2], y: [2, 0], z: [0, 1] }[axis]
+    for (let k = from * 3; k < this.pos.length; k += 3) {
       for (const [l, o] of [
         [this.pos, at],
         [this.nor, [0, 0, 0]],
       ] as const) {
-        const [u, v] = [l[k + i] - o[i], l[k + j] - o[j]]
-        l[k + i] = o[i] + u * c - v * s
-        l[k + j] = o[j] + u * s + v * c
+        const [u, v] = [l[k + i]! - o[i]!, l[k + j]! - o[j]!]
+        l[k + i] = o[i]! + u * c - v * s
+        l[k + j] = o[j]! + u * s + v * c
       }
+    }
     return this
   }
   get corners() {

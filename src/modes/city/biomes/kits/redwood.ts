@@ -73,14 +73,14 @@ const limb = (k: Kit, x: number, y: number, a: number, z: number, from: number, 
     [x + u * from * 0.8, y + v * from * 0.8, z],
     [x + u * (from + l), y + v * (from + l), z - 0.04],
     0.12,
-    TRUNK[1],
+    TRUNK[1]!,
     BARK(0.6),
   )
   for (const [q, e, s] of [
     [0.42, 0.1, 0.5],
     [0.72, -0.1, 0.56],
     [0.98, 0.04, 0.44],
-  ])
+  ] as const) {
     k.put(
       'leaf',
       x + u * (from + l * q) - v * e,
@@ -93,13 +93,14 @@ const limb = (k: Kit, x: number, y: number, a: number, z: number, from: number, 
       MATTE,
       a + q * 5,
     )
+  }
 }
 /** A log on its side, `l` long, from its left end. Both ends show how old it was. */
-const log = (k: Kit, x: number, y: number, z: number, t: number, l: number, turn = 0, old = 0.5, c = TRUNK[0]) =>
+const log = (k: Kit, x: number, y: number, z: number, t: number, l: number, turn = 0, old = 0.5, c = TRUNK[0]!) =>
   k.put('tube', x, y, z + t / 2, t, t, l, c, BARK(old), spin(turn).multiply(ALONG))
 /** Walls of logs that cross at the corners. */
-const cabin = (k: Kit, x: number, y: number, z: number, w: number, d: number, h: number, c = WOOD[1]) => {
-  for (const s of [-1, 1])
+const cabin = (k: Kit, x: number, y: number, z: number, w: number, d: number, h: number, c = WOOD[1]!) => {
+  for (const s of [-1, 1]) {
     k.put('box', x, y + s * (d / 2 - 0.05), z, w + 0.15, 0.1, h, c, LOGWALL(0.4)).put(
       'box',
       x + s * (w / 2 - 0.05),
@@ -111,13 +112,14 @@ const cabin = (k: Kit, x: number, y: number, z: number, w: number, d: number, h:
       c,
       LOGWALL(0.4),
     )
+  }
   return k.put('box', x, y, z, w - 0.16, d - 0.16, h - 0.03, '#3a2a20', SMOOTH)
 }
 /** A chimney of whatever the river brought, with something burning under it. */
 const stack = (k: Kit, x: number, y: number, z: number, h: number, w = 0.2, d = 0.24) =>
   k
-    .put('box', x, y, z, w, d, h, STONE[1], RUBBLE(0.6))
-    .put('box', x, y, z + h - 0.02, w + 0.06, d + 0.06, 0.05, STONE[2], ROCK(0.4))
+    .put('box', x, y, z, w, d, h, STONE[1]!, RUBBLE(0.6))
+    .put('box', x, y, z + h - 0.02, w + 0.06, d + 0.06, 0.05, STONE[2]!, ROCK(0.4))
     .put('cyl', x, y, z + h, 0.09, 0.09, 0.08, '#6a4438', MATTE)
     .fume(x, y, z + h + 0.1)
 /** Brown boards and yellow letters: the only paint the park service has. */
@@ -128,7 +130,7 @@ const sign = (k: Kit, x: number, y: number, z: number, w: number, h: number, tur
 const glass = (k: Kit, x: number, y: number, z: number, w = 0.17, h = 0.18, turn = 0, frame = PARK) =>
   pane(k, x, y, z, w, h, frame, turn)
 /** Two posts with a beam, and a rail between them. */
-const rail = (k: Kit, a: [number, number, number], b: [number, number, number], n: number, h = 0.16, c = WOOD[1]) => {
+const rail = (k: Kit, a: [number, number, number], b: [number, number, number], n: number, h = 0.16, c = WOOD[1]!) => {
   for (let i = 0; i <= n; i++) {
     const u = i / n
     k.put('box', a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, 0.03, 0.03, h, c, MATTE)
@@ -143,7 +145,7 @@ const bear = (k: Kit, x: number, y: number, z: number, s: number, c = '#8a5a3a',
     .put('ball', x, y - 0.03 * s, z + 0.74 * s, 0.32 * s, 0.3 * s, 0.3 * s, c, style)
     .put('ball', x, y - 0.18 * s, z + 0.7 * s, 0.15 * s, 0.15 * s, 0.12 * s, '#c89a68', style)
     .put('ball', x, y - 0.25 * s, z + 0.73 * s, 0.05 * s, 0.04 * s, 0.04 * s, BLACK)
-  for (const q of [-1, 1])
+  for (const q of [-1, 1]) {
     k.put('ball', x + q * 0.13 * s, y, z + 0.88 * s, 0.11 * s, 0.07 * s, 0.11 * s, c, style)
       .put('ball', x + q * 0.06 * s, y - 0.16 * s, z + 0.79 * s, 0.035 * s, 0.03 * s, 0.035 * s, BLACK)
       .put('ball', x + q * 0.15 * s, y - 0.12 * s, z + 0.06 * s, 0.18 * s, 0.26 * s, 0.17 * s, c, style)
@@ -155,6 +157,7 @@ const bear = (k: Kit, x: number, y: number, z: number, s: number, c = '#8a5a3a',
         c,
         style,
       )
+  }
   return k
 }
 /** A house on a landing, somewhere round a trunk: `a` which way it looks, `r` how far out, `t` the trunk's half width there. */
@@ -167,15 +170,16 @@ const perch = (
   z: number,
   t: number,
   s = 1,
-  wall = WOOD[0],
-  roof = ROOF[0],
+  wall = WOOD[0]!,
+  roof = ROOF[0]!,
 ) => {
   const [u, v, q] = [Math.cos(a), Math.sin(a), a + Math.PI / 2]
   const at = (o: number, e: number): [number, number] => [x0 + u * o - v * e, y0 + v * o + u * e]
   const [cx, cy] = at(r, 0)
-  k.put('box', cx, cy, z - 0.06, 1.0 * s, 0.86 * s, 0.07, WOOD[1], BOARDS(0.5), q)
-  for (const e of [-0.36 * s, 0, 0.36 * s])
-    k.bar('box', [...at(t * 0.7, e * 0.6), z - 0.62 * s], [...at(r + 0.3 * s, e), z - 0.05], 0.06, TRUNK[1], BARK(0.4))
+  k.put('box', cx, cy, z - 0.06, 1.0 * s, 0.86 * s, 0.07, WOOD[1]!, BOARDS(0.5), q)
+  for (const e of [-0.36 * s, 0, 0.36 * s]) {
+    k.bar('box', [...at(t * 0.7, e * 0.6), z - 0.62 * s], [...at(r + 0.3 * s, e), z - 0.05], 0.06, TRUNK[1]!, BARK(0.4))
+  }
   const [hx, hy] = at(r - 0.06 * s, 0)
   k.put('house', hx, hy, z, 0.62 * s, 0.5 * s, 0.42 * s, wall, face(0, 8, 0.42 * s, 0.3 * s, 0.8), q)
   gable(k, hx, hy, z + 0.42 * s, 0.62 * s, 0.5 * s, 0.3 * s, roof, SHAKES(0.8), wall, UPRIGHT(0.4), q, 0.09)
@@ -208,12 +212,12 @@ const bridge = (k: Kit, a: [number, number, number], b: [number, number, number]
       0.085,
       wide,
       0.022,
-      WOOD[i % 3],
+      WOOD[i % 3]!,
       SMOOTH,
       turn,
     )
   }
-  for (const s of [-1, 1])
+  for (const s of [-1, 1]) {
     rope(
       k,
       [a[0] + px * s, a[1] + py * s, a[2] + 0.2],
@@ -224,12 +228,13 @@ const bridge = (k: Kit, a: [number, number, number], b: [number, number, number]
       6,
       (x, y, z) => k.put('box', x, y, z - 0.2, 0.01, 0.01, 0.2, '#b89a68'),
     )
+  }
 }
 
 const rocks = [
   thing('Mossy boulder', 'slope', 0.62, 0.62, 5, (k, rng) => {
     const a = rng.range(0, 6)
-    k.put('cobble', 0, 0, -0.24, 0.98, 0.78, 0.84, STONE[1], ROCK(0.95), turned(a, 0.12, -0.1)).put(
+    k.put('cobble', 0, 0, -0.24, 0.98, 0.78, 0.84, STONE[1]!, ROCK(0.95), turned(a, 0.12, -0.1)).put(
       'cobble',
       0.42,
       -0.2,
@@ -237,7 +242,7 @@ const rocks = [
       0.4,
       0.34,
       0.36,
-      STONE[0],
+      STONE[0]!,
       ROCK(0.8),
       a + 1,
     )
@@ -252,13 +257,14 @@ const rocks = [
       [-0.5, 0.1, 0.5],
       [-0.16, 0.16, 0.34],
       [0.8, 0.04, 0.4],
-    ])
+    ] as const) {
       fern(k, x, y, 0.48, s, x * 9)
-    k.bar('cone', [-0.7, -0.1, 0.36], [-0.86, -0.5, 0.62], 0.12, TRUNK[1], BARK(0.7))
+    }
+    k.bar('cone', [-0.7, -0.1, 0.36], [-0.86, -0.5, 0.62], 0.12, TRUNK[1]!, BARK(0.7))
     fern(k, 0.1, 0.46, -0.03, 0.44)
   }),
   thing('Stump with springboard holes', 'slope', 0.66, 0.68, 3, (k, rng) => {
-    k.put('bole', 0, 0, -0.2, 1.1, 1.1, 0.8, TRUNK[0], BARK(0.8), rng.range(0, 6)).put(
+    k.put('bole', 0, 0, -0.2, 1.1, 1.1, 0.8, TRUNK[0]!, BARK(0.8), rng.range(0, 6)).put(
       'tube',
       0,
       0,
@@ -266,17 +272,18 @@ const rocks = [
       0.62,
       0.62,
       0.74,
-      TRUNK[1],
+      TRUNK[1]!,
       BARK(0.7),
     )
-    for (const a of [-1.9, -0.8])
+    for (const a of [-1.9, -0.8]) {
       k.put('box', Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0.38, 0.12, 0.09, 0.07, '#1d1410', SMOOTH, a + Math.PI / 2)
+    }
     k.bar(
       'box',
       [Math.cos(-1.9) * 0.22, Math.sin(-1.9) * 0.22, 0.4],
       [Math.cos(-1.9) * 0.62, Math.sin(-1.9) * 0.62, 0.42],
       0.07,
-      WOOD[2],
+      WOOD[2]!,
       BOARDS(0.4),
     )
     fern(k, 0.08, 0.05, 0.63, 0.34)
@@ -299,11 +306,11 @@ const rocks = [
           [-0.1, Math.cos(a) * 0.14, 0.42 + Math.sin(a) * 0.14],
           [-0.24 - (i % 3) * 0.07, Math.cos(a) * l, Math.max(-0.12, 0.46 + Math.sin(a) * l)],
           0.13,
-          TRUNK[i % 3],
+          TRUNK[i % 3]!,
           BARK(0.6),
         )
       }
-      k.put('cobble', -0.18, -0.12, 0.5, 0.14, 0.18, 0.14, STONE[0], ROCK(0.4))
+      k.put('cobble', -0.18, -0.12, 0.5, 0.14, 0.18, 0.14, STONE[0]!, ROCK(0.4))
       fern(k, 0.36, 0.05, 0.36, 0.4)
       fern(k, -0.3, -0.42, -0.04, 0.36, 2)
     },
@@ -322,14 +329,14 @@ const rocks = [
         s * 1.2,
         s,
         s * 0.8,
-        STONE[i % 3],
+        STONE[i % 3]!,
         ROCK(0.3),
         rng.range(0, 6),
       )
     }
   }),
   thing('Rock that a tree split', 'slope', 0.6, 0.9, 2, (k) => {
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       k.put(
         'cobble',
         s * 0.27,
@@ -338,11 +345,12 @@ const rocks = [
         0.42,
         0.72,
         s > 0 ? 0.96 : 0.82,
-        STONE[s > 0 ? 0 : 1],
+        STONE[s > 0 ? 0 : 1]!,
         ROCK(0.9),
         turned(0.1, 0.05 * s, s * 0.14),
       )
-    k.bar('cyl', [0, 0, -0.1], [0.05, 0, 0.88], 0.1, TRUNK[0], BARK(0.6))
+    }
+    k.bar('cyl', [0, 0, -0.1], [0.05, 0, 0.88], 0.1, TRUNK[0]!, BARK(0.6))
     fern(k, 0.02, -0.3, 0, 0.42)
     fern(k, 0.05, 0, 0.6, 0.3, 2)
   }),
@@ -355,17 +363,18 @@ const rocks = [
     (k) => {
       // The state's fastest slug. Feed rate: yes.
       const c = '#d9ae2a'
-      k.put('cobble', 0, 0, -0.22, 0.78, 0.6, 0.46, STONE[1], ROCK(0.9), 0.3)
+      k.put('cobble', 0, 0, -0.22, 0.78, 0.6, 0.46, STONE[1]!, ROCK(0.9), 0.3)
       for (const [x, y, s, t] of [
         [-0.2, 0.05, 0.12, 0.09],
         [-0.1, 0.02, 0.17, 0.13],
         [0.01, 0, 0.19, 0.16],
         [0.12, -0.02, 0.17, 0.14],
         [0.21, -0.05, 0.12, 0.11],
-      ])
+      ] as const) {
         k.put('ball', x, y, 0.22 + t / 2 - 0.01, s, 0.12, t, c, [0, 0, 0.18, 0])
+      }
       k.put('ball', 0.05, 0, 0.36, 0.15, 0.1, 0.05, '#b98c1e', [0, 0, 0.2, 0])
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.bar('cyl', [0.24, -0.06 + s * 0.02, 0.29], [0.3, -0.07 + s * 0.05, 0.38], 0.016, c).put(
           'ball',
           0.3,
@@ -376,12 +385,14 @@ const rocks = [
           0.026,
           BLACK,
         )
+      }
       for (const [x, y] of [
         [-0.12, -0.03],
         [0, 0.03],
         [0.09, -0.05],
-      ])
+      ] as const) {
         k.put('ball', x, y, 0.34, 0.035, 0.03, 0.02, '#4a3a14')
+      }
       fern(k, -0.34, -0.26, -0.03, 0.3)
     },
     { most: 6 },
@@ -396,13 +407,13 @@ const props = [
     0.86,
     5,
     (k) => {
-      k.put('box', 0, 0, -0.3, 0.09, 0.09, 1.02, WOOD[1], UPRIGHT(0.6))
-        .bar('box', [0, 0, 0.62], [0.17, 0, 0.72], 0.04, WOOD[1])
-        .put('box', 0.09, 0, 0.71, 0.26, 0.05, 0.05, WOOD[1], BOARDS(0.3))
+      k.put('box', 0, 0, -0.3, 0.09, 0.09, 1.02, WOOD[1]!, UPRIGHT(0.6))
+        .bar('box', [0, 0, 0.62], [0.17, 0, 0.72], 0.04, WOOD[1]!)
+        .put('box', 0.09, 0, 0.71, 0.26, 0.05, 0.05, WOOD[1]!, BOARDS(0.3))
         .put('cyl', 0.16, 0, 0.5, 0.1, 0.1, 0.13, '#ffd58a', lamp(6, 0.12))
         .put('spire', 0.16, 0, 0.62, 0.17, 0.17, 0.08, '#4a6a58', COPPER(0.8))
         .put('cyl', 0.16, 0, 0.48, 0.12, 0.12, 0.02, BLACK)
-        .put('spire', 0, 0, 0.72, 0.13, 0.13, 0.05, ROOF[0], SHAKES(0.5))
+        .put('spire', 0, 0, 0.72, 0.13, 0.13, 0.05, ROOF[0]!, SHAKES(0.5))
     },
     { shine: [[0.16, -0.05, 0, 1]] },
   ),
@@ -413,10 +424,12 @@ const props = [
     0.62,
     3,
     (k) => {
-      for (const s of [-1, 1]) k.put('box', s * 0.27, 0, -0.3, 0.08, 0.08, 0.86, WOOD[1], UPRIGHT(0.6))
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.27, 0, -0.3, 0.08, 0.08, 0.86, WOOD[1]!, UPRIGHT(0.6))
+      }
       sign(k, 0, -0.03, 0.34, 0.6, 0.2)
       sign(k, 0, -0.03, 0.2, 0.5, 0.1)
-      k.put('cobble', -0.27, 0, -0.08, 0.2, 0.18, 0.18, STONE[0], ROCK(0.6)).put(
+      k.put('cobble', -0.27, 0, -0.08, 0.2, 0.18, 0.18, STONE[0]!, ROCK(0.6)).put(
         'cobble',
         0.27,
         0,
@@ -424,7 +437,7 @@ const props = [
         0.2,
         0.18,
         0.18,
-        STONE[1],
+        STONE[1]!,
         ROCK(0.6),
       )
       fern(k, 0.02, -0.1, -0.02, 0.24)
@@ -438,7 +451,7 @@ const props = [
     0.86,
     2,
     (k) => {
-      k.put('tube', 0, 0, -0.2, 0.42, 0.42, 0.34, TRUNK[0], BARK(0.4))
+      k.put('tube', 0, 0, -0.2, 0.42, 0.42, 0.34, TRUNK[0]!, BARK(0.4))
       bear(k, 0, 0.02, 0.14, 0.7)
       k.put('box', 0, -0.17, 0.18, 0.36, 0.03, 0.12, CREAM, BOARDS(0))
     },
@@ -452,8 +465,10 @@ const props = [
     1,
     (k) => {
       // Every ring a year. The flags say what the trade was up to.
-      for (const s of [-1, 1]) k.put('box', s * 0.24, 0.05, -0.3, 0.08, 0.1, 0.6, WOOD[1], UPRIGHT(0.4))
-      k.put('tube', 0, 0.06, 0.5, 0.8, 0.8, 0.14, TRUNK[0], BARK(0.1), FRONT).put(
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.24, 0.05, -0.3, 0.08, 0.1, 0.6, WOOD[1]!, UPRIGHT(0.4))
+      }
+      k.put('tube', 0, 0.06, 0.5, 0.8, 0.8, 0.14, TRUNK[0]!, BARK(0.1), FRONT).put(
         'hood',
         0,
         0.02,
@@ -461,7 +476,7 @@ const props = [
         0.7,
         0.36,
         0.14,
-        ROOF[1],
+        ROOF[1]!,
         SHAKES(0.6),
       )
       for (const [r, a, c] of [
@@ -469,19 +484,25 @@ const props = [
         [0.14, 2.2, '#d8302a'],
         [0.22, 3.9, '#e8c23a'],
         [0.31, 5.5, '#2f7ac0'],
-      ] as Array<[number, number, string]>)
+      ] satisfies Array<[number, number, string]>) {
         k.put('box', Math.cos(a) * r + 0.03, -0.09, 0.5 + Math.sin(a) * r, 0.085, 0.01, 0.045, c, SMOOTH)
+      }
       sign(k, 0, -0.02, 0.06, 0.46, 0.1)
     },
     { most: 2 },
   ),
   thing('Firewood under a roof', 'flat', 0.44, 0.62, 3, (k) => {
-    for (const x of [-0.34, 0.34])
-      for (const y of [-0.12, 0.12]) k.put('box', x, y, -0.2, 0.05, 0.05, 0.7, WOOD[1], MATTE)
-    for (let j = 0; j < 4; j++)
-      for (let i = 0; i < 6; i++)
-        k.put('cyl', -0.27 + i * 0.108, 0.13, 0.05 + j * 0.105, 0.1, 0.1, 0.27, TRUNK[(i + j) % 3], BARK(0.2), FRONT)
-    k.put('hood', 0, 0, 0.44, 0.84, 0.46, 0.16, ROOF[0], SHAKES(0.8))
+    for (const x of [-0.34, 0.34]) {
+      for (const y of [-0.12, 0.12]) {
+        k.put('box', x, y, -0.2, 0.05, 0.05, 0.7, WOOD[1]!, MATTE)
+      }
+    }
+    for (let j = 0; j < 4; j++) {
+      for (let i = 0; i < 6; i++) {
+        k.put('cyl', -0.27 + i * 0.108, 0.13, 0.05 + j * 0.105, 0.1, 0.1, 0.27, TRUNK[(i + j) % 3]!, BARK(0.2), FRONT)
+      }
+    }
+    k.put('hood', 0, 0, 0.44, 0.84, 0.46, 0.16, ROOF[0]!, SHAKES(0.8))
   }),
   thing(
     'Bear-proof pantry',
@@ -499,17 +520,23 @@ const props = [
         .put('ball', -0.16, -0.08, 0.44, 0.2, 0.19, 0.18, c)
         .put('ball', -0.07, -0.1, 0.42, 0.1, 0.09, 0.08, '#8a6a4a')
         .put('ball', -0.02, -0.1, 0.43, 0.03, 0.03, 0.03, BLACK)
-      for (const s of [-1, 1]) k.put('ball', -0.19, -0.08 + s * 0.08, 0.53, 0.06, 0.05, 0.07, c)
+      for (const s of [-1, 1]) {
+        k.put('ball', -0.19, -0.08 + s * 0.08, 0.53, 0.06, 0.05, 0.07, c)
+      }
       k.bar('cyl', [-0.18, -0.16, 0.32], [0.02, -0.16, 0.36], 0.08, c)
     },
     { most: 3 },
   ),
   thing('Half-log picnic table', 'flat', 0.48, 0.34, 3, (k) => {
-    k.put('box', 0, 0, 0.23, 0.8, 0.3, 0.06, WOOD[2], BOARDS(0.4))
-    for (const y of [-0.31, 0.31]) k.put('box', 0, y, 0.11, 0.8, 0.13, 0.05, WOOD[0], BOARDS(0.5))
+    k.put('box', 0, 0, 0.23, 0.8, 0.3, 0.06, WOOD[2]!, BOARDS(0.4))
+    for (const y of [-0.31, 0.31]) {
+      k.put('box', 0, y, 0.11, 0.8, 0.13, 0.05, WOOD[0]!, BOARDS(0.5))
+    }
     for (const x of [-0.27, 0.27]) {
-      k.put('box', x, 0, 0.07, 0.05, 0.72, 0.045, WOOD[1], MATTE)
-      for (const s of [-1, 1]) k.bar('box', [x, s * 0.34, -0.15], [x, s * 0.08, 0.24], 0.05, WOOD[1], MATTE)
+      k.put('box', x, 0, 0.07, 0.05, 0.72, 0.045, WOOD[1]!, MATTE)
+      for (const s of [-1, 1]) {
+        k.bar('box', [x, s * 0.34, -0.15], [x, s * 0.08, 0.24], 0.05, WOOD[1]!, MATTE)
+      }
     }
     k.put('cyl', 0.1, 0.02, 0.29, 0.07, 0.07, 0.05, '#c8382c').put(
       'box',
@@ -532,11 +559,15 @@ const props = [
     2,
     (k) => {
       log(k, -0.42, 0.04, 0.12, 0.28, 0.84, 0, 0.3)
-      for (const x of [-0.28, 0.28])
-        for (const s of [-1, 1])
-          k.bar('box', [x, 0.04 + s * 0.2, -0.15], [x, 0.04 - s * 0.14, 0.42], 0.045, WOOD[2], MATTE)
+      for (const x of [-0.28, 0.28]) {
+        for (const s of [-1, 1]) {
+          k.bar('box', [x, 0.04 + s * 0.2, -0.15], [x, 0.04 - s * 0.14, 0.42], 0.045, WOOD[2]!, MATTE)
+        }
+      }
       k.put('box', 0.03, 0.04, 0.22, 0.012, 0.78, 0.1, '#c0c6ca', METAL)
-      for (const s of [-1, 1]) k.bar('cyl', [0.03, 0.04 + s * 0.38, 0.26], [0.03, 0.04 + s * 0.4, 0.44], 0.03, WOOD[1])
+      for (const s of [-1, 1]) {
+        k.bar('cyl', [0.03, 0.04 + s * 0.38, 0.26], [0.03, 0.04 + s * 0.4, 0.44], 0.03, WOOD[1]!)
+      }
       k.put('heap', 0.03, 0.02, -0.02, 0.36, 0.44, 0.09, '#b88448', EARTH(1))
     },
     { most: 4 },
@@ -548,17 +579,17 @@ const props = [
     0.44,
     1.5,
     (k) => {
-      around(9, 0.23, (x, y, a, i) => k.put('cobble', x, y, -0.07, 0.15, 0.12, 0.14, STONE[i % 3], ROCK(0.2), a))
+      around(9, 0.23, (x, y, a, i) => k.put('cobble', x, y, -0.07, 0.15, 0.12, 0.14, STONE[i % 3]!, ROCK(0.2), a))
       fire(k, 0, 0, 0, 0.32)
       for (const [a, l] of [
         [0.5, 0.5],
         [2.7, 0.46],
         [4.7, 0.5],
-      ]) {
+      ] as const) {
         const [x, y] = [Math.cos(a) * 0.48, Math.sin(a) * 0.48]
         log(k, x + Math.sin(a) * l * 0.5, y - Math.cos(a) * l * 0.5, -0.05, 0.15, l, a + Math.PI / 2, 0.4)
       }
-      k.bar('cyl', [0.3, -0.24, 0.1], [0.08, -0.04, 0.32], 0.012, WOOD[2]).put(
+      k.bar('cyl', [0.3, -0.24, 0.1], [0.08, -0.04, 0.32], 0.012, WOOD[2]!).put(
         'ball',
         0.07,
         -0.03,
@@ -568,7 +599,7 @@ const props = [
         0.045,
         '#fbf3e4',
       )
-      someone(k, 0.42, 0.24, 0.02, FLANNEL[0], 2.2)
+      someone(k, 0.42, 0.24, 0.02, FLANNEL[0]!, 2.2)
     },
     { most: 3, shine: [[0, 0, 0, 1.3]] },
   ),
@@ -579,7 +610,9 @@ const props = [
     0.78,
     1,
     (k) => {
-      for (const s of [-1, 1]) k.put('box', s * 0.24, 0.02, -0.3, 0.07, 0.07, 0.76, WOOD[1], UPRIGHT(0.4))
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.24, 0.02, -0.3, 0.07, 0.07, 0.76, WOOD[1]!, UPRIGHT(0.4))
+      }
       k.put('box', 0, 0, 0.36, 0.56, 0.05, 0.36, PARK, BOARDS(0.2))
       for (const [i, c] of ['#4a9a4a', '#3f7ac0', '#e8c23a', '#e8862c', '#d8302a'].entries()) {
         const a = Math.PI - (i + 0.5) * (Math.PI / 5)
@@ -608,13 +641,15 @@ const props = [
     0.84,
     1.5,
     (k) => {
-      for (const s of [-1, 1]) k.put('box', s * 0.27, 0, -0.3, 0.07, 0.07, 0.98, WOOD[1], UPRIGHT(0.6))
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.27, 0, -0.3, 0.07, 0.07, 0.98, WOOD[1]!, UPRIGHT(0.6))
+      }
       k.put('box', 0, 0, 0.24, 0.5, 0.04, 0.36, PARK, BOARDS(0.2))
         .put('box', 0, -0.022, 0.27, 0.43, 0.012, 0.3, '#dfe4b8', SMOOTH)
         .put('box', -0.07, -0.03, 0.33, 0.18, 0.008, 0.14, '#8fb46a', SMOOTH, turned(0, 0, 0.3))
         .put('box', 0.11, -0.03, 0.31, 0.1, 0.008, 0.1, '#6aa8c8', SMOOTH)
         .bar('box', [-0.18, -0.032, 0.3], [0.16, -0.032, 0.52], 0.012, '#d8302a')
-        .put('hood', 0, 0, 0.66, 0.74, 0.34, 0.16, ROOF[0], SHAKES(0.8))
+        .put('hood', 0, 0, 0.66, 0.74, 0.34, 0.16, ROOF[0]!, SHAKES(0.8))
     },
     { most: 4 },
   ),
@@ -625,14 +660,17 @@ const props = [
     1.2,
     0.8,
     (k) => {
-      for (const y of [-0.22, 0.22]) log(k, -0.56, y, -0.1, 0.17, 1.12, 0, 0.4)
+      for (const y of [-0.22, 0.22]) {
+        log(k, -0.56, y, -0.1, 0.17, 1.12, 0, 0.4)
+      }
       k.put('tube', -0.24, 0, 0.08, 0.4, 0.4, 0.62, '#3a3634', IRON(0.55))
         .put('stub', -0.24, 0, 0.7, 0.4, 0.4, 0.1, '#5a4a40', IRON(0.7))
         .put('cyl', -0.24, 0, 0.78, 0.13, 0.13, 0.36, BLACK, IRON(0.5))
         .put('cone', -0.24, 0, 1.18, 0.2, 0.2, -0.1, BLACK, IRON(0.4))
         .put('box', -0.24, -0.2, 0.12, 0.16, 0.03, 0.13, '#ff9a3a', lamp(3.4, 0.5))
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.put('tube', 0.28, s * 0.2 + 0.02, 0.3, 0.46, 0.46, 0.04, '#5a3a30', moving(IRON(0.4), 'belt'), FRONT)
+      }
       k.put('cyl', 0.28, 0.2, 0.3, 0.2, 0.2, 0.4, '#b89a68', moving([0, 0, 10.9, 0], 'belt'), FRONT)
         .bar('cyl', [0.28, 0.24, 0.3], [0.28, -0.24, 0.3], 0.05, BLACK)
         .bar('cyl', [-0.06, -0.24, 0.24], [0.3, -0.24, 0.42], 0.035, '#a8acb0', METAL)
@@ -650,8 +688,9 @@ const props = [
       for (const [x, y, s, a] of [
         [-0.06, 0.06, 0.5, 0.1],
         [0.1, -0.04, 0.36, -0.2],
-      ])
-        k.put('tube', x, y, s * 0.4, s, s, 0.055, TRUNK[0], BARK(0), turned(a, Math.PI / 2 - 0.2))
+      ] as const) {
+        k.put('tube', x, y, s * 0.4, s, s, 0.055, TRUNK[0]!, BARK(0), turned(a, Math.PI / 2 - 0.2))
+      }
       k.put('box', 0.2, -0.14, -0.1, 0.12, 0.02, 0.21, CREAM, BOARDS(0), turned(-0.2, -0.2))
     },
     { most: 6 },
@@ -668,9 +707,9 @@ const houses = [
     (k, rng) => {
       foot(k, 1.12, 0.98, STONE[1], 0.07, RUBBLE(0.7))
       cabin(k, -0.06, 0.16, 0.07, 0.8, 0.56, 0.44, rng.pick(WOOD))
-      gable(k, -0.06, 0.16, 0.5, 0.86, 0.6, 0.36, rng.pick(ROOF), SHAKES(0.85), WOOD[1], LOGWALL(0.3), 0, 0.12)
+      gable(k, -0.06, 0.16, 0.5, 0.86, 0.6, 0.36, rng.pick(ROOF), SHAKES(0.85), WOOD[1]!, LOGWALL(0.3), 0, 0.12)
       // The porch: two trunks nobody bothered to peel.
-      k.put('box', -0.06, -0.26, 0.07, 0.96, 0.32, 0.03, WOOD[0], BOARDS(0.4)).put(
+      k.put('box', -0.06, -0.26, 0.07, 0.96, 0.32, 0.03, WOOD[0]!, BOARDS(0.4)).put(
         'box',
         -0.06,
         -0.29,
@@ -678,49 +717,54 @@ const houses = [
         1.02,
         0.44,
         0.035,
-        ROOF[0],
+        ROOF[0]!,
         SHAKES(0.8),
         turned(0, 0.24),
       )
-      for (const x of [-0.48, 0.36]) k.put('cyl', x, -0.4, 0, 0.065, 0.065, 0.42, TRUNK[0], BARK(0.4))
+      for (const x of [-0.48, 0.36]) {
+        k.put('cyl', x, -0.4, 0, 0.065, 0.065, 0.42, TRUNK[0]!, BARK(0.4))
+      }
       door(k, -0.2, -0.13, 0.08, PINE, 0.18, 0.32)
       glass(k, 0.12, -0.14, 0.22, 0.2, 0.16)
       glass(k, -0.47, 0.18, 0.24, 0.18, 0.15, -1)
       stack(k, 0.46, 0.18, -0.3, 1.38)
-      for (let i = 0; i < 3; i++)
-        k.put('cyl', 0.2 + i * 0.075, -0.16, 0.13 + (i % 2) * 0.03, 0.075, 0.075, 0.18, TRUNK[i], BARK(0.2), FRONT)
-      steps(k, -0.2, -0.38, 0.07, 1, 0.26, STONE[0], ROCK(0.4))
+      for (let i = 0; i < 3; i++) {
+        k.put('cyl', 0.2 + i * 0.075, -0.16, 0.13 + (i % 2) * 0.03, 0.075, 0.075, 0.18, TRUNK[i]!, BARK(0.2), FRONT)
+      }
+      steps(k, -0.2, -0.38, 0.07, 1, 0.26, STONE[0]!, ROCK(0.4))
     },
     { shine: [[-0.2, -0.5, 0.2, 0.7]] },
   ),
   lot('Shake cottage', 1.05, 1.05, 1.42, 5, (k, rng) => {
-    const [w, c] = [rng.pick([WOOD[0], '#7f8a78', '#8f6a4c', OLD]), rng.pick(ROOF)]
+    const [w, c] = [rng.pick([WOOD[0]!, '#7f8a78', '#8f6a4c', OLD]), rng.pick(ROOF)]
     foot(k, 0.92, 0.86, STONE[1], 0.07, RUBBLE(0.6))
     k.put('house', 0, 0.1, 0.07, 0.78, 0.62, 0.46, w, face(0, 8, 0.46, 0.36, 0.7))
     gable(k, 0, 0.1, 0.53, 0.62, 0.78, 0.6, c, SHAKES(0.8), w, SHAKES(0.4), Math.PI / 2, 0.1)
     glass(k, 0, -0.22, 0.68, 0.18, 0.2, 0, CREAM)
     door(k, -0.2, -0.22, 0.07, rng.pick(['#a8442e', PINE, '#d8a83a']), 0.17, 0.32)
     k.put('hood', -0.2, -0.32, 0.43, 0.24, 0.34, 0.1, c, SHAKES(0.6), Math.PI / 2)
-    for (const s of [-1, 1]) k.bar('box', [-0.2 + s * 0.12, -0.23, 0.3], [-0.2 + s * 0.12, -0.4, 0.42], 0.03, WOOD[1])
+    for (const s of [-1, 1]) {
+      k.bar('box', [-0.2 + s * 0.12, -0.23, 0.3], [-0.2 + s * 0.12, -0.4, 0.42], 0.03, WOOD[1]!)
+    }
     stack(k, 0.28, 0.3, 0.5, 0.72, 0.13, 0.13)
-    steps(k, -0.2, -0.3, 0.07, 1, 0.24, STONE[0], ROCK(0.4))
+    steps(k, -0.2, -0.3, 0.07, 1, 0.24, STONE[0]!, ROCK(0.4))
     fern(k, 0.26, -0.36, 0, 0.3)
   }),
   lot('A-frame', 1.0, 1.25, 1.5, 3, (k, rng) => {
-    const c = rng.pick([ROOF[0], ROOF[2], '#5a6a5c'])
+    const c = rng.pick([ROOF[0]!, ROOF[2]!, '#5a6a5c'])
     foot(k, 0.86, 1.1, STONE[1], 0.1, RUBBLE(0.6))
-    gable(k, 0, 0.1, 0.12, 0.8, 0.84, 1.24, c, SHAKES(0.7), WOOD[0], UPRIGHT(0.3), Math.PI / 2, 0.06)
-    k.put('box', 0, -0.44, 0.09, 0.84, 0.3, 0.04, WOOD[0], BOARDS(0.4))
+    gable(k, 0, 0.1, 0.12, 0.8, 0.84, 1.24, c, SHAKES(0.7), WOOD[0]!, UPRIGHT(0.3), Math.PI / 2, 0.06)
+    k.put('box', 0, -0.44, 0.09, 0.84, 0.3, 0.04, WOOD[0]!, BOARDS(0.4))
       .put('roof', 0, -0.305, 0.52, 0.03, 0.46, 0.68, '#f4bd62', LIT, Math.PI / 2)
-      .put('box', 0, -0.31, 0.46, 0.6, 0.05, 0.05, WOOD[1], BOARDS(0.2))
-      .put('box', 0, -0.325, 0.5, 0.025, 0.02, 0.68, WOOD[1], MATTE)
+      .put('box', 0, -0.31, 0.46, 0.6, 0.05, 0.05, WOOD[1]!, BOARDS(0.2))
+      .put('box', 0, -0.325, 0.5, 0.025, 0.02, 0.68, WOOD[1]!, MATTE)
     door(k, -0.13, -0.31, 0.13, '#a8442e', 0.17, 0.31)
     glass(k, 0.12, -0.31, 0.18, 0.2, 0.22)
     rail(k, [-0.4, -0.57, 0.13], [0.1, -0.57, 0.13], 4, 0.14)
     k.put('cyl', 0.2, 0.34, 0.8, 0.08, 0.08, 0.6, BLACK, IRON(0.4))
       .put('cone', 0.2, 0.34, 1.4, 0.15, 0.15, 0.07, BLACK, IRON(0.3))
       .fume(0.2, 0.34, 1.46, 0.28)
-    steps(k, 0.26, -0.54, 0.1, 1, 0.24, WOOD[1], BOARDS(0.4))
+    steps(k, 0.26, -0.54, 0.1, 1, 0.24, WOOD[1]!, BOARDS(0.4))
   }),
   lot(
     'Stump house',
@@ -730,11 +774,11 @@ const houses = [
     3,
     (k, rng) => {
       // Rent controlled since 1882.
-      k.put('bole', 0, 0, -0.35, 1.3, 1.3, 1.2, TRUNK[0], BARK(0.6), rng.range(0, 6))
-        .put('tube', 0, 0, -0.1, 0.8, 0.8, 1.02, TRUNK[0], BARK(0.5))
-        .put('cone', 0, 0, 0.88, 1.12, 1.12, 0.66, ROOF[0], SHAKES(0.95))
+      k.put('bole', 0, 0, -0.35, 1.3, 1.3, 1.2, TRUNK[0]!, BARK(0.6), rng.range(0, 6))
+        .put('tube', 0, 0, -0.1, 0.8, 0.8, 1.02, TRUNK[0]!, BARK(0.5))
+        .put('cone', 0, 0, 0.88, 1.12, 1.12, 0.66, ROOF[0]!, SHAKES(0.95))
         .put('cone', 0.02, 0, 1.42, 0.2, 0.2, 0.22, '#4a6a58', COPPER(0.8))
-      k.put('arch', 0, -0.41, 0, 0.32, 0.12, 0.44, WOOD[2], SMOOTH)
+      k.put('arch', 0, -0.41, 0, 0.32, 0.12, 0.44, WOOD[2]!, SMOOTH)
         .put('box', 0, -0.43, 0, 0.19, 0.08, 0.32, PINE, UPRIGHT(0))
         .put('ball', 0.06, -0.48, 0.16, 0.026, 0.026, 0.026, GOLD)
       for (const [a, z, s] of [
@@ -743,7 +787,7 @@ const houses = [
         [-1.57, 0.66, 0.15],
         [0.4, 0.4, 0.17],
         [2.8, 0.5, 0.17],
-      ])
+      ] as const) {
         k.put(
           'tube',
           Math.cos(a) * 0.38,
@@ -752,7 +796,7 @@ const houses = [
           s,
           s,
           0.06,
-          WOOD[2],
+          WOOD[2]!,
           SMOOTH,
           turned(a + Math.PI / 2, Math.PI / 2),
         ).put(
@@ -767,12 +811,13 @@ const houses = [
           LIT,
           turned(a + Math.PI / 2, Math.PI / 2),
         )
-      k.bar('cyl', [0.24, 0.16, 0.98], [0.32, 0.2, 1.34], 0.1, STONE[1], RUBBLE(0.4))
+      }
+      k.bar('cyl', [0.24, 0.16, 0.98], [0.32, 0.2, 1.34], 0.1, STONE[1]!, RUBBLE(0.4))
         .put('cone', 0.32, 0.2, 1.34, 0.16, 0.16, 0.08, BLACK, IRON(0.4))
         .fume(0.32, 0.2, 1.44, 0.26)
       fern(k, -0.44, -0.32, -0.02, 0.36)
       k.put('cap', 0.36, -0.42, 0, 0.14, 0.14, 0.09, '#b8683a').put('cyl', 0.36, -0.42, -0.05, 0.05, 0.05, 0.09, CREAM)
-      steps(k, 0, -0.5, 0.02, 1, 0.26, STONE[0], ROCK(0.5))
+      steps(k, 0, -0.5, 0.02, 1, 0.26, STONE[0]!, ROCK(0.5))
     },
     { shine: [[0, -0.66, 0.2, 0.7]] },
   ),
@@ -784,11 +829,11 @@ const houses = [
     2,
     (k, rng) => {
       // Quiet neighborhood. The mail comes up on a rope.
-      k.put('bole', 0, 0.06, -0.4, 1.0, 1.0, 3.4, TRUNK[0], BARK(0.6))
+      k.put('bole', 0, 0.06, -0.4, 1.0, 1.0, 3.4, TRUNK[0]!, BARK(0.6))
       const z = 1.36
-      k.put('tube', 0, 0.06, z - 0.07, 1.06, 1.06, 0.07, WOOD[1], BOARDS(0.4))
+      k.put('tube', 0, 0.06, z - 0.07, 1.06, 1.06, 0.07, WOOD[1]!, BOARDS(0.4))
       around(7, 0.3, (x, y) =>
-        k.bar('box', [x * 0.5, y * 0.5 + 0.06, z - 0.5], [x * 1.5, y * 1.5 + 0.06, z - 0.06], 0.05, TRUNK[1], MATTE),
+        k.bar('box', [x * 0.5, y * 0.5 + 0.06, z - 0.5], [x * 1.5, y * 1.5 + 0.06, z - 0.06], 0.05, TRUNK[1]!, MATTE),
       )
       k.put('drum', 0, 0.06, z, 0.76, 0.76, 0.44, rng.pick(WOOD), [-(0 + 8 * 10), 0.44, 0.34, 0.8]).put(
         'cone',
@@ -798,15 +843,15 @@ const houses = [
         1.06,
         1.06,
         0.5,
-        ROOF[0],
+        ROOF[0]!,
         SHAKES(0.9),
       )
-      around(12, 0.5, (x, y) => k.put('box', x, y + 0.06, z, 0.028, 0.028, 0.16, WOOD[1]))
-      k.put('ring', 0, 0.06, z + 0.14, 1.04, 1.04, 0.03, WOOD[1])
+      around(12, 0.5, (x, y) => k.put('box', x, y + 0.06, z, 0.028, 0.028, 0.16, WOOD[1]!))
+      k.put('ring', 0, 0.06, z + 0.14, 1.04, 1.04, 0.03, WOOD[1]!)
       for (let i = 0; i < 13; i++) {
         const a = -2.7 + i * 0.27
         const r = 0.4 - i * 0.004
-        k.put('box', Math.cos(a) * r, Math.sin(a) * r + 0.06, i * 0.1 + 0.02, 0.3, 0.12, 0.03, WOOD[i % 3], SMOOTH, a)
+        k.put('box', Math.cos(a) * r, Math.sin(a) * r + 0.06, i * 0.1 + 0.02, 0.3, 0.12, 0.03, WOOD[i % 3]!, SMOOTH, a)
       }
       k.put('box', 0, -0.33, z, 0.15, 0.04, 0.3, '#ffcf78', lamp(2.2, 0.04))
       k.bar('box', [0.43, -0.32, z + 0.02], [0.43, -0.32, 0.26], 0.012, '#b89a68').put(
@@ -817,22 +862,23 @@ const houses = [
         0.13,
         0.13,
         -0.12,
-        WOOD[2],
+        WOOD[2]!,
         MATTE,
       )
       for (const [a, l, q] of [
         [0.4, 0.5, 2.4],
         [2.4, 0.46, 2.6],
         [4.4, 0.4, 2.76],
-      ])
+      ] as const) {
         k.bar(
           'cone',
           [0, 0.06, q - 0.1],
           [Math.cos(a) * l, 0.06 + Math.sin(a) * l, q + 0.06],
           0.07,
-          TRUNK[1],
+          TRUNK[1]!,
           BARK(0.6),
         )
+      }
       fern(k, 0, 0.06, 2.95, 0.36)
     },
     { most: 4, shine: [[0, -0.7, 0, 0.6]] },
@@ -845,7 +891,7 @@ const houses = [
     1,
     (k) => {
       foot(k, 1.4, 1.02, STONE[1], 0.1, RUBBLE(0.6))
-      k.put('box', -0.1, 0.14, 0.1, 1.02, 0.62, 0.16, STONE[0], RUBBLE(0.5)).put(
+      k.put('box', -0.1, 0.14, 0.1, 1.02, 0.62, 0.16, STONE[0]!, RUBBLE(0.5)).put(
         'house',
         -0.1,
         0.14,
@@ -857,9 +903,11 @@ const houses = [
         face(0, 8, 0.36, 0.3, 0.8),
       )
       gable(k, -0.1, 0.14, 0.62, 1.0, 0.6, 0.4, PINE, SHAKES(0.4), '#7a5236', UPRIGHT(0.2), 0, 0.13)
-      k.put('box', -0.32, -0.28, 0.1, 0.56, 0.34, 0.03, WOOD[0], BOARDS(0.4))
+      k.put('box', -0.32, -0.28, 0.1, 0.56, 0.34, 0.03, WOOD[0]!, BOARDS(0.4))
       gable(k, -0.32, -0.24, 0.5, 0.36, 0.5, 0.26, PINE, SHAKES(0.4), '#7a5236', UPRIGHT(0.2), Math.PI / 2, 0.08)
-      for (const x of [-0.54, -0.1]) k.put('box', x, -0.4, -0.1, 0.08, 0.08, 0.62, STONE[0], RUBBLE(0.3))
+      for (const x of [-0.54, -0.1]) {
+        k.put('box', x, -0.4, -0.1, 0.08, 0.08, 0.62, STONE[0]!, RUBBLE(0.3))
+      }
       door(k, -0.32, -0.17, 0.12, PINE, 0.19, 0.34)
       sign(k, -0.32, -0.44, 0.5, 0.42, 0.1)
       k.put('cyl', 0.56, -0.36, -0.2, 0.025, 0.025, 1.5, '#d8d2c2')
@@ -867,7 +915,7 @@ const houses = [
         .put('ball', 0.68, -0.37, 1.16, 0.09, 0.01, 0.09, GOLD)
       stack(k, 0.3, 0.3, 0.6, 0.68, 0.15, 0.15)
       sign(k, 0.3, -0.5, 0.12, 0.3, 0.12)
-      k.put('box', 0.3, -0.48, -0.2, 0.05, 0.03, 0.34, WOOD[1])
+      k.put('box', 0.3, -0.48, -0.2, 0.05, 0.03, 0.34, WOOD[1]!)
       someone(k, -0.42, -0.34, 0.13, '#b8a878', 0.4, false, '#3d5a44').put(
         'tube',
         -0.42,
@@ -890,12 +938,12 @@ const houses = [
     1,
     (k) => {
       foot(k, 1.86, 1.26, STONE[1], 0.12, RUBBLE(0.6))
-      k.put('box', 0, 0.16, 0.12, 1.5, 0.76, 0.3, STONE[0], RUBBLE(0.5))
+      k.put('box', 0, 0.16, 0.12, 1.5, 0.76, 0.3, STONE[0]!, RUBBLE(0.5))
       cabin(k, 0, 0.16, 0.4, 1.4, 0.7, 0.62, WOOD[1])
-      gable(k, 0, 0.16, 1.0, 1.46, 0.76, 0.5, ROOF[0], SHAKES(0.85), WOOD[1], LOGWALL(0.3), 0, 0.14)
+      gable(k, 0, 0.16, 1.0, 1.46, 0.76, 0.5, ROOF[0]!, SHAKES(0.85), WOOD[1]!, LOGWALL(0.3), 0, 0.14)
       // A great hall across the middle, all glass, so that the trees can look in.
-      k.put('box', 0, -0.1, 0.12, 0.72, 0.9, 0.9, WOOD[0], UPRIGHT(0.3))
-      gable(k, 0, -0.1, 1.0, 0.9, 0.72, 0.6, ROOF[2], SHAKES(0.8), WOOD[0], UPRIGHT(0.3), Math.PI / 2, 0.12)
+      k.put('box', 0, -0.1, 0.12, 0.72, 0.9, 0.9, WOOD[0]!, UPRIGHT(0.3))
+      gable(k, 0, -0.1, 1.0, 0.9, 0.72, 0.6, ROOF[2]!, SHAKES(0.8), WOOD[0]!, UPRIGHT(0.3), Math.PI / 2, 0.12)
       k.put('box', 0, -0.555, 0.5, 0.56, 0.03, 0.48, '#f6c070', LIT).put(
         'roof',
         0,
@@ -908,21 +956,24 @@ const houses = [
         LIT,
         Math.PI / 2,
       )
-      for (const x of [-0.28, -0.09, 0.09, 0.28])
-        k.put('box', x, -0.575, 0.14, 0.05, 0.05, x * x > 0.05 ? 0.9 : 1.14, WOOD[1], UPRIGHT(0.2))
-      k.put('box', 0, -0.575, 0.98, 0.66, 0.05, 0.05, WOOD[1], BOARDS(0.2))
+      for (const x of [-0.28, -0.09, 0.09, 0.28]) {
+        k.put('box', x, -0.575, 0.14, 0.05, 0.05, x * x > 0.05 ? 0.9 : 1.14, WOOD[1]!, UPRIGHT(0.2))
+      }
+      k.put('box', 0, -0.575, 0.98, 0.66, 0.05, 0.05, WOOD[1]!, BOARDS(0.2))
       door(k, 0, -0.56, 0.12, '#a8442e', 0.3, 0.35)
       for (const s of [-1, 1]) {
         glass(k, s * 0.54, -0.2, 0.6, 0.2, 0.2)
-        k.put('box', s * 0.54, -0.32, 0.46, 0.36, 0.22, 0.03, WOOD[0], BOARDS(0.4))
+        k.put('box', s * 0.54, -0.32, 0.46, 0.36, 0.22, 0.03, WOOD[0]!, BOARDS(0.4))
         rail(k, [s * 0.54 - 0.17, -0.42, 0.48], [s * 0.54 + 0.17, -0.42, 0.48], 3, 0.12)
         glass(k, s * 0.54, -0.22, 0.18, 0.18, 0.18)
       }
       stack(k, -0.8, 0.2, -0.4, 2.3, 0.26, 0.34)
       k.put('ball', 0, -0.62, 1.32, 0.12, 0.06, 0.12, '#8a5a3a')
-      for (const s of [-1, 1]) k.bar('bough', [s * 0.04, -0.62, 1.36], [s * 0.16, -0.64, 1.52], 0.16, CREAM)
+      for (const s of [-1, 1]) {
+        k.bar('bough', [s * 0.04, -0.62, 1.36], [s * 0.16, -0.64, 1.52], 0.16, CREAM)
+      }
       sign(k, 0, -0.62, 1.06, 0.6, 0.12)
-      steps(k, 0, -0.62, 0.12, 1, 0.5, STONE[2], ROCK(0.4))
+      steps(k, 0, -0.62, 0.12, 1, 0.5, STONE[2]!, ROCK(0.4))
       bear(k, -0.42, -0.58, 0.1, 0.4)
       bear(k, 0.42, -0.58, 0.1, 0.4)
     },
@@ -942,19 +993,23 @@ const houses = [
     1,
     (k) => {
       foot(k, 1.2, 1.0, STONE[1], 0.06, RUBBLE(0.6))
-      k.put('box', 0, 0.18, 0.06, 0.92, 0.52, 0.48, WOOD[0], UPRIGHT(0.5))
-      gable(k, 0, 0.18, 0.54, 0.92, 0.52, 0.32, ROOF[1], SHAKES(0.9), WOOD[0], UPRIGHT(0.4), 0, 0.12)
+      k.put('box', 0, 0.18, 0.06, 0.92, 0.52, 0.48, WOOD[0]!, UPRIGHT(0.5))
+      gable(k, 0, 0.18, 0.54, 0.92, 0.52, 0.32, ROOF[1]!, SHAKES(0.9), WOOD[0]!, UPRIGHT(0.4), 0, 0.12)
       k.put('box', 0.14, -0.09, 0.16, 0.5, 0.03, 0.3, '#f4bd62', LIT)
-      for (const x of [-0.11, 0.05, 0.22, 0.39]) k.put('box', x, -0.1, 0.14, 0.03, 0.03, 0.34, PARK)
+      for (const x of [-0.11, 0.05, 0.22, 0.39]) {
+        k.put('box', x, -0.1, 0.14, 0.03, 0.03, 0.34, PARK)
+      }
       door(k, -0.28, -0.08, 0.06, PINE, 0.18, 0.34)
-      k.put('box', 0, -0.2, 0.5, 1.02, 0.36, 0.035, ROOF[1], SHAKES(0.8), turned(0, 0.26))
-      for (const x of [-0.46, 0.46]) k.put('cyl', x, -0.34, -0.1, 0.06, 0.06, 0.56, TRUNK[0], BARK(0.3))
+      k.put('box', 0, -0.2, 0.5, 1.02, 0.36, 0.035, ROOF[1]!, SHAKES(0.8), turned(0, 0.26))
+      for (const x of [-0.46, 0.46]) {
+        k.put('cyl', x, -0.34, -0.1, 0.06, 0.06, 0.56, TRUNK[0]!, BARK(0.3))
+      }
       sign(k, 0, -0.38, 0.5, 0.8, 0.16)
       // Carved to order. Orders: bears.
       bear(k, -0.02, -0.28, 0.06, 0.42)
       bear(k, 0.2, -0.32, 0.06, 0.32, '#a87048')
-      k.put('lumps', 0.36, -0.24, 0.02, 0.2, 0.18, 0.2, TRUNK[2], BARK(0.2))
-      k.put('tube', -0.46, -0.3, 0.28, 0.34, 0.34, 0.05, TRUNK[0], BARK(0), turned(0, Math.PI / 2 - 0.12))
+      k.put('lumps', 0.36, -0.24, 0.02, 0.2, 0.18, 0.2, TRUNK[2]!, BARK(0.2))
+      k.put('tube', -0.46, -0.3, 0.28, 0.34, 0.34, 0.05, TRUNK[0]!, BARK(0), turned(0, Math.PI / 2 - 0.12))
       bear(k, 0, 0.16, 0.86, 0.5, '#8a5a3a')
     },
     { most: 1, shine: [[0.1, -0.5, 0.3, 0.9]] },
@@ -978,9 +1033,11 @@ const houses = [
         '#ffc870',
         [1.9, 0, 11.1, 0],
       )
-      for (let i = 0; i < 6; i++) k.put('box', -0.46 + i * 0.185, -0.205, 0.2, 0.025, 0.02, 0.28, CREAM)
-      k.put('wedge', 0, -0.32, 0.46, 1.06, 0.28, 0.1, FLANNEL[0], TARTAN(0))
-      gable(k, 0, 0.14, 0.57, 1.16, 0.64, 0.24, ROOF[0], SHAKES(0.7), '#8a3f30', UPRIGHT(0.2), 0, 0.1)
+      for (let i = 0; i < 6; i++) {
+        k.put('box', -0.46 + i * 0.185, -0.205, 0.2, 0.025, 0.02, 0.28, CREAM)
+      }
+      k.put('wedge', 0, -0.32, 0.46, 1.06, 0.28, 0.1, FLANNEL[0]!, TARTAN(0))
+      gable(k, 0, 0.14, 0.57, 1.16, 0.64, 0.24, ROOF[0]!, SHAKES(0.7), '#8a3f30', UPRIGHT(0.2), 0, 0.1)
       // Half a blade on the roof, and the special is always thin sliced.
       k.put('saw', 0, -0.12, 0.76, 1.0, 1.0, 0.03, '#c6ccd0', moving(IRON(0.1), 'saw'), FRONT).put(
         'box',
@@ -997,8 +1054,10 @@ const houses = [
       k.put('box', 0, -0.2, 0.89, 1.16, 0.02, 0.025, '#ff7a4a', lamp(5, 0.5))
       door(k, 0.44, -0.2, 0.07, CREAM, 0.18, 0.33)
       stack(k, -0.42, 0.34, 0.5, 0.7, 0.16, 0.16)
-      for (const x of [-0.42, -0.16, 0.1]) k.put('tube', x, -0.42, -0.05, 0.13, 0.13, 0.19, TRUNK[0], BARK(0.1))
-      someone(k, -0.16, -0.4, 0.1, FLANNEL[1], 2.9)
+      for (const x of [-0.42, -0.16, 0.1]) {
+        k.put('tube', x, -0.42, -0.05, 0.13, 0.13, 0.19, TRUNK[0]!, BARK(0.1))
+      }
+      someone(k, -0.16, -0.4, 0.1, FLANNEL[1]!, 2.9)
     },
     { most: 1, shine: [[0, -0.5, 0.4, 1.3]] },
   ),
@@ -1011,7 +1070,7 @@ const houses = [
     (k) => {
       foot(k, 0.96, 1.3, STONE[1], 0.08, RUBBLE(0.7))
       k.put('house', 0, 0.2, 0.08, 0.7, 0.9, 0.52, OLD, face(3, 8, 0.52, 0.3, 0.8))
-      gable(k, 0, 0.2, 0.58, 0.9, 0.7, 0.62, ROOF[0], SHAKES(0.9), OLD, UPRIGHT(0.6), Math.PI / 2, 0.1)
+      gable(k, 0, 0.2, 0.58, 0.9, 0.7, 0.62, ROOF[0]!, SHAKES(0.9), OLD, UPRIGHT(0.6), Math.PI / 2, 0.1)
       k.put('box', 0, -0.32, 0.08, 0.34, 0.3, 1.14, OLD, UPRIGHT(0.7)).put(
         'box',
         0,
@@ -1020,18 +1079,18 @@ const houses = [
         0.42,
         0.38,
         0.04,
-        WOOD[1],
+        WOOD[1]!,
         BOARDS(0.3),
       )
-      corners(0.28, 0.24, (x, y) => k.put('box', x, y - 0.32, 1.22, 0.05, 0.05, 0.26, WOOD[1], MATTE))
+      corners(0.28, 0.24, (x, y) => k.put('box', x, y - 0.32, 1.22, 0.05, 0.05, 0.26, WOOD[1]!, MATTE))
       k.put('dome', 0, -0.32, 1.28, 0.15, 0.15, 0.22, '#c8a03c', COPPER(0.1))
-        .put('spire', 0, -0.32, 1.46, 0.44, 0.4, 0.82, ROOF[1], SHAKES(0.9))
+        .put('spire', 0, -0.32, 1.46, 0.44, 0.4, 0.82, ROOF[1]!, SHAKES(0.9))
         .put('box', 0, -0.32, 2.2, 0.02, 0.02, 0.2, GOLD)
         .put('box', 0, -0.32, 2.3, 0.1, 0.02, 0.02, GOLD)
-      k.put('arch', 0, -0.47, 0.08, 0.3, 0.06, 0.44, WOOD[1], SMOOTH)
+      k.put('arch', 0, -0.47, 0.08, 0.3, 0.06, 0.44, WOOD[1]!, SMOOTH)
         .put('box', 0, -0.475, 0.08, 0.2, 0.04, 0.33, '#7a3026', UPRIGHT(0.1))
         .put('tube', 0, -0.46, 0.78, 0.2, 0.2, 0.04, '#e8a03a', LIT, FRONT)
-      steps(k, 0, -0.52, 0.08, 2, 0.36, STONE[2], ROCK(0.4))
+      steps(k, 0, -0.52, 0.08, 2, 0.36, STONE[2]!, ROCK(0.4))
     },
     { most: 1, shine: [[0, -0.75, 0.2, 0.7]] },
   ),
@@ -1044,9 +1103,9 @@ const houses = [
     (k) => {
       foot(k, 1.2, 1.04, STONE[1], 0.07, RUBBLE(0.5))
       k.put('house', 0, 0.16, 0.07, 1.0, 0.64, 0.5, '#a8402f', face(0, 8, 0.5, 0.3, 0.7))
-      gable(k, 0, 0.16, 0.57, 1.0, 0.64, 0.38, ROOF[1], SHAKES(0.7), '#a8402f', UPRIGHT(0.2), 0, 0.1)
+      gable(k, 0, 0.16, 0.57, 1.0, 0.64, 0.38, ROOF[1]!, SHAKES(0.7), '#a8402f', UPRIGHT(0.2), 0, 0.1)
       k.put('box', 0, -0.2, 0.07, 0.36, 0.2, 0.52, '#a8402f', UPRIGHT(0.2))
-      gable(k, 0, -0.2, 0.58, 0.2, 0.36, 0.24, ROOF[1], SHAKES(0.6), CREAM, UPRIGHT(0), Math.PI / 2, 0.06)
+      gable(k, 0, -0.2, 0.58, 0.2, 0.36, 0.24, ROOF[1]!, SHAKES(0.6), CREAM, UPRIGHT(0), Math.PI / 2, 0.06)
       door(k, 0, -0.3, 0.07, CREAM, 0.2, 0.34)
       corners(0.18, 0.18, (x, y) => k.put('box', x, y + 0.16, 0.86, 0.035, 0.035, 0.28, CREAM))
       k.put('dome', 0, 0.16, 0.96, 0.12, 0.12, 0.18, '#c8a03c', COPPER(0)).put(
@@ -1057,15 +1116,16 @@ const houses = [
         0.32,
         0.32,
         0.24,
-        ROOF[1],
+        ROOF[1]!,
         SHAKES(0.6),
       )
       board(k, 0, -0.33, 0.46, 0.34, 0.1, CREAM, '#33302c')
-      steps(k, 0, -0.32, 0.07, 1, 0.3, STONE[2], ROCK(0.4))
+      steps(k, 0, -0.32, 0.07, 1, 0.3, STONE[2]!, ROCK(0.4))
       // The swing is older than the school.
-      for (const s of [-1, 1])
-        k.bar('cyl', [0.44 + s * 0.12, -0.4, -0.1], [0.44 + s * 0.05, -0.32, 0.44], 0.03, WOOD[1])
-      k.bar('cyl', [0.36, -0.32, 0.44], [0.52, -0.32, 0.44], 0.03, WOOD[1]).put(
+      for (const s of [-1, 1]) {
+        k.bar('cyl', [0.44 + s * 0.12, -0.4, -0.1], [0.44 + s * 0.05, -0.32, 0.44], 0.03, WOOD[1]!)
+      }
+      k.bar('cyl', [0.36, -0.32, 0.44], [0.52, -0.32, 0.44], 0.03, WOOD[1]!).put(
         'box',
         0.44,
         -0.32,
@@ -1087,7 +1147,7 @@ const houses = [
     2,
     (k) => {
       foot(k, 2.0, 0.9, STONE[1], 0.07, RUBBLE(0.6))
-      for (const [i, c] of [WOOD[0], '#7c8a74', OLD].entries()) {
+      for (const [i, c = ''] of [WOOD[0], '#7c8a74', OLD].entries()) {
         const x = (i - 1) * 0.64
         k.put('house', x, 0.12, 0.07, 0.6, 0.56, 0.48 + (i % 2) * 0.05, c, face(0, 8, 0.48, 0.32, 0.7))
         gable(
@@ -1098,23 +1158,26 @@ const houses = [
           0.56,
           0.6,
           0.38,
-          ROOF[i],
+          ROOF[i]!,
           SHAKES(0.85),
           c,
           UPRIGHT(0.4),
           Math.PI / 2,
           0.07,
         )
-        door(k, x - 0.13, -0.17, 0.07, [PINE, '#a8442e', '#d8a83a'][i], 0.16, 0.31)
+        door(k, x - 0.13, -0.17, 0.07, [PINE, '#a8442e', '#d8a83a'][i]!, 0.16, 0.31)
         glass(k, x, -0.17, 0.66 + (i % 2) * 0.05, 0.14, 0.15, 0, CREAM)
       }
-      k.put('box', 0, -0.31, 0.06, 1.96, 0.26, 0.03, WOOD[1], BOARDS(0.6))
-      for (let i = 0; i < 5; i++) k.put('cyl', -0.92 + i * 0.46, -0.41, -0.1, 0.05, 0.05, 0.52, TRUNK[0], BARK(0.3))
-      k.put('box', 0, -0.31, 0.42, 2.0, 0.3, 0.03, ROOF[1], SHAKES(0.9), turned(0, 0.2))
+      k.put('box', 0, -0.31, 0.06, 1.96, 0.26, 0.03, WOOD[1]!, BOARDS(0.6))
+      for (let i = 0; i < 5; i++) {
+        k.put('cyl', -0.92 + i * 0.46, -0.41, -0.1, 0.05, 0.05, 0.52, TRUNK[0]!, BARK(0.3))
+      }
+      k.put('box', 0, -0.31, 0.42, 2.0, 0.3, 0.03, ROOF[1]!, SHAKES(0.9), turned(0, 0.2))
       k.put('cyl', 0.32, 0.12, 0.8, 0.07, 0.07, 0.42, BLACK, IRON(0.5)).fume(0.32, 0.12, 1.26, 0.26)
       // Boots stay outside. All of them.
-      for (let i = 0; i < 7; i++)
-        k.put('box', -0.6 + i * 0.09, -0.24, 0.09, 0.045, 0.09, 0.05, i % 2 ? '#5a3a28' : '#33302c', SMOOTH)
+      for (let i = 0; i < 7; i++) {
+        k.put('box', -0.6 + i * 0.09, -0.24, 0.09, 0.045, 0.09, 0.05, i % 2 !== 0 ? '#5a3a28' : '#33302c', SMOOTH)
+      }
     },
     { most: 3 },
   ),
@@ -1127,8 +1190,10 @@ const houses = [
     (k) => {
       foot(k, 1.0, 0.92, STONE[1], 0.07, RUBBLE(0.5))
       k.put('box', 0, 0.12, 0.07, 0.84, 0.6, 0.5, CREAM, LIME(0.3))
-      for (const x of [-0.4, 0, 0.4]) k.put('box', x, -0.185, 0.07, 0.05, 0.03, 0.5, WOOD[1], UPRIGHT(0.2))
-      gable(k, 0, 0.12, 0.57, 0.84, 0.6, 0.36, ROOF[2], SHAKES(0.8), CREAM, LIME(0.2), 0, 0.1)
+      for (const x of [-0.4, 0, 0.4]) {
+        k.put('box', x, -0.185, 0.07, 0.05, 0.03, 0.5, WOOD[1]!, UPRIGHT(0.2))
+      }
+      gable(k, 0, 0.12, 0.57, 0.84, 0.6, 0.36, ROOF[2]!, SHAKES(0.8), CREAM, LIME(0.2), 0, 0.1)
       door(k, -0.2, -0.19, 0.07, '#a8442e', 0.18, 0.33)
       k.put('box', 0.2, -0.19, 0.2, 0.3, 0.03, 0.26, '#ffc870', [1.9, 0, 11.1, 0]).put(
         'wedge',
@@ -1142,23 +1207,24 @@ const houses = [
         [0, 0, 3.8, 0],
       )
       stack(k, 0.3, 0.3, 0.5, 0.74, 0.18, 0.18)
-      k.put('box', 0, 0.12, 0.86, 0.05, 0.4, 0.16, WOOD[1])
-      for (const [i, s] of [0.36, 0.46, 0.36].entries())
+      k.put('box', 0, 0.12, 0.86, 0.05, 0.4, 0.16, WOOD[1]!)
+      for (const [i, s] of [0.36, 0.46, 0.36].entries()) {
         k.put('ball', (i - 1) * 0.17, 0, 1.06, 0.26, 0.2, s * 0.6, '#d8964a', [0, 0, 0.5, 0])
-      k.put('box', 0.24, -0.38, 0.05, 0.36, 0.16, 0.14, WOOD[0], BOARDS(0.2))
+      }
+      k.put('box', 0.24, -0.38, 0.05, 0.36, 0.16, 0.14, WOOD[0]!, BOARDS(0.2))
       row(4, 0.26, (x) => k.put('ball', 0.24 + x, -0.38, 0.22, 0.085, 0.13, 0.08, '#c8843c'))
     },
     { most: 1, shine: [[0.2, -0.5, 0.2, 0.8]] },
   ),
   lot('Canvas roundhouse', 1.05, 1.05, 1.15, 2, (k) => {
-    k.put('tube', 0, 0, -0.5, 1.0, 1.0, 0.6, WOOD[1], BOARDS(0.5))
+    k.put('tube', 0, 0, -0.5, 1.0, 1.0, 0.6, WOOD[1]!, BOARDS(0.5))
       .put('tube', 0, 0.02, 0.1, 0.82, 0.82, 0.36, '#e6dcc4', LIME(0))
       .put('cone', 0, 0.02, 0.45, 0.98, 0.98, 0.4, '#d8ccae', LIME(0.1))
       .put('ball', 0, 0.02, 0.82, 0.18, 0.18, 0.1, '#ffd890', lamp(3, 0.08))
-    around(10, 0.42, (x, y) => k.put('box', x, y + 0.02, 0.1, 0.03, 0.03, 0.36, WOOD[0]))
+    around(10, 0.42, (x, y) => k.put('box', x, y + 0.02, 0.1, 0.03, 0.03, 0.36, WOOD[0]!))
     k.put('ring', 0, 0.02, 0.42, 0.86, 0.86, 0.03, '#b5342c')
     door(k, 0, -0.4, 0.1, '#b5342c', 0.18, 0.32)
-    for (const a of [-2.4, -0.75, 0.5])
+    for (const a of [-2.4, -0.75, 0.5]) {
       k.put(
         'box',
         Math.cos(a) * 0.405,
@@ -1171,10 +1237,11 @@ const houses = [
         LIT,
         a + Math.PI / 2,
       )
+    }
     k.put('cyl', 0.22, 0.2, 0.5, 0.06, 0.06, 0.52, BLACK, IRON(0.4))
       .put('cone', 0.22, 0.2, 1.02, 0.12, 0.12, 0.06, BLACK)
       .fume(0.22, 0.2, 1.1, 0.24)
-    steps(k, 0, -0.46, 0.1, 1, 0.28, WOOD[0], BOARDS(0.4))
+    steps(k, 0, -0.46, 0.1, 1, 0.28, WOOD[0]!, BOARDS(0.4))
   }),
 ]
 
@@ -1186,7 +1253,7 @@ const wonders = [
     5.0,
     1,
     (k) => {
-      k.put('gate', 0, 0.2, -0.05, 2.6, 2.6, 4.7, TRUNK[0], BARK(0.6))
+      k.put('gate', 0, 0.2, -0.05, 2.6, 2.6, 4.7, TRUNK[0]!, BARK(0.6))
       k.put('box', 0, 0, -0.3, 0.86, 3.3, 0.315, '#7a6248', EARTH(0.8))
       // It lost its top to lightning, and half a dozen trucks to the sign.
       for (const [a, r, h, s] of [
@@ -1195,8 +1262,9 @@ const wonders = [
         [2.9, 0.3, 0.62, 0.4],
         [4.2, 0.4, 0.36, 0.34],
         [5.3, 0.2, 0.44, 0.36],
-      ])
-        k.put('shard', Math.cos(a) * r, 0.2 + Math.sin(a) * r, 4.4, s, s, 0.3 + h * 0.5, TRUNK[1], BARK(0.3), a)
+      ] as const) {
+        k.put('shard', Math.cos(a) * r, 0.2 + Math.sin(a) * r, 4.4, s, s, 0.3 + h * 0.5, TRUNK[1]!, BARK(0.3), a)
+      }
       for (const [a, z, l] of [
         [-0.5, 2.6, 0.7],
         [0.9, 3.0, 0.8],
@@ -1204,11 +1272,13 @@ const wonders = [
         [3.9, 3.3, 0.7],
         [5.0, 3.7, 0.66],
         [1.7, 3.9, 0.6],
-      ]) {
+      ] as const) {
         limb(k, 0, 0.2, a, z, 0.72, l)
       }
-      for (const s of [-1, 1]) k.put('cyl', s * 0.56, -1.14, -0.4, 0.13, 0.13, 1.9, TRUNK[1], BARK(0.4))
-      k.put('box', 0, -1.14, 1.38, 1.36, 0.12, 0.1, WOOD[1], BOARDS(0.4))
+      for (const s of [-1, 1]) {
+        k.put('cyl', s * 0.56, -1.14, -0.4, 0.13, 0.13, 1.9, TRUNK[1]!, BARK(0.4))
+      }
+      k.put('box', 0, -1.14, 1.38, 1.36, 0.12, 0.1, WOOD[1]!, BOARDS(0.4))
       sign(k, 0, -1.17, 1.44, 0.96, 0.2)
       sign(k, 0, -1.17, 1.28, 0.6, 0.11)
       for (const s of [-1, 1]) {
@@ -1217,7 +1287,7 @@ const wonders = [
         fern(k, s * 1.32, 0.7, -0.03, 0.5, s)
       }
       // Six thousand visitors a day, and one ticket window.
-      k.put('box', 1.18, -1.2, -0.3, 0.4, 0.36, 0.72, WOOD[0], UPRIGHT(0.4)).put(
+      k.put('box', 1.18, -1.2, -0.3, 0.4, 0.36, 0.72, WOOD[0]!, UPRIGHT(0.4)).put(
         'box',
         1.18,
         -1.385,
@@ -1228,9 +1298,9 @@ const wonders = [
         '#f4bd62',
         LIT,
       )
-      gable(k, 1.18, -1.2, 0.42, 0.36, 0.4, 0.2, ROOF[0], SHAKES(0.8), WOOD[0], UPRIGHT(0.4), Math.PI / 2, 0.07)
-      someone(k, 0.86, -1.42, 0, FLANNEL[2], 1.2)
-      someone(k, 0.7, -1.5, 0, FLANNEL[3], 0.9, true)
+      gable(k, 1.18, -1.2, 0.42, 0.36, 0.4, 0.2, ROOF[0]!, SHAKES(0.8), WOOD[0]!, UPRIGHT(0.4), Math.PI / 2, 0.07)
+      someone(k, 0.86, -1.42, 0, FLANNEL[2]!, 1.2)
+      someone(k, 0.7, -1.5, 0, FLANNEL[3]!, 0.9, true)
     },
     {
       most: 1,
@@ -1253,14 +1323,14 @@ const wonders = [
         [0.35, 1.25, 1.6, 5.2],
       ]
       for (const [i, [x, y, w, h]] of T.entries()) {
-        k.put('bole', x, y, -0.4, w, w, h, TRUNK[i], BARK(0.65), i * 2)
+        k.put('bole', x, y, -0.4, w, w, h, TRUNK[i]!, BARK(0.65), i * 2)
         for (const [a, q] of [
           [0.4, 0.76],
           [2.1, 0.82],
           [3.9, 0.79],
           [5.4, 0.86],
-        ]) {
-          limb(k, x, y, a + i, h * q - 0.3, 0.34, 0.56, i % 2 ? '#3f6238' : '#486a3a')
+        ] as const) {
+          limb(k, x, y, a + i, h * q - 0.3, 0.34, 0.56, i % 2 !== 0 ? '#3f6238' : '#486a3a')
         }
         k.put('leaf', x, y, h - 0.9, 1.3, 1.2, 0.8, '#44683c').put(
           'leaf',
@@ -1275,11 +1345,11 @@ const wonders = [
           1,
         )
       }
-      perch(k, T[0][0], T[0][1], -1.9, 0.72, 1.5, 0.4, 1, WOOD[0], ROOF[0])
-      perch(k, T[1][0], T[1][1], -1.2, 0.7, 2.0, 0.36, 0.95, '#7f8a78', ROOF[1])
-      perch(k, T[2][0], T[2][1], -1.7, 0.78, 2.7, 0.4, 1, WOOD[2], ROOF[2])
-      perch(k, T[1][0], T[1][1], 0.5, 0.7, 1.1, 0.36, 0.8, OLD, ROOF[0])
-      perch(k, T[0][0], T[0][1], 2.3, 0.7, 2.5, 0.36, 0.8, '#a8402f', ROOF[1])
+      perch(k, T[0]![0], T[0]![1], -1.9, 0.72, 1.5, 0.4, 1, WOOD[0], ROOF[0])
+      perch(k, T[1]![0], T[1]![1], -1.2, 0.7, 2.0, 0.36, 0.95, '#7f8a78', ROOF[1])
+      perch(k, T[2]![0], T[2]![1], -1.7, 0.78, 2.7, 0.4, 1, WOOD[2], ROOF[2])
+      perch(k, T[1]![0], T[1]![1], 0.5, 0.7, 1.1, 0.36, 0.8, OLD, ROOF[0])
+      perch(k, T[0]![0], T[0]![1], 2.3, 0.7, 2.5, 0.36, 0.8, '#a8402f', ROOF[1])
       bridge(k, [-1.0, -0.98, 1.5], [0.86, -1.36, 2.0], 0.22)
       bridge(k, [-1.05, -0.2, 2.1], [0.05, 0.62, 2.7], 0.14)
       bridge(k, [0.72, 0.72, 2.7], [1.24, -0.2, 2.06], 0.12)
@@ -1288,36 +1358,37 @@ const wonders = [
         const a = 1.2 + i * 0.22
         k.put(
           'box',
-          T[0][0] + Math.cos(a) * 0.44,
-          T[0][1] + Math.sin(a) * 0.44,
+          T[0]![0] + Math.cos(a) * 0.44,
+          T[0]![1] + Math.sin(a) * 0.44,
           i * 0.1,
           0.5,
           0.13,
           0.03,
-          WOOD[i % 3],
+          WOOD[i % 3]!,
           SMOOTH,
           a,
         )
       }
       k.bar('box', [1.6, -1.5, 2.4], [1.6, -1.5, 0.3], 0.014, '#b89a68')
-        .put('stub', 1.6, -1.5, 0.32, 0.26, 0.26, -0.24, WOOD[2], MATTE)
-        .bar('box', [1.2, -1.2, 2.44], [1.66, -1.54, 2.44], 0.06, WOOD[1])
+        .put('stub', 1.6, -1.5, 0.32, 0.26, 0.26, -0.24, WOOD[2]!, MATTE)
+        .bar('box', [1.2, -1.2, 2.44], [1.66, -1.54, 2.44], 0.06, WOOD[1]!)
       rope(k, [-1.5, -1.2, 1.66], [1.4, -1.5, 2.16], 0.5, 0.012, '#33302c', 14, (x, y, z, i) =>
-        k.put('ball', x, y, z - 0.05, 0.08, 0.08, 0.1, ['#ffd86a', '#ff9a4a', '#ffe8b0'][i % 3], lamp(5, 0.2)),
+        k.put('ball', x, y, z - 0.05, 0.08, 0.08, 0.1, ['#ffd86a', '#ff9a4a', '#ffe8b0'][i % 3]!, lamp(5, 0.2)),
       )
       fire(k, 0.1, -0.5, 0, 0.3)
       around(7, 0.26, (x, y, a, i) =>
-        k.put('cobble', x + 0.1, y - 0.5, -0.06, 0.14, 0.12, 0.13, STONE[i % 3], ROCK(0.2), a),
+        k.put('cobble', x + 0.1, y - 0.5, -0.06, 0.14, 0.12, 0.13, STONE[i % 3]!, ROCK(0.2), a),
       )
-      someone(k, 0.42, -0.72, 0, FLANNEL[0], -2.4)
-      someone(k, -0.2, -0.76, 0, FLANNEL[1], 2.6, true)
+      someone(k, 0.42, -0.72, 0, FLANNEL[0]!, -2.4)
+      someone(k, -0.2, -0.76, 0, FLANNEL[1]!, 2.6, true)
       for (const [x, y] of [
         [-1.9, 0.5],
         [1.7, 0.4],
         [-0.4, 1.5],
         [0.9, -1.6],
-      ])
+      ] as const) {
         fern(k, x, y, -0.03, 0.54, x)
+      }
     },
     {
       most: 1,
@@ -1336,7 +1407,7 @@ const wonders = [
     3.0,
     1,
     (k) => {
-      k.put('box', 0.3, 0, -0.5, 3.6, 2.2, 0.58, STONE[1], RUBBLE(0.5)).put(
+      k.put('box', 0.3, 0, -0.5, 3.6, 2.2, 0.58, STONE[1]!, RUBBLE(0.5)).put(
         'box',
         0.3,
         0,
@@ -1344,38 +1415,48 @@ const wonders = [
         3.5,
         2.1,
         0.04,
-        WOOD[1],
+        WOOD[1]!,
         BOARDS(0.6),
       )
-      for (const x of [-1.3, -0.4, 0.5, 1.4])
-        for (const y of [-0.74, 0.8]) post(k, x, y, 0.1, 1.24, 0.09, WOOD[1], 'box', UPRIGHT(0.4))
-      for (const y of [-0.74, 0.8]) k.put('box', 0.05, y, 1.18, 3.0, 0.1, 0.12, WOOD[1], BOARDS(0.4))
-      for (const x of [-1.3, -0.4, 0.5, 1.4])
-        k.bar('box', [x, -0.74, 0.9], [x, -0.34, 1.24], 0.05, WOOD[1]).bar(
+      for (const x of [-1.3, -0.4, 0.5, 1.4]) {
+        for (const y of [-0.74, 0.8]) {
+          post(k, x, y, 0.1, 1.24, 0.09, WOOD[1]!, 'box', UPRIGHT(0.4))
+        }
+      }
+      for (const y of [-0.74, 0.8]) {
+        k.put('box', 0.05, y, 1.18, 3.0, 0.1, 0.12, WOOD[1]!, BOARDS(0.4))
+      }
+      for (const x of [-1.3, -0.4, 0.5, 1.4]) {
+        k.bar('box', [x, -0.74, 0.9], [x, -0.34, 1.24], 0.05, WOOD[1]!).bar(
           'box',
           [x, 0.8, 0.9],
           [x, 0.4, 1.24],
           0.05,
-          WOOD[1],
+          WOOD[1]!,
         )
-      gable(k, 0.05, 0.03, 1.28, 2.9, 1.56, 0.62, ROOF[1], SHAKES(0.9), OLD, UPRIGHT(0.7), 0, 0.16)
+      }
+      gable(k, 0.05, 0.03, 1.28, 2.9, 1.56, 0.62, ROOF[1]!, SHAKES(0.9), OLD, UPRIGHT(0.7), 0, 0.16)
       sign(k, 0.05, -0.92, 1.26, 1.9, 0.24)
       // The log goes in on the left. What comes out on the right is a little less than what went in.
-      for (const y of [-0.42, -0.02]) k.put('box', 0.1, y, 0.12, 3.2, 0.04, 0.04, '#5a5f62', IRON(0.4))
+      for (const y of [-0.42, -0.02]) {
+        k.put('box', 0.1, y, 0.12, 3.2, 0.04, 0.04, '#5a5f62', IRON(0.4))
+      }
       k.put('box', -0.55, -0.2, 0.16, 1.5, 0.5, 0.07, '#a8402f', BOARDS(0.4))
       log(k, -1.4, -0.3, 0.2, 0.56, 1.56, 0, 0.3)
-      k.put('box', 0.42, -0.12, 0.17, 0.5, 0.05, 0.5, WOOD[2], BOARDS(0))
+      k.put('box', 0.42, -0.12, 0.17, 0.5, 0.05, 0.5, WOOD[2]!, BOARDS(0))
         .put('saw', 0.3, -0.05, 0.62, 1.05, 1.05, 0.025, '#ccd2d6', moving(IRON(0), 'saw'), FRONT)
         .put('box', 0.3, 0.1, 0.12, 0.3, 0.2, 0.5, '#3d5a44', IRON(0.3))
         .put('tube', 1.0, 0.5, 0.56, 0.7, 0.7, 0.08, '#7a3a2c', moving(IRON(0.3), 'belt'), FRONT)
         .bar('box', [0.34, 0.18, 0.74], [0.98, 0.46, 0.9], 0.05, BLACK)
         .bar('box', [0.34, 0.18, 0.52], [0.98, 0.46, 0.24], 0.05, BLACK)
-      for (const [i, x] of [0.9, 1.35].entries())
-        for (let j = 0; j < 5 - i; j++)
-          k.put('box', x + 0.1, -0.5, 0.12 + j * 0.055, 0.4, 0.6, 0.045, WOOD[(i + j) % 3], BOARDS(0))
+      for (const [i, x] of [0.9, 1.35].entries()) {
+        for (let j = 0; j < 5 - i; j++) {
+          k.put('box', x + 0.1, -0.5, 0.12 + j * 0.055, 0.4, 0.6, 0.045, WOOD[(i + j) % 3]!, BOARDS(0))
+        }
+      }
       k.put('heap', 0.3, -1.0, -0.05, 1.0, 0.7, 0.42, '#b88448', EARTH(1))
-      someone(k, -0.1, -0.66, 0.12, FLANNEL[0], 0.2)
-      someone(k, 0.86, -0.02, 0.12, FLANNEL[3], -1.3)
+      someone(k, -0.1, -0.66, 0.12, FLANNEL[0]!, 0.2)
+      someone(k, 0.86, -0.02, 0.12, FLANNEL[3]!, -1.3)
       // The burner: a mill eats its own chips.
       k.put('cone', 1.72, 1.1, -0.2, 1.24, 1.24, 3.1, '#7a4a38', IRON(0.85))
         .put('dome', 1.72, 1.1, 2.3, 0.44, 0.44, 0.5, '#ff8a3a', lamp(3, 0.3))
@@ -1399,16 +1480,17 @@ const wonders = [
         [-2.25, -0.55, 0.3, 0.8],
         [-2.1, -1.0, 0.1, 0.9],
         [-1.6, -0.3, -0.2, 0.6],
-      ])
+      ] as const) {
         log(k, x, y, -0.02, 0.2, l, a, 0.2, TRUNK[2])
-      someone(k, -1.7, -0.82, 0.18, FLANNEL[1], -0.4).bar(
+      }
+      someone(k, -1.7, -0.82, 0.18, FLANNEL[1]!, -0.4).bar(
         'cyl',
         [-1.62, -0.88, 0.4],
         [-1.28, -1.1, 0.02],
         0.014,
-        WOOD[2],
+        WOOD[2]!,
       )
-      k.bar('box', [-1.7, -0.3, 0.06], [-1.2, -0.28, 0.24], 0.16, WOOD[0], BOARDS(0.4))
+      k.bar('box', [-1.7, -0.3, 0.06], [-1.2, -0.28, 0.24], 0.16, WOOD[0]!, BOARDS(0.4))
     },
     {
       most: 1,
@@ -1428,8 +1510,8 @@ const wonders = [
     (k) => {
       const top = 2.7
       corners(1.3, 1.3, (x, y) => {
-        k.bar('box', [x, y, -0.4], [x * 0.56, y * 0.56, top], 0.1, WOOD[1], [0, 0, 24.8, 2.5])
-        k.put('cobble', x, y, -0.2, 0.3, 0.3, 0.3, STONE[0], ROCK(0.5))
+        k.bar('box', [x, y, -0.4], [x * 0.56, y * 0.56, top], 0.1, WOOD[1]!, [0, 0, 24.8, 2.5])
+        k.put('cobble', x, y, -0.2, 0.3, 0.3, 0.3, STONE[0]!, ROCK(0.5))
       })
       for (let i = 0; i < 4; i++) {
         const [z, z1] = [i * 0.68, (i + 1) * 0.68]
@@ -1441,41 +1523,44 @@ const wonders = [
             Math.sin(a) * s * q - Math.cos(a) * q,
             h,
           ]
-          k.bar('box', at(-1, r, z), at(1, r1, z1), 0.04, WOOD[0])
-            .bar('box', at(1, r, z), at(-1, r1, z1), 0.04, WOOD[0])
-            .bar('box', at(-1, r1, z1), at(1, r1, z1), 0.05, WOOD[0])
+          k.bar('box', at(-1, r, z), at(1, r1, z1), 0.04, WOOD[0]!)
+            .bar('box', at(1, r, z), at(-1, r1, z1), 0.04, WOOD[0]!)
+            .bar('box', at(-1, r1, z1), at(1, r1, z1), 0.05, WOOD[0]!)
         }
       }
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 4; i++) {
         for (let j = 0; j < 6; j++) {
           const u = (j + 0.5) / 6 - 0.5
           k.put(
             'box',
-            (i % 2 ? -u : u) * 0.7,
-            i % 2 ? 0.16 : -0.16,
+            (i % 2 !== 0 ? -u : u) * 0.7,
+            i % 2 !== 0 ? 0.16 : -0.16,
             i * 0.67 + j * 0.112,
             0.13,
             0.26,
             0.025,
-            WOOD[2],
+            WOOD[2]!,
             SMOOTH,
           )
-          if (!j)
-            for (const q of [-0.12, 0.12])
+          if (j === 0) {
+            for (const q of [-0.12, 0.12]) {
               k.bar(
                 'box',
-                [(i % 2 ? 1 : -1) * 0.36, (i % 2 ? 0.16 : -0.16) + q, i * 0.67 - 0.03],
-                [(i % 2 ? -1 : 1) * 0.36, (i % 2 ? 0.16 : -0.16) + q, i * 0.67 + 0.64],
+                [(i % 2 !== 0 ? 1 : -1) * 0.36, (i % 2 !== 0 ? 0.16 : -0.16) + q, i * 0.67 - 0.03],
+                [(i % 2 !== 0 ? -1 : 1) * 0.36, (i % 2 !== 0 ? 0.16 : -0.16) + q, i * 0.67 + 0.64],
                 0.035,
-                WOOD[1],
-              ).put('box', (i % 2 ? -1 : 1) * 0.42, 0, i * 0.67 + 0.63, 0.2, 0.62, 0.03, WOOD[1], BOARDS(0.3))
+                WOOD[1]!,
+              ).put('box', (i % 2 !== 0 ? -1 : 1) * 0.42, 0, i * 0.67 + 0.63, 0.2, 0.62, 0.03, WOOD[1]!, BOARDS(0.3))
+            }
+          }
         }
-      k.put('box', 0, 0, top - 0.02, 1.34, 1.34, 0.07, WOOD[1], BOARDS(0.5))
-        .put('box', 0, 0, top + 0.05, 0.86, 0.86, 0.2, WOOD[0], UPRIGHT(0.4))
+      }
+      k.put('box', 0, 0, top - 0.02, 1.34, 1.34, 0.07, WOOD[1]!, BOARDS(0.5))
+        .put('box', 0, 0, top + 0.05, 0.86, 0.86, 0.2, WOOD[0]!, UPRIGHT(0.4))
         .put('box', 0, 0, top + 0.25, 0.82, 0.82, 0.26, '#ffcf80', LIT)
       corners(0.84, 0.84, (x, y) => k.put('box', x, y, top + 0.05, 0.06, 0.06, 0.5, PARK, MATTE))
-      for (const s of [-1, 1])
-        for (const u of [-0.14, 0.14])
+      for (const s of [-1, 1]) {
+        for (const u of [-0.14, 0.14]) {
           k.put('box', u, s * 0.415, top + 0.25, 0.025, 0.02, 0.26, PARK).put(
             'box',
             s * 0.415,
@@ -1486,7 +1571,9 @@ const wonders = [
             0.26,
             PARK,
           )
-      k.put('hip', 0, 0, top + 0.5, 1.24, 1.24, 0.46, ROOF[0], SHAKES(0.7))
+        }
+      }
+      k.put('hip', 0, 0, top + 0.5, 1.24, 1.24, 0.46, ROOF[0]!, SHAKES(0.7))
         .put('box', 0, 0, top + 0.9, 0.03, 0.03, 0.74, '#d8d2c2')
         .put('box', 0.13, 0, top + 1.42, 0.26, 0.014, 0.17, '#3f7a4a', moving(SMOOTH, 'sway'))
         .put('ball', 0, 0, top + 0.98, 0.09, 0.09, 0.09, '#ff5a3a', lamp(8, 0.4))
@@ -1507,8 +1594,9 @@ const wonders = [
           [-0.64, 0.64],
           [-0.64, -0.64],
         ],
-      ])
+      ] as const) {
         rail(k, [a[0], a[1], top + 0.05], [b[0], b[1], top + 0.05], 6)
+      }
       someone(k, 0.4, -0.54, top + 0.05, '#b8a878', 0.2, false, PINE).put(
         'tube',
         0.4,
@@ -1538,7 +1626,7 @@ const wonders = [
     1,
     (k) => {
       // It took nine days to cut and one evening to find a fiddler.
-      k.put('bole', 0, 0, -0.5, 3.7, 3.7, 1.0, TRUNK[0], BARK(0.7)).put(
+      k.put('bole', 0, 0, -0.5, 3.7, 3.7, 1.0, TRUNK[0]!, BARK(0.7)).put(
         'tube',
         0,
         0,
@@ -1546,14 +1634,14 @@ const wonders = [
         2.5,
         2.5,
         0.94,
-        TRUNK[0],
+        TRUNK[0]!,
         BARK(0.05),
       )
       around(
         6,
         1.18,
         (x, y, a, i) => {
-          k.put('cyl', x, y, 0.5, 0.06, 0.06, 1.3, WOOD[1], MATTE).put(
+          k.put('cyl', x, y, 0.5, 0.06, 0.06, 1.3, WOOD[1]!, MATTE).put(
             'ball',
             x,
             y,
@@ -1581,19 +1669,21 @@ const wonders = [
                 0.075,
                 0.075,
                 0.09,
-                ['#ff9a4a', '#ffe08a', '#e8604a'][(i + j) % 3],
+                ['#ff9a4a', '#ffe08a', '#e8604a'][(i + j) % 3]!,
                 lamp(5, 0.25),
               ),
           )
         },
         0.52,
       )
-      k.put('box', 0, 0.86, 0.63, 0.9, 0.44, 0.14, WOOD[0], BOARDS(0.3))
-      for (const s of [-1, 1]) k.put('box', s * 0.42, 1.04, 0.63, 0.07, 0.07, 0.9, WOOD[1], UPRIGHT(0.3))
-      gable(k, 0, 0.92, 1.46, 0.44, 0.84, 0.26, ROOF[0], SHAKES(0.8), WOOD[0], UPRIGHT(0.4), Math.PI / 2, 0.1)
+      k.put('box', 0, 0.86, 0.63, 0.9, 0.44, 0.14, WOOD[0]!, BOARDS(0.3))
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.42, 1.04, 0.63, 0.07, 0.07, 0.9, WOOD[1]!, UPRIGHT(0.3))
+      }
+      gable(k, 0, 0.92, 1.46, 0.44, 0.84, 0.26, ROOF[0]!, SHAKES(0.8), WOOD[0]!, UPRIGHT(0.4), Math.PI / 2, 0.1)
       sign(k, 0, 0.66, 1.4, 0.8, 0.14)
-      someone(k, -0.22, 0.82, 0.77, FLANNEL[2]).bar('box', [-0.28, 0.76, 1.0], [-0.1, 0.7, 1.05], 0.06, '#a8602c')
-      someone(k, 0.06, 0.84, 0.77, FLANNEL[3]).put('ball', 0.06, 0.76, 0.96, 0.17, 0.08, 0.2, '#b8743a')
+      someone(k, -0.22, 0.82, 0.77, FLANNEL[2]!).bar('box', [-0.28, 0.76, 1.0], [-0.1, 0.7, 1.05], 0.06, '#a8602c')
+      someone(k, 0.06, 0.84, 0.77, FLANNEL[3]!).put('ball', 0.06, 0.76, 0.96, 0.17, 0.08, 0.2, '#b8743a')
       barrel(k, 0.3, 0.84, 0.77, 0.15)
       someone(k, 0.3, 0.94, 0.77, '#e8dcc0', 0, true)
       for (const [i, [x, y, a]] of (
@@ -1606,28 +1696,41 @@ const wonders = [
           [0.1, -0.6, 5],
           [-0.75, -0.5, 0.2],
           [0.72, -0.55, 3],
-        ] as Array<[number, number, number]>
-      ).entries())
-        someone(k, x, y, 0.64, [...FLANNEL, '#d8a0b0', '#efe4cc'][i % 6], a, i % 3 !== 0, i % 2 ? '#7a3f5a' : '#33415c')
-      for (let i = 0; i < 6; i++)
-        k.put('box', 0, -1.84 + i * 0.11, -0.3, 0.56, 0.12, 0.38 + i * 0.1, WOOD[i % 3], BOARDS(0.2))
-      for (const s of [-1, 1])
-        k.bar('box', [s * 0.3, -1.8, 0.3], [s * 0.3, -1.22, 0.86], 0.04, WOOD[1]).bar(
+        ] satisfies Array<[number, number, number]>
+      ).entries()) {
+        someone(
+          k,
+          x,
+          y,
+          0.64,
+          [...FLANNEL, '#d8a0b0', '#efe4cc'][i % 6]!,
+          a,
+          i % 3 !== 0,
+          i % 2 !== 0 ? '#7a3f5a' : '#33415c',
+        )
+      }
+      for (let i = 0; i < 6; i++) {
+        k.put('box', 0, -1.84 + i * 0.11, -0.3, 0.56, 0.12, 0.38 + i * 0.1, WOOD[i % 3]!, BOARDS(0.2))
+      }
+      for (const s of [-1, 1]) {
+        k.bar('box', [s * 0.3, -1.8, 0.3], [s * 0.3, -1.22, 0.86], 0.04, WOOD[1]!).bar(
           'box',
           [s * 0.3, -1.78, -0.1],
           [s * 0.3, -1.78, 0.3],
           0.05,
-          WOOD[1],
+          WOOD[1]!,
         )
+      }
       board(k, 0.72, -1.6, 0.1, 0.4, 0.24, PARK, GOLD, 0, BOARDS(0))
-      k.put('box', 0.72, -1.58, -0.2, 0.05, 0.03, 0.32, WOOD[1])
+      k.put('box', 0.72, -1.58, -0.2, 0.05, 0.03, 0.32, WOOD[1]!)
       for (const [x, y] of [
         [-1.3, -1.1],
         [1.45, -0.8],
         [-1.6, 0.5],
         [1.4, 1.1],
-      ])
+      ] as const) {
         fern(k, x, y, -0.02, 0.5, x)
+      }
     },
     {
       most: 1,
@@ -1647,35 +1750,49 @@ const wonders = [
       const Z = 1.1
       for (let i = 0; i < 8; i++) {
         const x = -2.45 + i * 0.7
-        for (const s of [-1, 1])
-          k.bar('box', [x, s * 0.52, -0.4], [x, s * 0.17, Z - 0.1], 0.09, WOOD[1], [0, 0, 24.8, 2.5])
-        for (const z of [0.18, 0.6]) k.put('box', x, 0, z, 0.06, 1.0 - z * 0.62, 0.07, WOOD[0], BOARDS(0.5))
-        k.put('box', x, 0, Z - 0.12, 0.1, 0.6, 0.09, WOOD[1], BOARDS(0.4))
-        if (i < 7)
-          for (const s of [-1, 1])
+        for (const s of [-1, 1]) {
+          k.bar('box', [x, s * 0.52, -0.4], [x, s * 0.17, Z - 0.1], 0.09, WOOD[1]!, [0, 0, 24.8, 2.5])
+        }
+        for (const z of [0.18, 0.6]) {
+          k.put('box', x, 0, z, 0.06, 1.0 - z * 0.62, 0.07, WOOD[0]!, BOARDS(0.5))
+        }
+        k.put('box', x, 0, Z - 0.12, 0.1, 0.6, 0.09, WOOD[1]!, BOARDS(0.4))
+        if (i < 7) {
+          for (const s of [-1, 1]) {
             k.bar(
               'box',
-              [x, s * (i % 2 ? 0.26 : 0.46), i % 2 ? 0.8 : 0.06],
-              [x + 0.7, s * (i % 2 ? 0.46 : 0.26), i % 2 ? 0.06 : 0.8],
+              [x, s * (i % 2 !== 0 ? 0.26 : 0.46), i % 2 !== 0 ? 0.8 : 0.06],
+              [x + 0.7, s * (i % 2 !== 0 ? 0.46 : 0.26), i % 2 !== 0 ? 0.06 : 0.8],
               0.05,
-              WOOD[0],
+              WOOD[0]!,
             )
+          }
+        }
       }
-      k.put('box', 0, 0, Z - 0.04, 5.3, 0.4, 0.05, WOOD[1], BOARDS(0.6))
-      for (let i = 0; i < 26; i++) k.put('box', -2.55 + i * 0.204, 0, Z, 0.08, 0.56, 0.04, WOOD[i % 3], SMOOTH)
-      for (const s of [-1, 1]) k.put('box', 0, s * 0.15, Z + 0.035, 5.3, 0.03, 0.035, '#8a8f92', IRON(0.3))
+      k.put('box', 0, 0, Z - 0.04, 5.3, 0.4, 0.05, WOOD[1]!, BOARDS(0.6))
+      for (let i = 0; i < 26; i++) {
+        k.put('box', -2.55 + i * 0.204, 0, Z, 0.08, 0.56, 0.04, WOOD[i % 3]!, SMOOTH)
+      }
+      for (const s of [-1, 1]) {
+        k.put('box', 0, s * 0.15, Z + 0.035, 5.3, 0.03, 0.035, '#8a8f92', IRON(0.3))
+      }
       // The engine climbs like a goat and is about as quiet.
       const W = Z + 0.07
       const wheel = (x: number, r: number, c = '#8a2f26') => {
-        for (const s of [-1, 1])
+        for (const s of [-1, 1]) {
           k.put('tube', x, s * 0.17 + 0.015, W + r, r * 2, r * 2, 0.03, c, moving(IRON(0.2), 'belt'), FRONT)
+        }
       }
-      for (const x of [1.0, 1.2, 1.86, 2.06]) wheel(x, 0.085)
+      for (const x of [1.0, 1.2, 1.86, 2.06]) {
+        wheel(x, 0.085)
+      }
       k.put('box', 1.52, 0, W + 0.12, 1.36, 0.3, 0.07, BLACK, IRON(0.3))
         .put('tube', 1.44, 0, W + 0.36, 0.3, 0.3, 0.74, PINE, IRON(0.15), ALONG)
         .put('tube', 2.16, 0, W + 0.36, 0.31, 0.31, 0.06, BLACK, IRON(0.1), ALONG)
         .put('tube', 2.2, 0, W + 0.36, 0.13, 0.13, 0.05, GOLD, COPPER(0), ALONG)
-      for (const x of [1.6, 1.84, 2.06]) k.put('ring', x, 0, W + 0.36, 0.32, 0.32, 0.03, GOLD, COPPER(0), ALONG)
+      for (const x of [1.6, 1.84, 2.06]) {
+        k.put('ring', x, 0, W + 0.36, 0.32, 0.32, 0.03, GOLD, COPPER(0), ALONG)
+      }
       k.put('cyl', 2.02, 0, W + 0.48, 0.1, 0.1, 0.24, BLACK, IRON(0.1))
         .put('cone', 2.02, 0, W + 0.92, 0.27, 0.27, -0.26, BLACK, IRON(0.1))
         .put('stub', 2.02, 0, W + 0.9, 0.28, 0.28, 0.05, BLACK, IRON(0.3))
@@ -1686,7 +1803,7 @@ const wonders = [
       k.put('box', 1.24, 0, W + 0.18, 0.4, 0.38, 0.22, PINE, IRON(0.15))
       corners(0.36, 0.34, (x, y) => k.put('box', 1.24 + x, y, W + 0.4, 0.035, 0.035, 0.24, PINE))
       k.put('vault', 1.24, 0, W + 0.63, 0.52, 0.46, 0.08, '#8a2f26', IRON(0.3))
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         k.put(
           'cyl',
           1.5 + i * 0.1,
@@ -1695,9 +1812,10 @@ const wonders = [
           0.08,
           0.08,
           0.2,
-          i % 2 ? '#6a6f72' : '#8a8f92',
+          i % 2 !== 0 ? '#6a6f72' : '#8a8f92',
           moving(METAL, 'bob'),
         )
+      }
       k.bar('cyl', [0.96, -0.19, W + 0.1], [2.1, -0.19, W + 0.1], 0.03, '#a8acb0', METAL).put(
         'wedge',
         2.3,
@@ -1710,32 +1828,38 @@ const wonders = [
         IRON(0.2),
         -Math.PI / 2,
       )
-      someone(k, 1.2, -0.06, W + 0.24, FLANNEL[1], 1.57)
+      someone(k, 1.2, -0.06, W + 0.24, FLANNEL[1]!, 1.57)
       for (const [i, x] of [0.35, -0.75, -1.85].entries()) {
         for (const u of [-0.3, 0.3]) {
           wheel(x + u, 0.075, BLACK)
           k.put('box', x + u, 0, W + 0.16, 0.1, 0.42, 0.06, BLACK, IRON(0.4))
-          for (const s of [-1, 1]) k.put('box', x + u, s * 0.2, W + 0.2, 0.04, 0.03, 0.22, BLACK)
+          for (const s of [-1, 1]) {
+            k.put('box', x + u, s * 0.2, W + 0.2, 0.04, 0.03, 0.22, BLACK)
+          }
         }
-        k.put('box', x, 0, W + 0.1, 0.96, 0.12, 0.06, WOOD[1], BOARDS(0.3))
-        if (i === 1) log(k, x - 0.48, 0, W + 0.21, 0.42, 0.96, 0, 0.3)
-        else
+        k.put('box', x, 0, W + 0.1, 0.96, 0.12, 0.06, WOOD[1]!, BOARDS(0.3))
+        if (i === 1) {
+          log(k, x - 0.48, 0, W + 0.21, 0.42, 0.96, 0, 0.3)
+        } else {
           for (const [y, z] of [
             [-0.105, 0],
             [0.105, 0],
             [0, 0.18],
-          ])
+          ] as const) {
             log(k, x - 0.48 + z * 0.1, y, W + 0.21 + z, 0.205, 0.94, 0, 0.2, TRUNK[i])
+          }
+        }
         k.put('box', x + 0.54, 0, W + 0.12, 0.16, 0.05, 0.03, BLACK)
       }
       k.put('box', -2.36, 0, W + 0.12, 0.3, 0.34, 0.05, '#8a2f26', BOARDS(0.2))
-      someone(k, -2.38, 0, W + 0.17, FLANNEL[0], 1.57, true)
+      someone(k, -2.38, 0, W + 0.17, FLANNEL[0]!, 1.57, true)
       for (const [x, y] of [
         [-1.7, -0.8],
         [0.4, -0.76],
         [1.6, 0.8],
-      ])
+      ] as const) {
         fern(k, x, y, -0.03, 0.5, x)
+      }
     },
     {
       most: 1,
@@ -1754,7 +1878,7 @@ const wonders = [
     (k) => {
       // Forty feet tall, and still asks what a thou is.
       const [J, B, S] = ['#33507a', '#4a3024', '#d8a27c']
-      k.put('box', 0, 0, -0.5, 3.4, 1.7, 0.62, STONE[1], RUBBLE(0.6)).put(
+      k.put('box', 0, 0, -0.5, 3.4, 1.7, 0.62, STONE[1]!, RUBBLE(0.6)).put(
         'box',
         0,
         0,
@@ -1762,10 +1886,10 @@ const wonders = [
         3.46,
         1.76,
         0.06,
-        STONE[2],
+        STONE[2]!,
         ROCK(0.5),
       )
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.put('cobble', -0.75 + s * 0.24, -0.08, 0.16, 0.36, 0.56, 0.26, B, [0, 0, 0.5, 0]).put(
           'stub',
           -0.75 + s * 0.22,
@@ -1777,6 +1901,7 @@ const wonders = [
           J,
           [0, 0, 0.9, 0],
         )
+      }
       k.put('box', -0.75, 0, 1.24, 0.84, 0.46, 0.2, J, [0, 0, 0.9, 0])
         .put('box', -0.75, 0, 1.4, 0.86, 0.48, 0.07, B, SMOOTH)
         .put('box', -0.75, -0.25, 1.39, 0.14, 0.03, 0.09, GOLD, COPPER(0))
@@ -1790,7 +1915,7 @@ const wonders = [
         .put('dome', -0.75, 0.02, 2.72, 0.54, 0.54, 0.6, '#b5342c')
         .put('ring', -0.75, 0.02, 2.73, 0.56, 0.54, 0.09, '#8a241e')
         .put('ball', -0.75, 0.02, 3.06, 0.14, 0.14, 0.14, CREAM)
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.put('ball', -0.75 + s * 0.1, -0.225, 2.69, 0.07, 0.04, 0.08, '#fbfaf5').put(
           'ball',
           -0.75 + s * 0.1,
@@ -1801,7 +1926,10 @@ const wonders = [
           0.045,
           '#22201e',
         )
-      for (const x of [-1.24, -0.26]) k.put('ball', x, 0, 2.1, 0.38, 0.38, 0.38, '#b5342c', TARTAN(0.8))
+      }
+      for (const x of [-1.24, -0.26]) {
+        k.put('ball', x, 0, 2.1, 0.38, 0.38, 0.38, '#b5342c', TARTAN(0.8))
+      }
       k.bar('stub', [-0.24, 0, 2.08], [0.1, -0.1, 1.72], 0.3, '#b5342c', TARTAN(0.8))
         .bar('stub', [0.1, -0.08, 1.74], [-0.04, -0.42, 1.98], 0.24, '#b5342c', TARTAN(0.8))
         .put('ball', -0.03, -0.46, 2.0, 0.22, 0.2, 0.22, S)
@@ -1828,16 +1956,18 @@ const wonders = [
         [0.36, 0.32],
         [1.28, -0.16],
         [1.28, 0.32],
-      ])
+      ] as const) {
         k.put('stub', x, y, 0.16, 0.25, 0.25, 0.72, O).put('stub', x, y, 0.16, 0.27, 0.27, 0.14, '#2f2a28', SMOOTH)
+      }
       k.put('cobble', 0.12, -0.36, 1.02, 0.46, 0.66, 0.46, O, [0, 0, 0.85, 0], 0.2)
         .put('cobble', 0.08, -0.66, 0.98, 0.34, 0.24, 0.3, '#d8b8a8', [0, 0, 0.5, 0], 0.2)
         .put('ring', 0.07, -0.79, 1.02, 0.16, 0.16, 0.03, GOLD, METAL, FRONT)
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.bar('cone', [0.12 + s * 0.2, -0.3, 1.36], [0.12 + s * 0.56, -0.38, 1.54], 0.15, CREAM, [0, 0, 0.4, 0])
           .bar('cone', [0.12 + s * 0.5, -0.38, 1.5], [0.12 + s * 0.6, -0.5, 1.76], 0.09, '#6a5a4a')
           .put('ball', 0.12 + s * 0.3, -0.28, 1.26, 0.24, 0.08, 0.13, O)
           .put('ball', 0.1 + s * 0.17, -0.63, 1.3, 0.06, 0.05, 0.08, '#22201e')
+      }
       k.bar('cyl', [1.46, 0.1, 1.36], [1.62, 0.12, 0.8], 0.06, O).put(
         'ball',
         1.62,
@@ -1849,7 +1979,7 @@ const wonders = [
         '#2f2a28',
       )
       sign(k, 0.1, -0.84, 0.12, 0.9, 0.2)
-      someone(k, 0.7, -1.2, 0, FLANNEL[3], 3.1, true)
+      someone(k, 0.7, -1.2, 0, FLANNEL[3]!, 3.1, true)
       someone(k, 0.5, -1.26, 0, '#efe4cc', 2.9)
     },
     {
@@ -1876,7 +2006,7 @@ const woody = () =>
     slab(-0.13, 0, 0.23, 0.55, 0.32, 0.46, 0.27, 0.1, ...glassy),
     slab(-0.14, 0, 0.33, 0.52, 0.31, 0.46, 0.26, 0.025, '#e8dcc0'),
     ...[-0.06, 0.02, 0.09].map((y, i) =>
-      box(-0.12, y - 0.02, 0.355, 0.6, 0.06, 0.018, ['#d8a83a', '#3f7a8a', '#efe4cc'][i]),
+      box(-0.12, y - 0.02, 0.355, 0.6, 0.06, 0.018, ['#d8a83a', '#3f7a8a', '#efe4cc'][i]!),
     ),
     ...[-1, 1].flatMap((s) => [
       slab(0.3, s * 0.155, 0.1, 0.22, 0.07, 0.14, 0.05, 0.08, WHITE),

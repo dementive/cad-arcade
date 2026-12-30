@@ -1,4 +1,5 @@
 import {
+  type Vector3,
   type BufferGeometry,
   Color,
   Group,
@@ -6,13 +7,12 @@ import {
   Mesh,
   Object3D,
   ShaderMaterial,
-  Vector3,
   PlaneGeometry,
   type Texture,
   AdditiveBlending,
 } from 'three'
 import { ball, box, clock, cone, hoop, lathe, lump, MAT, pill, rod, TAU, V, weld, wire, type XYZ } from '../kit'
-import { type ArmId, type Tier } from '../tables'
+import type { ArmId, Tier } from '../tables'
 
 /* What every weapon model is built from: the palette, small shape helpers and the Bolts that collect metal, paint and glow. */
 
@@ -52,10 +52,11 @@ export class Kit {
   readonly geometry: Array<BufferGeometry> = []
   readonly own: Array<Material | Texture> = []
   readonly moves: Array<(m: Mood) => void> = []
-  constructor(
-    readonly hue: string,
-    readonly tier: Tier,
-  ) {
+  readonly hue: string
+  readonly tier: Tier
+  constructor(hue: string, tier: Tier) {
+    this.hue = hue
+    this.tier = tier
     this.root.add(this.head)
     this.head.add(this.muzzle)
     // A turned foot that goes a little into the metal, so it sits on round faces too.
@@ -86,7 +87,7 @@ export class Kit {
         ...Array.from({ length: 24 }, (_, i) =>
           lump(
             box(0.075, 0.03, 0.09),
-            i % 2 ? '#ffc21a' : '#1a1d2e',
+            i % 2 !== 0 ? '#ffc21a' : '#1a1d2e',
             [Math.cos((i / 24) * TAU) * 0.505, Math.sin((i / 24) * TAU) * 0.505, -0.1],
             [0, 0, (i / 24) * TAU + Math.PI / 2],
           ),
@@ -103,8 +104,9 @@ export class Kit {
       this.root,
     )
     // A soft pool of its colour on the metal, which brightens when it fires.
+    const glow = { value: 0.3 }
     const pool = new ShaderMaterial({
-      uniforms: { uK: { value: 0.3 }, uC: { value: new Color(hue) } },
+      uniforms: { uK: glow, uC: { value: new Color(hue) } },
       vertexShader:
         'varying vec2 vU; void main(){ vU = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader:
@@ -116,14 +118,14 @@ export class Kit {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     })
-    this.use(pool)
+    this.adopt(pool)
     const disc = new Mesh(new PlaneGeometry(1.7, 1.7), pool)
     this.geometry.push(disc.geometry)
     disc.position.z = -0.02
     disc.renderOrder = 4
     this.root.add(disc)
     this.moves.push((m) => {
-      pool.uniforms.uK.value = 0.27 + 0.06 * Math.sin(clock.value * 2 + hue.length) + 0.8 * Math.exp(-m.since * 4.5)
+      glow.value = 0.27 + 0.06 * Math.sin(clock.value * 2 + hue.length) + 0.8 * Math.exp(-m.since * 4.5)
     })
     // A slewing ring under the head, with teeth and lights in its colour: it turns as the head tracks.
     this.mesh(
@@ -194,12 +196,14 @@ export class Kit {
     )
   }
   mesh(parts: Array<BufferGeometry>, material: Material, to: Object3D = this.head, at: XYZ = [0, 0, 0]) {
-    const g = parts.length > 1 ? weld(parts) : parts[0]
+    const g = parts.length > 1 ? weld(parts) : parts[0]!
     this.geometry.push(g)
     const m = new Mesh(g, material)
     m.position.set(...at)
     m.castShadow = material !== MAT.glow && !(material instanceof ShaderMaterial)
-    if (material instanceof ShaderMaterial && material.transparent) m.renderOrder = 6
+    if (material instanceof ShaderMaterial && material.transparent) {
+      m.renderOrder = 6
+    }
     to.add(m)
     return m
   }
@@ -209,7 +213,7 @@ export class Kit {
     to.add(g)
     return g
   }
-  use<T extends Material | Texture>(m: T) {
+  adopt<T extends Material | Texture>(m: T) {
     this.own.push(m)
     return m
   }
@@ -231,7 +235,9 @@ export class Kit {
         look.copy(m.aim)
         const to = Math.atan2(look.y, look.x)
         let d = ((((to - yaw + Math.PI) % TAU) + TAU) % TAU) - Math.PI
-        if (look.lengthSq() < 1e-6) d = 0
+        if (look.lengthSq() < 1e-6) {
+          d = 0
+        }
         yaw += d * (1 - Math.exp(-m.dt * 9))
         this.head.rotation.z = yaw
         // Stomped on.
@@ -245,7 +251,9 @@ export class Kit {
           Math.sin(clock.value * 1.4 + this.hue.length * 2) * 0.007 + Math.sin(clock.value * 53) * 0.004 * wind,
         )
         this.head.rotation.y = 0.07 * kick - 0.035 * wind
-        for (const f of this.moves) f(m)
+        for (const f of this.moves) {
+          f(m)
+        }
       },
       dispose: () => {
         this.geometry.forEach((g) => g.dispose())
@@ -277,7 +285,10 @@ export class Bolts {
   metal: Array<BufferGeometry> = []
   paint: Array<BufferGeometry> = []
   glow: Array<BufferGeometry> = []
-  constructor(readonly k: Kit) {}
+  readonly k: Kit
+  constructor(k: Kit) {
+    this.k = k
+  }
   /** A sight on a rail, with this many lenses, looking ahead. */
   scope([x, y, z]: XYZ, len: number, r = 0.075, light = CYAN) {
     this.metal.push(
@@ -414,9 +425,15 @@ export class Bolts {
   }
   done() {
     const { k } = this
-    if (this.metal.length) k.mesh(this.metal, MAT.metal)
-    if (this.paint.length) k.mesh(this.paint, MAT.paint)
-    if (this.glow.length) k.mesh(this.glow, MAT.glow)
+    if (this.metal.length !== 0) {
+      k.mesh(this.metal, MAT.metal)
+    }
+    if (this.paint.length !== 0) {
+      k.mesh(this.paint, MAT.paint)
+    }
+    if (this.glow.length !== 0) {
+      k.mesh(this.glow, MAT.glow)
+    }
     return k.done()
   }
 }

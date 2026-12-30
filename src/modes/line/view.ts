@@ -1,5 +1,5 @@
 import { DoubleSide, Ray, Vector3 } from 'three'
-import type { Body } from './base'
+import { type Body, firstHit } from './base'
 import type { Course } from './built'
 import type { Frame } from './terrain'
 
@@ -64,17 +64,18 @@ export const vantage = (road: Seen, to: Vector3, fov: number, aspect: number) =>
   const all: Array<Vector3> = road.van
     ? [
         road.van.p.clone().addScaledVector(road.van.n, 2.4 * u),
-        road.p[last].clone().addScaledVector(road.n[last], 3.4 * u),
+        road.p[last]!.clone().addScaledVector(road.n[last]!, 3.4 * u),
       ]
     : []
-  for (let i = 0; i < road.p.length; i += 4)
-    for (const s of [-1, 1])
+  for (let i = 0; i < road.p.length; i += 4) {
+    for (const s of [-1, 1]) {
       all.push(
-        road.p[i]
-          .clone()
-          .addScaledVector(road.n[i], u)
-          .addScaledVector(road.b[i], s * 1.2 * u),
+        road.p[i]!.clone()
+          .addScaledVector(road.n[i]!, u)
+          .addScaledVector(road.b[i]!, s * 1.2 * u),
       )
+    }
+  }
   return frame(all, to.clone().normalize(), road.up, aspect, fov, middle(all), u * 40, [0.82, -0.6, 0.72])
 }
 /** How many pixels a unit is from there, on a screen 860 high: under 24 weapons and aliens are too small to tell apart. */
@@ -85,14 +86,15 @@ export const stand = (part: Body, c: Course, dir: Vector3, up: Vector3, aspect: 
   const target = middle(c.p)
   const all = c.p.filter((_, i) => i % 3 === 0)
   const keep = part.geometry.getAttribute('position').count < 400 ? 1 : 0.55
-  for (let k = 0; k < 8; k++)
+  for (let k = 0; k < 8; k++) {
     all.push(
       new Vector3(
-        k & 1 ? part.max.x : part.min.x,
-        k & 2 ? part.max.y : part.min.y,
-        k & 4 ? part.max.z : part.min.z,
+        (k & 1) !== 0 ? part.max.x : part.min.x,
+        (k & 2) !== 0 ? part.max.y : part.min.y,
+        (k & 4) !== 0 ? part.max.z : part.min.z,
       ).lerp(target, 1 - keep),
     )
+  }
   return frame(all, dir, up, aspect, fov, target, c.u * 50, [0.78, -0.75, 0.75])
 }
 
@@ -103,14 +105,15 @@ export interface Angle extends View {
 /** The two best places to look from: one that shows most of it large, one that shows what the first does not. */
 export const angles = (part: Body, s: Frame, c: Course): [Angle, Angle] => {
   const up = s.d
-  const X = s.round
-    ? s
-        .at(1, 0, 0, new Vector3())
-        .sub(s.at(0, 0, 0, new Vector3()))
-        .normalize()
-    : Math.abs(up.z) > 0.5
-      ? new Vector3(1, 0, 0)
-      : new Vector3(0, 0, 1).cross(up).normalize()
+  const X =
+    s.round !== 0
+      ? s
+          .at(1, 0, 0, new Vector3())
+          .sub(s.at(0, 0, 0, new Vector3()))
+          .normalize()
+      : Math.abs(up.z) > 0.5
+        ? new Vector3(1, 0, 0)
+        : new Vector3(0, 0, 1).cross(up).normalize()
   const Y = up.clone().cross(X)
   const list: Array<Angle & { score: number; az: number }> = []
   const last = c.p.length - 1
@@ -118,7 +121,7 @@ export const angles = (part: Body, s: Frame, c: Course): [Angle, Angle] => {
   const steep =
     c.n.filter((_, i) => c.kind[i] === 1).length > c.n.length * 0.5 &&
     part.geometry.getAttribute('position').count < 400
-  for (let k = 0; k < 16; k++)
+  for (let k = 0; k < 16; k++) {
     for (const e of steep ? [18, 27, 36] : [30, 42, 54, 64]) {
       const [az, el] = [((k * 22.5 + 11) * Math.PI) / 180, (e * Math.PI) / 180]
       const dir = new Vector3()
@@ -128,29 +131,38 @@ export const angles = (part: Body, s: Frame, c: Course): [Angle, Angle] => {
       const { eye, far } = stand(part, c, dir, up, 1.6, 34)
       const { seen, share, square } = look(part, c, dir, eye)
       // They come from the far side of the picture towards you, and your base is there to be seen.
-      const near = across(dir, up)[1].dot(c.p[0].clone().sub(c.p[last])) > 0 ? 1 : 0
+      const near = across(dir, up)[1].dot(c.p[0]!.clone().sub(c.p[last]!)) > 0 ? 1 : 0
       list.push({
         dir,
         seen,
         share,
-        score: share * 60 + square * 16 + (c.u / far) * 700 + seen[last] * 9 + seen[0] * 4 + near * 4,
+        score: share * 60 + square * 16 + (c.u / far) * 700 + seen[last]! * 9 + seen[0]! * 4 + near * 4,
         az,
       })
     }
+  }
   list.sort((a, b) => b.score - a.score)
-  const main = list[0]
+  const main = list[0]!
   const size = (x: Angle) => pixels({ ...c, up }, x.dir)
   // The other side is for playing too: not much smaller than the first.
   const least = Math.min(26, size(main))
   let [best, top] = [list[1] ?? main, -1e9]
   for (const x of list) {
     let fresh = 0
-    for (let i = 0; i < x.seen.length; i++) if (x.seen[i] && !main.seen[i]) fresh++
+    for (let i = 0; i < x.seen.length; i++) {
+      if ((x.seen[i] ?? 0) !== 0 && (main.seen[i] ?? 0) === 0) {
+        fresh++
+      }
+    }
     const turn = Math.abs(Math.atan2(Math.sin(x.az - main.az), Math.cos(x.az - main.az)))
     let v = (fresh / x.seen.length) * 100 + x.score * 0.5 + Math.min(turn, 2) * 8
-    if (turn <= 0.8 || v <= top) continue
+    if (turn <= 0.8 || v <= top) {
+      continue
+    }
     v += Math.min(0, size(x) - least) * 3
-    if (v > top) [best, top] = [x, v]
+    if (v > top) {
+      ;[best, top] = [x, v]
+    }
   }
   return [main, best]
 }
@@ -166,13 +178,15 @@ export const look = (
   let [share, square, many] = [0, 0, 0]
   for (let i = 0; i < p.length; i += 3) {
     many++
-    q.copy(p[i]).addScaledVector(n[i], 0.4 * u)
+    q.copy(p[i]!).addScaledVector(n[i]!, 0.4 * u)
     ray.origin.copy(q)
     ray.direction.copy(eye).sub(q)
     const d = ray.direction.length()
     ray.direction.divideScalar(d)
-    const face = ray.direction.dot(n[i])
-    if (face < 0.05 || part.bvh.raycastFirst(ray, DoubleSide, 0, d)) continue
+    const face = ray.direction.dot(n[i]!)
+    if (face < 0.05 || firstHit(part.bvh, ray, DoubleSide, 0, d) !== null) {
+      continue
+    }
     seen.fill(1, i, i + 3)
     share++
     square += face

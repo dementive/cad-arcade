@@ -44,7 +44,7 @@ const ibex = (c: Clay) => {
           [2, 0.1],
           [2, 0.6],
         ] as const) {
-          const [a, b] = [way[i], way[i + 1]]
+          const [a, b] = [way[i]!, way[i + 1]!]
           c.ball(
             a[0] + (b[0] - a[0]) * t,
             a[1] + (b[1] - a[1]) * t,
@@ -89,7 +89,7 @@ const marmot = (c: Clay) => {
     throat: [0.046, 0.04],
     skull: [0.042, 0.036, 0.036],
     snout: [0.022, 0.018, 0.017],
-    face: (a, up) => (up > 0.4 ? '#5d4834' : '#9b7a54'),
+    face: (_a, up) => (up > 0.4 ? '#5d4834' : '#9b7a54'),
     muzzle: '#d9c6a4',
     tip: 0.15,
     eye: 0.22,

@@ -1,40 +1,58 @@
 // The saved game of Bar Stock: reading it back and putting right anything odd in it.
-import { type Levels, NEW, ROOMS, UPGRADES } from './rules'
+import { NEW, ROOMS, UPGRADES } from './rules'
 import type { SaveGame } from './sim'
+import type { Saved } from './world'
 
 /** One game per part, and per way up. */
 const key = (id: string) => `arcade.stock.${id}`
 const num = (v: unknown, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : or)
-const list = <T>(v: unknown, test: (x: unknown) => boolean) => (Array.isArray(v) ? (v.filter(test) as Array<T>) : [])
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+const rec = (v: unknown): Record<string, unknown> => (isRec(v) ? v : {})
+const isWhole = (x: unknown): x is number => Number.isInteger(x)
+const isText = (x: unknown): x is string => typeof x === 'string'
+const isSaved = (v: unknown): v is Saved => isRec(v) && typeof v.open === 'string'
+const list = <T>(v: unknown, test: (x: unknown) => x is T): Array<T> => (Array.isArray(v) ? v.filter(test) : [])
 
 /** The saved game, with anything odd in it put right; null when there is none. */
 export const readGame = (id: string): SaveGame | null => {
   try {
-    const s = JSON.parse(localStorage.getItem(key(id)) ?? 'null') as SaveGame | null
-    if (!s || s.v !== 1 || typeof s.world?.open !== 'string') return null
-    const levels = { ...NEW } as Levels
-    for (const u of UPGRADES)
-      levels[u.key] = Math.max(0, Math.min(u.steps.length - 1, Math.floor(num(s.levels?.[u.key]))))
-    const { at } = s
+    const s: unknown = JSON.parse(localStorage.getItem(key(id)) ?? 'null')
+    if (!isRec(s) || s.v !== 1 || !isSaved(s.world)) {
+      return null
+    }
+    const levels = { ...NEW }
+    for (const u of UPGRADES) {
+      levels[u.key] = Math.max(0, Math.min(u.steps.length - 1, Math.floor(num(rec(s.levels)[u.key]))))
+    }
+    const items = rec(s.items)
+    const at = isRec(s.at) ? s.at : null
     return {
       v: 1,
       cash: Math.max(0, num(s.cash)),
       levels,
-      items: { can: num(s.items?.can), charge: num(s.items?.charge), g28: num(s.items?.g28) },
+      items: { can: num(items.can), charge: num(items.charge), g28: num(items.g28) },
       world: s.world,
-      finds: list<number>(s.finds, (x) => Number.isInteger(x)),
-      visited: list<number>(s.visited, (x) => Number.isInteger(x)),
-      told: list<string>(s.told, (x) => typeof x === 'string'),
+      finds: list(s.finds, isWhole),
+      visited: list(s.visited, isWhole),
+      told: list(s.told, isText),
       trips: num(s.trips),
       towed: num(s.towed),
       time: num(s.time),
       earned: num(s.earned),
       deepest: num(s.deepest),
-      clean: list<number>(s.clean, (x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < ROOMS.length),
+      clean: list(s.clean, (x): x is number => isWhole(x) && x >= 0 && x < ROOMS.length),
       gary: s.gary === 'home' ? 'home' : 'down',
       at:
         at && [at.x, at.y, at.fuel, at.hull].every((v) => Number.isFinite(v))
-          ? { ...at, hold: list<number>(at.hold, (x) => Number.isInteger(x)) }
+          ? {
+              x: num(at.x),
+              y: num(at.y),
+              fuel: num(at.fuel),
+              hull: num(at.hull),
+              hold: list(at.hold, isWhole),
+              warned: at.warned === true,
+              aboard: at.aboard === true,
+            }
           : undefined,
     }
   } catch {

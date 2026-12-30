@@ -157,7 +157,7 @@ const COUNTS_OF = [
 ]
 export const countFor = (talk: Words) => {
   const own = truths(COUNTS_OF, talk)
-  return pick(own.length && Math.random() < 0.6 ? own : COUNTS)
+  return pick(own.length !== 0 && Math.random() < 0.6 ? own : COUNTS)
 }
 
 export const TRICKS = [
@@ -319,7 +319,7 @@ export interface Report {
   verdict: string
   sign: string
 }
-const upTo = (n: number, list: Array<[number, string]>) => list.find(([m]) => n <= m)?.[1] ?? list[list.length - 1][1]
+const upTo = (n: number, list: Array<[number, string]>) => list.find(([m]) => n <= m)?.[1] ?? list[list.length - 1]![1]
 /** Everything the inspector wrote down about the race. */
 export const report = (
   place: number,
@@ -375,8 +375,11 @@ export const report = (
       ]),
     ],
   ]
-  if (stats.shortcuts) rows.push(['Unprogrammed moves', '0', String(stats.shortcuts), 'Optimised, you say'])
-  else if (stats.drift3) rows.push(['Side load', 'low', `${stats.drift3} big drifts`, 'Tool still in one piece'])
+  if (stats.shortcuts !== 0) {
+    rows.push(['Unprogrammed moves', '0', String(stats.shortcuts), 'Optimised, you say'])
+  } else if (stats.drift3 !== 0) {
+    rows.push(['Side load', 'low', `${stats.drift3} big drifts`, 'Tool still in one piece'])
+  }
   return {
     head: pick(HEADS[g]),
     paper:
@@ -482,10 +485,16 @@ export const rename = (signs: Array<{ at: number; name: string; note: string }>,
   const next = (k: number) => (n = (n * 16807 + 11) % 2147483647) % k
   for (const s of signs) {
     const more = CORNERS[s.name]
-    if (!more) continue
+    if (!more) {
+      continue
+    }
     const i = next(more.length + 1)
-    if (i) s.name = more[i - 1]
-    if (next(5) < 3) s.note = CORNER_NOTES[next(CORNER_NOTES.length)]
+    if (i !== 0) {
+      s.name = more[i - 1]!
+    }
+    if (next(5) < 3) {
+      s.note = CORNER_NOTES[next(CORNER_NOTES.length)]!
+    }
   }
 }
 

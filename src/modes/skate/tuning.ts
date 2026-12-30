@@ -1,3 +1,4 @@
+import { isRecord, must } from '../../core/must'
 import { compile, DEFAULT_PRESET, KNOBS, type KnobName, NAMES, PRESETS, readTune, type Tune } from './tune'
 
 /** The tune being played, kept in this browser. The sim and camera hold on to `feel`, so a change is felt at once. */
@@ -13,23 +14,33 @@ interface Saved {
 }
 const free = (mine: Saved['mine']) => {
   let n = 1
-  while (mine[`Mine ${n}`]) n++
+  while (mine[`Mine ${n}`]) {
+    n++
+  }
   return `Mine ${n}`
 }
 const read = (): Saved => {
   const fresh: Saved = { from: DEFAULT_PRESET, tune: { ...PRESETS[DEFAULT_PRESET] }, mine: {} }
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Saved | null
-    if (!s) return fresh
-    const mine = Object.fromEntries(Object.entries(s.mine ?? {}).map(([n, t]) => [n, readTune(t)]))
-    const base = (PRESETS as Record<string, Tune>)[s.from] ?? mine[s.from]
+    const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (!isRecord(s)) {
+      return fresh
+    }
+    const named: Record<string, Tune> = PRESETS
+    const mine: Record<string, Tune> = Object.fromEntries(
+      Object.entries(isRecord(s.mine) ? s.mine : {}).map(([n, t]) => [n, readTune(t)]),
+    )
+    const from = typeof s.from === 'string' ? s.from : ''
+    const base = named[from] ?? mine[from]
     if (s.round !== ROUND) {
       // What was moved by hand is still there, one click away.
-      if (base && Object.keys(s.tune ?? {}).length) mine[free(mine)] = readTune(s.tune, base)
+      if (base && isRecord(s.tune) && Object.keys(s.tune).length !== 0) {
+        mine[free(mine)] = readTune(s.tune, base)
+      }
       return { ...fresh, mine }
     }
     // Only what differs from its preset was kept, so a preset can still get better underneath.
-    return base ? { from: s.from, tune: readTune(s.tune, base), mine } : { ...fresh, mine }
+    return base ? { from, tune: readTune(s.tune, base), mine } : { ...fresh, mine }
   } catch {
     return fresh
   }
@@ -48,7 +59,9 @@ const change = (next: Partial<Saved>) => {
   } catch {
     // Not kept, then.
   }
-  for (const l of listeners) l()
+  for (const l of listeners) {
+    l()
+  }
 }
 
 export const tuning = () => now
@@ -56,8 +69,8 @@ export const watchTuning = (l: () => void) => {
   listeners.add(l)
   return () => void listeners.delete(l)
 }
-export const presets = () => ({ ...PRESETS, ...now.mine }) as Record<string, Tune>
-const base = () => presets()[now.from]
+export const presets = (): Record<string, Tune> => ({ ...PRESETS, ...now.mine })
+const base = () => must(presets()[now.from], 'preset')
 /** What has been moved since. */
 export const changed = () => NAMES.filter((n) => now.tune[n] !== base()[n])
 export const setKnob = (name: KnobName, value: number) => {
@@ -65,15 +78,14 @@ export const setKnob = (name: KnobName, value: number) => {
   change({ tune: { ...now.tune, [name]: Math.min(max, Math.max(min, value)) } })
 }
 export const resetKnob = (name: KnobName) => setKnob(name, base()[name])
-export const pickPreset = (name: string) => change({ from: name, tune: { ...presets()[name] } })
+export const pickPreset = (name: string) => change({ from: name, tune: { ...must(presets()[name], 'preset') } })
 export const resetTune = () => pickPreset(now.from)
 export const keepMine = () => {
   const name = free(now.mine)
   change({ mine: { ...now.mine, [name]: now.tune }, from: name })
 }
 export const dropMine = (name: string) => {
-  const mine = { ...now.mine }
-  delete mine[name]
+  const { [name]: _dropped, ...mine } = now.mine
   change({ mine, from: DEFAULT_PRESET, tune: { ...PRESETS[DEFAULT_PRESET] } })
 }
 /** For pasting to somebody, or to `scripts/skate-check.mjs`. */

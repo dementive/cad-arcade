@@ -1,4 +1,4 @@
-import { blend, BODY, Clay, type Coat, FACE, LEGS, NECK, type Ring, TAIL, type V3 } from './clay'
+import { type Clay, blend, BODY, type Coat, FACE, LEGS, NECK, type Ring, TAIL, type V3 } from './clay'
 
 /*
  * The bodies most animals share: four legs and a head on a neck, or two legs and wings. A kind says how long, how thick and
@@ -78,7 +78,9 @@ export const quad = (c: Clay, q: Quad) => {
     q.coat,
     12,
   )
-  if (!q.all) c.mark = was
+  if (!q.all) {
+    c.mark = was
+  }
   // Legs. The back ones bend the other way.
   const step = STEPS[q.gait ?? 'walk']
   const [r, e] = q.leg
@@ -91,9 +93,9 @@ export const quad = (c: Clay, q: Quad) => {
     [3, hind, -1, rw, 1],
   ] as const) {
     const y = s * Math.max(w * 0.6, e * 1.15)
-    c.on(i + 1, [x, hip, back ? -1 : 0.8, step[i]], () => {
+    c.on(i + 1, [x, hip, back !== 0 ? -1 : 0.8, step[i]!], () => {
       const skin: Coat = (a) => (a > 0.93 && q.hoof ? q.hoof : a > 0.55 ? (q.socks ?? top) : top)
-      if (back)
+      if (back !== 0) {
         c.loft(
           [
             [x + r * 0.1, y * 0.86, hip * 1.12, r * 0.8, r * 1.5],
@@ -107,7 +109,7 @@ export const quad = (c: Clay, q: Quad) => {
           skin,
           7,
         )
-      else
+      } else {
         c.loft(
           [
             [x, y * 0.86, hip * 1.12, r * 0.74, r * 1.15],
@@ -121,7 +123,10 @@ export const quad = (c: Clay, q: Quad) => {
           skin,
           7,
         )
-      if (paw) c.ball(x + paw * 0.45, y, paw * 0.48, paw * 2.1, paw * 1.5, paw, q.hoof ?? q.socks ?? top, 0, 0)
+      }
+      if (paw !== 0) {
+        c.ball(x + paw * 0.45, y, paw * 0.48, paw * 2.1, paw * 1.5, paw, q.hoof ?? q.socks ?? top, 0, 0)
+      }
     })
   }
   const [nx, nz] = [fore + ch * 0.3, cz + ch * 0.38]
@@ -129,10 +134,8 @@ export const quad = (c: Clay, q: Quad) => {
   const neck: [number, number, number, number] = [nx, nz, 0, 0]
   c.mark = q.mark ?? was
   const [t0, t1] = q.throat
-  const upper: Coat =
-    typeof q.coat === 'string'
-      ? q.coat
-      : (_a, up, side) => (q.coat as (a: number, b: number, d: number) => string)(0.92, up, side)
+  const coat = q.coat
+  const upper: Coat = typeof coat === 'string' ? coat : (_a, up, side) => coat(0.92, up, side)
   const way = Math.atan2(q.neck[1], q.neck[0])
   c.on(NECK, neck, () =>
     c.loft(
@@ -147,7 +150,9 @@ export const quad = (c: Clay, q: Quad) => {
       9,
     ),
   )
-  if (!q.all) c.mark = was
+  if (!q.all) {
+    c.mark = was
+  }
   const [sl, sw, sh] = q.skull
   const [ml, mw, mh] = q.snout
   const tip = q.tip ?? 0.35
@@ -177,7 +182,7 @@ export const quad = (c: Clay, q: Quad) => {
       muzzle ? (a, up, s) => (a > 0.62 ? muzzle : typeof skin === 'string' ? skin : skin(a, up, s)) : skin,
       9,
     )
-    if (q.nose !== '')
+    if (q.nose !== '') {
       c.ball(
         ...at(end + mh * 0.22, 0, -sh * 0.3 + mh * 0.42),
         mh * 0.72,
@@ -187,6 +192,7 @@ export const quad = (c: Clay, q: Quad) => {
         0,
         0,
       )
+    }
     c.fine(() =>
       c.both((s) => {
         const g = (q.eye ?? 0.2) * sh
@@ -210,7 +216,7 @@ export const quad = (c: Clay, q: Quad) => {
     face: face_,
     neck: (make: () => void) => c.on(NECK, neck, make),
     /** Where the tail grows, and how high the back is at a place. */
-    tail: [hind - rh * 0.8, rz + rh * 0.45] as [number, number],
+    tail: [hind - rh * 0.8, rz + rh * 0.45] satisfies [number, number],
     ears: (
       l: number,
       y: number,
@@ -238,7 +244,7 @@ export const quad = (c: Clay, q: Quad) => {
             color,
             6,
           )
-          if (inner)
+          if (inner) {
             c.fine(() =>
               c.loft(
                 [
@@ -250,6 +256,7 @@ export const quad = (c: Clay, q: Quad) => {
                 5,
               ),
             )
+          }
         }),
       ),
   }
@@ -268,8 +275,8 @@ export const tail = (c: Clay, at: [number, number], way: Array<[number, number, 
     Array.from({ length: n }, (_, i): Ring => {
       const t = (i / (n - 1)) * (way.length - 1)
       const [k, u] = [Math.min(way.length - 2, Math.floor(t)), t - Math.min(way.length - 2, Math.floor(t))]
-      const [a, b] = [way[k], way[k + 1]]
-      const [d, h, r] = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * u)
+      const [a, b] = [way[k]!, way[k + 1]!]
+      const [d = 0, h = 0, r = 0] = [0, 1, 2].map((j) => a[j]! + (b[j]! - a[j]!) * u)
       return [x - d, 0, z + h, r, r]
     }),
     coat,
@@ -338,8 +345,9 @@ export const bird = (c: Clay, b: Bird) => {
         5,
       )
       c.fine(() => {
-        for (const a of [-0.5, 0, 0.5])
+        for (const a of [-0.5, 0, 0.5]) {
           c.rod([-r, y, r * 0.8], [r * 6 * Math.cos(a), y + r * 5 * Math.sin(a), r * 0.6], r * 0.9, r * 0.5, legs, 4)
+        }
       })
     }),
   )
@@ -381,8 +389,10 @@ export const bird = (c: Clay, b: Bird) => {
   })
   const [span, c0, c1, wa, wb, wt = wb] = b.wing
   const root = on(l * 0.36, h * 0.42)
-  if (b.fingers) spread(c, root, w * 0.8, span, c0, lean * 0.7, b.fingers, h * 0.13, [wa, wb, wt, b.lining])
-  else
+  const fingers = b.fingers ?? 0
+  if (fingers !== 0) {
+    spread(c, root, w * 0.8, span, c0, lean * 0.7, fingers, h * 0.13, [wa, wb, wt, b.lining])
+  } else {
     c.wings(root, w * 0.8, span, lean * 0.7, () =>
       c.both((s) => {
         const p = (o: number, front: number, chord: number, d: number): [V3, V3] => [
@@ -395,7 +405,7 @@ export const bird = (c: Clay, b: Bird) => {
           p(0.68, -c0 * 0.02, (c0 + c1) * 0.46, h * 0.06),
           p(1, -c0 * 0.42, c1 * 0.4, 0),
         ]
-        c.flat([i[0], m[0], m[1], i[1]], wa).flat([m[0], o[0], o[1], m[1]], wb).flat([o[0], e[0], e[1], o[1]], wt)
+        c.sheet([i[0], m[0], m[1], i[1]], wa).sheet([m[0], o[0], o[1], m[1]], wb).sheet([o[0], e[0], e[1], o[1]], wt)
         // A thick front edge, so that they are not made of paper.
         c.rod([i[0][0], i[0][1], i[0][2] - h * 0.04], m[0], h * 0.13, h * 0.09, wa, 5).rod(
           m[0],
@@ -407,6 +417,7 @@ export const bird = (c: Clay, b: Bird) => {
         )
       }),
     )
+  }
   const [tl, tw, tc] = b.tail
   const [tx, tz] = on(-l * 0.85, h * 0.15)
   c.on(TAIL, [tx, tz, 1, -1], () =>
@@ -452,7 +463,7 @@ const spread = (
   lean: number,
   fingers: number,
   thick: number,
-  [arm, hand, tip, lining]: [string, string, string, string?],
+  [arm, hand, tip, lining]: [string, string, string, (string | undefined)?],
 ) => {
   const wrist = 0.6
   const lead = (o: number) => chord * (0.2 * Math.sin(Math.min(1, o / wrist) * 1.57) - 0.5 * Math.max(0, o - wrist))
@@ -464,7 +475,7 @@ const spread = (
         const [a, b] = [(i / rows) * wrist, ((i + 1) / rows) * wrist]
         const m = (a + b) / 2
         const back = (o: number) => lead(o) - chord * (1.02 - 0.12 * Math.sin((o / wrist) * 3.1))
-        c.flat(
+        c.sheet(
           [
             p(a, lead(a) - chord * 0.42, -0.001),
             p(b, lead(b) - chord * 0.42, -0.001),
@@ -472,14 +483,14 @@ const spread = (
             p(m, back(m), -0.005),
             p(a, back(a) + chord * 0.05, -0.004),
           ],
-          i % 2 ? hand : blend(hand, arm, 0.3),
+          i % 2 !== 0 ? hand : blend(hand, arm, 0.3),
         )
-        c.flat(
+        c.sheet(
           [p(a, lead(a)), p(b, lead(b)), p(b, lead(b) - chord * 0.56), p(a, lead(a) - chord * 0.56)],
-          i % 2 ? arm : blend(arm, hand, 0.25),
+          i % 2 !== 0 ? arm : blend(arm, hand, 0.25),
         )
-        if (lining)
-          c.flat(
+        if (lining) {
+          c.sheet(
             [
               p(a, lead(a) - 0.002, -0.006),
               p(b, lead(b) - 0.002, -0.006),
@@ -488,9 +499,10 @@ const spread = (
             ],
             lining,
           )
+        }
       }
       // The hand, and what is spread at the end of it.
-      c.flat(
+      c.sheet(
         [
           p(wrist, lead(wrist)),
           p(0.76, lead(0.7)),
@@ -509,9 +521,9 @@ const spread = (
         const w = chord * (c.far ? 0.17 : 0.085)
         const at = (k: number, e: number): V3 =>
           p(o + dy * k + (-Math.sin(a) * e) / span, x + dx * k + Math.cos(a) * e, 0.05 * long * k * k - 0.002 * i)
-        c.flat(
+        c.sheet(
           [at(0, w), at(0.55, w), at(0.72, w * 0.55), at(1, w * 0.1), at(0.96, -w * 0.3), at(0.6, -w * 0.7), at(0, -w)],
-          i % 2 ? tip : blend(tip, hand, 0.35),
+          i % 2 !== 0 ? tip : blend(tip, hand, 0.35),
         )
       }
       c.rod(p(0, 0, -thick * 0.3), p(0.32, lead(0.32) - thick * 0.4), thick, thick * 0.8, arm, 5)
@@ -584,10 +596,10 @@ export const biped = (c: Clay, b: Biped) => {
     fore: 0,
     hind: 0,
     hip: b.hip,
-    neck: [0.03, b.body[b.body.length - 1][0]],
-    skull: [0.05, b.body[b.body.length - 1][0] + 0.05],
-    nose: [0.12, b.body[b.body.length - 1][0] + 0.05],
-    belly: b.body[0][0] - b.body[0][1] * 0.4,
+    neck: [0.03, b.body[b.body.length - 1]![0]],
+    skull: [0.05, b.body[b.body.length - 1]![0] + 0.05],
+    nose: [0.12, b.body[b.body.length - 1]![0] + 0.05],
+    belly: b.body[0]![0] - b.body[0]![1] * 0.4,
   }
 }
 
@@ -605,7 +617,7 @@ export const legs = (
   color: string,
   fan = 0.3,
 ) => {
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     c.both((s) => {
       const x = n > 1 ? x0 + ((x1 - x0) * i) / (n - 1) : x0
       const out = (i / Math.max(1, n - 1) - 0.5) * 2 * fan
@@ -617,6 +629,7 @@ export const legs = (
         c.rod([x, s * y0, hip], k, r, r * 0.85, color, 5).rod(k, f, r * 0.85, r * 0.3, color, 5)
       })
     })
+  }
 }
 /** A body that waves from side to side, more toward the tail, or with `dive` up and down. */
 export const wave = (c: Clay, amount: number, long: number, from: number, make: () => void, dive = false) => {

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import type { Body } from './base'
+import { type Body, floatsOf } from './base'
 
 /** A part on its way to a worker, and back into a part there. */
 export interface Job {
@@ -12,7 +12,7 @@ export interface Job {
 }
 export const jobOf = (part: Body): Job => ({
   name: part.name,
-  position: part.geometry.getAttribute('position').array as Float32Array,
+  position: floatsOf(part.geometry.getAttribute('position')),
   tree: MeshBVH.serialize(part.bvh, { cloneBuffers: false }),
   min: part.min.toArray(),
   max: part.max.toArray(),

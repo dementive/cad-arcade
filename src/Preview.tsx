@@ -1,4 +1,5 @@
 // The chosen part, turning slowly behind the menu.
+import { must } from './core/must'
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
@@ -8,7 +9,7 @@ import { PartBody } from './core/PartBody'
 
 const Spin = ({ part }: { part: Part }) => {
   const group = useRef<Group>(null)
-  useFrame((_, dt) => void (group.current!.rotation.z += dt * 0.25))
+  useFrame((_, dt) => void (must(group.current, 'current').rotation.z += dt * 0.25))
   return (
     <group ref={group}>
       <group position={part.center.clone().negate()}>

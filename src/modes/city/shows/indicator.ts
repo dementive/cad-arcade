@@ -137,7 +137,9 @@ export const indicator: Fixture = {
   label: 'Dial clock',
   *raise(h, group: Group) {
     const spot = yield* settle(h, group, 'indicator', 2.3)
-    if (!spot) return null
+    if (!spot) {
+      return null
+    }
     const u = h.u
     const main = stuff(u)
     const glass = stuff(u, { glass: true, opacity: 0.1 })
@@ -180,7 +182,7 @@ export const indicator: Fixture = {
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2
       add(
-        at(blk(0.04, i % 3 ? 0.22 : 0.34, 0.006, 0.002), Math.sin(a) * 1.68, -Math.cos(a) * 1.68, 0.045, a),
+        at(blk(0.04, i % 3 !== 0 ? 0.22 : 0.34, 0.006, 0.002), Math.sin(a) * 1.68, -Math.cos(a) * 1.68, 0.045, a),
         BRASS,
         0.9,
         0.3,
@@ -411,23 +413,34 @@ export const indicator: Fixture = {
     yield
 
     // ---- the square: bench, plaque, flower beds, a lantern, uplights in the paving
-    for (const g of bench(1.2)) S.push(at(g, CX, 1.98, 0.045, 0))
+    for (const g of bench(1.2)) {
+      S.push(at(g, CX, 1.98, 0.045, 0))
+    }
     const LP: V3 = [1.62, 0.9, 0]
-    for (const g of lantern(1.3)) S.push(at(g, LP[0], LP[1], 0.05))
+    for (const g of lantern(1.3)) {
+      S.push(at(g, LP[0], LP[1], 0.05))
+    }
     for (const [x, y] of [
       [-1.45, 1.5],
       [1.68, 1.72],
-    ] as Array<[number, number]>)
-      for (const g of bed(h, x, y, 0.38)) S.push(g)
+    ] satisfies Array<[number, number]>) {
+      for (const g of bed(h, x, y, 0.38)) {
+        S.push(g)
+      }
+    }
     const plaque = lectern(u, [
       ['DIAL INDICATOR', 54, 'bold'],
       ['Municipal Time Standard', 36, 'italic'],
       ['Accurate to one hour', 30],
       ['Plunger dips hourly. Do not tap.', 26],
     ])
-    for (const g of plaque.place(-0.72, 1.5, 0.045, 0.25)) S.push(g)
+    for (const g of plaque.place(-0.72, 1.5, 0.045, 0.25)) {
+      S.push(g)
+    }
     group.add(plaque.node)
-    for (const x of [-0.8, 0.8]) add(at(cyl(0.07, 0.07, 0.012, 16), x, 0.86, FLOOR + 0.02), '#ffe2b0', 0, 0.3, 1.6)
+    for (const x of [-0.8, 0.8]) {
+      add(at(cyl(0.07, 0.07, 0.012, 16), x, 0.86, FLOOR + 0.02), '#ffe2b0', 0, 0.3, 1.6)
+    }
     for (const g of floods(
       [
         [1.2, 0.9],
@@ -436,8 +449,9 @@ export const indicator: Fixture = {
         [-1.2, -0.9],
       ],
       0.045,
-    ))
+    )) {
       S.push(g)
+    }
     mesh(fuse(S), main, group)
 
     const home = people(h, spot, [
@@ -462,11 +476,15 @@ export const indicator: Fixture = {
     clock(h.hour, 0)
     return {
       see: { target: mid.clone(), turn: spot.front, distance: 7.8, up: 0.3 },
-      update(dt, time, eye) {
+      update(dt, _time, eye) {
         home.tick(h.hour)
         const far = eye.distanceTo(mid)
-        if (far > 90) return true
-        if (far < 60) h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        if (far > 90) {
+          return true
+        }
+        if (far < 60) {
+          h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        }
         const hr = h.hour
         if (Math.floor(hr) !== last) {
           last = Math.floor(hr)

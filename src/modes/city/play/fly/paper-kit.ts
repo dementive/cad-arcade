@@ -1,10 +1,11 @@
 /** What the paper-plane game keeps and counts: the shop, the saved state, orders, and the shapes of what lies about the level. */
 
 import { iconHtml, type IconName } from '../../../../core/icons'
-import { type Feature } from '../../plan/features'
-import { type Lens } from './chase'
+import type { Feature } from '../../plan/features'
+import type { Lens } from './chase'
 import { clamp } from './wings'
-import { Vector3, Mesh } from 'three'
+import type { Mesh } from 'three'
+import { Vector3 } from 'three'
 
 export const LENS: Lens = { back: 2.7, high: 0.62, ahead: 3.4, fov: 58, rush: 16, lean: 0.3, tight: 5 }
 export const SETS = [4, 5, 5]
@@ -232,7 +233,7 @@ export interface Target {
 export interface Lost {
   at: Vector3
   text: string
-  feature?: Feature
+  feature?: Feature | undefined
   mesh: Mesh
   got: boolean
   set: number

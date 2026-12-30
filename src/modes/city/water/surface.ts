@@ -156,12 +156,14 @@ float iceOver(inout Wet w, vec2 p, vec3 V, vec4 ice, float wide, float off, floa
 /** Put `wetLight` where the light of everything solid would go. `wet` is code that sets \`Wet w\` from \`vL\`, \`V\` and \`P\`. */
 export const asWater = (s: { fragmentShader: string }, body: string, main: string) => {
   const all = 'cityLight(diffuseColor.rgb, roughnessFactor, metalnessFactor, cN, cV, vWP)'
-  if (!s.fragmentShader.includes(all))
+  if (!s.fragmentShader.includes(all)) {
     throw new Error('The light of the city has changed: water does not know how to put its own in')
+  }
   // Sixteen pictures are all a material may look at. No road lies on water, and what moves on it one sees mirrored, not as a shadow: it does without those two.
-  const live = /  if \(uShadeK\[4\]\.w > \.5 && s > \.004\) .*\n/
-  if (!live.test(s.fragmentShader))
+  const live = / {2}if \(uShadeK\[4\]\.w > \.5 && s > \.004\) .*\n/
+  if (!live.test(s.fragmentShader)) {
     throw new Error('The shadows of the city have changed: water looks at one picture too many')
+  }
   s.fragmentShader = s.fragmentShader
     .replace(live, '')
     .replace('texture(uWay, (P.xy - uWayBox.xy) * uWayBox.zw).rgb', 'vec3(1., 0., 0.)')
@@ -280,6 +282,6 @@ export const waterMaterial = (
       return wetLight(w, P, V);`,
     )
   }
-  m.customProgramCacheKey = () => `water-${!!shore}`
+  m.customProgramCacheKey = () => `water-${String(shore !== undefined)}`
   return m
 }

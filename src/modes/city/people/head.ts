@@ -79,7 +79,11 @@ const skull = (f: Frame, q: Face) => {
     .both((s) => bone([-0.02, s * 0.073 * j, 0.072], [0.07, s * 0.022 * j, 0.02], 0.03, 0.025), 0.035)
     .add(egg([0.082, 0, 0.018], [0.034 * q.chin, 0.036 * mix(1, j, 0.7), 0.027]), 0.03)
     .both((s) => egg([0.062, s * 0.049, 0.09], [0.041, 0.036, 0.034 * q.cheek]), 0.045)
-  if (q.age > 0.4) for (const s of [1, -1]) c.cut(ball([0.076, s * 0.102, 0.058], 0.026 * q.age), 0.04)
+  if (q.age > 0.4) {
+    for (const s of [1, -1]) {
+      c.cut(ball([0.076, s * 0.102, 0.058], 0.026 * q.age), 0.04)
+    }
+  }
   return c
 }
 
@@ -120,7 +124,9 @@ const head = (f: Frame, q: Face): Clay => {
   const n = q.nose * (kid ? 0.62 : she ? 0.78 : 0.94)
   const tip: V3 = [0.112 + 0.034 * n, 0, 0.09 + 0.012 * q.up - 0.008 * (n - 1)]
   c.add(bone([0.098, 0, 0.152], [0.108 + 0.022 * n, 0, 0.112], 0.0118 * q.wing, 0.0135 * q.wing), 0.022)
-  if (q.hump) c.add(ball([0.116 + 0.01 * q.hump, 0, 0.13], 0.011), 0.014)
+  if (q.hump !== 0) {
+    c.add(ball([0.116 + 0.01 * q.hump, 0, 0.13], 0.011), 0.014)
+  }
   c.add(egg(tip, [0.0185 * n, 0.0178 * q.wing * (0.6 + 0.4 * n), 0.0165]), 0.018)
   c.both((s) => ball([tip[0] - 0.017, s * 0.0165 * q.wing * (0.5 + 0.5 * n), tip[2] - 0.0035], 0.0112 * q.wing), 0.01)
   // Lips, and the mouth between them.

@@ -21,13 +21,16 @@ class Ribbon {
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>
   private at = 0
   private last: [Vector3, Vector3] | null = null
-  constructor(
-    readonly size: number,
-    material: MeshBasicMaterial,
-  ) {
+  readonly size: number
+  private readonly positions: BufferAttribute
+  private readonly colors: BufferAttribute
+  constructor(size: number, material: MeshBasicMaterial) {
+    this.size = size
     const g = new BufferGeometry()
-    g.setAttribute('position', new BufferAttribute(new Float32Array(size * 18), 3))
-    g.setAttribute('color', new BufferAttribute(new Float32Array(size * 24), 4))
+    this.positions = new BufferAttribute(new Float32Array(size * 18), 3)
+    this.colors = new BufferAttribute(new Float32Array(size * 24), 4)
+    g.setAttribute('position', this.positions)
+    g.setAttribute('color', this.colors)
     this.mesh = new Mesh(g, material)
     this.mesh.frustumCulled = false
   }
@@ -36,8 +39,8 @@ class Ribbon {
   }
   add(left: Vector3, right: Vector3, color: Color, from: number, to: number) {
     if (this.last) {
-      const p = this.mesh.geometry.getAttribute('position') as BufferAttribute
-      const c = this.mesh.geometry.getAttribute('color') as BufferAttribute
+      const p = this.positions
+      const c = this.colors
       const [l, r] = this.last
       ;[l, r, right, l, right, left].forEach((v, i) => {
         p.setXYZ(this.at * 6 + i, v.x, v.y, v.z)
@@ -63,7 +66,7 @@ const BRIGHT = new Color('#f4f7fb')
 
 /** What you leave behind: wheel marks on the floor, bright scratches along every edge you have ground. */
 export class Marks {
-  private paint = () =>
+  private readonly paint = () =>
     new MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -73,21 +76,34 @@ export class Marks {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     })
-  private wheels = [new Ribbon(2600, this.paint()), new Ribbon(2600, this.paint())]
-  private scratch = new Ribbon(900, this.paint())
+  private readonly wheels = [new Ribbon(2600, this.paint()), new Ribbon(2600, this.paint())]
+  private readonly scratch = new Ribbon(900, this.paint())
   readonly meshes = [...this.wheels, this.scratch].map((r) => r.mesh)
-  private last = new Vector3(1e9, 0, 0)
+  private readonly last = new Vector3(1e9, 0, 0)
   private dark = 0
   update(sim: Sim) {
     const riding = sim.mode === 'ride'
     const grinding = sim.mode === 'grind' && !sim.lip
-    if (!riding) for (const w of this.wheels) w.lift()
-    if (!grinding) this.scratch.lift()
-    if (!riding && !grinding) return this.last.setX(1e9)
+    if (!riding) {
+      for (const w of this.wheels) {
+        w.lift()
+      }
+    }
+    if (!grinding) {
+      this.scratch.lift()
+    }
+    if (!riding && !grinding) {
+      this.last.setX(1e9)
+      return
+    }
     const moved = this.last.distanceTo(sim.p)
-    if (moved < 0.8) return
+    if (moved < 0.8) {
+      return
+    }
     if (moved > 8) {
-      for (const w of [...this.wheels, this.scratch]) w.lift()
+      for (const w of [...this.wheels, this.scratch]) {
+        w.lift()
+      }
     }
     const dir = a.copy(sim.v).normalize()
     side.crossVectors(sim.up, dir).normalize()
@@ -114,7 +130,7 @@ export class Marks {
           (sim.input.y < 0 ? 0.25 : 0),
       )
       this.wheels.forEach((r, i) => {
-        const o = i ? 0.44 : -0.44
+        const o = i !== 0 ? 0.44 : -0.44
         a.copy(sim.p).addScaledVector(side, o).addScaledVector(sim.normal, 0.08)
         r.add(
           b.copy(a).addScaledVector(side, -0.12).clone(),
@@ -128,7 +144,9 @@ export class Marks {
     this.last.copy(sim.p)
   }
   dispose() {
-    for (const r of [...this.wheels, this.scratch]) r.dispose()
+    for (const r of [...this.wheels, this.scratch]) {
+      r.dispose()
+    }
   }
 }
 
@@ -136,7 +154,7 @@ export class Marks {
 export class Trail {
   private points: Array<{ p: Vector3; up: Vector3; w: number }> = []
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>
-  private color = new Color()
+  private readonly color = new Color()
   constructor() {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array(48 * 18), 3))
@@ -165,16 +183,18 @@ export class Trail {
             : sim.mode === 'air'
               ? Math.min(0.4, Math.max(0, (speed - 34) / 50))
               : Math.min(0.4, Math.max(0, (speed - 58) / 60))
-    if (this.points[0] && this.points[0].p.distanceTo(board) > 9) this.points = []
+    if (this.points[0] && this.points[0].p.distanceTo(board) > 9) {
+      this.points = []
+    }
     side.crossVectors(sim.up, sim.v).normalize()
     this.points.unshift({ p: board.clone(), up: side.clone(), w })
     this.points.length = Math.min(this.points.length, 34)
     this.color.set(sim.act?.id === 'hover' ? '#35e6ff' : sim.act || sim.hot > 0 ? '#9dff1f' : '#ffe2b8')
-    const p = this.mesh.geometry.getAttribute('position') as BufferAttribute
-    const c = this.mesh.geometry.getAttribute('color') as BufferAttribute
+    const p = this.mesh.geometry.getAttribute('position')
+    const c = this.mesh.geometry.getAttribute('color')
     for (let i = 0; i < 48; i++) {
-      const from = this.points[Math.min(i, this.points.length - 1)]
-      const to = this.points[Math.min(i + 1, this.points.length - 1)]
+      const from = this.points[Math.min(i, this.points.length - 1)]!
+      const to = this.points[Math.min(i + 1, this.points.length - 1)]!
       const put = (k: number, o: typeof from, s: number, n: number) => {
         const fade = (1 - n / this.points.length) ** 2 * o.w
         const r = 0.5 * (0.35 + fade)

@@ -1,4 +1,4 @@
-import { type BufferGeometry, Group, InstancedMesh, Object3D, PlaneGeometry } from 'three'
+import { type Group, type BufferGeometry, InstancedMesh, Object3D, PlaneGeometry } from 'three'
 import {
   at,
   ball,
@@ -113,8 +113,12 @@ const piece = (kind: Kind, dark: boolean) => {
       [0, 0.03, 0.238],
       [0, 0.1, 0.2],
     ]
-    for (let i = 1; i < P.length; i++) body(rod(P[i - 1], P[i], 0.022, 6))
-    for (const q of P.slice(1, 4)) body(ball(0.025, 8).translate(...q))
+    for (let i = 1; i < P.length; i++) {
+      body(rod(P[i - 1]!, P[i]!, 0.022, 6))
+    }
+    for (const q of P.slice(1, 4)) {
+      body(ball(0.025, 8).translate(...q))
+    }
     body(
       cyl(0.05, 0.05, 0.05, 6)
         .rotateY(Math.PI / 2)
@@ -130,8 +134,9 @@ const piece = (kind: Kind, dark: boolean) => {
       trim(rod([s * 0.014, 0.0, 0.255], [s * 0.016, -0.012, 0.296], 0.008, 6))
       trim(ball(0.009, 6).translate(s * 0.016, -0.012, 0.296))
     }
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       trim(ball(0.013, 8).translate(0, -0.055 + i * 0.006 - (i > 1 ? 0.01 : 0), 0.09 + i * 0.045))
+    }
   } else if (kind === 'bishop') {
     foot(0.1)
     body(
@@ -242,8 +247,11 @@ const boardPicture = (c: CanvasRenderingContext2D) => {
       c.beginPath()
       c.rect(x, y, S * k, S * k)
       c.clip()
-      if (dark) brush(x, y, S * k, S * k, '#46423d', 'rgba(255,255,255,.06)', 'rgba(0,0,0,.22)')
-      else brush(x, y, S * k, S * k, '#d8d3c6', 'rgba(255,255,255,.4)', 'rgba(90,80,60,.16)')
+      if (dark) {
+        brush(x, y, S * k, S * k, '#46423d', 'rgba(255,255,255,.06)', 'rgba(0,0,0,.22)')
+      } else {
+        brush(x, y, S * k, S * k, '#d8d3c6', 'rgba(255,255,255,.4)', 'rgba(90,80,60,.16)')
+      }
       c.restore()
     }
   }
@@ -257,7 +265,7 @@ const boardPicture = (c: CanvasRenderingContext2D) => {
   for (let i = 0; i < 8; i++) {
     const p = (0.13 + (i + 0.5) * S) * k
     for (const q of [0.065 * k, (W - 0.065) * k]) {
-      c.fillText('abcdefgh'[i], p, q)
+      c.fillText('abcdefgh'[i]!, p, q)
       c.fillText(String(8 - i), q, p)
     }
   }
@@ -268,7 +276,9 @@ export const chess: Fixture = {
   label: 'Outdoor chess',
   *raise(h, group: Group) {
     const spot = yield* settle(h, group, 'chess', 2.4)
-    if (!spot) return null
+    if (!spot) {
+      return null
+    }
     const u = h.u
     const main = stuff(u)
     const boardMap = canvas(2048, 2048, boardPicture)
@@ -299,17 +309,27 @@ export const chess: Fixture = {
     mesh(plane, boardMat, group)
     // the benches, a lectern, two lamps, beds
     const A = Math.PI / 2
-    for (const s of [-1, 1]) for (const g of bench(1.0)) S0.push(at(g, s * 1.86, 0, 0.042, -s * A))
+    for (const s of [-1, 1]) {
+      for (const g of bench(1.0)) {
+        S0.push(at(g, s * 1.86, 0, 0.042, -s * A))
+      }
+    }
     for (const [x, y] of [
       [-1.55, -1.62],
       [1.6, 1.58],
-    ] as Array<[number, number]>)
-      for (const g of lantern(1.3)) S0.push(at(g, x, y, 0.042))
+    ] satisfies Array<[number, number]>) {
+      for (const g of lantern(1.3)) {
+        S0.push(at(g, x, y, 0.042))
+      }
+    }
     for (const [x, y] of [
       [-1.7, 1.55],
       [1.7, -1.55],
-    ] as Array<[number, number]>)
-      for (const g of bed(h, x, y, 0.3, 0.042)) S0.push(g)
+    ] satisfies Array<[number, number]>) {
+      for (const g of bed(h, x, y, 0.3, 0.042)) {
+        S0.push(g)
+      }
+    }
     const tag = lectern(
       u,
       [
@@ -321,7 +341,9 @@ export const chess: Fixture = {
       0.7,
       0.3,
     )
-    for (const g of tag.place(0.7, -1.78, 0.042, 0)) S0.push(g)
+    for (const g of tag.place(0.7, -1.78, 0.042, 0)) {
+      S0.push(g)
+    }
     group.add(tag.node)
     for (const g of floods(
       [
@@ -331,8 +353,9 @@ export const chess: Fixture = {
         [-1.38, -1.38],
       ],
       0.042,
-    ))
+    )) {
       S0.push(g)
+    }
     mesh(fuse(S0), main, group)
     yield
 
@@ -356,12 +379,12 @@ export const chess: Fixture = {
     const used: Record<string, number> = {}
     for (let p = 0; p < P; p++) {
       const dark = p >= 16
-      const k = p % 16 < 8 ? 'pawn' : BACK[p % 8]
+      const k = p % 16 < 8 ? 'pawn' : BACK[p % 8]!
       const sq = p % 16 < 8 ? (dark ? 6 : 1) * 8 + (p % 8) : (dark ? 7 : 0) * 8 + (p % 8) // rank * 8 + file
       home[p] = sq
-      const key = `${dark}${k}`
+      const key = `${String(dark)}${k}`
       ii[p] = used[key] ?? 0
-      used[key] = ii[p] + 1
+      used[key] = ii[p]! + 1
       mi[p] = (dark ? 6 : 0) + KINDS.indexOf(k)
       yaw[p] = dark ? 0 : Math.PI
     }
@@ -378,23 +401,27 @@ export const chess: Fixture = {
       out[p * 4 + 3] = tilt
     }
     for (let p = 0; p < P; p++) {
-      occ[home[p]] = p
-      place(p, sqx(home[p]), sqy(home[p]), 0, cur)
+      occ[home[p]!] = p
+      place(p, sqx(home[p]!), sqy(home[p]!), 0, cur)
     }
     const tray = [0, 0]
     const dummy = new Object3D()
     dummy.rotation.order = 'ZYX'
     const flush = (p: number) => {
       const o = p * 4
-      dummy.position.set(cur[o], cur[o + 1], cur[o + 2] + Math.sin(-cur[o + 3]) * 0.045)
-      dummy.rotation.set(cur[o + 3], 0, yaw[p])
+      dummy.position.set(cur[o]!, cur[o + 1]!, cur[o + 2]! + Math.sin(-cur[o + 3]!) * 0.045)
+      dummy.rotation.set(cur[o + 3]!, 0, yaw[p]!)
       dummy.updateMatrix()
-      geos[mi[p]].setMatrixAt(ii[p], dummy.matrix)
-      geos[mi[p]].instanceMatrix.needsUpdate = true
+      geos[mi[p]!]!.setMatrixAt(ii[p]!, dummy.matrix)
+      geos[mi[p]!]!.instanceMatrix.needsUpdate = true
     }
-    for (let p = 0; p < P; p++) flush(p)
+    for (let p = 0; p < P; p++) {
+      flush(p)
+    }
     const go = (p: number, x: number, y: number, tilt: number, now: number, secs: number, up: number) => {
-      for (let q = 0; q < 4; q++) from[p * 4 + q] = cur[p * 4 + q]
+      for (let q = 0; q < 4; q++) {
+        from[p * 4 + q] = cur[p * 4 + q]!
+      }
       place(p, x, y, tilt, to)
       t0[p] = now
       dur[p] = secs
@@ -409,7 +436,7 @@ export const chess: Fixture = {
     let mover = -1
     let clock = 0
     const rnd = () => h.rng.next()
-    const log = (s: number) => (s > 0 ? `Move ${Math.ceil(s / 2)}: ${SAN[s - 1]}` : 'Setting up')
+    const log = (s: number) => (s > 0 ? `Move ${Math.ceil(s / 2)}: ${SAN[s - 1] ?? ''}` : 'Setting up')
     const man = people(h, spot, [
       { x: -1.86, y: 0.02, z: 0.042 + 0.16 - 0.155, to: [0, 0], does: 'sit', who: 'he' },
       { x: 1.86, y: -0.02, z: 0.042 + 0.16 - 0.155, to: [0, 0], does: 'sit', who: 'he' },
@@ -426,46 +453,54 @@ export const chess: Fixture = {
     const l3 = spot.at(0, 0, 1.0)
     return {
       see: { target: mid.clone(), turn: spot.front, distance: 5.9, up: 0.7 },
-      update(dt, time, eye) {
+      update(dt, _time, eye) {
         man.tick(h.hour)
         const far = eye.distanceTo(mid)
-        if (far > 90) return true
-        if (far < 60) h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        if (far > 90) {
+          return true
+        }
+        if (far < 60) {
+          h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        }
         clock += dt
         const now = clock
         // pieces in flight
         for (let p = 0; p < P; p++) {
-          if (dur[p] <= 0) continue
-          const f = Math.min(1, (now - t0[p]) / dur[p])
+          if (dur[p]! <= 0) {
+            continue
+          }
+          const f = Math.min(1, (now - t0[p]!) / dur[p]!)
           const e = ease(f)
           const o = p * 4
-          cur[o] = from[o] + (to[o] - from[o]) * e
-          cur[o + 1] = from[o + 1] + (to[o + 1] - from[o + 1]) * e
-          cur[o + 2] = BZ + Math.sin(Math.PI * e) * hump[p]
-          cur[o + 3] = from[o + 3] + (to[o + 3] - from[o + 3]) * e
+          cur[o] = from[o]! + (to[o]! - from[o]!) * e
+          cur[o + 1] = from[o + 1]! + (to[o + 1]! - from[o + 1]!) * e
+          cur[o + 2] = BZ + Math.sin(Math.PI * e) * hump[p]!
+          cur[o + 3] = from[o + 3]! + (to[o + 3]! - from[o + 3]!) * e
           flush(p)
-          if (f >= 1) dur[p] = 0
+          if (f >= 1) {
+            dur[p] = 0
+          }
         }
         if (now >= next) {
           if (mode === 0 || mode === 1) {
-            const m = MOVES[step]
+            const m = MOVES[step]!
             const [a, b] = [
               (m.charCodeAt(1) - 49) * 8 + (m.charCodeAt(0) - 97),
               (m.charCodeAt(3) - 49) * 8 + (m.charCodeAt(2) - 97),
             ]
-            mover = occ[a]
-            const taken = occ[b]
+            mover = occ[a]!
+            const taken = occ[b]!
             if (mode === 0 && taken >= 0) {
               // the taken piece goes to the side of the one that takes it
               const side = mover >= 16 ? 1 : 0
-              go(taken, side ? 1.45 : -1.45, -1.05 + tray[side] * 0.24, 0, now, 1.3, 0.12)
-              tray[side]++
+              go(taken, side !== 0 ? 1.45 : -1.45, -1.05 + tray[side]! * 0.24, 0, now, 1.3, 0.12)
+              tray[side]!++
               occ[b] = -1
               mode = 1
               next = now + 1.0
             } else {
               const d = Math.hypot(sqx(b) - sqx(a), sqy(b) - sqy(a))
-              const knight = KINDS[mi[mover] % 6] === 'knight'
+              const knight = KINDS[mi[mover]! % 6] === 'knight'
               go(mover, sqx(b), sqy(b), 0, now, 0.9 + d * 0.7, knight ? 0.11 : 0.045)
               occ[a] = -1
               occ[b] = mover
@@ -483,7 +518,7 @@ export const chess: Fixture = {
             }
           } else if (mode === 3) {
             const o = kingBlack * 4
-            go(kingBlack, cur[o], cur[o + 1], -Math.PI / 2 + 0.08, now, 1.7, 0)
+            go(kingBlack, cur[o]!, cur[o + 1]!, -Math.PI / 2 + 0.08, now, 1.7, 0)
             mode = 4
             next = now + 2
           } else if (mode === 4) {
@@ -493,10 +528,12 @@ export const chess: Fixture = {
             // all the pieces slide home, a little after one another
             for (let p = 0; p < P; p++) {
               const q = (p * 7) % P
-              go(p, sqx(home[p]), sqy(home[p]), 0, now + q * 0.07, 2.6, 0.04)
+              go(p, sqx(home[p]!), sqy(home[p]!), 0, now + q * 0.07, 2.6, 0.04)
             }
             occ.fill(-1)
-            for (let p = 0; p < P; p++) occ[home[p]] = p
+            for (let p = 0; p < P; p++) {
+              occ[home[p]!] = p
+            }
             tray[0] = tray[1] = 0
             step = 0
             mode = 6
@@ -511,7 +548,6 @@ export const chess: Fixture = {
           h.lamp(l2.x, l2.y, l2.z, '#ffd49a', 0.8 * h.night, 4.5 * spot.k)
           h.lamp(l3.x, l3.y, l3.z, '#ffe6bf', 0.4 * h.night, 3.5 * spot.k)
         }
-        void time
         return true
       },
       pick: (ray, wall) =>

@@ -55,7 +55,7 @@ export interface Mote {
   beat?: [number, number]
   upright?: boolean
 }
-const kinds = <K extends string>(k: Record<K, Mote>) => k as Record<K, Mote>
+const kinds = <K extends string>(k: Record<K, Mote>) => k
 
 const SMOKE: Mote = {
   pic: 'puff',

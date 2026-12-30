@@ -11,16 +11,16 @@ export const Loading = ({
   done,
 }: {
   title: string
-  icon?: IconName
-  move?: Move
-  color?: string
-  line?: string
-  done?: number
+  icon?: IconName | undefined
+  move?: Move | undefined
+  color?: `#${string}`
+  line?: string | undefined
+  done?: number | undefined
 }) => (
-  <div className="getting" style={{ '--c': color } as React.CSSProperties} role="status">
-    {icon && (
+  <div className="getting" style={{ '--c': color }} role="status">
+    {icon !== undefined && (
       <div className="tile">
-        <Icon n={icon} move={move} tone={color as `#${string}`} size={92} always />
+        <Icon n={icon} move={move} tone={color} size={92} always />
       </div>
     )}
     <b>{title}</b>

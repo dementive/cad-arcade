@@ -1,23 +1,43 @@
 // The loading curtain drawn over the scene while the graphics chip compiles shaders and uploads textures.
 
+import { isRecord, must } from '../../core/must'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useRef } from 'react'
-import type { InstancedMesh, Material, Mesh, Object3D, Scene, Texture } from 'three'
+import {
+  InstancedMesh,
+  type Line,
+  type Material,
+  Mesh,
+  type Object3D,
+  Points,
+  type Scene,
+  Sprite,
+  Texture,
+} from 'three'
 
-type Drawable = Mesh<Mesh['geometry'], Material | Array<Material>>
+type Drawable = Mesh | Points | Line | Sprite
+const drawable = (o: Object3D): o is Drawable =>
+  o instanceof Mesh || o instanceof Points || o instanceof Sprite || 'isLine' in o
+
+/** How many pixels a picture has, whatever it is made of. */
+const pixels = (image: unknown) =>
+  isRecord(image) && typeof image.width === 'number' && typeof image.height === 'number'
+    ? image.width * image.height
+    : 0
+/** How many of something a geometry has, if it has any. */
+const countOf = (attribute: { count: number } | undefined) => attribute?.count ?? 0
 
 /** What makes the graphics chip write a new program, and what makes it take in a new picture. */
 const programOf = (o: Drawable, m: Material) => {
-  const s = m as Material & { map?: Texture; vertexColors?: boolean; emissive?: unknown }
   return [
     m.type,
     m.customProgramCacheKey(),
-    !!s.map,
+    'map' in m && m.map instanceof Texture,
     m.vertexColors,
     m.side,
     m.transparent,
-    (o as unknown as InstancedMesh).isInstancedMesh,
-    !!(o as unknown as InstancedMesh).instanceColor,
+    o instanceof InstancedMesh,
+    o instanceof InstancedMesh && o.instanceColor !== null,
     o.receiveShadow,
     o.castShadow,
   ].join()
@@ -30,20 +50,29 @@ const handfuls = (scene: Scene) => {
   const pictures = new Set<Texture>()
   let weight = 0
   scene.traverse((o) => {
-    const { material, geometry } = o as Drawable
-    if (!material || !geometry) return
-    for (const m of [material].flat()) {
-      const key = programOf(o as Drawable, m)
-      if (!programs.has(key)) weight += 1
-      programs.add(key)
-      const map = (m as Material & { map?: Texture }).map
-      if (map && !pictures.has(map))
-        weight += ((map.image as HTMLCanvasElement).width * (map.image as HTMLCanvasElement).height) / 1.2e6
-      if (map) pictures.add(map)
+    if (!drawable(o)) {
+      return
     }
-    weight += (geometry.getAttribute('position')?.count ?? 0) / 4e5
-    list[list.length - 1].push(o)
-    if (weight < 0.8) return
+    const { material, geometry } = o
+    for (const m of [material].flat()) {
+      const key = programOf(o, m)
+      if (!programs.has(key)) {
+        weight += 1
+      }
+      programs.add(key)
+      const map = 'map' in m && m.map instanceof Texture ? m.map : null
+      if (map && !pictures.has(map)) {
+        weight += pixels(map.image) / 1.2e6
+      }
+      if (map) {
+        pictures.add(map)
+      }
+    }
+    weight += countOf(geometry.getAttribute('position')) / 4e5
+    list[list.length - 1]!.push(o)
+    if (weight < 0.8) {
+      return
+    }
     weight = 0
     list.push([])
   })
@@ -67,11 +96,14 @@ export const Curtain = ({
   const work = useRef<{ list: Array<Array<Object3D>>; n: number; undo: Array<() => void> } | null>(null)
   // After the game has moved everything, right before it is drawn.
   useFrame(() => {
-    const w = (work.current ??= { list: handfuls(scene), n: -4, undo: [] })
+    const w = work.current ?? { list: handfuls(scene), n: -4, undo: [] }
+    work.current = w
     w.n++
     // The effects write half a dozen programs of their own: the background first, then those, then the rest.
     const effects = composer.current?.passes.at(-1)
-    if (effects) effects.enabled = w.n > -2
+    if (effects) {
+      effects.enabled = w.n > -2
+    }
     w.list.forEach((some, i) => {
       for (const o of some) {
         const { mask } = o.layers
@@ -84,7 +116,9 @@ export const Curtain = ({
         o.frustumCulled = false
         w.undo.push(() => void (o.frustumCulled = culled))
         for (let up: Object3D | null = o; up; up = up.parent) {
-          if (up.visible) continue
+          if (up.visible) {
+            continue
+          }
           const hidden = up
           hidden.visible = true
           w.undo.push(() => void (hidden.visible = false))
@@ -93,10 +127,14 @@ export const Curtain = ({
     })
   }, 0.5)
   useFrame(() => {
-    const w = work.current!
-    for (const undo of w.undo.splice(0).reverse()) undo()
+    const w = must(work.current, 'current')
+    for (const undo of w.undo.splice(0).reverse()) {
+      undo()
+    }
     progress(Math.min(1, Math.max(0, w.n + 1) / w.list.length))
-    if (w.n > w.list.length) done()
+    if (w.n > w.list.length) {
+      done()
+    }
   }, 1.5)
   return null
 }

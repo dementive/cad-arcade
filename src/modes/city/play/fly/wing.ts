@@ -1,10 +1,11 @@
+import { must } from '../../../../core/must'
 import { Group, type Mesh, Vector3 } from 'three'
 import type { Air } from './air'
 import { FLYERS } from './flyer'
 import type { Ribbon } from './fx'
-import { type Craft } from './hangar-parts'
+import type { Craft } from './hangar-parts'
 import { PLANES, type PlaneId } from './hangar-planes'
-import { clamp, ease, type Engine, Fighter, mix, turnTo } from './wings'
+import { clamp, type Engine, Fighter, mix, turnTo } from './wings'
 
 /* One plane with somebody in it: you, the crew, rivals and pirates. All of them fly by the same rules; the others only have a mind of their own. */
 
@@ -113,13 +114,15 @@ export const craftOf = (id: PlaneId, a: string, b: string, mine = false) => {
   const who = mine ? 0 : 1 + (Object.keys(PLANES).indexOf(id) % (FLYERS.length - 1))
   const k = `${id}${a}${b}${who}`
   let c = crafts.get(k)
-  if (!c) crafts.set(k, (c = PLANES[id](a, b, who)))
+  if (!c) {
+    crafts.set(k, (c = PLANES[id](a, b, who)))
+  }
   return c
 }
 
-const _v = new Vector3()
-const _w = new Vector3()
-const _s = new Vector3()
+const v_ = new Vector3()
+const w_ = new Vector3()
+const s_ = new Vector3()
 
 export type Mind =
   | { do: 'hunt'; who: () => Target | null }
@@ -129,17 +132,17 @@ export type Mind =
   | { do: 'none' }
 export interface Target {
   p: Vector3
-  vel?: Vector3
+  vel?: Vector3 | undefined
   alive: boolean
   r?: number
 }
 
 export interface Skies {
   air: Air
-  shoot(w: Wing, dir: Vector3, foe: boolean, power: number): void
-  crash(w: Wing, by: 'wall' | 'guns'): void
+  shoot: (w: Wing, dir: Vector3, foe: boolean, power: number) => void
+  crash: (w: Wing, by: 'wall' | 'guns') => void
   /** Where this one should go so that somebody gets to see it, and how fast. */
-  parade?(w: Wing, out: Vector3): number
+  parade?: (w: Wing, out: Vector3) => number
 }
 
 let number = 0
@@ -148,7 +151,7 @@ export class Wing {
   readonly body: Fighter
   readonly group = new Group()
   readonly craft: Craft
-  private props: Array<Mesh> = []
+  private readonly props: Array<Mesh> = []
   readonly vel = new Vector3()
   hp: number
   max: number
@@ -168,9 +171,9 @@ export class Wing {
   private burst = 0
   private rest = 1 + Math.random() * 2
   private off = 0
-  private away = new Vector3()
+  private readonly away = new Vector3()
   private jink = Math.random() * 9
-  private stick = { x: 0, y: 0 }
+  private readonly stick = { x: 0, y: 0 }
   private smoke = 0
   private pace = 0
   /** Turned away from what it was after, because of a trick somebody pulled. */
@@ -182,14 +185,22 @@ export class Wing {
   dying = 0
   hitAt = -9
   paid = false
+  readonly sky: Skies
+  readonly kind: PlaneId
+  readonly side: Side
+  readonly colors: [string, string]
   constructor(
-    readonly sky: Skies,
-    readonly kind: PlaneId,
-    readonly side: Side,
-    readonly colors = KINDS[kind].paint,
+    sky: Skies,
+    kind: PlaneId,
+    side: Side,
+    colors = KINDS[kind].paint,
     hp = KINDS[kind].hp,
     scale = KINDS[kind].size,
   ) {
+    this.sky = sky
+    this.kind = kind
+    this.side = side
+    this.colors = colors
     const { air } = sky
     const k = KINDS[kind]
     this.craft = craftOf(kind, ...colors, side === 'me')
@@ -197,7 +208,7 @@ export class Wing {
     this.hp = this.max = hp
     this.group.add(air.mesh(this.craft.body))
     for (const at of this.craft.props?.at ?? []) {
-      const m = air.mesh(this.craft.props!.geo)
+      const m = air.mesh(must(this.craft.props, 'props').geo)
       m.position.set(...at)
       this.group.add(m)
       this.props.push(m)
@@ -205,15 +216,15 @@ export class Wing {
     this.group.scale.setScalar(scale)
     air.stuff.add(this.group)
     // Theirs hang in the air behind them: one sees where somebody went.
-    this.tips = [0, 1].map(() =>
+    const tip = () =>
       air.fx.ribbon(
         side === 'me'
           ? { wide: 0.03, life: 0.65, color: '#ffffff' }
           : side === 'foe'
             ? { wide: 0.055, life: 0.95, color: TRAIL[kind] }
             : { wide: 0.045, life: 0.8, color: '#cfe4ff' },
-      ),
-    ) as [Ribbon, Ribbon]
+      )
+    this.tips = [tip(), tip()]
   }
   get p() {
     return this.body.p
@@ -225,7 +236,9 @@ export class Wing {
     this.dying = 0
     this.group.visible = true
     this.way = null
-    for (const t of this.tips!) t.clear()
+    for (const t of must(this.tips, 'tips')) {
+      t.clear()
+    }
     this.place(0)
   }
   /** Shows it where it is. */
@@ -239,30 +252,31 @@ export class Wing {
     g.quaternion.copy(b.q)
     this.spin += dt * (30 + b.v * 1.2)
     this.props.forEach((m, i) => {
-      m.rotation.x = this.spin * (i % 2 ? -1 : 1)
+      m.rotation.x = this.spin * (i % 2 !== 0 ? -1 : 1)
     })
     const s = g.scale.x
     const strong =
       clamp((this.side === 'me' ? 0 : 0.6) + b.pullG * 1.2 + (b.boosting ? 0.35 : 0)) * (this.alive ? 0.75 : 0)
     this.tips?.forEach((r, i) =>
       r.add(
-        _v
-          .set(this.craft.tip[0] * s, this.craft.tip[1] * s * (i ? -1 : 1), this.craft.tip[2] * s)
+        v_
+          .set(this.craft.tip[0] * s, this.craft.tip[1] * s * (i !== 0 ? -1 : 1), this.craft.tip[2] * s)
           .applyQuaternion(b.q)
           .add(b.p),
         air.fx.time,
         strong,
       ),
     )
-    if (this.craft.jets && this.alive)
+    if (this.craft.jets && this.alive) {
       for (const j of this.craft.jets) {
         const hot = clamp((b.v - b.engine.cruise * 0.8) / (b.engine.top - b.engine.cruise))
-        _v.set(j[0] * s - 0.1, j[1] * s, j[2] * s)
+        v_.set(j[0] * s - 0.1, j[1] * s, j[2] * s)
           .applyQuaternion(b.q)
           .add(b.p)
-        _w.copy(b.fwd).multiplyScalar(b.v * 0.86)
-        air.fx.glow(_v, _w, b.boosting ? '#7fb8ff' : '#ff9a4a', 0.2 + hot * 0.3, 0.07 + hot * 0.07, 2 + hot * 2)
+        w_.copy(b.fwd).multiplyScalar(b.v * 0.86)
+        air.fx.glow(v_, w_, b.boosting ? '#7fb8ff' : '#ff9a4a', 0.2 + hot * 0.3, 0.07 + hot * 0.07, 2 + hot * 2)
       }
+    }
     // Paint is one thing, smoke is another.
     if (this.alive && this.hp < this.max * 0.45 && (this.smoke -= dt) < 0) {
       this.smoke = 0.05 + 0.08 * (this.hp / this.max)
@@ -280,14 +294,20 @@ export class Wing {
   /** Where to aim to hit something that moves. */
   lead(t: Target, speed: number, out: Vector3) {
     out.copy(t.p)
-    if (t.vel) out.addScaledVector(t.vel, Math.min(1.2, t.p.distanceTo(this.p) / speed))
+    if (t.vel) {
+      out.addScaledVector(t.vel, Math.min(1.2, t.p.distanceTo(this.p) / speed))
+    }
     return out
   }
   hurt(n: number, by: 'wall' | 'guns' = 'guns') {
-    if (!this.alive) return
+    if (!this.alive) {
+      return
+    }
     this.hp -= n
     this.hitAt = this.sky.air.time
-    if (this.hp <= 0) this.sky.crash(this, by)
+    if (this.hp <= 0) {
+      this.sky.crash(this, by)
+    }
   }
 
   // -------------------------------------------------------------- a mind of its own
@@ -302,7 +322,9 @@ export class Wing {
       this.fall(dt)
       return
     }
-    if (!this.alive) return
+    if (!this.alive) {
+      return
+    }
     this.lost = Math.max(0, this.lost - dt)
     this.rest -= dt
     this.jink += dt
@@ -313,64 +335,73 @@ export class Wing {
     const m = this.mind
     if (m.do === 'hunt') {
       const t = m.who()
-      const pace = this.side === 'foe' ? this.sky.parade?.(this, _s) : 0
-      if (pace) {
-        to = _s
+      const pace = this.side === 'foe' ? this.sky.parade?.(this, s_) : 0
+      if (pace !== undefined && pace !== 0) {
+        to = s_
         this.pace = pace
         this.off = 0
-      } else if (!t || !t.alive) to = this.around(air.chart.middle, 30, air.world.part.max.z + 14)
-      else {
+      } else if (!t?.alive) {
+        to = this.around(air.chart.middle, 30, air.world.part.max.z + 14)
+      } else {
         const d = t.p.distanceTo(b.p)
         if (this.off > 0) {
           this.off -= dt
           to = this.away
-          if (this.away.distanceTo(b.p) < 5) this.off = 0
-        } else if (this.lost > 0) to = _w.copy(b.p).addScaledVector(b.fwd, 20)
-        else {
-          to = this.lead(t, 52, _w)
+          if (this.away.distanceTo(b.p) < 5) {
+            this.off = 0
+          }
+        } else if (this.lost > 0) {
+          to = w_.copy(b.p).addScaledVector(b.fwd, 20)
+        } else {
+          to = this.lead(t, 52, w_)
           // Nobody shoots from the hip: a moment behind you first, then a burst, then a pause.
-          if (d < 34 && b.fwd.dot(_v.subVectors(to, b.p).normalize()) > 0.975 && air.solid.sees(b.p, t.p, 0.3))
+          if (d < 34 && b.fwd.dot(v_.subVectors(to, b.p).normalize()) > 0.975 && air.solid.sees(b.p, t.p, 0.3)) {
             shoot = t
+          }
           b.boosting = d > 42 || (this.kind === 'chamfer' && d > 16)
           b.braking = d < 9 && t.vel !== undefined && this.kind !== 'chamfer'
-          if (d < (this.kind === 'chamfer' ? 8 : 4.6) + (t.r ?? 0)) this.breakOff(t.p)
+          if (d < (this.kind === 'chamfer' ? 8 : 4.6) + (t.r ?? 0)) {
+            this.breakOff(t.p)
+          }
         }
       }
     } else if (m.do === 'path') {
-      while (this.i < m.path.length && m.path[this.i].distanceTo(b.p) < 3.6) {
+      while (this.i < m.path.length && m.path[this.i]!.distanceTo(b.p) < 3.6) {
         this.i++
         if (this.i >= m.path.length) {
-          if (m.loop) this.i = 0
-          else {
+          if (m.loop) {
+            this.i = 0
+          } else {
             m.done?.()
             this.i = m.path.length - 1
             break
           }
         }
       }
-      to = m.path[Math.min(this.i, m.path.length - 1)]
+      to = m.path[Math.min(this.i, m.path.length - 1)]!
       b.boosting = (m.speed ?? 0) > 1
     } else if (m.do === 'orbit') {
       const at = typeof m.at === 'function' ? m.at() : m.at
       to = this.around(at, m.r, at.z + (m.high ?? 0))
     } else if (m.do === 'flee') {
-      if (!this.way || this.i >= this.way.length || this.way[this.i].distanceTo(b.p) < 4) {
-        if (this.way && this.i < this.way.length - 1) this.i++
-        else {
+      if (!this.way || this.i >= this.way.length || this.way[this.i]!.distanceTo(b.p) < 4) {
+        if (this.way && this.i < this.way.length - 1) {
+          this.i++
+        } else {
           const c = air.chart
           const a = Math.atan2(b.p.y - m.from.p.y, b.p.x - m.from.p.x) + (Math.random() - 0.5) * 2.4
-          _v.set(
+          v_.set(
             c.middle.x + Math.cos(a) * c.wide * 0.55 * Math.random(),
             c.middle.y + Math.sin(a) * c.wide * 0.55 * Math.random(),
             air.world.part.max.z + 4 + Math.random() * 12,
           )
-          this.way = c.way(b.p, c.freeAt(_v, 2, new Vector3()), 1.4) ?? [
+          this.way = c.way(b.p, c.freeAt(v_, 2, new Vector3()), 1.4) ?? [
             c.freeAt(b.p, 3, new Vector3()).setZ(b.p.z + 6),
           ]
           this.i = Math.min(1, this.way.length - 1)
         }
       }
-      to = this.way[Math.min(this.i, this.way.length - 1)]
+      to = this.way[Math.min(this.i, this.way.length - 1)]!
       b.boosting = m.from.p.distanceTo(b.p) < 16
     }
     if (to) {
@@ -383,14 +414,16 @@ export class Wing {
           this.i = 1
         }
         if (this.way && this.way.length > 2) {
-          while (this.i < this.way.length - 1 && this.way[this.i].distanceTo(b.p) < 4) this.i++
-          to = this.way[this.i]
+          while (this.i < this.way.length - 1 && this.way[this.i]!.distanceTo(b.p) < 4) {
+            this.i++
+          }
+          to = this.way[this.i]!
         }
       }
-      _v.subVectors(to, b.p)
-      const flat = Math.hypot(_v.x, _v.y)
-      const turn = -turnTo(b.yaw, Math.atan2(_v.y, _v.x))
-      const rise = Math.atan2(_v.z, flat) - b.pitch
+      v_.subVectors(to, b.p)
+      const flat = Math.hypot(v_.x, v_.y)
+      const turn = -turnTo(b.yaw, Math.atan2(v_.y, v_.x))
+      const rise = Math.atan2(v_.z, flat) - b.pitch
       // Shot at, they dodge: a Fillet all the time, an Endmill hardly.
       const nervous =
         this.side === 'foe' && m.do !== 'path'
@@ -400,8 +433,12 @@ export class Wing {
       const swerve = Math.sin(this.jink * (this.kind === 'fillet' ? 3.4 : 4.6)) * nervous
       this.stick.x = clamp(turn * 2.1 + swerve, -1, 1)
       this.stick.y = clamp(rise * 2.2, -1, 1)
-      if (Math.abs(turn) > 1.5 && flat < 24) b.braking = true
-    } else this.stick.x = this.stick.y = 0
+      if (Math.abs(turn) > 1.5 && flat < 24) {
+        b.braking = true
+      }
+    } else {
+      this.stick.x = this.stick.y = 0
+    }
     // Aces have tricks of their own.
     if (this.ace && !b.stunt && this.rest < 0 && air.time - this.hitAt < 0.5 && b.ahead > 14) {
       this.rest = 3.4
@@ -410,7 +447,7 @@ export class Wing {
     b.help = 1.35
     const k = b.engine
     const v = this.haste
-    if (this.pace) {
+    if (this.pace !== 0) {
       b.engine = {
         ...k,
         cruise: this.pace,
@@ -420,19 +457,23 @@ export class Wing {
         turn: k.turn * 1.15,
       }
       b.boosting = b.braking = false
-    } else if (v !== 1) b.engine = { ...k, cruise: k.cruise * v, top: k.top * v }
+    } else if (v !== 1) {
+      b.engine = { ...k, cruise: k.cruise * v, top: k.top * v }
+    }
     this.pace = 0
     for (let t = dt; t > 1e-5; t -= 1 / 60) {
       const h = b.step(Math.min(t, 1 / 60), this.stick)
-      if (!h) continue
+      if (!h) {
+        continue
+      }
       if (h.hard && this.side === 'foe' && !this.ace) {
         this.hurt(999, 'wall')
         break
       }
       if (h.hard) {
         b.put(
-          air.chart.freeAt(_v.copy(b.p).add(_w.set(h.nx * 3, h.ny * 3, h.nz * 3 + 1.5)), 1.6, new Vector3()),
-          Math.atan2(h.ny, h.nx || 1e-3),
+          air.chart.freeAt(v_.copy(b.p).add(w_.set(h.nx * 3, h.ny * 3, h.nz * 3 + 1.5)), 1.6, new Vector3()),
+          Math.atan2(h.ny, h.nx !== 0 ? h.nx : 1e-3),
           0.2,
         )
         break
@@ -450,13 +491,13 @@ export class Wing {
       const t = shoot ?? (m.do === 'hunt' ? m.who() : null)
       if (t && air.time > this.gunAt) {
         this.gunAt = air.time + 0.13
-        this.lead(t, 52, _v).sub(b.p).normalize()
-        if (_v.dot(b.fwd) > 0.93) {
+        this.lead(t, 52, v_).sub(b.p).normalize()
+        if (v_.dot(b.fwd) > 0.93) {
           const wide = mix(0.075, 0.022, this.skill)
-          _v.x += (Math.random() - 0.5) * wide * 2
-          _v.y += (Math.random() - 0.5) * wide * 2
-          _v.z += (Math.random() - 0.5) * wide * 2
-          this.sky.shoot(this, _v.normalize(), this.side === 'foe', this.kind === 'endmill' ? 1.5 : 1)
+          v_.x += (Math.random() - 0.5) * wide * 2
+          v_.y += (Math.random() - 0.5) * wide * 2
+          v_.z += (Math.random() - 0.5) * wide * 2
+          this.sky.shoot(this, v_.normalize(), this.side === 'foe', this.kind === 'endmill' ? 1.5 : 1)
         }
       }
     }
@@ -465,7 +506,7 @@ export class Wing {
   private around(at: Vector3, r: number, z: number) {
     const { p } = this.body
     const a = Math.atan2(p.y - at.y, p.x - at.x) + 0.7
-    return _w.set(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, z)
+    return w_.set(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, z)
   }
   /** Past it, and away for a moment, so that whoever was chased can do the chasing. */
   breakOff(from: Vector3) {
@@ -497,9 +538,12 @@ export class Wing {
     b.pose()
     b.p.addScaledVector(b.fwd, b.v * dt)
     this.place(dt)
-    if (Math.random() < dt * 40) air.fx.puff(b.p, { x: 0, y: 0, z: 1 }, '#2f2c2a', 0.7, 1.4, 1.5, 0.6)
-    if (Math.random() < dt * 40)
+    if (Math.random() < dt * 40) {
+      air.fx.puff(b.p, { x: 0, y: 0, z: 1 }, '#2f2c2a', 0.7, 1.4, 1.5, 0.6)
+    }
+    if (Math.random() < dt * 40) {
       air.fx.glow(b.p, { x: b.fwd.x * 6, y: b.fwd.y * 6, z: b.fwd.z * 6 }, '#ff8a2a', 0.8, 0.25, 2.6)
+    }
     if (this.dying <= 0 || !air.solid.free(b.p, 0.4, 0.16)) {
       this.dying = 0
       this.group.visible = false
@@ -517,11 +561,14 @@ export class Wing {
   }
   end() {
     this.sky.air.stuff.remove(this.group)
-    if (this.tips) for (const t of this.tips) t.off = true
+    if (this.tips) {
+      for (const t of this.tips) {
+        t.off = true
+      }
+    }
     this.tips = null
     this.group.visible = false
     this.alive = false
     this.dying = 0
   }
 }
-void ease

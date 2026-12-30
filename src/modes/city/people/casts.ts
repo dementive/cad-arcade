@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import type { Look } from './look'
 import type { Outfit } from '../biomes/kits/locals'
 import { hash } from '../sim/geom'
@@ -16,7 +17,7 @@ const kid = (cut: number, o: Partial<Look>): Partial<Look> => ({ sort: 'kid', cu
 /** `dark`: hair that goes with dark skin, or with light. */
 interface Cast {
   tag: string
-  dark?: boolean
+  dark?: boolean | undefined
   look: Partial<Look>
 }
 const cast = (tag: string, look: Partial<Look>, dark?: boolean): Cast => ({ tag, look, dark })
@@ -177,13 +178,14 @@ const LIST: Array<Cast> = [
     she(4, { like: 1, upper: 'blouse', lower: 'slim', feet: 'flat', over: 'suit', glasses: 'round' }),
   ),
 ]
-const BLANK = { skin: '#c98d63', hair: '#2a1d16', top: '#ffffff', legs: '#ffffff', shoes: '#4a2f1e' }
-export const CASTS: Array<{ tag: string; dark?: boolean; look: Look; shape: Shape; skirt: boolean }> = LIST.map((c) => {
-  const look = { ...BLANK, ...c.look } as Look
-  const { shape } = person(look)
-  delete shape.rings
-  return { tag: c.tag, dark: c.dark, look, shape, skirt: ['skirt', 'dress', 'gown'].includes(shape.lower) }
-})
+const BLANK = { skin: '#c98d63', hair: '#2a1d16', cut: 0, top: '#ffffff', legs: '#ffffff', shoes: '#4a2f1e' }
+export const CASTS: Array<{ tag: string; dark?: boolean | undefined; look: Look; shape: Shape; skirt: boolean }> =
+  LIST.map((c) => {
+    const look: Look = { ...BLANK, ...c.look }
+    const { shape } = person(look)
+    delete shape.rings
+    return { tag: c.tag, dark: c.dark, look, shape, skirt: ['skirt', 'dress', 'gown'].includes(shape.lower) }
+  })
 const tagged = new Map<string, Array<number>>()
 CASTS.forEach((c, i) => tagged.set(c.tag, [...(tagged.get(c.tag) ?? []), i]))
 
@@ -213,7 +215,7 @@ const SHOES = ['#2a221c', '#4a2f1e', '#7a5230', '#e8e2d6', '#33383f', '#a33b30']
 const WOOL = ['#c8342f', '#e8a02c', '#f0ece2', '#2f6fb0', '#5a4a6a', '#3f8f4a', '#d97a5a']
 const APRONS = ['#4a6b5a', '#33415a', '#8a4a3a', '#c9a06a', '#3a3a42']
 const EYES = ['#5a7f9c', '#5f8a6a', '#6b4a2c', '#7a5a34', '#4f6f8f', '#4a2c18']
-const one = <T>(l: ReadonlyArray<T>, id: number, k: number): T => l[Math.floor(hash(id, k) * l.length)]
+const one = <T>(l: ReadonlyArray<T>, id: number, k: number): T => l[Math.floor(hash(id, k) * l.length)]!
 const SHOPS = new Set(['shopkeeper', 'shop assistant', 'barista', 'waiter', 'baker'])
 const SMART = new Set(['office worker', 'clerk', 'doctor', 'usher', 'verger', 'museum attendant'])
 const HARD = new Set(['engineer', 'machinist', 'caretaker', 'farmer'])
@@ -222,20 +224,27 @@ const HARD = new Set(['engineer', 'machinist', 'caretaker', 'farmer'])
 const drawn = (id: number, tag: string) => {
   const skin = one(SKINS, id, 103)
   const dark = parseInt(skin.slice(3, 5), 16) < 0x70
-  let list = tagged.get(tag)!
-  const fits = list.filter((i) => CASTS[i].dark === undefined || CASTS[i].dark === dark)
-  if (fits.length) list = fits
+  let list = must(tagged.get(tag))
+  const fits = list.filter((i) => CASTS[i]!.dark === undefined || CASTS[i]!.dark === dark)
+  if (fits.length !== 0) {
+    list = fits
+  }
   return { skin, dark, cast: one(list, id, 107) }
 }
 /** `bare`: the hat of where they come from is not on their head yet. */
 export interface Role {
   cast: number
   ink: Palette
-  bare?: boolean
+  bare?: boolean | undefined
 }
 /** What somebody has on. `own`: what they wear where they live; `air`: what they put on for the weather. */
+/** What dressing somebody needs to know about them. */
+export type Dressee = Pick<Agent, 'id' | 'age' | 'role' | 'title'> & {
+  now: Pick<Agent['now'], 'what'>
+  trip: { item: Pick<Agent['now'], 'what'> } | null
+}
 export const roleOf = (
-  a: Agent,
+  a: Dressee,
   own: Outfit | null,
   air: Outfit | null,
   how: 'walk' | 'ride' | 'jog' | 'site',
@@ -294,7 +303,7 @@ export const roleOf = (
                                 ? `old ${x}`
                                 : x
   const { skin, dark, cast } = drawn(id, tag)
-  const { shape } = CASTS[cast]
+  const { shape } = CASTS[cast]!
   const o = air ?? own
   const top = learns
     ? '#e4e8f0'
@@ -416,7 +425,7 @@ export const villager = (
         : `cold ${x}`
       : `village ${small ? 'kid ' : kind === 'worker' ? 'work ' : kind === 'boss' ? 'boss ' : old ? 'old ' : ''}${x}`,
   )
-  const { over, hat, lower } = CASTS[cast].shape
+  const { over, hat, lower } = CASTS[cast]!.shape
   const suit =
     over === 'suit'
       ? one(['#2b3350', '#3a3a42', '#4a3a34', '#2f4a42'], id, 113)
@@ -463,4 +472,4 @@ export const villager = (
     },
   }
 }
-export const byTag = (tag: string) => tagged.get(tag)!
+export const byTag = (tag: string) => must(tagged.get(tag))

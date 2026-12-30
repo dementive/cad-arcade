@@ -1,9 +1,19 @@
+import { keysOf } from '../../core/must'
+
 /** Every trick there is. Directions: n none, l r u d for A D W S, and the diagonals. */
 export type Dir = 'n' | 'l' | 'r' | 'u' | 'd' | 'ul' | 'ur' | 'dl' | 'dr'
 type Moves<T> = Record<Dir, T>
 
-export const dirOf = (x: number, y: number) =>
-  ((y > 0 ? 'u' : y < 0 ? 'd' : '') + (x < 0 ? 'l' : x > 0 ? 'r' : '') || 'n') as Dir
+export const dirOf = (x: number, y: number): Dir => {
+  const sideways = x < 0 ? 'l' : x > 0 ? 'r' : ''
+  if (y > 0) {
+    return sideways === '' ? 'u' : sideways === 'l' ? 'ul' : 'ur'
+  }
+  if (y < 0) {
+    return sideways === '' ? 'd' : sideways === 'l' ? 'dl' : 'dr'
+  }
+  return sideways === '' ? 'n' : sideways
+}
 
 export interface FlipKind {
   name: string
@@ -161,7 +171,7 @@ export const TRICK_BOOK: Array<{ title: string; rows: Array<[string, string]> }>
     dl: 'S A ',
     dr: 'S D ',
   }
-  const dirs = Object.keys(arrows) as Array<Dir>
+  const dirs = keysOf(arrows)
   const unique = (rows: Array<[string, string]>) => rows.filter(([n], i) => rows.findIndex(([m]) => m === n) === i)
   return [
     { title: 'Flips', rows: unique(dirs.map((d) => [FLIPS[d].name, `${arrows[d]}J`])) },
@@ -200,7 +210,7 @@ export const TRICK_BOOK: Array<{ title: string; rows: Array<[string, string]> }>
           'A or D, L, crossing',
           'J to switch',
           'K to switch',
-        ][i],
+        ][i]!,
       ]),
     },
     {
@@ -214,7 +224,7 @@ export const TRICK_BOOK: Array<{ title: string; rows: Array<[string, string]> }>
       title: 'Manuals',
       rows: MANUALS.slice(0, 5).map((m, i): [string, string] => [
         m.name,
-        ['Shift', 'W Shift', 'J to switch', 'J to switch', 'J to switch'][i],
+        ['Shift', 'W Shift', 'J to switch', 'J to switch', 'J to switch'][i]!,
       ]),
     },
     { title: 'Specials', rows: Object.values(SPECIALS).map((s): [string, string] => [s.name, s.keys]) },

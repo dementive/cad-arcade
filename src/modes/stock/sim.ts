@@ -1,4 +1,5 @@
 // The rules of Bar Stock, without a picture: the machine, digging, fuel, money and the trips home.
+import { must } from '../../core/must'
 import { FINDS } from './finds'
 import {
   BURN,
@@ -100,7 +101,9 @@ export interface SaveGame {
   /** Which parts are clean. */
   clean?: Array<number>
   /** Where the machine was, if it was not at the shop: safe to close at any moment. */
-  at?: { x: number; y: number; fuel: number; hull: number; hold: Array<number>; warned: boolean; aboard: boolean }
+  at?:
+    | { x: number; y: number; fuel: number; hull: number; hold: Array<number>; warned: boolean; aboard: boolean }
+    | undefined
 }
 
 const START = { x: PAD + 0.5, y: -R }
@@ -163,10 +166,9 @@ export class Sim {
   private ticks = 0
   private bore = 0
 
-  constructor(
-    readonly world: World,
-    save?: SaveGame | null,
-  ) {
+  readonly world: World
+  constructor(world: World, save?: SaveGame | null) {
+    this.world = world
     this.fuel = this.tank
     this.hull = this.armour
     if (save) {
@@ -180,7 +182,9 @@ export class Sim {
       this.gary = save.gary
       this.clean = world.kept ? [...(save.clean ?? [])] : []
       // The page was closed while the last of it was coming off.
-      for (const c of this.clean) this.peel.push(...world.rest(c))
+      for (const c of this.clean) {
+        this.peel.push(...world.rest(c))
+      }
       this.fuel = this.tank
       this.hull = this.armour
       if (save.at && world.kept) {
@@ -192,7 +196,9 @@ export class Sim {
           hold: [...save.at.hold],
           warned: save.at.warned,
         })
-        if (save.at.aboard) this.gary = 'aboard'
+        if (save.at.aboard) {
+          this.gary = 'aboard'
+        }
         this.weigh()
         this.trip.deepest = this.y
         this.trip.time = 1
@@ -205,13 +211,16 @@ export class Sim {
           world.open(Math.floor(save.at.x), Math.floor(save.at.y)) &&
           world.fits(save.at.x, save.at.y) &&
           world.wayHome(save.at.x, save.at.y)
-        )
+        ) {
           Object.assign(this, { x: save.at.x, y: save.at.y, hull: save.at.hull })
+        }
         this.last = layerAt(this.stats.deepest)
         return
       }
       this.last = layerAt(this.stats.deepest)
-    } else this.last = 0
+    } else {
+      this.last = 0
+    }
     this.docked = this.onPad()
   }
 
@@ -286,9 +295,13 @@ export class Sim {
 
   /** Litres to get back to the pad through the tunnels there are, at a normal pace. Null if there is no way. */
   homeFuel(x = this.x, y = this.y, aboard = this.gary === 'aboard') {
-    if (y < 0) return (Math.abs(x - PAD - 0.5) / FEEL.airMax) * (BURN.idle + BURN.lift * 0.6 * this.jets)
+    if (y < 0) {
+      return (Math.abs(x - PAD - 0.5) / FEEL.airMax) * (BURN.idle + BURN.lift * 0.6 * this.jets)
+    }
     const way = this.world.wayHome(x, y)
-    if (!way) return null
+    if (!way) {
+      return null
+    }
     const up = climbOf(this.jets, this.load, aboard)
     const lift = burnLift(this.jets, aboard)
     const net = Math.max(1.5, liftOf(this.jets, this.load, aboard) - G)
@@ -309,7 +322,7 @@ export class Sim {
   step(dt: number, input: Input) {
     this.ticks++
     // Everything holds still while a part sheds the last of its stock.
-    if (this.peel.length) {
+    if (this.peel.length !== 0) {
       this.shed()
       return
     }
@@ -318,10 +331,14 @@ export class Sim {
       this.thrust = 0
       this.dig = null
       this.move(dt, REST)
-      if ((this.dead.left -= dt) <= 0) this.tow()
+      if ((this.dead.left -= dt) <= 0) {
+        this.tow()
+      }
       return
     }
-    if (!this.docked) this.trip.time += dt
+    if (!this.docked) {
+      this.trip.time += dt
+    }
     if (input.can && this.items.can > 0 && this.fuel < this.tank - 0.5) {
       this.items.can--
       this.fuel = Math.min(this.tank, this.fuel + this.tank * 0.5)
@@ -345,8 +362,11 @@ export class Sim {
       burn += burnDrill(this.power)
       this.drill(dt, input)
     } else {
-      if (input.up > 0.05) burn += burnLift(this.jets, this.gary === 'aboard') * input.up
-      else if (this.grounded && Math.abs(input.x) > 0.1) burn += BURN.drive
+      if (input.up > 0.05) {
+        burn += burnLift(this.jets, this.gary === 'aboard') * input.up
+      } else if (this.grounded && Math.abs(input.x) > 0.1) {
+        burn += BURN.drive
+      }
       this.move(dt, input)
       this.start(input)
       this.knock(dt, input)
@@ -359,8 +379,13 @@ export class Sim {
       this.pickUp()
       this.look()
       const pad = this.onPad() && !this.dig
-      if (pad && !this.docked) this.dock()
-      else if (this.docked && !pad && (this.y < -1 || Math.abs(this.x - PAD - 0.5) > PAD_HALF + 0.8 || this.y > 0.5)) {
+      if (pad && !this.docked) {
+        this.dock()
+      } else if (
+        this.docked &&
+        !pad &&
+        (this.y < -1 || Math.abs(this.x - PAD - 0.5) > PAD_HALF + 0.8 || this.y > 0.5)
+      ) {
         this.docked = false
         this.trip = { time: 0, deepest: 0, dug: 0 }
         this.events.push({ type: 'undock' })
@@ -371,13 +396,18 @@ export class Sim {
           if (!this.warned && this.fuel < need * 1.1 + 0.35 + this.tank * 0.012) {
             this.warned = true
             this.events.push({ type: 'warn', need })
-          } else if (this.warned && this.fuel > need * 1.7 + this.tank * 0.12) this.warned = false
+          } else if (this.warned && this.fuel > need * 1.7 + this.tank * 0.12) {
+            this.warned = false
+          }
         }
       }
     }
     this.garyTime(dt)
-    if (this.hull <= 0) this.die('wreck')
-    else if (this.fuel <= 0 && !this.docked) this.die('fuel')
+    if (this.hull <= 0) {
+      this.die('wreck')
+    } else if (this.fuel <= 0 && !this.docked) {
+      this.die('fuel')
+    }
   }
 
   /** Free movement: weight, push, and walls that slide. */
@@ -385,7 +415,9 @@ export class Sim {
     const { world } = this
     const aboard = this.gary === 'aboard'
     const slow = 1 / (1 + 0.22 * this.load + (aboard ? 0.4 : 0))
-    if (Math.abs(input.x) > 0.1) this.face = Math.sign(input.x)
+    if (Math.abs(input.x) > 0.1) {
+      this.face = Math.sign(input.x)
+    }
     const flying = !this.grounded || this.thrust > 0.3
     const top = (flying ? FEEL.airMax : FEEL.drive) * (0.9 + 0.1 * slow)
     if (Math.abs(input.x) > 0.1) {
@@ -393,38 +425,51 @@ export class Sim {
       const turning = Math.sign(want) !== Math.sign(this.vx) && Math.abs(this.vx) > 0.3
       const a = (flying ? FEEL.air : turning ? FEEL.driveDown : FEEL.driveUp) * slow
       this.vx += Math.max(-a * dt, Math.min(a * dt, want - this.vx))
-    } else if (flying) this.vx *= Math.exp(-FEEL.airDrag * dt)
-    else this.vx -= Math.sign(this.vx) * Math.min(Math.abs(this.vx), FEEL.driveDown * 0.8 * slow * dt)
+    } else if (flying) {
+      this.vx *= Math.exp(-FEEL.airDrag * dt)
+    } else {
+      this.vx -= Math.sign(this.vx) * Math.min(Math.abs(this.vx), FEEL.driveDown * 0.8 * slow * dt)
+    }
 
     const up = climbOf(this.jets, this.load, aboard)
     let ay = G - this.thrust * liftOf(this.jets, this.load, aboard)
     // Close to the top climbing speed the push fades, so it settles instead of stopping dead.
-    if (this.vy < 0 && ay < 0) ay *= Math.max(0, Math.min(1, (this.vy + up) / (up * 0.25)))
-    if (this.thrust > 0.5 && this.vy > 0) ay -= 9
+    if (this.vy < 0 && ay < 0) {
+      ay *= Math.max(0, Math.min(1, (this.vy + up) / (up * 0.25)))
+    }
+    if (this.thrust > 0.5 && this.vy > 0) {
+      ay -= 9
+    }
     this.vy = Math.min(FEEL.fall, this.vy + ay * dt)
-    if (this.vy < -up) this.vy += Math.min((-up - this.vy) * 4 * dt, 1)
+    if (this.vy < -up) {
+      this.vy += Math.min((-up - this.vy) * 4 * dt, 1)
+    }
 
     const tx = Math.floor(this.x)
     const ty = Math.floor(this.y)
     if (!this.grounded && this.y > 0.2) {
       if (Math.abs(input.x) < 0.2) {
         // In a shaft the walls keep it in the middle.
-        if (!world.open(tx - 1, ty) && !world.open(tx + 1, ty) && world.open(tx, ty))
+        if (!world.open(tx - 1, ty) && !world.open(tx + 1, ty) && world.open(tx, ty)) {
           this.vx += ((tx + 0.5 - this.x) * 34 - this.vx * 7) * dt
+        }
       } else {
         // Reaching for a side tunnel: find its height.
         const s = Math.sign(input.x)
         let row = NaN
-        for (const r of [ty, ty - 1, ty + 1])
+        for (const r of [ty, ty - 1, ty + 1]) {
           if (
             world.open(tx + s, r) &&
             (!world.open(tx + s, r - 1) || !world.open(tx + s, r + 1)) &&
             Math.abs(r + 0.5 - this.y) < 0.8 &&
             !(Math.abs(r + 0.5 - this.y) > Math.abs(row + 0.5 - this.y))
-          )
+          ) {
             row = r
-        if (!Number.isNaN(row) && world.dist(this.x + s * 0.3, this.y) < 0.4)
+          }
+        }
+        if (!Number.isNaN(row) && world.dist(this.x + s * 0.3, this.y) < 0.4) {
           this.vy += Math.max(-24, Math.min(24, (row + 0.5 - this.y) * 60 - this.vy * 3)) * dt
+        }
       }
     }
     // Held up by a lip or a corner while there is room just above or below it: over it goes.
@@ -435,15 +480,18 @@ export class Sim {
           if (
             world.dist(this.x + s * 0.42, this.y + o) < R + 0.005 ||
             world.dist(this.x + s * 0.12, this.y + o) < R - 0.02
-          )
+          ) {
             continue
+          }
           this.vy += Math.max(-46, Math.min(30, o * 260 - this.vy * 12 - (o < 0 ? G : 0))) * dt
           break
         }
       }
     }
     // Going down past an edge it is sitting on.
-    if (this.grounded && input.down && world.open(tx, ty + 1)) this.vx += (tx + 0.5 - this.x) * 60 * dt
+    if (this.grounded && input.down && world.open(tx, ty + 1)) {
+      this.vx += (tx + 0.5 - this.x) * 60 * dt
+    }
 
     this.x += this.vx * dt
     this.y += this.vy * dt
@@ -451,7 +499,9 @@ export class Sim {
     this.grounded = false
     for (let i = 0; i < 3; i++) {
       const d = world.dist(this.x, this.y)
-      if (d > R + 0.03) break
+      if (d > R + 0.03) {
+        break
+      }
       const e = 0.06
       let nx = world.dist(this.x + e, this.y) - world.dist(this.x - e, this.y)
       let ny = world.dist(this.x, this.y + e) - world.dist(this.x, this.y - e)
@@ -462,8 +512,12 @@ export class Sim {
       }
       nx /= l
       ny /= l
-      if (ny < -0.55) this.grounded = true
-      if (d >= R) break
+      if (ny < -0.55) {
+        this.grounded = true
+      }
+      if (d >= R) {
+        break
+      }
       this.x += nx * (R - d)
       this.y += ny * (R - d)
       const into = -(this.vx * nx + this.vy * ny)
@@ -473,8 +527,12 @@ export class Sim {
         if (into > 1.6 && ny < -0.55 && !was) {
           const hurt = into > FEEL.hard ? (into - FEEL.hard) * FEEL.hurt : 0
           this.events.push({ type: 'land', speed: into, hurt })
-          if (hurt) this.hurt('fall', hurt)
-        } else if (into > 3.2) this.events.push({ type: 'bump', speed: into, x: this.x - nx * R, y: this.y - ny * R })
+          if (hurt !== 0) {
+            this.hurt('fall', hurt)
+          }
+        } else if (into > 3.2) {
+          this.events.push({ type: 'bump', speed: into, x: this.x - nx * R, y: this.y - ny * R })
+        }
       }
     }
     this.x = Math.max(JAW + R, Math.min(W - JAW - R, this.x))
@@ -487,47 +545,62 @@ export class Sim {
 
   /** Puts the drill to a wall, if somebody is pushing one. */
   private start(input: Input, chained = false) {
-    if (!this.grounded || input.up > 0.3) return
+    if (!this.grounded || input.up > 0.3) {
+      return
+    }
     const tx = Math.floor(this.x)
     const ty = Math.floor(this.y)
     let [dx, dy] = [0, 0]
-    if (input.down) dy = 1
-    else if (Math.abs(input.x) > 0.4) dx = Math.sign(input.x)
-    else return
+    if (input.down) {
+      dy = 1
+    } else if (Math.abs(input.x) > 0.4) {
+      dx = Math.sign(input.x)
+    } else {
+      return
+    }
     let [x, y] = [tx + dx, ty + dy]
     let kind = this.world.at(x, y)
-    this.aim = dy ? 'down' : 'side'
+    this.aim = dy !== 0 ? 'down' : 'side'
     // Standing on the part itself it is off the grid: what is in the way is then perhaps the stock one row up, or one column over.
     if (!(canDrill(kind) && this.passes(x, y, dx, dy)) && this.world.dist(this.x + dx * 0.2, this.y + dy * 0.2) < R) {
       const side = this.x - tx < 0.5 ? -1 : 1
-      const [i, j] = dx ? [x, ty - 1] : [tx + side, y]
+      const [i, j] = dx !== 0 ? [x, ty - 1] : [tx + side, y]
       if (j >= 0 && canDrill(this.world.at(i, j)) && this.world.open(i - dx, j - dy) && this.passes(i, j, dx, dy)) {
         x = i
         y = j
         kind = this.world.at(i, j)
       }
     }
-    if (dx) {
+    if (dx !== 0) {
       const edge = dx > 0 ? tx + 1 - this.x : this.x - tx
-      if (edge > 0.5 && !chained) return
+      if (edge > 0.5 && !chained) {
+        return
+      }
     }
-    if (y < 0) return
+    if (y < 0) {
+      return
+    }
     if (kind === OPEN) {
       // Leaning on the part itself, with nothing left on it to drill.
       if (
         this.clankAt <= 0 &&
         this.world.dist(this.x + dx * 0.5, this.y + dy * 0.5, this.world.part) < 0.15 &&
         this.world.dist(this.x + dx * 0.2, this.y + dy * 0.2) < R
-      )
+      ) {
         this.clank('part', dx, dy)
+      }
       return
     }
     if (!canDrill(kind) || !this.passes(x, y, dx, dy)) {
-      if (this.clankAt <= 0) this.clank(kind === TAP ? 'tap' : kind === HARD ? 'hard' : 'part', dx, dy)
+      if (this.clankAt <= 0) {
+        this.clank(kind === TAP ? 'tap' : kind === HARD ? 'hard' : 'part', dx, dy)
+      }
       return
     }
     if ((hardAt(y) * (kind === RUBBLE ? 0.3 : 1)) / this.power > FEEL.refuse) {
-      if (this.clankAt <= 0) this.clank('tough', dx, dy)
+      if (this.clankAt <= 0) {
+        this.clank('tough', dx, dy)
+      }
       return
     }
     this.dig = {
@@ -558,17 +631,25 @@ export class Sim {
     if (!this.dig && this.y > 0) {
       const s = Math.sign(input.x)
       const tries: Array<[number, number, boolean]> = []
-      if (input.up > 0.5) for (const o of [0, this.x - tx < 0.5 ? -1 : 1]) tries.push([tx + o, ty - 1, true])
-      if (Math.abs(input.x) > 0.4 && !this.grounded)
-        for (const o of [0, this.y - ty < 0.5 ? -1 : 1]) tries.push([tx + s, ty + o, false])
+      if (input.up > 0.5) {
+        for (const o of [0, this.x - tx < 0.5 ? -1 : 1]) {
+          tries.push([tx + o, ty - 1, true])
+        }
+      }
+      if (Math.abs(input.x) > 0.4 && !this.grounded) {
+        for (const o of [0, this.y - ty < 0.5 ? -1 : 1]) {
+          tries.push([tx + s, ty + o, false])
+        }
+      }
       for (const [x, y, up] of tries) {
         if (
           y < 0 ||
           !world.clings(x, y) ||
           world.dist(this.x + (up ? 0 : s * 0.12), this.y - (up ? 0.12 : 0)) > R ||
           hardAt(y) / this.power > FEEL.refuse
-        )
+        ) {
           continue
+        }
         k = { x, y, up }
         break
       }
@@ -588,14 +669,18 @@ export class Sim {
         kind: STOCK,
       })
     }
-    if ((this.push.left -= dt) > 0) return
+    if ((this.push.left -= dt) > 0) {
+      return
+    }
     this.push = null
     const t = k.x + k.y * W
-    const ore = world.ore[t]
+    const ore = world.ore[t] ?? 0
     world.ore[t] = 0
     const gone = this.clearTile(k.x, k.y)
     this.events.push({ type: 'tile', x: k.x, y: k.y, kind: STOCK, flaked: gone })
-    if (ore) this.take(ore, k.x, k.y)
+    if (ore !== 0) {
+      this.take(ore, k.x, k.y)
+    }
   }
   private push: { x: number; y: number; up: boolean; left: number } | null = null
   /** Can it get into that tile without going through the part: from the tile beside it, or from just where it stands? */
@@ -604,19 +689,22 @@ export class Sim {
     if (
       world.gap(this.x - 0.5, Math.max(0, Math.floor(this.y)), x, y) ||
       (y - dy >= 0 && world.gap(x - dx, y - dy, x, y))
-    )
+    ) {
       return true
+    }
     const [ex, ey] = [x + 0.5 - this.x, world.seat(x, y) - this.y]
-    for (const k of [0.2, 0.4, 0.6, 0.8, 1])
+    for (const k of [0.2, 0.4, 0.6, 0.8, 1]) {
       if (
         world.dist(
-          this.x + ex * (dx ? k : Math.min(1, k * 1.6)),
-          this.y + ey * (dy ? k : Math.min(1, k * 2)),
+          this.x + ex * (dx !== 0 ? k : Math.min(1, k * 1.6)),
+          this.y + ey * (dy !== 0 ? k : Math.min(1, k * 2)),
           world.part,
         ) <
         R - 0.03
-      )
+      ) {
         return false
+      }
+    }
     return true
   }
   private clank(what: 'part' | 'tap' | 'hard' | 'tough', dx: number, dy: number) {
@@ -627,13 +715,15 @@ export class Sim {
   }
 
   private drill(dt: number, input: Input) {
-    const d = this.dig!
-    const held = d.dy ? input.down : Math.sign(input.x) === d.dx && Math.abs(input.x) > 0.3
+    const d = must(this.dig, 'dig')
+    const held = d.dy !== 0 ? input.down : Math.sign(input.x) === d.dx && Math.abs(input.x) > 0.3
     d.held = held
     const beyond = this.world.open(d.x + d.dx, d.y + d.dy)
     if (!d.bitten) {
       d.bitten = true
-      if (!d.chained) this.events.push({ type: 'bite', x: d.x, y: d.y, dx: d.dx, dy: d.dy, kind: d.kind })
+      if (!d.chained) {
+        this.events.push({ type: 'bite', x: d.x, y: d.y, dx: d.dx, dy: d.dy, kind: d.kind })
+      }
     }
     if (!held && d.p < 0.55) {
       d.p -= dt * 5
@@ -646,19 +736,25 @@ export class Sim {
       // It has to bite first; the last bit gives way all at once.
       const pace = d.p < 0.14 && !d.chained ? 0.6 : beyond && d.p > 0.72 ? 1.9 : 1.08
       d.p = Math.min(1, d.p + (dt / d.time) * pace)
-      if (d.kind === HOT) this.hurt('hot', (13 / d.time) * dt, true)
+      if (d.kind === HOT) {
+        this.hurt('hot', (13 / d.time) * dt, true)
+      }
     }
     const k = d.p
-    this.x = d.sx + (d.ex - d.sx) * (d.dx ? k : 1 - (1 - Math.min(1, k * 1.6)) ** 2)
-    this.y = d.sy + (d.ey - d.sy) * (d.dy ? k : Math.min(1, k * 2))
-    if (d.p < 1) return
+    this.x = d.sx + (d.ex - d.sx) * (d.dx !== 0 ? k : 1 - (1 - Math.min(1, k * 1.6)) ** 2)
+    this.y = d.sy + (d.ey - d.sy) * (d.dy !== 0 ? k : Math.min(1, k * 2))
+    if (d.p < 1) {
+      return
+    }
     this.dig = null
     this.trip.dug++
-    const ore = this.world.ore[d.x + d.y * W]
+    const ore = this.world.ore[d.x + d.y * W] ?? 0
     this.world.ore[d.x + d.y * W] = 0
     const gone = this.clearTile(d.x, d.y)
     this.events.push({ type: 'tile', x: d.x, y: d.y, kind: d.kind, flaked: gone.slice(1) })
-    if (ore) this.take(ore, d.x, d.y)
+    if (ore !== 0) {
+      this.take(ore, d.x, d.y)
+    }
     const v = Math.min(5.5, 0.75 / d.time)
     this.vx = d.dx * v
     this.vy = d.dy * v
@@ -670,8 +766,10 @@ export class Sim {
       this.hurt('coolant', 11)
       return
     }
-    if (beyond) this.events.push({ type: 'through', x: d.x, y: d.y, dx: d.dx, dy: d.dy, kind: d.kind })
-    if (held && !beyond && (d.dy || this.world.floor(d.x, d.y))) {
+    if (beyond) {
+      this.events.push({ type: 'through', x: d.x, y: d.y, dx: d.dx, dy: d.dy, kind: d.kind })
+    }
+    if (held && !beyond && (d.dy !== 0 || this.world.floor(d.x, d.y))) {
       this.grounded = true
       this.start(input, true)
     }
@@ -679,52 +777,66 @@ export class Sim {
 
   private clearTile(x: number, y: number) {
     const gone = this.world.clear(x, y)
-    for (const t of gone) this.settle(t % W, (t / W) | 0)
+    for (const t of gone) {
+      this.settle(t % W, (t / W) | 0)
+    }
     this.uncover(x, y)
     return gone
   }
   /** Adds up what has come off the parts, and lets go of the rest when it is enough. */
   private uncover(x: number, y: number) {
     const { world } = this
-    if (!world.bared.length) return
-    const copy = (world.skin[world.bared[0]] & 7) - 1
+    if (world.bared.length === 0) {
+      return
+    }
+    const copy = (world.skin[world.bared[0]!]! & 7) - 1
     const n = world.bared.length
     world.bared.length = 0
-    if (this.clean.includes(copy)) return
+    if (this.clean.includes(copy)) {
+      return
+    }
     const share = world.share(copy)
     this.events.push({ type: 'bare', copy, n, share, x: x + 0.5, y: y + 0.5 })
-    if (share < 1) return
+    if (share < 1) {
+      return
+    }
     this.clean.push(copy)
-    this.cash += PRIZE[copy]
-    this.stats.earned += PRIZE[copy]
+    this.cash += PRIZE[copy]!
+    this.stats.earned += PRIZE[copy]!
     this.peel = world
       .rest(copy)
       .sort((a, b) => Math.hypot((b % W) - x, ((b / W) | 0) - y) - Math.hypot((a % W) - x, ((a / W) | 0) - y))
-    this.events.push({ type: 'clean', copy, cash: PRIZE[copy] })
+    this.events.push({ type: 'clean', copy, cash: PRIZE[copy]! })
   }
   /** The last of the stock lets go, nearest first, in about two seconds however much it is. */
   private shed() {
     this.falling = Math.max(this.falling, this.peel.length)
     this.due += Math.max(0.35, this.falling / 220)
-    for (; this.due >= 1 && this.peel.length; this.due--) this.fall()
-    if (this.peel.length) return
+    for (; this.due >= 1 && this.peel.length !== 0; this.due--) {
+      this.fall()
+    }
+    if (this.peel.length !== 0) {
+      return
+    }
     this.falling = this.due = 0
-    this.events.push({ type: 'shelf', copy: this.clean[this.clean.length - 1] })
+    this.events.push({ type: 'shelf', copy: this.clean[this.clean.length - 1]! })
   }
   private falling = 0
   private due = 0
   private fall() {
-    const t = this.peel.pop()!
+    const t = must(this.peel.pop())
     const { world } = this
     if (world.kind[t] === OPEN || world.kind[t] === HARD) {
       world.bare[t] = 1
       world.changed.push(t)
     } else {
-      const ore = world.ore[t]
+      const ore = world.ore[t] ?? 0
       world.ore[t] = 0
       const gone = this.clearTile(t % W, (t / W) | 0)
       this.events.push({ type: 'tile', x: t % W, y: (t / W) | 0, kind: STOCK, flaked: gone })
-      if (ore) this.drop(ore, t % W, (t / W) | 0)
+      if (ore !== 0) {
+        this.drop(ore, t % W, (t / W) | 0)
+      }
     }
   }
   /** After a tile has gone: what was lying on it drops, and what was held up by it thinks about it. */
@@ -732,28 +844,39 @@ export class Sim {
     const { world } = this
     if (y > 0) {
       const above = x + (y - 1) * W
-      const code = world.loot[above]
-      if (code) {
+      const code = world.loot[above] ?? 0
+      if (code !== 0) {
         world.loot[above] = 0
         this.drop(code, x, y)
       }
-      if (world.at(x, y - 1) === RUBBLE) this.loosen(x, y - 1)
+      if (world.at(x, y - 1) === RUBBLE) {
+        this.loosen(x, y - 1)
+      }
     }
   }
   private drop(code: number, x: number, y: number) {
-    while (this.world.open(x, y + 1) && y < H - 3) y++
-    for (const dx of [0, 1, -1, 2, -2, 3, -3])
-      if (this.world.open(x + dx, y) && !this.world.loot[x + dx + y * W]) {
+    while (this.world.open(x, y + 1) && y < H - 3) {
+      y++
+    }
+    for (const dx of [0, 1, -1, 2, -2, 3, -3]) {
+      if (this.world.open(x + dx, y) && (this.world.loot[x + dx + y * W] ?? 0) === 0) {
         let j = y
-        while (this.world.open(x + dx, j + 1) && j < H - 3) j++
-        if (this.world.loot[x + dx + j * W]) continue
+        while (this.world.open(x + dx, j + 1) && j < H - 3) {
+          j++
+        }
+        if ((this.world.loot[x + dx + j * W] ?? 0) !== 0) {
+          continue
+        }
         this.world.loot[x + dx + j * W] = code
         return
       }
+    }
     this.world.loot[x + y * W] = code
   }
   private loosen(x: number, y: number) {
-    if (this.rocks.some((r) => Math.floor(r.x) === x && Math.floor(r.y) === y && r.wait > 0)) return
+    if (this.rocks.some((r) => Math.floor(r.x) === x && Math.floor(r.y) === y && r.wait > 0)) {
+      return
+    }
     this.rocks.push({ x: x + 0.5, y: y + 0.5, vy: 0, wait: 0.85, live: true })
     this.events.push({ type: 'shake', x: x + 0.5, y: y + 0.5 })
   }
@@ -761,17 +884,26 @@ export class Sim {
     const { world } = this
     // Rubble in a roof lets go when somebody comes by underneath.
     if (this.ticks % 12 === 0) {
-      for (let dx = -1; dx <= 1; dx++)
+      for (let dx = -1; dx <= 1; dx++) {
         for (let dy = 1; dy < 9; dy++) {
           const [x, y] = [Math.floor(this.x) + dx, Math.floor(this.y) - dy]
-          if (y < 0) break
-          if (world.open(x, y)) continue
-          if (world.at(x, y) === RUBBLE && world.open(x, y + 1)) this.loosen(x, y)
+          if (y < 0) {
+            break
+          }
+          if (world.open(x, y)) {
+            continue
+          }
+          if (world.at(x, y) === RUBBLE && world.open(x, y + 1)) {
+            this.loosen(x, y)
+          }
           break
         }
+      }
     }
     for (const r of this.rocks) {
-      if (!r.live) continue
+      if (!r.live) {
+        continue
+      }
       if (r.wait > 0) {
         if (world.at(Math.floor(r.x), Math.floor(r.y)) !== RUBBLE) {
           r.live = false
@@ -795,29 +927,42 @@ export class Sim {
         this.events.push({ type: 'crash', x: r.x, y: r.y })
       }
     }
-    if (this.rocks.length && !this.rocks.some((r) => r.live)) this.rocks.length = 0
+    if (this.rocks.length !== 0 && !this.rocks.some((r) => r.live)) {
+      this.rocks.length = 0
+    }
   }
 
   private burnCharge(dt: number) {
     const c = this.charge
-    if (!c) return
+    if (!c) {
+      return
+    }
     if (this.world.dist(c.x, c.y) > 0.16) {
       c.vy = Math.min(12, c.vy + G * dt)
       c.y += c.vy * dt
-    } else c.vy = 0
-    if ((c.left -= dt) > 0) return
+    } else {
+      c.vy = 0
+    }
+    if ((c.left -= dt) > 0) {
+      return
+    }
     this.charge = null
     this.events.push({ type: 'boom', x: c.x, y: c.y })
     const r = 2.35
-    for (let y = Math.floor(c.y - r); y <= c.y + r; y++)
+    for (let y = Math.floor(c.y - r); y <= c.y + r; y++) {
       for (let x = Math.floor(c.x - r); x <= c.x + r; x++) {
         const k = this.world.at(x, y)
-        if (y < 0 || k === OPEN || k === HARD || k === SHELL || Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > r) continue
-        const ore = this.world.ore[x + y * W]
+        if (y < 0 || k === OPEN || k === HARD || k === SHELL || Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > r) {
+          continue
+        }
+        const ore = this.world.ore[x + y * W] ?? 0
         this.world.ore[x + y * W] = 0
         this.clearTile(x, y)
-        if (ore) this.drop(ore, x, y)
+        if (ore !== 0) {
+          this.drop(ore, x, y)
+        }
       }
+    }
     const away = Math.hypot(this.x - c.x, this.y - c.y)
     if (away < r + 0.6) {
       this.dig = null
@@ -832,7 +977,9 @@ export class Sim {
       this.hold.push(code)
       this.weigh()
       this.events.push({ type: 'got', code, x: x + 0.5, y: y + 0.5, n: this.stowed })
-      if (code < FIND && this.stowed === this.room) this.events.push({ type: 'full', x: x + 0.5, y: y + 0.5 })
+      if (code < FIND && this.stowed === this.room) {
+        this.events.push({ type: 'full', x: x + 0.5, y: y + 0.5 })
+      }
       return true
     }
     this.drop(code, x, y)
@@ -841,12 +988,16 @@ export class Sim {
   private pickUp() {
     const { loot } = this.world
     const [tx, ty] = [Math.floor(this.x), Math.floor(this.y + 0.1)]
-    for (let dx = -1; dx <= 1; dx++)
+    for (let dx = -1; dx <= 1; dx++) {
       for (let dy = 0; dy <= 1; dy++) {
         const [x, y] = [tx + dx, ty + dy]
-        if (y < 0 || y >= H) continue
-        const code = loot[x + y * W]
-        if (!code || Math.hypot(x + 0.5 - this.x, y + 0.7 - this.y) > 0.82) continue
+        if (y < 0 || y >= H) {
+          continue
+        }
+        const code = loot[x + y * W] ?? 0
+        if (code === 0 || Math.hypot(x + 0.5 - this.x, y + 0.7 - this.y) > 0.82) {
+          continue
+        }
         if (code === BOX) {
           loot[x + y * W] = 0
           const best = GOODS.reduce((v, g) => (y + 20 > g.from ? Math.max(v, g.value) : v), 0)
@@ -859,6 +1010,7 @@ export class Sim {
           this.take(code, x, y)
         }
       }
+    }
   }
   /** What the lamp has shown. */
   private look() {
@@ -871,51 +1023,66 @@ export class Sim {
     }
     const t = Math.floor(this.x) + Math.floor(this.y) * W
     if (this.y >= 0) {
-      const p = this.world.placeOf[t]
-      if (p && !this.visited.includes(p - 1)) {
+      const p = this.world.placeOf[t] ?? 0
+      if (p !== 0 && !this.visited.includes(p - 1)) {
         this.visited.push(p - 1)
         this.events.push({ type: 'place', index: p - 1 })
-        this.world.enter(this.world.places[p - 1])
+        this.world.enter(this.world.places[p - 1]!)
       }
       this.world.touch(Math.floor(this.x), Math.floor(this.y))
       this.uncover(Math.floor(this.x), Math.floor(this.y))
     }
-    if (this.ticks % 16) return
+    if (this.ticks % 16 !== 0) {
+      return
+    }
     const r = this.light + 0.8
-    for (let y = Math.max(0, Math.floor(this.y - r)); y <= Math.min(H - 1, this.y + r); y++)
-      for (let x = Math.max(0, Math.floor(this.x - r)); x <= Math.min(W - 1, this.x + r); x++)
-        if (Math.hypot(x + 0.5 - this.x, y + 0.5 - this.y) < r) this.world.seen[x + y * W] = 1
+    for (let y = Math.max(0, Math.floor(this.y - r)); y <= Math.min(H - 1, this.y + r); y++) {
+      for (let x = Math.max(0, Math.floor(this.x - r)); x <= Math.min(W - 1, this.x + r); x++) {
+        if (Math.hypot(x + 0.5 - this.x, y + 0.5 - this.y) < r) {
+          this.world.seen[x + y * W] = 1
+        }
+      }
+    }
   }
 
   hurt(by: 'coolant' | 'hot' | 'rubble' | 'fall' | 'charge', amount: number, quiet = false) {
     this.hull -= amount
-    if (!quiet) this.events.push({ type: 'hurt', by, amount })
-    else if ((this.bore += amount) > 4) {
+    if (!quiet) {
+      this.events.push({ type: 'hurt', by, amount })
+    } else if ((this.bore += amount) > 4) {
       this.bore = 0
       this.events.push({ type: 'hurt', by, amount: 4 })
     }
   }
 
   private garyTime(dt: number) {
-    if (this.gary !== 'down') return
+    if (this.gary !== 'down') {
+      return
+    }
     const { gary } = this.world
     if (Math.hypot(this.x - gary.x, this.y - gary.y) > 2.4 || !this.grounded) {
       this.garyWait = Math.max(0, this.garyWait - dt)
       return
     }
-    if (this.garyWait === 0) this.events.push({ type: 'gary', what: 'meet' })
+    if (this.garyWait === 0) {
+      this.events.push({ type: 'gary', what: 'meet' })
+    }
     const before = this.garyWait
     this.garyWait += dt
     const strong = liftOf(this.jets, this.load, true) > G + 1.6
     if (!strong) {
-      if (before < 4 && this.garyWait >= 4) this.events.push({ type: 'gary', what: 'heavy' })
+      if (before < 4 && this.garyWait >= 4) {
+        this.events.push({ type: 'gary', what: 'heavy' })
+      }
       return
     }
     if (this.garyWait > 9) {
       // He can do the sum in his head. No point in leaving with a tank that does not get there.
       const need = (this.homeFuel(this.x, this.y, true) ?? Infinity) * 1.06
       if (need > this.fuel) {
-        if (before <= 9) this.events.push({ type: 'gary', what: 'far', need })
+        if (before <= 9) {
+          this.events.push({ type: 'gary', what: 'far', need })
+        }
         return
       }
       this.gary = 'aboard'
@@ -927,12 +1094,14 @@ export class Sim {
   private dock() {
     const by = new Map<number, { code: number; n: number; cash: number }>()
     for (const code of this.hold) {
-      const value = code >= FIND ? FINDS[code - FIND].value : GOODS[code - 1].value
+      const value = code >= FIND ? FINDS[code - FIND]!.value : GOODS[code - 1]!.value
       const row = by.get(code) ?? { code, n: 0, cash: 0 }
       row.n++
       row.cash += value
       by.set(code, row)
-      if (code >= FIND && !this.finds.includes(code - FIND)) this.finds.push(code - FIND)
+      if (code >= FIND && !this.finds.includes(code - FIND)) {
+        this.finds.push(code - FIND)
+      }
     }
     const sold = [...by.values()].sort((a, b) => a.cash - b.cash)
     const cash = sold.reduce((n, s) => n + s.cash, 0)
@@ -949,7 +1118,9 @@ export class Sim {
     this.docked = true
     this.warned = false
     this.charge = null
-    if (this.trip.deepest > 0.5) this.stats.trips++
+    if (this.trip.deepest > 0.5) {
+      this.stats.trips++
+    }
     this.events.push({ type: 'dock', sold, cash, fuel, repair })
     if (this.gary === 'aboard') {
       this.gary = 'home'
@@ -968,7 +1139,9 @@ export class Sim {
 
   buy(key: UpKey) {
     const price = priceOf(this.levels, key)
-    if (!this.docked || price === undefined || price > this.cash) return false
+    if (!this.docked || price === undefined || price > this.cash) {
+      return false
+    }
     this.cash -= price
     this.levels = { ...this.levels, [key]: this.levels[key] + 1 }
     this.fuel = this.tank
@@ -977,9 +1150,11 @@ export class Sim {
     return true
   }
   buyItem(key: ItemKey) {
-    const item = ITEMS.find((i) => i.key === key)!
+    const item = must(ITEMS.find((i) => i.key === key))
     const price = item.price(this.levels)
-    if (!this.docked || price > this.cash || this.items[key] >= item.most) return false
+    if (!this.docked || price > this.cash || this.items[key] >= item.most) {
+      return false
+    }
     this.cash -= price
     this.items = { ...this.items, [key]: this.items[key] + 1 }
     this.events.push({ type: 'item', key })
@@ -988,26 +1163,33 @@ export class Sim {
 
   /** Calls the winch, wherever it is. */
   giveUp() {
-    if (this.docked || this.dead) return
-    this.die('fuel')
-    this.dead!.left = 0.9
+    if (this.docked || this.dead) {
+      return
+    }
+    this.die('fuel').left = 0.9
   }
 
   private die(why: 'fuel' | 'wreck') {
-    this.dead = { why, left: 2 }
+    const dead = { why, left: 2 }
+    this.dead = dead
     this.dig = null
     this.hull = Math.max(0, this.hull)
     this.events.push({ type: 'dead', why })
+    return dead
   }
   private tow() {
-    const { why } = this.dead!
+    const { why } = must(this.dead, 'dead')
     const [x, y] = [Math.floor(this.x), Math.max(0, Math.floor(this.y))]
     let lost = 0
     // Goods are gone. One-off things stay where the machine stopped.
     for (const code of this.hold) {
-      if (code < FIND) lost += GOODS[code - 1].value
-      else if (this.y > 0 && this.world.open(x, y)) this.drop(code, x, y)
-      else if (!this.finds.includes(code - FIND)) this.finds.push(code - FIND)
+      if (code < FIND) {
+        lost += GOODS[code - 1]!.value
+      } else if (this.y > 0 && this.world.open(x, y)) {
+        this.drop(code, x, y)
+      } else if (!this.finds.includes(code - FIND)) {
+        this.finds.push(code - FIND)
+      }
     }
     const fee = towFee(this.cash, this.levels)
     const gary = this.gary === 'aboard'

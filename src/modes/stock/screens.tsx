@@ -5,9 +5,10 @@ import { Icon } from '../../core/icons'
 import { useHint, useNotice } from '../../core/notice'
 import { Steady } from '../../core/Steady'
 import { FINDS } from './finds'
-import { Gauges, HudState, Look, money, Overlay, Shop, Tip, Toast, useHud, Where } from './hud'
+import type { HudState } from './hud'
+import { Gauges, Look, money, Overlay, Shop, Tip, Toast, useHud, Where } from './hud'
 import { LAYERS } from './rules'
-import { Sim } from './sim'
+import type { Sim } from './sim'
 
 /** What the screens can ask the scene to do. */
 export type Act = React.RefObject<{ buy: (i: number) => void; go: () => void; music: () => void }>
@@ -40,6 +41,7 @@ export const Screen = ({
   onLeave: () => void
   onRestart: () => void
 }) => {
+  'use no memo' // reads the live game while drawing
   useHud(hud)
   const { notice, say, clear } = useNotice()
   const { hint, ask, learned } = useHint('stock')
@@ -48,7 +50,9 @@ export const Screen = ({
   }, [hud, say, clear, ask, learned])
   const [sure, setSure] = useState(false)
   const { sim, mm } = game
-  if (!playing) return null
+  if (!playing) {
+    return null
+  }
   const { stats } = sim
   const calm = !hud.paused && !hud.end
   return (
@@ -63,7 +67,7 @@ export const Screen = ({
       />
       <Overlay hud={hud} />
       {calm && !hud.quiet && <Toast notice={notice} />}
-      {calm && !hud.quiet && !hud.away && !hud.shop && !hud.giving && <Tip id={hint} />}
+      {calm && !hud.quiet && !hud.away && !hud.shop && hud.giving === 0 && <Tip id={hint} />}
       {!hud.end && (
         <Shop
           hud={hud}
@@ -87,14 +91,14 @@ export const Screen = ({
               const done = sim.clean.includes(i)
               return (
                 <div key={i} className={done ? 'got' : ''}>
-                  <u style={{ background: done ? LAYERS[i].color : undefined }}>
+                  <u style={{ background: done ? LAYERS[i]!.color : undefined }}>
                     {done ? (
                       <Icon n="check" size={22} className="on-paper" />
                     ) : (
                       `${Math.floor(sim.world.share(i) * 100)}%`
                     )}
                   </u>
-                  <small>{LAYERS[i].say[0] + LAYERS[i].say.slice(1).toLowerCase()}</small>
+                  <small>{LAYERS[i]!.say[0]! + LAYERS[i]!.say.slice(1).toLowerCase()}</small>
                 </div>
               )
             })}
@@ -104,6 +108,7 @@ export const Screen = ({
           </p>
           <div className="row">
             <button
+              type="button"
               className="go"
               onClick={() => {
                 hud.paused = false
@@ -114,11 +119,15 @@ export const Screen = ({
             </button>
           </div>
           <div className="row">
-            <button onClick={() => act.current.music()}>Music on or off</button>
-            <button className={sure ? 'sure' : ''} onClick={() => (sure ? onRestart() : setSure(true))}>
+            <button type="button" onClick={() => act.current.music()}>
+              Music on or off
+            </button>
+            <button type="button" className={sure ? 'sure' : ''} onClick={() => (sure ? onRestart() : setSure(true))}>
               {sure ? 'Really? Everything goes back in the hole' : 'Start again'}
             </button>
-            <button onClick={onLeave}>Back to the title</button>
+            <button type="button" onClick={onLeave}>
+              Back to the title
+            </button>
           </div>
           <Keys full />
           <p className="saved">Everything is saved. Closing the page is fine.</p>
@@ -154,7 +163,7 @@ export const Screen = ({
           </table>
           <p className="saved">8 mm sockets recovered: 0</p>
           <div className="row">
-            <button className="go" onClick={onEnd}>
+            <button type="button" className="go" onClick={onEnd}>
               Keep digging
             </button>
           </div>
@@ -204,9 +213,12 @@ export const Keys = ({ full = false }: { full?: boolean }) => (
 
 /** Only once the digging starts: a slow title must not make the game itself less sharp. */
 export const Pace = ({ hud, playing }: { hud: HudState; playing: boolean }) => {
+  'use no memo' // reads the live game while drawing
   useHud(hud)
   const [on, setOn] = useState(false)
   const now = playing && (on || !hud.away)
-  if (now !== on) setOn(now)
+  if (now !== on) {
+    setOn(now)
+  }
   return now ? <Steady game="stock" /> : null
 }

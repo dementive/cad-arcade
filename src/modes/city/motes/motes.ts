@@ -20,9 +20,9 @@ import {
   type ColorRepresentation,
   type Texture,
   Vector2,
-  Vector4,
   ZeroFactor,
 } from 'three'
+import { fromKeys, keysOf } from '../../../core/must'
 import type { Uniforms } from '../render/kit'
 import type { Steps } from '../plan/pace'
 import { curl } from '../sky/fall'
@@ -41,8 +41,8 @@ import { KINDS, type Mote, type Name } from './kinds'
 type Lot = 'slow' | 'quick' | 'metal'
 const ROOM: Record<Lot, [ever: number, once: number]> = { slow: [7000, 3500], quick: [9500, 9000], metal: [500, 1400] }
 const LOTS: Array<Lot> = ['slow', 'quick', 'metal']
-const names = Object.keys(KINDS) as Array<Name>
-const NUMBER = Object.fromEntries(names.map((n, i) => [n, i])) as Record<Name, number>
+const names = keysOf(KINDS)
+const NUMBER = fromKeys(names, (_, i) => i)
 /** Numbers for a kind, four at a time. */
 const COLS = 11
 
@@ -78,9 +78,9 @@ const book = () => {
         m.swirl ?? 0,
         ...(m.from ?? [0, 0]),
         ...(m.go ?? [0, 0]),
-        ...rgb(colors[0]),
+        ...rgb(colors[0]!),
         m.alpha ?? 1,
-        ...rgb(colors[1] ?? colors[0]),
+        ...rgb(colors[1] ?? colors[0]!),
         m.glow ?? 0,
         ...rgb(m.end ?? '#000'),
         m.end ? 1 : 0,
@@ -276,29 +276,40 @@ class Pool {
   readonly mesh: Mesh
   readonly ever: number
   readonly once: number
-  private a: Array<InstancedBufferAttribute>
+  private readonly a: [
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+    InstancedBufferAttribute,
+  ]
+  private readonly geometry: InstancedBufferGeometry
   private i = 0
   private from = -1
   private count = 0
   private free = 0
   standing = 0
   readonly uEver = { value: 0 }
-  constructor(
-    readonly lot: Lot,
-    share: Record<string, { value: unknown }>,
-  ) {
+  readonly lot: Lot
+  constructor(lot: Lot, share: Record<string, { value: unknown }>) {
+    this.lot = lot
     ;[this.ever, this.once] = ROOM[lot]
     const g = new InstancedBufferGeometry()
     const q = lot === 'metal' ? curl() : new PlaneGeometry(1, 1)
     g.index = q.index
-    for (const k of ['position', 'normal']) g.setAttribute(k, q.getAttribute(k))
-    this.a = ['aA', 'aB', 'aC', 'aD'].map((n) => {
+    for (const k of ['position', 'normal']) {
+      g.setAttribute(k, q.getAttribute(k))
+    }
+    this.geometry = g
+    const attribute = (n: string) => {
       const v = new InstancedBufferAttribute(new Float32Array((this.ever + this.once) * 4), 4)
       v.setUsage(DynamicDrawUsage)
       g.setAttribute(n, v)
       return v
-    })
-    for (let i = 0; i < this.ever + this.once; i++) this.a[1].setW(i, -1)
+    }
+    this.a = [attribute('aA'), attribute('aB'), attribute('aC'), attribute('aD')]
+    for (let i = 0; i < this.ever + this.once; i++) {
+      this.a[1].setW(i, -1)
+    }
     const m = new ShaderMaterial({
       vertexShader: VERT(lot === 'metal'),
       fragmentShader: FRAG(lot),
@@ -351,40 +362,52 @@ class Pool {
   next(until: number) {
     const i = this.i
     this.i = (i + 1) % this.once
-    if (this.from < 0) this.from = i
+    if (this.from < 0) {
+      this.from = i
+    }
     this.count++
     this.free = Math.max(this.free, until)
     return this.ever + i
   }
   much(from: number, to: number, v: number) {
-    for (let i = from; i < to; i++) this.a[3].setW(i, v)
+    for (let i = from; i < to; i++) {
+      this.a[3].setW(i, v)
+    }
     this.fresh = true
   }
   fresh = false
   flush(time: number) {
     const { ever, once, a } = this
     this.uEver.value = ever
-    if (this.from >= 0 || this.fresh)
+    if (this.from >= 0 || this.fresh) {
       for (const t of a) {
         t.clearUpdateRanges()
-        if (this.fresh) t.addUpdateRange(0, Math.max(1, this.standing) * 4)
-        if (this.count >= once) t.addUpdateRange(ever * 4, once * 4)
-        else if (this.from >= 0) {
+        if (this.fresh) {
+          t.addUpdateRange(0, Math.max(1, this.standing) * 4)
+        }
+        if (this.count >= once) {
+          t.addUpdateRange(ever * 4, once * 4)
+        } else if (this.from >= 0) {
           const first = Math.min(this.count, once - this.from)
           t.addUpdateRange((ever + this.from) * 4, first * 4)
-          if (this.count > first) t.addUpdateRange(ever * 4, (this.count - first) * 4)
+          if (this.count > first) {
+            t.addUpdateRange(ever * 4, (this.count - first) * 4)
+          }
         }
         t.needsUpdate = true
       }
+    }
     this.fresh = false
     this.from = -1
     this.count = 0
     const live = this.free > time
-    ;(this.mesh.geometry as InstancedBufferGeometry).instanceCount = live ? ever + once : this.standing
+    this.geometry.instanceCount = live ? ever + once : this.standing
     this.mesh.visible = live || this.standing > 0
   }
   clear() {
-    for (let i = this.ever; i < this.ever + this.once; i++) this.a[1].setW(i, -1)
+    for (let i = this.ever; i < this.ever + this.once; i++) {
+      this.a[1].setW(i, -1)
+    }
     this.fresh = true
     this.count = this.once
     this.from = 0
@@ -392,7 +415,7 @@ class Pool {
   }
 }
 
-const _c = new Color()
+const c_ = new Color()
 const WHITE = new Color('#fff4e2')
 interface Flare {
   x: number
@@ -408,18 +431,19 @@ interface Flare {
 export class Motes {
   readonly group = new Group()
   private pools!: Record<Lot, Pool>
-  private groups = new Map<string, Array<Stand>>()
-  private spans = new Map<string, Array<[Lot, number, number]>>()
-  private share
-  private blow = new Vector2()
+  private readonly groups = new Map<string, Array<Stand>>()
+  private readonly spans = new Map<string, Array<[Lot, number, number]>>()
+  private readonly share
+  private readonly blow = new Vector2()
   private seen: Texture | null = null
   /** Lights that come and go, each with a place of its own. */
   private flares: Array<Flare> = []
   private lamps = 0
-  constructor(
-    readonly u: Uniforms,
-    readonly weather: Weather,
-  ) {
+  readonly u: Uniforms
+  readonly weather: Weather
+  constructor(u: Uniforms, weather: Weather) {
+    this.u = u
+    this.weather = weather
     const none = new DataTexture(new Float32Array([1e6]), 1, 1, RedFormat, FloatType)
     none.needsUpdate = true
     this.share = {
@@ -430,7 +454,7 @@ export class Motes {
       uBlow: { value: this.blow },
       uCold: { value: 0 },
       uFalls: { value: weather.falls },
-      uBox: { value: weather.box as Vector4 },
+      uBox: { value: weather.box },
       ...Object.fromEntries(
         (
           [
@@ -457,7 +481,7 @@ export class Motes {
   }
   *open(): Steps {
     this.share.tPics.value = yield* atlas()
-    this.pools = Object.fromEntries(LOTS.map((l) => [l, new Pool(l, this.share)])) as Record<Lot, Pool>
+    this.pools = fromKeys(LOTS, (l) => new Pool(l, this.share))
     this.group.add(...LOTS.map((l) => this.pools[l].mesh))
     yield
   }
@@ -469,13 +493,19 @@ export class Motes {
   burst(kind: Name, x: number, y: number, z: number, n: number, o: How = {}) {
     const m: Mote = KINDS[kind]
     const pool = this.pools[lotOf(m)]
-    if (n < 1) n = Math.random() < n ? 1 : 0
+    if (n < 1) {
+      n = Math.random() < n ? 1 : 0
+    }
     const [vx, vy, vz] = o.v ?? [0, 0, 0]
-    if (o.tint !== undefined) _c.set(o.tint)
-    else _c.setRGB(1, 1, 1)
-    const [r, g, b] = [_c.r, _c.g, _c.b]
+    if (o.tint !== undefined) {
+      c_.set(o.tint)
+    } else {
+      c_.setRGB(1, 1, 1)
+    }
+    const [r, g, b] = [c_.r, c_.g, c_.b]
     for (let i = 0; i < n; i++) {
-      const when = this.time + (o.after ?? 0) + (o.over ? (o.over * (i + Math.random())) / n : 0)
+      const over = o.over ?? 0
+      const when = this.time + (o.after ?? 0) + (over !== 0 ? (over * (i + Math.random())) / n : 0)
       pool.put(
         pool.next(when + m.life[1]),
         x,
@@ -500,13 +530,14 @@ export class Motes {
   /** For what is drawn a long way behind itself: one after the other on the very same way, each a little later. */
   train(kind: Name, x: number, y: number, z: number, n: number, o: How & { lag: number }) {
     const seed = o.seed ?? Math.random() * 600
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       this.burst(kind, x, y, z, 1, {
         ...o,
         seed,
         after: (o.after ?? 0) + i * o.lag,
         size: (o.size ?? 1) * (1 - (i / n) * 0.8),
       })
+    }
   }
 
   /** These go on for ever, until the same name is given to others. */
@@ -516,7 +547,9 @@ export class Motes {
   }
   /** Less of what goes on for ever, or none: 0 to 1. */
   turn(of: string, much: number) {
-    for (const [lot, a, b] of this.spans.get(of) ?? []) this.pools[lot].much(a, b, much)
+    for (const [lot, a, b] of this.spans.get(of) ?? []) {
+      this.pools[lot].much(a, b, much)
+    }
   }
   private lay() {
     const at: Record<Lot, number> = { slow: 0, quick: 0, metal: 0 }
@@ -526,17 +559,19 @@ export class Motes {
       metal: this.pools.metal.standing,
     }
     this.spans.clear()
-    for (const list of this.groups.values())
+    for (const list of this.groups.values()) {
       for (const s of list) {
         const lot = lotOf(KINDS[s.kind])
         const pool = this.pools[lot]
         const n = Math.min(s.n, pool.ever - at[lot])
-        if (n <= 0) continue
-        _c.set(s.tint ?? '#fff')
+        if (n <= 0) {
+          continue
+        }
+        c_.set(s.tint ?? '#fff')
         const [vx, vy, vz] = s.v ?? [0, 0, 0]
         const first = at[lot]
         const start = Math.random()
-        for (let i = 0; i < n; i++)
+        for (let i = 0; i < n; i++) {
           pool.put(
             at[lot]++,
             ...s.at,
@@ -545,26 +580,32 @@ export class Motes {
             vy,
             vz,
             NUMBER[s.kind],
-            _c.r,
-            _c.g,
-            _c.b,
+            c_.r,
+            c_.g,
+            c_.b,
             s.size ?? 1,
             s.floor ?? s.at[2],
             s.wide ?? 1,
             Math.random() * 600,
             1,
           )
+        }
         if (s.of) {
           const l = this.spans.get(s.of) ?? []
           l.push([lot, first, at[lot]])
           this.spans.set(s.of, l)
         }
       }
+    }
     for (const l of LOTS) {
       const pool = this.pools[l]
       pool.standing = at[l]
-      if (at[l] < was[l]) pool.standing = was[l]
-      for (let i = at[l]; i < was[l]; i++) pool.much(i, i + 1, 0)
+      if (at[l] < was[l]) {
+        pool.standing = was[l]
+      }
+      for (let i = at[l]; i < was[l]; i++) {
+        pool.much(i, i + 1, 0)
+      }
       pool.fresh = true
     }
   }
@@ -584,8 +625,9 @@ export class Motes {
     life = 1.2,
     after = 0,
   ) {
-    if (this.flares.length < 60)
+    if (this.flares.length < 60) {
       this.flares.push({ x, y, z, reach, much, life, age: -after, c: new Color(color).lerp(WHITE, 0.22) })
+    }
   }
   /** A light that burns on, for this frame only: say it again every frame. For fires, floats, engines. Only the eight strongest of all are drawn. */
   lamp(x: number, y: number, z: number, color: ColorRepresentation, much: number, reach: number) {
@@ -593,26 +635,30 @@ export class Motes {
     Object.assign(q, { x, y, z, reach, much })
     q.c.set(color)
   }
-  private burning: Array<Flare> = []
+  private readonly burning: Array<Flare> = []
   /** Once the sky has said how bright it is. */
   shine(dt: number) {
     const { u } = this
     // Up in a tenth of a second, then slowly down, like the stars of a rocket.
     const now = (q: Flare) =>
-      (q.life ? (q.age < 0 ? 0 : Math.min(1, q.age / 0.12) * Math.exp((-3 * q.age) / q.life)) : 1) * q.much
-    for (const q of this.flares) q.age += dt
+      (q.life !== 0 ? (q.age < 0 ? 0 : Math.min(1, q.age / 0.12) * Math.exp((-3 * q.age) / q.life)) : 1) * q.much
+    for (const q of this.flares) {
+      q.age += dt
+    }
     this.flares = this.flares.filter((q) => q.age < q.life * 1.6)
     const all = [...this.flares, ...this.burning.slice(0, this.lamps)]
       .map((q) => ({ q, k: now(q) }))
       .filter((e) => e.k > 0.004)
-    if (all.length > FLARES) all.sort((a, b) => b.k * b.q.reach - a.k * a.q.reach)
+    if (all.length > FLARES) {
+      all.sort((a, b) => b.k * b.q.reach - a.k * a.q.reach)
+    }
     // The last of them makes room without a jump.
     const spare = all[FLARES] ? all[FLARES].k * all[FLARES].q.reach : 0
     all.length = Math.min(all.length, FLARES)
     all.forEach(({ q, k }, i) => {
       const s = Math.max(0, k - spare / q.reach)
-      u.uFlare.value[i].set(q.x, q.y, q.z, q.reach)
-      u.uFlareCol.value[i].set(q.c.r * s, q.c.g * s, q.c.b * s)
+      u.uFlare.value[i]!.set(q.x, q.y, q.z, q.reach)
+      u.uFlareCol.value[i]!.set(q.c.r * s, q.c.g * s, q.c.b * s)
     })
     u.uFlares.value = all.length
     this.lamps = 0
@@ -632,9 +678,13 @@ export class Motes {
       this.share.tFar.value = this.seen
       this.share.uSoft.value = 1
     }
-    for (const l of LOTS) this.pools[l].flush(this.time)
+    for (const l of LOTS) {
+      this.pools[l].flush(this.time)
+    }
   }
   clear() {
-    for (const l of LOTS) this.pools[l].clear()
+    for (const l of LOTS) {
+      this.pools[l].clear()
+    }
   }
 }

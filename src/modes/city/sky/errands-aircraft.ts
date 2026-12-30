@@ -3,7 +3,7 @@ import { BANNERS } from '../ui/words'
 import { lie, type Lie, smooth } from './routes'
 
 import type { Errand } from './errands'
-import { _a, _b, _l, FAR, PI, across, behind, open, lake, solo, every, trail, back } from './errand-tools'
+import { a_, b_, l_, FAR, PI, across, behind, open, lake, solo, every, trail, back } from './errand-tools'
 import { dots, LINES } from './errand-signs'
 
 export const AIRCRAFT: Array<Errand> = [
@@ -22,7 +22,9 @@ export const AIRCRAFT: Array<Errand> = [
       }
       by.push([q[0], q[1], high + 14])
       const c = yield* w.plot({ by, speed: 9.5, radius: 17, wide: 3, clear: 7, climb: 0.22, lean: 0.55 })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       w.cloth.say(w.any(BANNERS))
       const l = lie()
       return {
@@ -44,9 +46,9 @@ export const AIRCRAFT: Array<Errand> = [
           scale: 1.15,
           also: (t, _dt, _l, k) => {
             w.cloth.lay((s, out) => behind(c, t, 4 + s, 9.5, 0, out, -0.1), l, t, k)
-            behind(c, t, 1.6, 9.5, 0, _a)
-            behind(c, t, 4.1, 9.5, 0, _b)
-            w.ropes.line(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z - 0.1, 0.03, '#6b5b4c')
+            behind(c, t, 1.6, 9.5, 0, a_)
+            behind(c, t, 4.1, 9.5, 0, b_)
+            w.ropes.line(a_.x, a_.y, a_.z, b_.x, b_.y, b_.z - 0.1, 0.03, '#6b5b4c')
           },
           over: () => {
             w.cloth.mesh.visible = false
@@ -74,10 +76,12 @@ export const AIRCRAFT: Array<Errand> = [
           { at: 0.6, kind: 'roll' },
         ],
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const o = lie()
       const smoke = trail(42, (t) => {
-        c.at(t, o)
+        c.lieAt(t, o)
         w.smoke.at(back(o, -1.4, 0, -0.05), '#ffffff', 0.6, 4.2)
       })
       return solo(w, c, 'walker', {
@@ -161,7 +165,9 @@ export const AIRCRAFT: Array<Errand> = [
         via: [[w.mid.x, w.mid.y]],
         stunts: [{ at: 0.5, kind: 'loop', r: 17 }],
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const s = w.squad('jet', 5, ['#c8412d', '#f4f4f0', '#f4f4f0', '#2f6fb0', '#2f6fb0'])
       const place = [
         [0, 0],
@@ -173,9 +179,9 @@ export const AIRCRAFT: Array<Errand> = [
       const colors = ['#f4f4f4', '#e2483a', '#e2483a', '#3f7fd0', '#3f7fd0']
       const l = lie()
       const smoke = trail(66, (t) =>
-        place.forEach(([b, y], i) => {
+        place.forEach(([b = 0, y = 0], i) => {
           behind(c, t, b, 30, y, l)
-          w.smoke.at(back(l, -1.5), colors[i], 0.95, 4.4)
+          w.smoke.at(back(l, -1.5), colors[i]!, 0.95, 4.4)
         }),
       )
       return {
@@ -193,11 +199,13 @@ export const AIRCRAFT: Array<Errand> = [
         news: 'Jets over the city. Everything not clamped falls off shelves',
         lead: (t, out, i = 0) => void behind(c, t, i * 5, 30, 0, out),
         draw: (t, dt, k) => {
-          place.forEach(([b, y], i) => {
+          place.forEach(([b = 0, y = 0], i) => {
             behind(c, t, b, 30, y, l)
             s.set(i, l, k, t)
           })
-          if (dt > 0 && k > 0.95) smoke(t)
+          if (dt > 0 && k > 0.95) {
+            smoke(t)
+          }
         },
       }
     },
@@ -212,8 +220,10 @@ export const AIRCRAFT: Array<Errand> = [
     *plan(w) {
       const [dx, dy] = [2.3, 2.7]
       const fits = LINES.map((t) => ({ t, ...dots(t) })).filter((q) => q.wide * dx < w.long * 1.05 + 20)
-      const q = w.any(fits)
-      if (!q) return null
+      const q = w.some(fits)
+      if (!q) {
+        return null
+      }
       const v = 15
       const z = w.max.z + 24 + w.lift
       const x0 = w.mid.x - (q.wide * dx) / 2
@@ -231,7 +241,9 @@ export const AIRCRAFT: Array<Errand> = [
         clear: 10,
         climb: 0.3,
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const s = w.squad('jetlet', 5, ['#e2553a', '#e2553a', '#e2553a', '#e2553a', '#e2553a'])
       const l = lie()
       let done = -1e9
@@ -247,16 +259,19 @@ export const AIRCRAFT: Array<Errand> = [
         distance: 24,
         outside: 0.5,
         news: 'Five planes write something overhead. City argues about the font',
-        lead: (t, out) => void c.at(t, out),
+        lead: (t, out) => void c.lieAt(t, out),
         draw: (t, _dt, k) => {
-          c.at(t, _a)
+          c.lieAt(t, a_)
           for (let i = 0; i < 5; i++) {
             behind(c, t, Math.abs(i - 2) * 0.9, v, (2 - i) * dy, l)
             s.set(i, l, k * 0.8, t)
           }
-          const col = (_a.x - x0) / dx
-          for (const [x, y] of q.out)
-            if (x > done && x <= col) w.smoke.puff(x0 + x * dx, _a.y + (2 - y) * dy, _a.z, '#ffffff', 2.1, 34)
+          const col = (a_.x - x0) / dx
+          for (const [x, y] of q.out) {
+            if (x > done && x <= col) {
+              w.smoke.puff(x0 + x * dx, a_.y + (2 - y) * dy, a_.z, '#ffffff', 2.1, 34)
+            }
+          }
           done = Math.max(done, col)
         },
       }
@@ -269,7 +284,9 @@ export const AIRCRAFT: Array<Errand> = [
     wind: 0.5,
     *plan(w) {
       const s = open(w, 3)
-      if (!s) return null
+      if (!s) {
+        return null
+      }
       const a = w.rng.next() * 6.28
       const c = yield* across(w, {
         high: 17,
@@ -281,20 +298,22 @@ export const AIRCRAFT: Array<Errand> = [
         from: a,
         via: [[s.x, s.y]],
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const box = w.squad('crate')
       const [l, m] = [lie(), lie()]
       let best = 1e9
       let at = 0
       for (let t = 0; t < c.time; t += 0.2) {
-        c.at(t, l)
+        c.lieAt(t, l)
         const d = Math.hypot(l.x - s.x, l.y - s.y)
         if (d < best) {
           best = d
           at = t
         }
       }
-      c.at(at, l)
+      c.lieAt(at, l)
       const from = l.z - 0.8
       const fall = (from - s.z - 0.5) / 2.3
       const d = solo(w, c, 'mail', {
@@ -317,16 +336,21 @@ export const AIRCRAFT: Array<Errand> = [
         life: Math.max(c.time, at + fall + 24),
         // It has two places to be: where it is, and where the box comes down.
         lead: (t, out, i = 0) => {
-          if (i) {
+          if (i !== 0) {
             out.x = s.x
             out.y = s.y
             out.z = Math.max(s.z, from - Math.max(0, t - at) * 2.3)
-          } else c.at(Math.min(t, c.time - 0.1), out)
+          } else {
+            c.lieAt(Math.min(t, c.time - 0.1), out)
+          }
         },
         draw: (t, dt, k, sky) => {
           d.draw(Math.min(t, c.time - 0.1), dt, k * (1 - smooth(c.time - 1.4, c.time, t)), sky)
           const u = t - at
-          if (u < 0) return box.set(0, m, 0, t)
+          if (u < 0) {
+            box.set(0, m, 0, t)
+            return
+          }
           const down = smooth(fall, fall + 0.2, u)
           m.x = s.x
           m.y = s.y
@@ -348,24 +372,31 @@ export const AIRCRAFT: Array<Errand> = [
     *plan(w) {
       const farm = w.level.farm
       const s = farm ? { x: farm[0], y: farm[1], z: w.top(farm[0], farm[1]), r: 7 } : open(w, 4.5)
-      if (!s || !Number.isFinite(s.z)) return null
+      if (!s || !Number.isFinite(s.z)) {
+        return null
+      }
       const a = w.rng.next() * 6.28
       const [ux, uy] = [Math.cos(a), Math.sin(a)]
       const by: Array<[number, number, number?]> = []
       const p = w.rim(a + PI, FAR)
       by.push([p[0], p[1], w.max.z + 18])
       for (let i = 0; i < 4; i++) {
-        const [d, side] = [i % 2 ? -1 : 1, (i - 1.5) * 3.1]
-        for (const e of [-26, -s.r, s.r, 26])
+        const [d, side] = [i % 2 !== 0 ? -1 : 1, (i - 1.5) * 3.1]
+        for (const e of [-26, -s.r, s.r, 26]) {
           by.push([s.x + ux * e * d - uy * side, s.y + uy * e * d + ux * side, Math.abs(e) > 20 ? s.z + 12 : s.z + 2.2])
+        }
       }
       const q = w.rim(a + PI * 0.7, FAR)
       by.push([q[0], q[1], w.max.z + 22])
       const c = yield* w.plot({ by, speed: 12, radius: 8, wide: 1.8, clear: 1.9, climb: 0.55, lean: 1.1 })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const spray = every(46, (n) => {
-        if (Math.hypot(_l.x - s.x, _l.y - s.y) > s.r + 4 || _l.z - s.z > 7) return
-        const g = back(_l, -0.4, ((n % 7) - 3) * 0.45, -0.25)
+        if (Math.hypot(l_.x - s.x, l_.y - s.y) > s.r + 4 || l_.z - s.z > 7) {
+          return
+        }
+        const g = back(l_, -0.4, ((n % 7) - 3) * 0.45, -0.25)
         w.smoke.puff(g.x, g.y, g.z, '#e4f0d6', 0.6, 3.4, 0, 0, -1.3)
       })
       return solo(w, c, 'duster', {
@@ -383,7 +414,7 @@ export const AIRCRAFT: Array<Errand> = [
         distance: 9,
         outside: 0.8,
         also: (_t, dt, l) => {
-          Object.assign(_l, l)
+          Object.assign(l_, l)
           spray(dt)
         },
       })
@@ -397,14 +428,17 @@ export const AIRCRAFT: Array<Errand> = [
     *plan(w) {
       // Not where it is ice.
       const lanes = (yield* lake(w)).filter((q) => !w.iced(q.x, q.y, q.z))
-      if (!lanes.length) return null
+      if (lanes.length === 0) {
+        return null
+      }
       // Another one each time it has to ask again.
-      const e = lanes[Math.round(w.lift / 7) % lanes.length]
+      const e = lanes[Math.round(w.lift / 7) % lanes.length]!
       yield
       const [turn, half] = [e.turn + (w.rng.next() < 0.5 ? PI : 0), e.half]
       const [ux, uy] = [Math.cos(turn), Math.sin(turn)]
       const [p, q] = [w.rim(turn + PI - 0.5, FAR), w.rim(turn + 0.5, FAR)]
-      const at = (d: number, z?: number): [number, number, number?] => [e.x + ux * d, e.y + uy * d, z]
+      const at = (d: number, z?: number): [number, number, number?] =>
+        z === undefined ? [e.x + ux * d, e.y + uy * d] : [e.x + ux * d, e.y + uy * d, z]
       const wet = e.z + 0.56
       const by: Array<[number, number, number?]> = [
         [p[0], p[1], w.max.z + 20],
@@ -427,10 +461,14 @@ export const AIRCRAFT: Array<Errand> = [
         touch: { x: e.x, y: e.y, z: wet, r: 2 },
         speed: (_k, x, y) => 13 - 9 * Math.exp(-((x - e.x) ** 2 + (y - e.y) ** 2) / (half * half + 60)),
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const spray = every(38, (n) => {
-        if (_l.z - wet > 0.18) return
-        const g = back(_l, -0.6, (n % 2 ? 1 : -1) * 0.42, -0.5)
+        if (l_.z - wet > 0.18) {
+          return
+        }
+        const g = back(l_, -0.6, (n % 2 !== 0 ? 1 : -1) * 0.42, -0.5)
         w.smoke.puff(g.x, g.y, g.z, '#ffffff', 0.35, 1.1, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, 0.8)
       })
       return solo(w, c, 'seaplane', {
@@ -444,7 +482,7 @@ export const AIRCRAFT: Array<Errand> = [
         distance: 10,
         outside: 0.9,
         also: (_t, dt, l) => {
-          Object.assign(_l, l)
+          Object.assign(l_, l)
           spray(dt)
         },
       })
@@ -456,7 +494,9 @@ export const AIRCRAFT: Array<Errand> = [
     weight: 0.7,
     *plan(w) {
       const s = w.trouble ?? open(w, 2)
-      if (!s) return null
+      if (!s) {
+        return null
+      }
       const a = w.rng.next() * 6.28
       const c = yield* across(w, {
         high: 12,
@@ -469,12 +509,16 @@ export const AIRCRAFT: Array<Errand> = [
         to: a + PI - 0.6,
         via: [[s.x, s.y, s.z + 9]],
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const at = [s.x, s.y]
       const pour = every(90, () => {
-        const d = Math.hypot(_l.x - at[0], _l.y - at[1])
-        if (d > 9) return
-        const g = back(_l, -0.2, (Math.random() - 0.5) * 0.6, -0.5)
+        const d = Math.hypot(l_.x - at[0]!, l_.y - at[1]!)
+        if (d > 9) {
+          return
+        }
+        const g = back(l_, -0.2, (Math.random() - 0.5) * 0.6, -0.5)
         w.smoke.puff(
           g.x,
           g.y,
@@ -482,8 +526,8 @@ export const AIRCRAFT: Array<Errand> = [
           '#dff3f4',
           0.75,
           2.6,
-          Math.cos(_l.yaw) * 7 + (Math.random() - 0.5) * 2,
-          Math.sin(_l.yaw) * 7 + (Math.random() - 0.5) * 2,
+          Math.cos(l_.yaw) * 7 + (Math.random() - 0.5) * 2,
+          Math.sin(l_.yaw) * 7 + (Math.random() - 0.5) * 2,
           -9 - Math.random() * 3,
         )
       })
@@ -500,7 +544,7 @@ export const AIRCRAFT: Array<Errand> = [
         distance: 12,
         outside: 1,
         also: (_t, dt, l) => {
-          Object.assign(_l, l)
+          Object.assign(l_, l)
           pour(dt)
         },
       })
@@ -564,8 +608,10 @@ export const AIRCRAFT: Array<Errand> = [
       })
       const o = lie()
       const smoke = trail(30, (t) => {
-        c?.at(t, o)
-        for (const y of [0.8, -0.8]) w.smoke.at(back(o, -2.6, y, -0.2), '#ffffff', 2.1, 20)
+        c?.lieAt(t, o)
+        for (const y of [0.8, -0.8]) {
+          w.smoke.at(back(o, -2.6, y, -0.2), '#ffffff', 2.1, 20)
+        }
       })
       return (
         c &&
@@ -596,13 +642,16 @@ export const AIRCRAFT: Array<Errand> = [
     *plan(w) {
       // Hot ground lifts: lava, a desert, a roof. It goes round over it for nothing.
       const hot = w.level.land.lava[0] ?? w.level.land.roosts[0] ?? open(w, 2)
-      if (!hot) return null
+      if (!hot) {
+        return null
+      }
       const a = w.rng.next() * 6.28
       const [p, q] = [w.rim(a + 2.4, FAR), w.rim(a + 0.6, FAR)]
       const low = Math.max(w.max.z + 7, hot.z + 9) + w.lift
       const by: Array<[number, number, number?]> = [[p[0], p[1], low + 26]]
-      for (let i = 0; i <= 24; i++)
+      for (let i = 0; i <= 24; i++) {
         by.push([hot.x + Math.cos(a + (i * PI) / 3) * 9, hot.y + Math.sin(a + (i * PI) / 3) * 9, low + i * 1.1])
+      }
       by.push([q[0], q[1], low + 14])
       const c = yield* w.plot({ by, speed: 8, radius: 8, wide: 2.6, clear: 5, climb: 0.22, lean: 0.75 })
       return (

@@ -28,7 +28,7 @@ const cat = (c: Clay) => {
     q.face(() =>
       c.fine(() =>
         c.both((s) => {
-          for (const h of [0, 0.004])
+          for (const h of [0, 0.004]) {
             c.rod(
               q.at(0.034, s * 0.012, -0.01 + h),
               q.at(0.03, s * 0.038, -0.012 + h * 2),
@@ -37,6 +37,7 @@ const cat = (c: Clay) => {
               '#ffffff',
               3,
             )
+          }
         }),
       ),
     )
@@ -52,7 +53,7 @@ const cat = (c: Clay) => {
       [0.068, 0.124, 0.007],
       [0.084, 0.122, 0.003],
     ],
-    (a) => (Math.floor(a * 9) % 2 ? '#c8bdb2' : '#efe9e2'),
+    (a) => (Math.floor(a * 9) % 2 !== 0 ? '#c8bdb2' : '#efe9e2'),
   )
 }
 const pigeon = (c: Clay) => {
@@ -120,7 +121,7 @@ const raccoon = (c: Clay) => {
       [0.13, -0.03, 0.021],
       [0.155, -0.028, 0.004],
     ],
-    (a) => (Math.floor(a * 9.9) % 2 ? '#2b2a30' : '#a4a2a4'),
+    (a) => (Math.floor(a * 9.9) % 2 !== 0 ? '#2b2a30' : '#a4a2a4'),
     8,
   )
 }
@@ -182,7 +183,7 @@ const sheep = (c: Clay) => {
       0.076,
       0.062,
       0.062,
-      i % 3 ? w : '#ebe5d8',
+      i % 3 !== 0 ? w : '#ebe5d8',
       0,
       c.far ? 0 : 1,
     )
@@ -321,30 +322,32 @@ export const hen = (c: Clay) => {
       [-0.008, 0.024],
       [0.004, 0.03],
       [0.015, 0.024],
-    ])
+    ] as const) {
       c.ball(b.hx + x, 0, b.hz + h, 0.013, 0.007, 0.018, '#d8281e', 0, 0)
+    }
     c.ball(b.hx + 0.022, 0, b.hz - 0.014, 0.01, 0.009, 0.018, '#d8281e', 0, 0)
   })
   const [x, z] = b.on(-0.055, 0.02)
   c.on(8, [x, z, 0.8, 0], () => {
-    for (let i = -2; i <= 2; i++)
-      c.flat(
+    for (let i = -2; i <= 2; i++) {
+      c.sheet(
         [
           [x + 0.01, i * 0.003, z],
           [x - 0.03, i * 0.012, z + 0.045],
           [x - 0.052, i * 0.013, z + 0.034],
           [x - 0.012, i * 0.003, z - 0.012],
-        ] as Array<V3>,
+        ] satisfies Array<V3>,
         '#5a2f1c',
-      ).flat(
+      ).sheet(
         [
           [x - 0.012, i * 0.003, z - 0.012],
           [x - 0.052, i * 0.013, z + 0.034],
           [x - 0.03, i * 0.012, z + 0.045],
           [x + 0.01, i * 0.003, z],
-        ] as Array<V3>,
+        ] satisfies Array<V3>,
         '#7a4224',
       )
+    }
   })
 }
 
@@ -364,7 +367,7 @@ const swallow = (c: Clay) => {
     tail: [0.075, 0.012, '#1c2740'],
   })
   c.both((s) =>
-    c.flat(
+    c.sheet(
       [
         [-0.09, s * 0.008, 0.03],
         [-0.15, s * 0.034, 0.03],
@@ -751,7 +754,7 @@ const burrow = (c: Clay) => {
       0.085 * k,
       0.08 * k,
       0.052 * k,
-      i % 3 ? '#8a6a48' : '#9a7a56',
+      i % 3 !== 0 ? '#8a6a48' : '#9a7a56',
       0,
       c.far ? 0 : 1,
     )
@@ -761,7 +764,7 @@ const burrow = (c: Clay) => {
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4
       const r = 0.15 + (i % 3) * 0.024
-      c.ball(Math.cos(a) * r, Math.sin(a) * r, 0.004, 0.026, 0.022, 0.018, i % 2 ? '#7a5c3e' : '#9a7a56', 0, 0)
+      c.ball(Math.cos(a) * r, Math.sin(a) * r, 0.004, 0.026, 0.022, 0.018, i % 2 !== 0 ? '#7a5c3e' : '#9a7a56', 0, 0)
     }
   })
   c.bones = { fore: 0, hind: 0, hip: 0, neck: [0, 0], skull: [0, 0], nose: [0, 0], belly: 0 }

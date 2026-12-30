@@ -72,6 +72,9 @@ const SCENES = {
   whale: event('whale', 8.2, 36),
 }
 const s = await studio({ width: 1280, height: 720, scale: 1.5 })
-for (const [name, go] of Object.entries(SCENES))
-  if (!which || which.includes(name)) await go(s, name === 'city' ? name : `city-${name}`)
+for (const [name, go] of Object.entries(SCENES)) {
+  if (!which || which.includes(name)) {
+    await go(s, name === 'city' ? name : `city-${name}`)
+  }
+}
 await s.close()

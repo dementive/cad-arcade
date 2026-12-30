@@ -30,17 +30,17 @@ import { beamGeometry, boxes, paint } from '../render/kit'
 import { beamMaterial, type Uniforms } from '../render/shaders'
 import { farWagon, gondolaGeometry, jibGeometry, noseGeometry, ringGeometry, wagonGeometry } from '../render/models'
 import type { Machine } from '../places/landmarks'
-import { byTag, roleOf } from '../people/casts'
+import { byTag, type Dressee, roleOf } from '../people/casts'
 import { Crowd, Someone } from '../people/crowd'
 import { cumulative, lineSample } from '../streets/roads'
 import { hash } from '../sim/geom'
-import type { Agent, Sim } from '../sim/sim'
+import type { Sim } from '../sim/sim'
 
-const _m = new Matrix4()
-const _q = new Quaternion()
-const _p = new Vector3()
-const _s = new Vector3(1, 1, 1)
-const _one = new Vector3(1, 1, 1)
+const m_ = new Matrix4()
+const q_ = new Quaternion()
+const p_ = new Vector3()
+const s_ = new Vector3(1, 1, 1)
+const one_ = new Vector3(1, 1, 1)
 const Z = new Vector3(0, 0, 1)
 const Y = new Vector3(0, 1, 0)
 
@@ -70,13 +70,14 @@ export const puffs = (
   const c = new Float32Array(total * 4)
   const col = new Color()
   let i = 0
-  for (const p of list)
+  for (const p of list) {
     for (let k = 0; k < p.n; k++, i++) {
       a.set([...p.at, k / p.n + Math.random() * 0.08], i * 4)
       b.set([...p.drift, p.life], i * 4)
       col.set(p.color)
       c.set([col.r, col.g, col.b, p.size], i * 4)
     }
+  }
   g.setAttribute('aA', new InstancedBufferAttribute(a, 4))
   g.setAttribute('aB', new InstancedBufferAttribute(b, 4))
   g.setAttribute('aC', new InstancedBufferAttribute(c, 4))
@@ -98,8 +99,10 @@ export const puffs = (
   })
   const mesh = new InstancedMesh(g, m, Math.max(1, total))
   mesh.count = total
-  _m.identity()
-  for (let k = 0; k < total; k++) mesh.setMatrixAt(k, _m)
+  m_.identity()
+  for (let k = 0; k < total; k++) {
+    mesh.setMatrixAt(k, m_)
+  }
   mesh.frustumCulled = false
   mesh.renderOrder = 6
   return mesh
@@ -109,13 +112,13 @@ export const puffs = (
 
 export class Trains implements Actor {
   group = new Group()
-  private at: Array<number>
-  private path: Array<P2>
-  private len: number
-  private wagons: InstancedMesh
-  private beam: InstancedMesh
-  private heads: Array<{ s: number; v: number; wait: number }>
-  private stops: Array<number>
+  private readonly at: Array<number>
+  private readonly path: Array<P2>
+  private readonly len: number
+  private readonly wagons: InstancedMesh
+  private readonly beam: InstancedMesh<BufferGeometry, MeshBasicMaterial>
+  private readonly heads: Array<{ s: number; v: number; wait: number }>
+  private readonly stops: Array<number>
   readonly cars = 9
   /** Which station each train is standing at, or -1; and the middle of each train. */
   calls: Array<{ at: number; pos: Vector3; dir: Vector3 }> = []
@@ -125,29 +128,30 @@ export class Trains implements Actor {
   alpha = 1
   pos = new Vector3()
   dir = new Vector3(1, 0, 0)
-  constructor(
-    loop: Array<P2>,
-    readonly z: number,
-    material: Material,
-    readonly level: Level,
-  ) {
-    this.path = [...loop, loop[0]]
+  readonly z: number
+  readonly level: Level
+  constructor(loop: Array<P2>, z: number, material: Material, level: Level) {
+    this.z = z
+    this.level = level
+    this.path = [...loop, loop[0]!]
     this.at = cumulative(this.path)
-    this.len = this.at[this.at.length - 1]
+    this.len = this.at[this.at.length - 1]!
     // Up to four; two when they run by themselves.
     this.heads = [0, 0.5, 0.25, 0.75].map((k) => ({ s: 20 + this.len * k, v: 0, wait: 0 }))
     // The middle of the train stops at the middle of the platform.
-    this.stops = level.stations.length
-      ? level.stations.map((s) => (s.s + 9.5) % this.len)
-      : [this.len * 0.08, this.len * 0.45, this.len * 0.76]
+    this.stops =
+      level.stations.length !== 0
+        ? level.stations.map((s) => (s.s + 9.5) % this.len)
+        : [this.len * 0.08, this.len * 0.45, this.len * 0.76]
     this.calls = this.heads.map(() => ({ at: -1, pos: new Vector3(), dir: new Vector3(1, 0, 0) }))
     const wagon = wagonGeometry()
     const n = this.heads.length * this.cars
     this.wagons = new InstancedMesh(wagon, material, n)
     this.wagons.userData.steps = [wagon, farWagon()]
     const c = new Color()
-    for (let i = 0; i < n; i++)
-      this.wagons.setColorAt(i, c.set(['#b63a2e', '#2f6e7e', '#c98a2b', '#4d6b3c'][Math.floor(i / this.cars)]))
+    for (let i = 0; i < n; i++) {
+      this.wagons.setColorAt(i, c.set(['#b63a2e', '#2f6e7e', '#c98a2b', '#4d6b3c'][Math.floor(i / this.cars)]!))
+    }
     this.wagons.castShadow = this.wagons.receiveShadow = true
     this.wagons.frustumCulled = false
     this.beam = new InstancedMesh(beamGeometry(7, 2.4), beamMaterial(), this.heads.length)
@@ -165,28 +169,32 @@ export class Trains implements Actor {
   }
   /** How far along the first of them is. */
   get front() {
-    return this.heads[0].s - 0.5
+    return this.heads[0]!.s - 0.5
   }
   update(dt: number, _time: number, night: number) {
-    ;(this.beam.material as MeshBasicMaterial).color.setScalar(night * 1.2)
+    this.beam.material.color.setScalar(night * 1.2)
     const o = { x: 0, y: 0, dx: 1, dy: 0 }
     const noses = this.group.children.filter((c) => c.name === 'nose')
     const rail = this.sim?.transit.rail
     this.heads.forEach((h, t) => {
       const real = rail?.trains[t]
       if (rail ? !real : t > 1) {
-        for (let i = 0; i < this.cars; i++) this.wagons.setMatrixAt(t * this.cars + i, _m.makeScale(0, 0, 0))
-        this.beam.setMatrixAt(t, _m)
-        noses[t].visible = false
-        this.calls[t].at = -1
+        for (let i = 0; i < this.cars; i++) {
+          this.wagons.setMatrixAt(t * this.cars + i, m_.makeScale(0, 0, 0))
+        }
+        this.beam.setMatrixAt(t, m_)
+        noses[t]!.visible = false
+        this.calls[t]!.at = -1
         return
       }
       if (rail && real) {
         const moved = (real.s - real.ps + rail.loop) % rail.loop
         const s = (real.ps + moved * this.alpha) % rail.loop
-        if (h.wait > 0 && real.at < 0) this.onHorn(this.pos.x, this.pos.y)
+        if (h.wait > 0 && real.at < 0) {
+          this.onHorn(this.pos.x, this.pos.y)
+        }
         h.wait = real.at >= 0 ? 1 : 0
-        this.calls[t].at = real.at
+        this.calls[t]!.at = real.at
         // Theirs is measured to the very front.
         h.s = (s + this.len) % this.len
       } else {
@@ -200,7 +208,7 @@ export class Trains implements Actor {
             which = i
           }
         })
-        this.calls[t].at = h.wait > 0 ? which : -1
+        this.calls[t]!.at = h.wait > 0 ? which : -1
         if (h.wait > 0) {
           h.wait -= dt
           h.v = 0
@@ -211,7 +219,9 @@ export class Trains implements Actor {
         } else {
           const want = near < 12 ? Math.max(0.9, near * 1.1) : 13
           h.v += Math.max(-10 * dt, Math.min(3 * dt, want - h.v))
-          if (near < 0.25) h.wait = 4
+          if (near < 0.25) {
+            h.wait = 4
+          }
         }
         h.s = (h.s + h.v * dt) % this.len
       }
@@ -221,25 +231,25 @@ export class Trains implements Actor {
         const fx = o.x
         const fy = o.y
         lineSample(this.path, this.at, (s - 0.55 + this.len) % this.len, o)
-        _q.setFromAxisAngle(Z, Math.atan2(fy - o.y, fx - o.x))
+        q_.setFromAxisAngle(Z, Math.atan2(fy - o.y, fx - o.x))
         this.wagons.setMatrixAt(
           t * this.cars + i,
-          _m.compose(_p.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.12), _q, _one),
+          m_.compose(p_.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.12), q_, one_),
         )
         if (i === 4) {
-          this.calls[t].pos.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.3)
-          this.calls[t].dir.set(1, 0, 0).applyQuaternion(_q)
+          this.calls[t]!.pos.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.3)
+          this.calls[t]!.dir.set(1, 0, 0).applyQuaternion(q_)
         }
         if (i === 0) {
-          _m.compose(_p.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.12), _q, _one)
-          const nose = noses[t]
-          nose.position.set(0.84, 0, 0).applyMatrix4(_m)
-          nose.quaternion.copy(_q)
+          m_.compose(p_.set((fx + o.x) / 2, (fy + o.y) / 2, this.z + 0.12), q_, one_)
+          const nose = noses[t]!
+          nose.position.set(0.84, 0, 0).applyMatrix4(m_)
+          nose.quaternion.copy(q_)
           if (t === 0) {
             this.pos.copy(nose.position)
-            this.dir.set(1, 0, 0).applyQuaternion(_q)
+            this.dir.set(1, 0, 0).applyQuaternion(q_)
           }
-          this.beam.setMatrixAt(t, _m.compose(_p.copy(nose.position).setZ(this.z + 0.14), _q, _one))
+          this.beam.setMatrixAt(t, m_.compose(p_.copy(nose.position).setZ(this.z + 0.14), q_, one_))
         }
       }
     })
@@ -254,25 +264,32 @@ export class Trains implements Actor {
 
 export class Machines implements Actor {
   group = new Group()
-  private steps: Array<(dt: number, time: number, night: number) => void> = []
+  private readonly steps: Array<(dt: number, time: number, night: number) => void> = []
   /** Where the rocket's flame is, for the smoke; null when it is quiet. */
   flame: Vector3 | null = null
   onLaunch: () => void = () => {}
   launch = () => {}
   /** Where it is seen from. */
   readonly eye = new Vector3()
-  constructor(
-    level: Level,
-    machines: Array<Machine>,
-    material: Material,
-    private u: Uniforms,
-  ) {
+  private readonly u: Uniforms
+  constructor(level: Level, machines: Array<Machine>, material: Material, u: Uniforms) {
+    this.u = u
     for (const m of machines) {
-      if (m.kind === 'wheel') this.wheel(m, material)
-      if (m.kind === 'carousel') this.carousel(m, material)
-      if (m.kind === 'rocket') this.rocket(m, material)
-      if (m.kind === 'beacon') this.beacon(m)
-      if (m.kind === 'crowd') this.crowd(m)
+      if (m.kind === 'wheel') {
+        this.wheel(m, material)
+      }
+      if (m.kind === 'carousel') {
+        this.carousel(m, material)
+      }
+      if (m.kind === 'rocket') {
+        this.rocket(m, material)
+      }
+      if (m.kind === 'beacon') {
+        this.beacon(m)
+      }
+      if (m.kind === 'crowd') {
+        this.crowd(m)
+      }
     }
     // Crane jibs.
     const jib = jibGeometry()
@@ -291,7 +308,7 @@ export class Machines implements Actor {
       [0, 1, 2].map((i) =>
         paint(new BoxGeometry(0.16, 0.05, 1).translate(0, 0, 0.5).rotateY((i * Math.PI * 2) / 3), '#f4f4f0'),
       ),
-    )!
+    )
     for (const w of level.turbines) {
       const g = new Mesh(blade, material)
       g.position.set(w.x, w.y - 0.3, w.z)
@@ -331,37 +348,39 @@ export class Machines implements Actor {
             '#f1ece0',
           ),
         )
-        for (let q = 1; q < 6; q++)
+        for (let q = 1; q < 6; q++) {
           parts.push(
             paint(
               new BoxGeometry(0.1, 0.05, 0.1)
                 .translate(0, 0, (m.s * q) / 5.6)
                 .rotateY(a)
                 .translate(0, y * 1.08, 0),
-              colors[(i + q) % 6],
+              colors[(i + q) % 6]!,
               1.99,
             ),
           )
+        }
         parts.push(
           paint(
             new BoxGeometry(0.13, 0.08, 0.13)
               .translate(0, 0, m.s)
               .rotateY(a)
               .translate(0, y * 1.08, 0),
-            colors[i % 6],
+            colors[i % 6]!,
             1.99,
           ),
         )
       }
     }
-    const frame = new Mesh(mergeGeometries(parts)!, material)
+    const frame = new Mesh(mergeGeometries(parts), material)
     frame.castShadow = true
     g.add(frame)
     const cabin = gondolaGeometry()
     const cabins = new InstancedMesh(cabin, material, n)
     const c = new Color()
-    for (let i = 0; i < n; i++)
-      cabins.setColorAt(i, c.set(['#d9553f', '#e3a93c', '#3f8f86', '#5676b8', '#b25a8e'][i % 5]))
+    for (let i = 0; i < n; i++) {
+      cabins.setColorAt(i, c.set(['#d9553f', '#e3a93c', '#3f8f86', '#5676b8', '#b25a8e'][i % 5]!))
+    }
     cabins.castShadow = true
     cabins.frustumCulled = false
     g.add(cabins)
@@ -372,10 +391,10 @@ export class Machines implements Actor {
         const a = (i / n) * Math.PI * 2 + t * 0.12
         cabins.setMatrixAt(
           i,
-          _m.compose(
-            _p.set(Math.sin(a) * m.s, 0, Math.cos(a) * m.s),
-            _q.setFromAxisAngle(Y, Math.sin(t * 1.3 + i) * 0.08),
-            _one,
+          m_.compose(
+            p_.set(Math.sin(a) * m.s, 0, Math.cos(a) * m.s),
+            q_.setFromAxisAngle(Y, Math.sin(t * 1.3 + i) * 0.08),
+            one_,
           ),
         )
       }
@@ -385,16 +404,17 @@ export class Machines implements Actor {
   }
   private carousel(m: Machine, material: Material) {
     const parts = [paint(new CylinderGeometry(1, 1, 0.1, 20).rotateX(Math.PI / 2).translate(0, 0, 0.1), '#f3ead6')]
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 12; i++) {
       parts.push(
         paint(
           new ConeGeometry(1.15, 0.6, 1, 1, false, (i / 12) * 6.2832, 6.2832 / 12)
             .rotateX(Math.PI / 2)
             .translate(0, 0, 1.35),
-          i % 2 ? '#f5efe2' : '#d9553f',
+          i % 2 !== 0 ? '#f5efe2' : '#d9553f',
           0.35,
         ),
       )
+    }
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 6.2832
       parts.push(
@@ -407,13 +427,13 @@ export class Machines implements Actor {
             0.13,
             0.22,
             0.14,
-            ['#e8e4da', '#7a4a2e', '#3a3d44'][i % 3],
+            ['#e8e4da', '#7a4a2e', '#3a3d44'][i % 3]!,
           ],
           [Math.cos(a) * 0.98, Math.sin(a) * 0.98, 1.02, 0.09, 0.09, 0.09, '#ffcf6b', 1.99],
         ]),
       )
     }
-    const mesh = new Mesh(mergeGeometries(parts)!, material)
+    const mesh = new Mesh(mergeGeometries(parts), material)
     mesh.position.set(m.x, m.y, m.z)
     mesh.castShadow = true
     this.steps.push((_, t) => {
@@ -446,7 +466,7 @@ export class Machines implements Actor {
       paint(new CylinderGeometry(0.71, 0.71, 0.4, 20).rotateX(Math.PI / 2).translate(0, 0, 2.7), '#c4452f'),
       paint(new ConeGeometry(0.33, 0.8, 16).rotateX(Math.PI / 2).translate(0, 0, 6.05), '#c4452f'),
       boxes([[0, -0.66, 3.55, 0.3, 0.12, 0.3, '#ffe1ad', 1.2]]),
-    ])!
+    ])
     const ship = new Mesh(g, material)
     ship.castShadow = true
     const fire = new Mesh(
@@ -468,7 +488,9 @@ export class Machines implements Actor {
     let h = 0
     let v = 0
     this.launch = () => {
-      if (state === 'wait') clock = 0
+      if (state === 'wait') {
+        clock = 0
+      }
     }
     this.steps.push((dt) => {
       clock -= dt
@@ -502,18 +524,21 @@ export class Machines implements Actor {
       fire.scale.set(1, 1, 0.8 + Math.random() * 0.5)
       ship.visible = state !== 'gone'
       ship.position.set(m.x, m.y, m.z + h)
-      if (state === 'up' && h < 2) ship.position.x += (Math.random() - 0.5) * 0.05
+      if (state === 'up' && h < 2) {
+        ship.position.x += (Math.random() - 0.5) * 0.05
+      }
       this.flame = fire.visible && h < 130 ? ship.position : null
     })
   }
   private beacon(m: Machine) {
     const g = new ConeGeometry(4.2, 34, 20, 1, true).translate(0, -17, 0).rotateZ(Math.PI / 2)
+    const uniforms = { n: { value: 0 } }
     const mat = shine(
       new ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
-        uniforms: { n: { value: 0 } },
+        uniforms,
         vertexShader:
           'varying float vX, vE; void main(){ vX = position.x / 34.; vec4 p = modelViewMatrix * vec4(position, 1.); vec3 q = normalize(normalMatrix * normal); vE = pow(abs(dot(q, normalize(p.xyz))), 2.) * smoothstep(4., 30., -p.z); gl_Position = projectionMatrix * p; }',
         fragmentShader:
@@ -528,7 +553,7 @@ export class Machines implements Actor {
     beams.add(a, b)
     this.steps.push((dt, _, night) => {
       beams.rotation.z += dt * 0.7
-      mat.uniforms.n.value = night
+      uniforms.n.value = night
       beams.visible = night > 0.05
     })
     this.group.add(beams)
@@ -542,8 +567,8 @@ export class Machines implements Actor {
     const seats: Array<{ x: number; y: number; z: number; a: number; r: number }> = []
     for (let t = 0; t < 13; t++) {
       const r = m.s * (0.62 + t * 0.031)
-      for (let q = 0; q < 64; q++)
-        if (q % 8 && rng.chance(0.8))
+      for (let q = 0; q < 64; q++) {
+        if (q % 8 !== 0 && rng.chance(0.8)) {
           seats.push({
             x: Math.cos((q / 64) * 6.2832) * r,
             y: Math.sin((q / 64) * 6.2832) * r,
@@ -551,31 +576,33 @@ export class Machines implements Actor {
             a: (q / 64) * 6.2832,
             r,
           })
+        }
+      }
     }
     const all = new Crowd(this.u, this.group)
     const [men, women] = [byTag('he'), byTag('she')]
     const dress = (id: number, cast: number, top: string, legs?: string) => {
-      const a = {
+      const a: Dressee = {
         id,
         age: 20 + (id % 50),
         role: 'worker',
         title: '',
         now: { what: 'match' },
         trip: null,
-      } as unknown as Agent
+      }
       const { ink } = roleOf(a, null, null, 'walk')
       return new Someone(id, cast, { ...ink, top, over: top, legs: legs ?? ink.legs }, 0.94 + 0.12 * hash(id, 41))
     }
     const fans = seats.map((_, i) =>
       dress(
         20000 + i,
-        (i % 5 < 3 ? men : women)[Math.floor(hash(i, 3) * (i % 5 < 3 ? men : women).length)],
-        rng.pick(i % 2 ? ['#c4452f', '#e9e2d2', '#d9705c'] : ['#2f6e7e', '#f0e9da', '#5fa0ad']),
+        (i % 5 < 3 ? men : women)[Math.floor(hash(i, 3) * (i % 5 < 3 ? men : women).length)]!,
+        rng.pick(i % 2 !== 0 ? ['#c4452f', '#e9e2d2', '#d9705c'] : ['#2f6e7e', '#f0e9da', '#5fa0ad']),
       ),
     )
-    const sport = byTag('sport he')[0]
+    const sport = byTag('sport he')[0]!
     const team = Array.from({ length: 22 }, (_, i) => ({
-      who: dress(21000 + i, sport, i % 2 ? '#c4452f' : '#2f6e9e', i % 2 ? '#f4f0e6' : '#20304a'),
+      who: dress(21000 + i, sport, i % 2 !== 0 ? '#c4452f' : '#2f6e9e', i % 2 !== 0 ? '#f4f0e6' : '#20304a'),
       x: NaN,
       y: 0,
       h: 0,
@@ -597,18 +624,18 @@ export class Machines implements Actor {
         // Up when the wave comes round.
         const wave = Math.max(0, Math.sin(s.a - t * 1.5)) ** 14
         const [x, y, z] = [m.x + s.x, m.y + s.y, m.z + s.z]
-        const o = fans[i]
+        const o = fans[i]!
         o.go(dt, t, 0, 0, s.a, wave > 0.25 ? 'cheer' : 'fan', 'walk')
         all.put(o, x, y, z - 0.05 + wave * 0.05, s.a + Math.PI, Math.hypot(eye.x - x, eye.y - y, eye.z - z))
       })
       ball.set(Math.sin(t * 0.37) * 2.1 + Math.sin(t * 1.3) * 0.4, Math.sin(t * 0.53 + 1) * 1.4, 0)
       team.forEach((o, i) => {
-        const hx = (((i >> 1) % 4) - 1.5) * 1.1 * (i % 2 ? 1 : -1) + (i % 2 ? 0.4 : -0.4)
+        const hx = (((i >> 1) % 4) - 1.5) * 1.1 * (i % 2 !== 0 ? 1 : -1) + (i % 2 !== 0 ? 0.4 : -0.4)
         const hy = ((i >> 1) / 11 - 0.5) * 3
         const pull = i % 11 < 3 ? 0.75 : 0.28
         const x = m.x + hx + (ball.x - hx) * pull + Math.sin(t * 0.9 + i * 2) * 0.24
         const y = m.y + hy + (ball.y - hy) * pull + Math.cos(t * 0.8 + i * 3) * 0.22
-        const gone = o.x === o.x ? Math.hypot(x - o.x, y - o.y) : 0
+        const gone = !Number.isNaN(o.x) ? Math.hypot(x - o.x, y - o.y) : 0
         const v = dt > 0 ? Math.min(1.2, gone / dt) : 0
         // They look where they run, or at the ball.
         const to = v > 0.12 ? Math.atan2(y - o.y, x - o.x) : Math.atan2(m.y + ball.y - y, m.x + ball.x - x)
@@ -623,7 +650,9 @@ export class Machines implements Actor {
     })
   }
   update(dt: number, time: number, night: number) {
-    for (const s of this.steps) s(dt, time, night)
+    for (const s of this.steps) {
+      s(dt, time, night)
+    }
   }
 }
 
@@ -631,15 +660,14 @@ export class Machines implements Actor {
 /** Eight cars round the track, for ever. The one in front changes; nobody keeps score. */
 export class Racers implements Actor {
   mesh: InstancedMesh
-  private at: Array<number>
-  private path: Array<P2>
-  private cars: Array<{ s: number; v: number; side: number }>
-  private o = { x: 0, y: 0, dx: 0, dy: 0 }
-  constructor(
-    readonly circuit: NonNullable<Level['circuit']>,
-    material: Material,
-  ) {
-    this.path = [...circuit.path, circuit.path[0]]
+  private readonly at: Array<number>
+  private readonly path: Array<P2>
+  private readonly cars: Array<{ s: number; v: number; side: number }>
+  private readonly o = { x: 0, y: 0, dx: 0, dy: 0 }
+  readonly circuit: NonNullable<Level['circuit']>
+  constructor(circuit: NonNullable<Level['circuit']>, material: Material) {
+    this.circuit = circuit
+    this.path = [...circuit.path, circuit.path[0]!]
     this.at = cumulative(this.path)
     const car = boxes([
       [0, 0, 0.05, 0.62, 0.13, 0.09, '#ffffff'],
@@ -649,12 +677,14 @@ export class Racers implements Actor {
       [-0.31, 0, 0.18, 0.08, 0.27, 0.02, '#22272c'],
       [-0.31, 0, 0.1, 0.03, 0.03, 0.08, '#22272c'],
       [0.04, 0, 0.13, 0.1, 0.07, 0.06, '#e8e2d4'],
-      ...[
-        [0.24, 0.14],
-        [0.24, -0.14],
-        [-0.24, 0.14],
-        [-0.24, -0.14],
-      ].map(([x, y]): [number, number, number, number, number, number, string] => [
+      ...(
+        [
+          [0.24, 0.14],
+          [0.24, -0.14],
+          [-0.24, 0.14],
+          [-0.24, -0.14],
+        ] as const
+      ).map(([x, y]): [number, number, number, number, number, number, string] => [
         x,
         y,
         0,
@@ -671,11 +701,11 @@ export class Racers implements Actor {
     this.mesh.frustumCulled = false
     this.cars = colors.map((c, i) => {
       this.mesh.setColorAt(i, new Color(c))
-      return { s: -i * 1.1, v: 6.4 + ((i * 37) % 9) * 0.09, side: i % 2 ? 0.28 : -0.28 }
+      return { s: -i * 1.1, v: 6.4 + ((i * 37) % 9) * 0.09, side: i % 2 !== 0 ? 0.28 : -0.28 }
     })
   }
   update(dt: number, time: number) {
-    const len = this.at[this.at.length - 1]
+    const len = this.at[this.at.length - 1]!
     this.cars.forEach((c, i) => {
       const s = ((c.s % len) + len) % len
       const a = lineSample(this.path, this.at, s, this.o)
@@ -687,10 +717,10 @@ export class Racers implements Actor {
       const side = c.side + Math.sin(time * 0.6 + i) * 0.12
       this.mesh.setMatrixAt(
         i,
-        _m.compose(
-          _p.set(this.o.x - dy * side, this.o.y + dx * side, this.circuit.z),
-          _q.setFromAxisAngle(Z, Math.atan2(dy, dx)),
-          _one,
+        m_.compose(
+          p_.set(this.o.x - dy * side, this.o.y + dx * side, this.circuit.z),
+          q_.setFromAxisAngle(Z, Math.atan2(dy, dx)),
+          one_,
         ),
       )
     })
@@ -700,15 +730,15 @@ export class Racers implements Actor {
 
 export class Hangers implements Actor {
   group = new Group()
-  private steps: Array<(t: number, night: number) => void> = []
+  private readonly steps: Array<(t: number, night: number) => void> = []
   /** Where each shuttle is now, for clicking and following. */
-  shuttles: Array<{ p: Vector3; d: Vector3; name?: string }> = []
+  shuttles: Array<{ p: Vector3; d: Vector3; name?: string | undefined }> = []
   cabins: Array<Vector3> = []
   /** How far up each cabin is, 0 to 1, when somebody else runs the lifts. */
-  run: ((lift: number) => number) | null = null
+  run: ((lift: number) => number | undefined) | null = null
   constructor(level: Level, material: Material) {
     const smooth = (t: number) => t * t * (3 - 2 * t)
-    if (level.lifts.length) {
+    if (level.lifts.length !== 0) {
       const cabin = boxes([
         [0, -0.52, 0, 0.76, 0.78, 0.05, '#27474e'],
         [0, -0.52, 0.05, 0.7, 0.72, 0.16, '#8b3f30'],
@@ -732,13 +762,13 @@ export class Hangers implements Actor {
           const run = 3 + (l.high - l.low) / 2.4
           const c = ((t + i * 3.7) / run) % 4
           const k = this.run?.(i) ?? (c < 1 ? 0 : c < 2 ? smooth(c - 1) : c < 3 ? 1 : 1 - smooth(c - 3))
-          this.cabins[i].set(l.x + l.nx * 0.5, l.y + l.ny * 0.5, l.low + (l.high - l.low) * k)
+          this.cabins[i]!.set(l.x + l.nx * 0.5, l.y + l.ny * 0.5, l.low + (l.high - l.low) * k)
           mesh.setMatrixAt(
             i,
-            _m.compose(
-              _p.set(l.x, l.y, this.cabins[i].z),
-              _q.setFromAxisAngle(Z, Math.atan2(l.ny, l.nx) + Math.PI / 2),
-              _one,
+            m_.compose(
+              p_.set(l.x, l.y, this.cabins[i]!.z),
+              q_.setFromAxisAngle(Z, Math.atan2(l.ny, l.nx) + Math.PI / 2),
+              one_,
             ),
           )
         })
@@ -785,7 +815,7 @@ export class Hangers implements Actor {
       // Round, then up the slope. The shortest turn from east to west goes by way of upside down.
       const turn = new Quaternion()
         .setFromAxisAngle(Z, Math.atan2(d.y, d.x))
-        .multiply(_q.setFromAxisAngle(Y, -Math.asin(d.z)))
+        .multiply(q_.setFromAxisAngle(Y, -Math.asin(d.z)))
       const k = Math.min(1, s.r / 0.62)
       const me = { p: new Vector3(), d: d.clone(), name: s.name }
       this.shuttles.push(me)
@@ -802,8 +832,8 @@ export class Hangers implements Actor {
           const at = head - q * 1.7 * k
           mesh.setMatrixAt(
             q,
-            _m.compose(
-              _p
+            m_.compose(
+              p_
                 .copy(s.a)
                 .addScaledVector(d, at)
                 .setZ(s.a.z + (s.b.z - s.a.z) * Math.min(1, Math.max(0, (at - s.into) / (s.outof - s.into))) + 0.05),
@@ -883,7 +913,7 @@ export class Hangers implements Actor {
               '#3a4046',
             ]),
           ]),
-        ])!,
+        ]),
         material,
       )
       ship.castShadow = true
@@ -894,7 +924,7 @@ export class Hangers implements Actor {
         ship.rotation.set(0, 0, a + Math.PI)
       })
     }
-    if (level.bats.length) {
+    if (level.bats.length !== 0) {
       const g = new BufferGeometry()
       g.setAttribute(
         'position',
@@ -913,36 +943,40 @@ export class Hangers implements Actor {
       // Asleep by day, which is to say hanging upside down. They are bats. They are allowed.
       this.steps.push((t, night) => {
         let i = 0
-        for (const [q, b] of level.bats.entries())
+        for (const [q, b] of level.bats.entries()) {
           for (let k = 0; k < 14; k++, i++) {
             const a = t * (1.1 + (k % 5) * 0.13) + k * 1.7 + q
             const r = night > 0.3 ? (2 + (k % 4) + Math.sin(t * 0.9 + k)) * (b.room / 6) : 0.3 + (k % 4) * 0.25
             const flap = 0.5 + 0.5 * Math.sin(t * 17 + k * 2)
-            if (night > 0.3)
+            if (night > 0.3) {
               mesh.setMatrixAt(
                 i,
-                _m.compose(
-                  _p.set(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, b.z + Math.sin(t * 1.3 + k) * 1.2),
-                  _q.setFromAxisAngle(Z, a + 1.57),
-                  _s.set(1, 0.35 + flap, 1),
+                m_.compose(
+                  p_.set(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, b.z + Math.sin(t * 1.3 + k) * 1.2),
+                  q_.setFromAxisAngle(Z, a + 1.57),
+                  s_.set(1, 0.35 + flap, 1),
                 ),
               )
-            else
+            } else {
               mesh.setMatrixAt(
                 i,
-                _m.compose(
-                  _p.set(b.x + Math.cos(k * 2.4) * r, b.y + Math.sin(k * 2.4) * r, b.z + b.roost),
-                  _q.setFromAxisAngle(Y, 1.57),
-                  _s.set(1.2, 0.35, 1),
+                m_.compose(
+                  p_.set(b.x + Math.cos(k * 2.4) * r, b.y + Math.sin(k * 2.4) * r, b.z + b.roost),
+                  q_.setFromAxisAngle(Y, 1.57),
+                  s_.set(1.2, 0.35, 1),
                 ),
               )
+            }
           }
+        }
         mesh.instanceMatrix.needsUpdate = true
-        _s.set(1, 1, 1)
+        s_.set(1, 1, 1)
       })
     }
   }
   update(_dt: number, time: number, night: number) {
-    for (const s of this.steps) s(time, night)
+    for (const s of this.steps) {
+      s(time, night)
+    }
   }
 }

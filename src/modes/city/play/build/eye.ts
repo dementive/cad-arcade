@@ -28,10 +28,11 @@ export class Eye {
   private then: { pose: Pose; in: number } | null = null
   /** The whole part, and where one has to be for it. */
   private readonly all: { x: number; y: number; z: number; far: number }
-  constructor(
-    readonly camera: PerspectiveCamera,
-    readonly land: Ground,
-  ) {
+  readonly camera: PerspectiveCamera
+  readonly land: Ground
+  constructor(camera: PerspectiveCamera, land: Ground) {
+    this.camera = camera
+    this.land = land
     this.all = this.whole(0.6, 0.85)
   }
 
@@ -125,7 +126,7 @@ export class Eye {
       if (e > -Infinity) ring.push(e)
     }
     ring.sort((a, b) => b - a)
-    const around = ring.length >= 6 ? ring[Math.floor(ring.length / 3)] : -Infinity
+    const around = ring.length >= 6 ? ring[Math.floor(ring.length / 3)]! : -Infinity
     if (h > -Infinity) return around > h + 2.5 ? around : h
     return around > -Infinity ? around : (ring[0] ?? this.want.z)
   }

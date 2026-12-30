@@ -1,4 +1,6 @@
 import type { IconName } from '../../core/icons'
+import { must } from '../../core/must'
+import { byId } from './maths'
 /** Who fights, what they cost and what they do. Lengths in play millimeters, times in seconds. */
 
 export type Role = 'cheap' | 'ranged' | 'heavy'
@@ -65,9 +67,9 @@ export const r5 = (v: number) => Math.round(v / 5) * 5
 type Base = Omit<Kind, 'cost' | 'hp' | 'dmg'> & { cost: number; hp: number; dmg: number }
 const scaled = (k: Base): Kind => ({
   ...k,
-  cost: r5(k.cost * COST[k.age]),
-  hp: Math.round(k.hp * TOUGH * POWER[k.age]),
-  dmg: k.dmg * POWER[k.age],
+  cost: r5(k.cost * COST[k.age]!),
+  hp: Math.round(k.hp * TOUGH * POWER[k.age]!),
+  dmg: k.dmg * POWER[k.age]!,
 })
 
 const LIST: Array<Base> = [
@@ -413,11 +415,12 @@ const LIST: Array<Base> = [
 ]
 
 export const KINDS: Array<Kind> = LIST.map(scaled)
-export const kind = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<KindId, Kind>
+export const kind = byId<KindId, Kind>(KINDS)
 /** Cheap, ranged, heavy of each age. */
-export const CREWS: Array<[Kind, Kind, Kind]> = [0, 1, 2, 3, 4].map(
-  (a) => KINDS.filter((k) => k.age === a) as [Kind, Kind, Kind],
-)
+export const CREWS: Array<[Kind, Kind, Kind]> = [0, 1, 2, 3, 4].map((a) => {
+  const [cheap, ranged, heavy] = KINDS.filter((k) => k.age === a)
+  return [must(cheap), must(ranged), must(heavy)]
+})
 
 /** Who has the better of whom. */
 export const EDGE = 1.6
@@ -525,7 +528,7 @@ export const CLAIM = 14
 /** Seconds a special takes to be ready by itself; fighting makes it quicker. */
 export const CHARGE = 75
 
-export const powerOf = (age: number) => POWER[age] * TOUGH * 0.9
+export const powerOf = (age: number) => POWER[age]! * TOUGH * 0.9
 
 export type PerkId = 'income' | 'walls' | 'start'
 export const PERKS: Array<{
@@ -579,3 +582,8 @@ export const LEVELS: Array<Level> = [
   { id: 'normal', name: 'Production', what: 'They know the trade', pay: 1 },
   { id: 'hard', name: 'Aerospace', what: 'They have a checklist', pay: 1.4 },
 ]
+
+const isKind = (id: string): id is KindId => KINDS.some((k) => k.id === id)
+/** The counts by kind, as pairs, in the order they were first set. */
+export const kindEntries = (of: Partial<Record<KindId, number>>): Array<[KindId, number]> =>
+  Object.entries(of).flatMap(([id, n]): Array<[KindId, number]> => (isKind(id) ? [[id, n]] : []))

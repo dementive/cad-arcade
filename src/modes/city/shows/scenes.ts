@@ -1,11 +1,14 @@
+import { must } from '../../../core/must'
 import {
   type BufferGeometry,
   CanvasTexture,
   Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   Raycaster,
+  SkinnedMesh,
   SRGBColorSpace,
   Vector3,
 } from 'three'
@@ -61,7 +64,9 @@ export const scenes: Fixture = {
       for (let k = 0; k < 13; k++) {
         const [a, r] = [k * 2.4, R * Math.sqrt(k / 12)]
         const g = h.ground(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r)
-        if (g === null) return null
+        if (g === null) {
+          return null
+        }
         lo = Math.min(lo, g)
         hi = Math.max(hi, g)
         n++
@@ -70,18 +75,18 @@ export const scenes: Fixture = {
     }
     const found = h
       .clearings(0.8, 260, 2.5)
-      .map((q) => ({ q, f: flatness(q), b: h.top.biomes.at(q.x, q.y, q.z) as Biome }))
+      .map((q) => ({ q, f: flatness(q), b: h.top.biomes.at(q.x, q.y, q.z) }))
       .filter(
         (c): c is { q: Clearing; f: NonNullable<ReturnType<typeof flatness>>; b: Biome } => !!c.f && c.f.range < 0.14,
       )
       .sort((a, b) => a.f.range - b.f.range)
     yield
     const MAX = 44
-    const spots: Array<Clearing> = []
+    const spots: Array<Clearing & { range: number }> = []
     const country = new Map<Clearing, Scene>()
     const apart = (c: (typeof found)[number]) => spots.every((o) => Math.hypot(o.x - c.q.x, o.y - c.q.y) >= 6.2)
     const take = (c: (typeof found)[number]) => {
-      const q = { ...c.q, z: c.f.z, range: c.f.range } as Clearing
+      const q = { ...c.q, z: c.f.z, range: c.f.range }
       spots.push(q)
       return q
     }
@@ -91,20 +96,30 @@ export const scenes: Fixture = {
       const mine = COUNTRY.filter((s) => s.biomes?.includes(b))
       let n = 0
       for (const c of found) {
-        if (n >= Math.min(4, mine.length) || spots.length >= MAX) break
-        if (c.b !== b || !apart(c)) continue
-        country.set(take(c), mine[n++])
+        if (n >= Math.min(4, mine.length) || spots.length >= MAX) {
+          break
+        }
+        if (c.b !== b || !apart(c)) {
+          continue
+        }
+        country.set(take(c), mine[n++]!)
       }
     }
     // Then the rest of the town, flattest first; the harsh lands get nothing that does not belong.
     let flat = 0
     for (const c of found) {
-      if (spots.length >= MAX || (c.f.range > 0.1 && spots.length - country.size >= 14)) break
-      if (HARSH.includes(c.b) || !apart(c) || flat >= MAX - country.size) continue
+      if (spots.length >= MAX || (c.f.range > 0.1 && spots.length - country.size >= 14)) {
+        break
+      }
+      if (HARSH.includes(c.b) || !apart(c) || flat >= MAX - country.size) {
+        continue
+      }
       take(c)
       flat++
     }
-    for (const q of spots) h.hold({ ...q, r: 1.0 })
+    for (const q of spots) {
+      h.hold({ ...q, r: 1.0 })
+    }
     // Where the surface really is: lawns, pavements and plazas lie a little above the part. One ray down for each, against whatever is drawn as ground.
     const floor = new Map<Clearing, number | null>()
     const ray = new Raycaster()
@@ -117,9 +132,8 @@ export const scenes: Fixture = {
         .intersectObjects(floors(), true)
         .find(
           (o) =>
-            !(o.object as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean; isPoints?: boolean })
-              .isInstancedMesh &&
-            !(o.object as Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh &&
+            !(o.object instanceof InstancedMesh) &&
+            !(o.object instanceof SkinnedMesh) &&
             o.face &&
             o.face.normal.z > 0.4,
         )
@@ -151,12 +165,14 @@ export const scenes: Fixture = {
     let last = ''
     for (const q of spots) {
       let pool = SCENES.filter((s) => !used.has(s) && s.r <= q.r + 0.12 && s.id !== last)
-      if (!pool.length) {
+      if (pool.length === 0) {
         used.clear()
         pool = SCENES.filter((s) => s.r <= q.r + 0.12 && s.id !== last)
       }
       const sc = country.get(q) ?? pool[0]
-      if (!sc) continue
+      if (!sc) {
+        continue
+      }
       if (!country.has(q)) {
         used.add(sc)
         last = sc.id
@@ -186,7 +202,9 @@ export const scenes: Fixture = {
         }
       } else {
         still.push(geo.applyMatrix4(to))
-        for (const w of made.mk.decals) words[w.lit ? 'lit' : 'plain'].push(w.g.applyMatrix4(to))
+        for (const w of made.mk.decals) {
+          words[w.lit ? 'lit' : 'plain'].push(w.g.applyMatrix4(to))
+        }
       }
       made.mk.dispose()
       group.add(g)
@@ -205,41 +223,34 @@ export const scenes: Fixture = {
         want: false,
         last: -1,
         mid: new Vector3(spot.wx(at[0], at[1]), spot.wy(at[0], at[1]), spot.z + at[2]),
-        range: (q as Clearing & { range?: number }).range ?? 0,
+        range: q.range,
         floor: floor.get(q) ?? null,
         biome: h.top.biomes.at(q.x, q.y, q.z),
       })
       yield
     }
-    if (still.length) {
+    if (still.length !== 0) {
       const all = h.thing(join(still))
       all.frustumCulled = false
       group.add(all)
-      for (const g of still) g.dispose()
+      for (const g of still) {
+        g.dispose()
+      }
     }
     const lettering: Array<Mesh> = (['plain', 'lit'] as const)
-      .filter((k) => words[k].length)
+      .filter((k) => words[k].length !== 0)
       .map((k) => {
         const m = new Mesh(join(words[k]), k === 'lit' ? lit : plain)
         m.frustumCulled = false
         group.add(m)
         return m
       })
-    for (const k of ['plain', 'lit'] as const) for (const g of words[k]) g.dispose()
-    ;(
-      window as unknown as {
-        __scenes: Array<{
-          id: string
-          x: number
-          y: number
-          z: number
-          a: number
-          range: number
-          floor: number | null
-          biome: string
-        }>
+    for (const k of ['plain', 'lit'] as const) {
+      for (const g of words[k]) {
+        g.dispose()
       }
-    ).__scenes = lives.map((q) => ({
+    }
+    window.__scenes = lives.map((q) => ({
       id: q.sc.id,
       x: q.spot.x,
       y: q.spot.y,
@@ -265,7 +276,7 @@ export const scenes: Fixture = {
       lamp: (lx, ly, lz, color, much, reach) =>
         h.lamp(tick.spot.wx(lx, ly), tick.spot.wy(lx, ly), tick.spot.z + lz, color, much, reach),
     }
-    const town = h.w.towns[0] as unknown as { posted: Array<Live['posted'][number]> }
+    const town = must(h.w.towns[0], 'town')
     const people = (q: Live) => {
       const send = h.gather(
         q.made.people.map((p) => ({
@@ -285,13 +296,14 @@ export const scenes: Fixture = {
       return send
     }
     // Everybody who is there all day is there from the start.
-    for (const q of lives)
+    for (const q of lives) {
       if (!q.sc.hours) {
         q.k = 1
         q.want = true
         q.home = people(q)
         q.made.show?.(true)
       }
+    }
     const out = new Vector3()
     let frame = 0
     return {
@@ -306,7 +318,7 @@ export const scenes: Fixture = {
         lit.color.setScalar(0.75 + 0.25 * tick.night)
         frame++
         for (let n = 0; n < lives.length; n++) {
-          const q = lives[n]
+          const q = lives[n]!
           const d = eye.distanceTo(q.mid)
           const close = d < NEAR
           if (q.sc.hours) {
@@ -319,18 +331,22 @@ export const scenes: Fixture = {
               }
               if (!close) {
                 q.k = want ? 1 : 0
-                if (want) q.home = people(q)
+                if (want) {
+                  q.home = people(q)
+                }
                 q.made.show?.(want)
               }
             }
             const to = q.want ? 1 : 0
             if (q.k !== to) {
               q.k = to > q.k ? Math.min(1, q.k + dt / 1.1) : Math.max(0, q.k - dt / 0.8)
-              if (to && q.k >= 0.85 && !q.home) {
+              if (to !== 0 && q.k >= 0.85 && !q.home) {
                 q.home = people(q)
                 q.made.show?.(true)
               }
-              if (!to && q.k === 0) q.made.show?.(false)
+              if (to === 0 && q.k === 0) {
+                q.made.show?.(false)
+              }
             }
             if (q.body) {
               q.group.visible = q.k > 0
@@ -338,10 +354,16 @@ export const scenes: Fixture = {
               q.group.scale.set(s, s, s)
             }
           }
-          for (const p of q.pieces) p.mesh.visible = q.k > 0
-          if (q.k < 1) continue
+          for (const p of q.pieces) {
+            p.mesh.visible = q.k > 0
+          }
+          if (q.k < 1) {
+            continue
+          }
           // Near: every frame. Far: every third, with the time that has passed. Farther still: as it was left.
-          if (q.last >= 0 && (d > FAR || (!close && (frame + n) % 3 !== 0))) continue
+          if (q.last >= 0 && (d > FAR || (!close && (frame + n) % 3 !== 0))) {
+            continue
+          }
           tick.dt = q.last < 0 ? dt : Math.min(0.5, time - q.last)
           q.last = time
           tick.spot = q.spot
@@ -350,12 +372,14 @@ export const scenes: Fixture = {
           tick.wind = air.wind
           tick.wx = air.dx * q.spot.c + air.dy * q.spot.s
           tick.wy = -air.dx * q.spot.s + air.dy * q.spot.c
-          for (const p of q.pieces) p.run(p.mesh, tick)
+          for (const p of q.pieces) {
+            p.run(p.mesh, tick)
+          }
           q.made.update?.(tick)
           if (q.made.walk && q.home) {
             q.made.walk(tick, q.folk)
             for (let i = 0; i < q.folk.length; i++) {
-              const [f, w] = [q.folk[i], q.posted[i]]
+              const [f, w] = [q.folk[i]!, q.posted[i]!]
               w.x = q.spot.wx(f.x, f.y)
               w.y = q.spot.wy(f.x, f.y)
               w.z = q.spot.z + f.z
@@ -368,11 +392,15 @@ export const scenes: Fixture = {
       },
       pick(ray, wall) {
         for (const q of lives) {
-          if (q.k < 0.9) continue
+          if (q.k < 0.9) {
+            continue
+          }
           const at = q.made.hit?.at ?? [0, 0, 0.2]
           out.set(q.spot.wx(at[0], at[1]), q.spot.wy(at[0], at[1]), q.spot.z + at[2])
           const hit = near(ray, wall, out, q.made.hit?.size ?? q.sc.r * 0.55, q.made.card)
-          if (hit) return hit
+          if (hit) {
+            return hit
+          }
         }
         return null
       },
@@ -380,11 +408,15 @@ export const scenes: Fixture = {
         tex.dispose()
         plain.dispose()
         lit.dispose()
-        for (const m of lettering) m.geometry.dispose()
+        for (const m of lettering) {
+          m.geometry.dispose()
+        }
         for (const q of lives) {
           q.home?.()
           q.body?.geometry.dispose()
-          for (const p of q.pieces) p.mesh.geometry.dispose()
+          for (const p of q.pieces) {
+            p.mesh.geometry.dispose()
+          }
         }
       },
     }

@@ -3,6 +3,7 @@
  * No three.js in here, so that a worker can do it.
  */
 
+import { or } from '../../../core/must'
 export type Field = (x: number, y: number, z: number) => number
 export type V3 = [number, number, number]
 
@@ -15,7 +16,9 @@ export const step = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 export const melt = (a: number, b: number, k: number) => {
-  if (k <= 0) return min(a, b)
+  if (k <= 0) {
+    return min(a, b)
+  }
   const h = max(k - abs(a - b), 0) / k
   return min(a, b) - h * h * k * 0.25
 }
@@ -32,14 +35,16 @@ export const ball = (c: V3, r: number): Field => {
 }
 export const egg = (c: V3, r: V3): Field => {
   const [cx, cy, cz] = c
-  const [u, v, w] = r.map((q) => 1 / q)
+  const [u = 0, v = 0, w = 0] = r.map((q) => 1 / q)
   const least = -min(r[0], r[1], r[2])
   return (x, y, z) => {
     const a = (x - cx) * u,
       b = (y - cy) * v,
       d = (z - cz) * w
     const k = sqrt(a * a + b * b + d * d)
-    if (k < 1e-4) return least
+    if (k < 1e-4) {
+      return least
+    }
     const e = a * u,
       f = b * v,
       g = d * w
@@ -94,9 +99,9 @@ export const box = (c: V3, h: V3, r: number, turn: [number, number, number] = [0
     const px = x - c[0],
       py = y - c[1],
       pz = z - c[2]
-    const a = abs(m[0] * px + m[3] * py + m[6] * pz) - h[0] + r
-    const b = abs(m[1] * px + m[4] * py + m[7] * pz) - h[1] + r
-    const d = abs(m[2] * px + m[5] * py + m[8] * pz) - h[2] + r
+    const a = abs(m[0]! * px + m[3]! * py + m[6]! * pz) - h[0] + r
+    const b = abs(m[1]! * px + m[4]! * py + m[7]! * pz) - h[1] + r
+    const d = abs(m[2]! * px + m[5]! * py + m[8]! * pz) - h[2] + r
     return hypot(max(a, 0), max(b, 0), max(d, 0)) + min(max(a, b, d), 0) - r
   }
 }
@@ -107,9 +112,9 @@ export const ring = (c: V3, R: number, r: number, turn: [number, number, number]
     const px = x - c[0],
       py = y - c[1],
       pz = z - c[2]
-    const a = m[0] * px + m[3] * py + m[6] * pz
-    const b = m[1] * px + m[4] * py + m[7] * pz
-    const d = m[2] * px + m[5] * py + m[8] * pz
+    const a = m[0]! * px + m[3]! * py + m[6]! * pz
+    const b = m[1]! * px + m[4]! * py + m[7]! * pz
+    const d = m[2]! * px + m[5]! * py + m[8]! * pz
     return (hypot(hypot(a, b) - R, d / flat) - r) * min(1, flat)
   }
 }
@@ -152,18 +157,24 @@ export class Clay {
       const { ops } = l
       this.rims.push(...l.rims)
       this.ops.push({ f: (x, y, z) => run(ops, x, y, z), c: ops, k, op })
-    } else this.ops.push({ f: l, c: null, k, op })
+    } else {
+      this.ops.push({ f: l, c: null, k, op })
+    }
     return this
   }
   add(f: Lump, k = 0.02) {
     return this.op(f, k, 0)
   }
   cut(f: Lump, k = 0.01, rim = false) {
-    if (rim) this.rims.push(f as Field)
+    if (rim && typeof f === 'function') {
+      this.rims.push(f)
+    }
     return this.op(f, k, 1)
   }
   keep(f: Lump, k = 0.01, rim = false) {
-    if (rim) this.rims.push(f as Field)
+    if (rim && typeof f === 'function') {
+      this.rims.push(f)
+    }
     return this.op(f, k, 2)
   }
   /** Moves the surface: out where `f` is above zero. */
@@ -182,7 +193,7 @@ export class Clay {
 const run = (ops: Array<Op>, x: number, y: number, z: number): number => {
   let d = 1e3
   for (let i = 0; i < ops.length; i++) {
-    const o = ops[i]
+    const o = ops[i]!
     const e = o.c ? run(o.c, x, y, z) : o.f(x, y, z)
     const op = o.op
     if (op === 3) {
@@ -195,7 +206,9 @@ const run = (ops: Array<Op>, x: number, y: number, z: number): number => {
     const b = op === 2 ? -e : e
     const h = k - (a > b ? a - b : b - a)
     a = a < b ? a : b
-    if (h > 0) a -= (h * h * 0.25) / k
+    if (h > 0) {
+      a -= (h * h * 0.25) / k
+    }
     d = op === 0 ? a : -a
   }
   return d
@@ -208,19 +221,19 @@ const thin = (ops: Array<Op>, x: number, y: number, z: number, r: number): Array
   let d = 1e3
   let i = 0
   while (i < ops.length) {
-    const o = ops[i]
+    const o = ops[i]!
     if (o.op === 0) {
       // What is added one after the other: only the nearest matter.
       let j = i
       const from = l.length
       const es: Array<number> = []
-      for (; j < ops.length && ops[j].op === 0; j++) {
-        const q = ops[j]
+      for (; j < ops.length && ops[j]!.op === 0; j++) {
+        const q = ops[j]!
         let e: number
         if (q.c) {
           const c = thin(q.c, x, y, z, r)
           e = level
-          l.push(c.length === 1 && c[0].op === 0 ? { ...c[0], k: q.k } : { f: q.f, c, k: q.k, op: 0 })
+          l.push(c.length === 1 && c[0]!.op === 0 ? { ...c[0]!, k: q.k } : { f: q.f, c, k: q.k, op: 0 })
         } else {
           e = q.f(x, y, z)
           l.push(q)
@@ -229,7 +242,11 @@ const thin = (ops: Array<Op>, x: number, y: number, z: number, r: number): Array
         d = melt(d, e, q.k)
       }
       let n = from
-      for (let q = 0; q < es.length; q++) if (es[q] - d < l[from + q].k + w) l[n++] = l[from + q]
+      for (let q = 0; q < es.length; q++) {
+        if (es[q]! - d < l[from + q]!.k + w) {
+          l[n++] = l[from + q]!
+        }
+      }
       l.length = n
       i = j
       continue
@@ -240,15 +257,21 @@ const thin = (ops: Array<Op>, x: number, y: number, z: number, r: number): Array
       const c = thin(o.c, x, y, z, r)
       e = level
       q = { f: o.f, c, k: o.k, op: o.op }
-    } else e = o.f(x, y, z)
+    } else {
+      e = o.f(x, y, z)
+    }
     if (o.op === 3) {
       d -= e
       l.push(q)
     } else if (o.op === 1) {
-      if (e < w + o.k - d) l.push(q)
+      if (e < w + o.k - d) {
+        l.push(q)
+      }
       d = -melt(-d, e, o.k)
     } else {
-      if (e > d - w - o.k) l.push(q)
+      if (e > d - w - o.k) {
+        l.push(q)
+      }
       d = -melt(-d, -e, o.k)
     }
     i++
@@ -265,26 +288,30 @@ export interface Shell {
 const B = 3
 /** Its skin inside a box, with corners about `cell` apart. Open where the box cuts it, and where it lies well inside something it is `under`. */
 export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Clay> = []): Shell => {
-  const N = [0, 1, 2].map((k) => Math.max(1, Math.ceil((to[k] - from[k]) / cell / B)))
-  const [bx, by, bz] = N
-  const [nx, ny, nz] = N.map((n) => n * B + 1)
+  const N = [0, 1, 2].map((k) => Math.max(1, Math.ceil((to[k]! - from[k]!) / cell / B)))
+  const [bx = 0, by = 0, bz = 0] = N
+  const [nx = 0, ny = 0, nz = 0] = N.map((n) => n * B + 1)
   const [ox, oy, oz] = from
   const v = new Float32Array(nx * ny * nz)
-  const lists: Array<Array<Op> | null> = new Array(bx * by * bz).fill(null)
+  const lists = Array.from<Array<Op> | null>({ length: bx * by * bz }).fill(null)
   const live: Array<number> = []
   /** What is this far inside something else is never seen. */
   const DEEP = max(0.007, cell * 1.15)
   const over: Array<Array<Array<Op>>> = []
   // Halves the box again and again, and forgets what is too far off to matter.
   const split = (i: number, j: number, k: number, n: number, ops: Array<Op>) => {
-    if (i >= bx || j >= by || k >= bz) return
+    if (i >= bx || j >= by || k >= bz) {
+      return
+    }
     const h = n * B * cell * 0.5
     const r = h * 1.7321
     const list = thin(ops, ox + i * B * cell + h, oy + j * B * cell + h, oz + k * B * cell + h, r)
     const on = abs(level) < r * 1.25 + cell * 0.5
     if (on && n > 1) {
       const m = n / 2
-      for (let q = 0; q < 8; q++) split(i + (q & 1) * m, j + ((q >> 1) & 1) * m, k + (q >> 2) * m, m, list)
+      for (let q = 0; q < 8; q++) {
+        split(i + (q & 1) * m, j + ((q >> 1) & 1) * m, k + (q >> 2) * m, m, list)
+      }
       return
     }
     const [x1, y1, z1] = [
@@ -298,21 +325,36 @@ export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Cl
       let out = true
       for (const u of under) {
         const l = thin(u.ops, ox + i * B * cell + h, oy + j * B * cell + h, oz + k * B * cell + h, r)
-        if (level < -r - DEEP) out = false
-        else if (level < r - DEEP) (over[q] ??= []).push(l)
+        if (level < -r - DEEP) {
+          out = false
+        } else if (level < r - DEEP) {
+          ;(over[q] ??= []).push(l)
+        }
       }
-      if (out) live.push(q)
+      if (out) {
+        live.push(q)
+      }
     }
-    for (let c = k * B; c < z1; c++)
-      for (let b = j * B; b < y1; b++)
-        for (let a = i * B; a < x1; a++)
+    for (let c = k * B; c < z1; c++) {
+      for (let b = j * B; b < y1; b++) {
+        for (let a = i * B; a < x1; a++) {
           v[a + nx * (b + ny * c)] = on ? run(list, ox + a * cell, oy + b * cell, oz + c * cell) : level
+        }
+      }
+    }
   }
   let top = 1
-  while (top < max(bx, by, bz)) top *= 2
+  while (top < max(bx, by, bz)) {
+    top *= 2
+  }
   const start = min(top, 8)
-  for (let k = 0; k < bz; k += start)
-    for (let j = 0; j < by; j += start) for (let i = 0; i < bx; i += start) split(i, j, k, start, clay.ops)
+  for (let k = 0; k < bz; k += start) {
+    for (let j = 0; j < by; j += start) {
+      for (let i = 0; i < bx; i += start) {
+        split(i, j, k, start, clay.ops)
+      }
+    }
+  }
   const id = new Int32Array(v.length).fill(-1)
   const p: Array<number> = []
   const n: Array<number> = []
@@ -331,7 +373,7 @@ export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Cl
     gx = a - b - c + d
     gy = -a - b + c + d
     gz = -a + b - c + d
-    const s = sqrt(gx * gx + gy * gy + gz * gz) || 1
+    const s = or(sqrt(gx * gx + gy * gy + gz * gz), 1)
     gx /= s
     gy /= s
     gz /= s
@@ -343,30 +385,41 @@ export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Cl
     const list = lists[block]!
     const above = over[block]
     const [i0, j0, k0] = [(block % bx) * B, (Math.floor(block / bx) % by) * B, Math.floor(block / bx / by) * B]
-    for (let k = k0; k < k0 + B; k++)
-      for (let j = j0; j < j0 + B; j++)
+    for (let k = k0; k < k0 + B; k++) {
+      for (let j = j0; j < j0 + B; j++) {
         for (let i = i0; i < i0 + B; i++) {
           const q = i + nx * (j + ny * k)
           let m = 0
-          for (let c = 0; c < 8; c++) if (v[q + offs[c]] < 0) m |= 1 << c
-          if (m === 0 || m === 255) continue
+          for (let c = 0; c < 8; c++) {
+            if (v[q + offs[c]!]! < 0) {
+              m |= 1 << c
+            }
+          }
+          if (m === 0 || m === 255) {
+            continue
+          }
           let s = 0,
             x = 0,
             y = 0,
             z = 0
-          for (let c = 0; c < 8; c++)
+          for (let c = 0; c < 8; c++) {
             for (let a = 0; a < 3; a++) {
-              if (c & (1 << a)) continue
+              if ((c & (1 << a)) !== 0) {
+                continue
+              }
               const d = c | (1 << a)
-              if (((m >> c) & 1) === ((m >> d) & 1)) continue
-              const f = v[q + offs[c]],
-                g = v[q + offs[d]]
+              if (((m >> c) & 1) === ((m >> d) & 1)) {
+                continue
+              }
+              const f = v[q + offs[c]!]!,
+                g = v[q + offs[d]!]!
               const t = f / (f - g)
               x += (c & 1) + (a === 0 ? t : 0)
               y += ((c >> 1) & 1) + (a === 1 ? t : 0)
               z += (c >> 2) + (a === 2 ? t : 0)
               s++
             }
+          }
           let X = ox + (i + x / s) * cell,
             Y = oy + (j + y / s) * cell,
             Z = oz + (k + z / s) * cell
@@ -379,14 +432,16 @@ export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Cl
             Z -= gz * w
           }
           for (const rim of rims) {
-            if (abs(rim(X, Y, Z)) > cell * 0.62) continue
+            if (abs(rim(X, Y, Z)) > cell * 0.62) {
+              continue
+            }
             const [X0, Y0, Z0] = [X, Y, Z]
             for (let r = 0; r < 3; r++) {
               const d = rim(X, Y, Z) + 0.0012
               let a = rim(X + e, Y, Z) - rim(X - e, Y, Z),
                 b = rim(X, Y + e, Z) - rim(X, Y - e, Z),
                 c = rim(X, Y, Z + e) - rim(X, Y, Z - e)
-              const l = sqrt(a * a + b * b + c * c) || 1
+              const l = or(sqrt(a * a + b * b + c * c), 1)
               a /= l
               b /= l
               c /= l
@@ -407,32 +462,55 @@ export const skin = (clay: Clay, from: V3, to: V3, cell: number, under: Array<Cl
             }
             break
           }
-          if (above && above.some((l) => run(l, X, Y, Z) < -DEEP)) continue
+          if (above?.some((l) => run(l, X, Y, Z) < -DEEP)) {
+            continue
+          }
           slope(list, X, Y, Z)
           id[q] = p.length / 3
           p.push(X, Y, Z)
           n.push(gx, gy, gz)
           at.push(q)
         }
+      }
+    }
   }
   const f: Array<number> = []
   const face = (a: number, b: number, c: number, d: number, flip: boolean) => {
-    if (a < 0 || b < 0 || c < 0 || d < 0) return
+    if (a < 0 || b < 0 || c < 0 || d < 0) {
+      return
+    }
     const near = (s: number, t: number) =>
-      (p[s * 3] - p[t * 3]) ** 2 + (p[s * 3 + 1] - p[t * 3 + 1]) ** 2 + (p[s * 3 + 2] - p[t * 3 + 2]) ** 2
-    if (near(a, c) <= near(b, d)) flip ? f.push(a, b, c, a, c, d) : f.push(a, c, b, a, d, c)
-    else flip ? f.push(a, b, d, b, c, d) : f.push(a, d, b, b, d, c)
+      (p[s * 3]! - p[t * 3]!) ** 2 + (p[s * 3 + 1]! - p[t * 3 + 1]!) ** 2 + (p[s * 3 + 2]! - p[t * 3 + 2]!) ** 2
+    if (near(a, c) <= near(b, d)) {
+      if (flip) {
+        f.push(a, b, c, a, c, d)
+      } else {
+        f.push(a, c, b, a, d, c)
+      }
+    } else {
+      if (flip) {
+        f.push(a, b, d, b, c, d)
+      } else {
+        f.push(a, d, b, b, d, c)
+      }
+    }
   }
   const [sy, sz] = [nx, nx * ny]
   for (let w = 0; w < at.length; w++) {
-    const q = at[w]
+    const q = at[w]!
     const i = q % nx,
       j = Math.floor(q / nx) % ny,
       k = Math.floor(q / nx / ny)
-    const a = v[q] < 0
-    if (j && k && a !== v[q + 1] < 0) face(id[q], id[q - sy], id[q - sy - sz], id[q - sz], a)
-    if (i && k && a !== v[q + sy] < 0) face(id[q], id[q - sz], id[q - 1 - sz], id[q - 1], a)
-    if (i && j && a !== v[q + sz] < 0) face(id[q], id[q - 1], id[q - 1 - sy], id[q - sy], a)
+    const a = v[q]! < 0
+    if (j !== 0 && k !== 0 && a !== v[q + 1]! < 0) {
+      face(id[q]!, id[q - sy]!, id[q - sy - sz]!, id[q - sz]!, a)
+    }
+    if (i !== 0 && k !== 0 && a !== v[q + sy]! < 0) {
+      face(id[q]!, id[q - sz]!, id[q - 1 - sz]!, id[q - 1]!, a)
+    }
+    if (i !== 0 && j !== 0 && a !== v[q + sz]! < 0) {
+      face(id[q]!, id[q - 1]!, id[q - 1 - sy]!, id[q - sy]!, a)
+    }
   }
   return { p: new Float32Array(p), n: new Float32Array(n), i: new Uint32Array(f) }
 }

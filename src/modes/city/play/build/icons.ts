@@ -70,10 +70,11 @@ export class Icons {
         gl_FragColor = vec4(pow(c, vec3(1. / 2.1)), 1.);
       }`,
   })
-  constructor(
-    readonly gl: WebGLRenderer,
-    readonly done: () => void,
-  ) {
+  readonly gl: WebGLRenderer
+  readonly done: () => void
+  constructor(gl: WebGLRenderer, done: () => void) {
+    this.gl = gl
+    this.done = done
     this.target.texture.colorSpace = LinearSRGBColorSpace
   }
   /** Its picture, or nothing yet. */
@@ -124,7 +125,7 @@ export class Icons {
     else {
       const w: Way = {
         id: 1,
-        kind: LINE[id],
+        kind: LINE[id]!,
         pts: id === 'path' ? [-1.6, 1.3, -0.7, 0.3, 0.5, 0.2, 1.5, -1.3] : [-1.5, 0.2, 1.5, 0.2],
         w: id === 'path' ? 0.85 : 0.4,
         h: 1.25,
@@ -149,7 +150,7 @@ export class Icons {
     const v = new Vector3()
     let [x0, x1, y0, y1] = [9, -9, 9, -9]
     for (let i = 0; i < clay.n; i++) {
-      v.set(clay.pos[i * 3], clay.pos[i * 3 + 1], clay.pos[i * 3 + 2]).applyMatrix4(camera.matrixWorldInverse)
+      v.set(clay.pos[i * 3]!, clay.pos[i * 3 + 1]!, clay.pos[i * 3 + 2]).applyMatrix4(camera.matrixWorldInverse)
       x0 = Math.min(x0, v.x)
       x1 = Math.max(x1, v.x)
       y0 = Math.min(y0, v.y)
@@ -186,8 +187,8 @@ export class Icons {
     for (let y = 0; y < FINE; y++)
       img.data.set(px.subarray((FINE - 1 - y) * FINE * 4, (FINE - y) * FINE * 4), y * FINE * 4)
     for (let i = 3; i < img.data.length; i += 4) {
-      const a = img.data[i] / 255
-      if (a > 0 && a < 1) for (const o of [3, 2, 1]) img.data[i - o] = Math.min(255, img.data[i - o] / a)
+      const a = img.data[i]! / 255
+      if (a > 0 && a < 1) for (const o of [3, 2, 1]) img.data[i - o] = Math.min(255, img.data[i - o]! / a)
     }
     x.putImageData(img, 0, 0)
     return c.toDataURL()

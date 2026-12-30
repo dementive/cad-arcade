@@ -44,13 +44,13 @@ function* country(m: Mayor, p: Plateau): Steps {
   for (let y = p.y0; y <= p.y1; y++)
     for (let x = p.x0; x <= p.x1; x++) {
       const n = x + f.nx * y
-      if (f.comp[n] === p.id + 1) m.lot[n] = f.dist[n] - 0.12
+      if (f.comp[n] === p.id + 1) m.lot[n] = f.dist[n]! - 0.12
     }
   const z = p.z + 0.08
   level.plates.add(
     contours(
       f,
-      m.laid((n) => (f.comp[n] === p.id + 1 && !m.wet[n] ? m.lot[n] : -1)),
+      m.laid((n) => (f.comp[n] === p.id + 1 && !m.wet[n] ? m.lot[n]! : -1)),
       0,
       m.round(p),
     ),
@@ -86,7 +86,7 @@ const mere = (m: Mayor, p: Plateau) => {
   const own = (n: number) => f.comp[n] === p.id + 1
   const rim = (n: number) =>
     own(n)
-      ? f.dist[n] - shore - 0.6 * Math.sin(f.px(n % f.nx) * 0.45) - 0.5 * Math.cos(f.py(Math.floor(n / f.nx)) * 0.38)
+      ? f.dist[n]! - shore - 0.6 * Math.sin(f.px(n % f.nx) * 0.45) - 0.5 * Math.cos(f.py(Math.floor(n / f.nx)) * 0.38)
       : -1
   const cells: Array<number> = []
   for (let y = p.y0; y <= p.y1; y++)
@@ -101,7 +101,7 @@ const mere = (m: Mayor, p: Plateau) => {
   level.plates.add(
     contours(
       f,
-      m.laid((n) => (own(n) ? Math.min(f.dist[n], 0.3 - rim(n)) : -1)),
+      m.laid((n) => (own(n) ? Math.min(f.dist[n]!, 0.3 - rim(n)) : -1)),
       0,
       m.round(p),
     ),

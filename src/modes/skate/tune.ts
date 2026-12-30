@@ -3,6 +3,8 @@
  * The sim, the camera and the pad read the compiled copy (`Feel`), which is the same list in play units and radians.
  */
 
+import { fromKeys, isRecord, keysOf, must } from '../../core/must'
+
 /** The skater as drawn, soles to crown, standing on the board, in play units. */
 const SKATER = 4.5
 /** Play units in a metre: the skater is 1.8 m tall. Everything else follows from this. */
@@ -416,10 +418,10 @@ export type Tune = Record<KnobName, number>
 /** Play units and radians: what the code reads. */
 export type Feel = Record<KnobName, number>
 
-export const NAMES = Object.keys(KNOBS) as Array<KnobName>
+export const NAMES: Array<KnobName> = keysOf(KNOBS)
 /** The knobs that do something in this tune. */
 export const inUse = (tune: Tune) =>
-  NAMES.filter((n) => n !== 'classic' && (tune.classic ? KNOBS[n].old : KNOBS[n].now) !== null)
+  NAMES.filter((n) => n !== 'classic' && (tune.classic !== 0 ? KNOBS[n].old : KNOBS[n].now) !== null)
 
 const inPlay = (unit: Unit, x: number) => {
   switch (unit) {
@@ -434,17 +436,24 @@ const inPlay = (unit: Unit, x: number) => {
       return x / D
     case 'slope':
       return Math.cos(x / D)
-    default:
+    case '1/s':
+    case '1/s²':
+    case 'count':
+    case 'on/off':
+    case 's':
+    case '×':
       return x
   }
 }
-export const compile = (tune: Tune, into = {} as Feel): Feel => {
-  for (const name of NAMES) into[name] = inPlay(KNOBS[name].unit, tune[name])
+export const compile = (tune: Tune, into: Feel = fromKeys(NAMES, () => 0)): Feel => {
+  for (const name of NAMES) {
+    into[name] = inPlay(KNOBS[name].unit, tune[name])
+  }
   return into
 }
 
 const all = (value: (k: Knob) => number | null) =>
-  Object.fromEntries(NAMES.map((n) => [n, value(KNOBS[n]) ?? KNOBS[n].now ?? KNOBS[n].old])) as Tune
+  fromKeys(NAMES, (n) => must(value(KNOBS[n]) ?? KNOBS[n].now ?? KNOBS[n].old, n))
 
 export const PRESETS = {
   Arcade: all((k) => k.now),
@@ -456,8 +465,9 @@ export const DEFAULT_PRESET: PresetName = 'Arcade'
 
 /** A tune from anywhere: missing, unknown and silly numbers fall back to `base`. */
 export const readTune = (from: unknown, base: Tune = PRESETS[DEFAULT_PRESET]): Tune => {
-  const given = (from ?? {}) as Record<string, unknown>
-  return Object.fromEntries(
-    NAMES.map((n) => [n, typeof given[n] === 'number' && Number.isFinite(given[n]) ? given[n] : base[n]]),
-  ) as Tune
+  const given = isRecord(from) ? from : {}
+  return fromKeys(NAMES, (n) => {
+    const x = given[n]
+    return typeof x === 'number' && Number.isFinite(x) ? x : base[n]
+  })
 }

@@ -1,3 +1,4 @@
+import { isMesh } from '../../../../core/surface'
 import { type BufferGeometry, Group, InstancedMesh, Matrix4, Color, type Object3D } from 'three'
 import { moverMaterial } from '../../render/kit'
 import { noseGeometry, wagonGeometry } from '../../render/models'
@@ -33,7 +34,7 @@ export interface Own {
 }
 /** A local one may have three wheels where others have four. */
 export const kindOf = (kind: Kind | 'boat' | 'train', own?: Own): Kind =>
-  (own && /tuk|three-wheel/i.test(own.name) ? 'tuk' : kind) as Kind
+  own && /tuk|three-wheel/i.test(own.name) ? 'tuk' : kind
 export interface Spec {
   name: string
   icon: IconName
@@ -294,7 +295,8 @@ const MANNERS: Array<[RegExp, Manner]> = [
   [/snowcat|crawler|snowmobile/i, { spec: { grip: 3.8, slide: 1.4, rough: 1.12 } }],
   [/buggy|kart|jeep|safari|mud/i, { spec: { acc: 5.6, turn: 2.8, grip: 6.4, slide: 1.2, rough: 0.98 } }],
 ]
-export const manner = (own?: Own): Manner => (own && MANNERS.find(([k]) => k.test(own.name))?.[1]) || {}
+export const manner = (own?: Own): Manner =>
+  (own !== undefined ? MANNERS.find(([k]) => k.test(own.name))?.[1] : undefined) ?? {}
 export interface Model {
   group: Group
   /** Leans and dips; the wheels stay down. */
@@ -305,7 +307,7 @@ export interface Model {
   doll: Doll | null
   /** The brake lights. */
   stop: Object3D | null
-  end(): void
+  end: () => void
 }
 const DARK = '#1b2330'
 const TIRE = '#23252a'
@@ -331,7 +333,7 @@ const wheel = (r: number, w: number, rim = STEEL) => {
     'metal',
     { n: 18 },
   )
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 5; i++) {
     b.box(
       Math.cos(i * 1.257) * r * 0.3,
       Math.sin(i * 1.257) * r * 0.3,
@@ -343,8 +345,13 @@ const wheel = (r: number, w: number, rim = STEEL) => {
       'metal',
       { rz: 0, r: 0 },
     )
+  }
   const g = b.done(true, 1)
-  for (const c of g.children) (c as any).geometry.rotateX(Math.PI / 2)
+  for (const c of g.children) {
+    if (isMesh(c)) {
+      c.geometry.rotateX(Math.PI / 2)
+    }
+  }
   return g
 }
 
@@ -372,7 +379,7 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
   }
   const b = new Bag()
   const wheels = (r: number, w: number, xs: Array<number>, y: number, rim?: string) => {
-    for (const [i, x] of xs.entries())
+    for (const [i, x] of xs.entries()) {
       for (const s of [-1, 1]) {
         const o = new Group()
         const q = wheel(r, w, rim)
@@ -381,9 +388,10 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         group.add(o)
         m.rolls.push({ o: q, r, front: i === 0 })
       }
+    }
   }
   const lights = (x0: number, x1: number, y: number, z: number, w = 0.3, h = 0.12) => {
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       b.box(x0, s * y, z, 0.04, w, h, '#fff3cf', 'glow', { r: 0.01, k: 1.5 }).box(
         x1,
         s * y,
@@ -395,9 +403,11 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         'glow',
         { r: 0.01, k: 1 },
       )
+    }
     const q = new Bag()
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       q.box(x1 - 0.012, s * y, z + 0.03, 0.05, w + 0.02, h + 0.02, '#ff3322', 'glow', { r: 0.01, k: 2.6 })
+    }
     m.stop = q.done(false, 1)
     m.stop.visible = false
     body.add(m.stop)
@@ -468,7 +478,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         'gloss',
       )
       b.box(-0.15, s * 0.845, 0.72, 0.16, 0.02, 0.03, STEEL, 'metal', { r: 0 })
-      for (const x of [-1.2, 1.22]) b.tin(x, s * 0.78, 0, 0.4, 0.13, '#14161b', 'matte', { rx: Math.PI / 2 })
+      for (const x of [-1.2, 1.22]) {
+        b.tin(x, s * 0.78, 0, 0.4, 0.13, '#14161b', 'matte', { rx: Math.PI / 2 })
+      }
     }
     b.box(1.93, 0, 0.32, 0.05, 1.5, 0.14, '#2a2d33')
       .box(-1.95, 0, 0.32, 0.05, 1.5, 0.14, '#2a2d33')
@@ -476,10 +488,14 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       .box(1.97, 0, 0.45, 0.02, 0.42, 0.1, '#f6f2e4', 'matte', { r: 0 })
     if (kind === 'taxi') {
       b.box(-0.6, 0, 1.5, 0.22, 0.6, 0.16, '#fff0a8', 'glow')
-      for (let i = 0; i < 12; i++)
-        for (const s of [-1, 1])
+      for (let i = 0; i < 12; i++) {
+        for (const s of [-1, 1]) {
           b.box(-1.1 + i * 0.2, s * 0.851, 0.62 + (i % 2) * 0.09, 0.1, 0.01, 0.09, '#1b1b1f', 'matte', { r: 0 })
-    } else b.box(-0.7, 0.3, 1.5, 0.9, 0.5, 0.05, '#c9a06a').box(-0.7, 0.3, 1.55, 0.34, 0.3, 0.24, '#d8b684')
+        }
+      }
+    } else {
+      b.box(-0.7, 0.3, 1.5, 0.9, 0.5, 0.05, '#c9a06a').box(-0.7, 0.3, 1.55, 0.34, 0.3, 0.24, '#d8b684')
+    }
     lights(1.86, -1.93, 0.6, 0.6, 0.34, 0.13)
     wheels(0.33, 0.2, [1.22, -1.2], 0.76)
   } else if (kind === 'tuk') {
@@ -521,11 +537,12 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       b.tin(-1.2, s * 0.62, 0.8, 0.028, 1.12, '#23262b', 'metal')
         .tin(0.0, s * 0.62, 0.7, 0.022, 1.22, '#23262b', 'metal')
         .tin(0.72, s * 0.56, 0.95, 0.024, 0.98, '#23262b', 'metal')
-      for (let i = 0; i < 7; i++)
-        b.box(-1.05 + i * 0.29, s * 0.715, 1.76, 0.13, 0.012, 0.13, i % 2 ? '#f6f2e4' : '#e07a3f', 'matte', {
+      for (let i = 0; i < 7; i++) {
+        b.box(-1.05 + i * 0.29, s * 0.715, 1.76, 0.13, 0.012, 0.13, i % 2 !== 0 ? '#f6f2e4' : '#e07a3f', 'matte', {
           r: 0,
           rx: s * 0.1,
         })
+      }
     }
     b.box(-1.37, 0, 0.42, 0.02, 0.4, 0.14, '#f6f2e4', 'matte', { r: 0 }).tin(
       1.34,
@@ -545,7 +562,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     o.position.set(1.0, 0, 0.27)
     group.add(o)
     m.rolls.push({ o: q, r: 0.27, front: true })
-    for (const w of m.rolls.slice(0, 2)) w.front = false
+    for (const w of m.rolls.slice(0, 2)) {
+      w.front = false
+    }
     rider(0.22, 0, 'sit')
   } else if (kind === 'digger') {
     const c = color ?? '#f0b429'
@@ -565,10 +584,12 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         'matte',
         { rx: Math.PI / 2, y: s * 0.86 + 0.2, bevel: 0.04 },
       )
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         b.tin(-1.2 + i * 0.48, s * 0.86, 0.31 - 0.265, 0.17, 0.53, '#4a4f58', 'metal', { rx: Math.PI / 2 })
-      for (let i = 0; i < 11; i++)
+      }
+      for (let i = 0; i < 11; i++) {
         b.box(-1.25 + i * 0.25, s * 0.86, 0.56, 0.07, 0.48, 0.04, '#33363d', 'matte', { r: 0 })
+      }
     }
     b.box(-0.1, 0, 0.5, 1.7, 1.3, 0.22, '#33363d')
       .box(-0.55, 0, 0.72, 1.5, 1.9, 0.72, c, 'gloss', { r: 0.12 })
@@ -577,8 +598,11 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     b.box(0.3, 0.45, 0.76, 1.1, 0.92, 0.5, c, 'gloss', { r: 0.06 })
       .box(0.3, 0.45, 1.26, 1.0, 0.86, 0.98, '#9fc6d8', 'glass', { r: 0.04 })
       .box(0.26, 0.45, 2.22, 1.14, 0.96, 0.09, c, 'gloss', { r: 0.03 })
-    for (const x of [-0.18, 0.78])
-      for (const y of [0.04, 0.86]) b.box(x, y, 1.24, 0.06, 0.06, 1.0, '#33363d', 'matte', { r: 0 })
+    for (const x of [-0.18, 0.78]) {
+      for (const y of [0.04, 0.86]) {
+        b.box(x, y, 1.24, 0.06, 0.06, 1.0, '#33363d', 'matte', { r: 0 })
+      }
+    }
     b.box(0.72, 0.45, 2.32, 0.08, 0.6, 0.1, '#fff3cf', 'glow', { r: 0.01, k: 1.5 }).tin(
       -0.1,
       0.45,
@@ -637,7 +661,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       'metal',
       { rx: Math.PI / 2, y: 0.32, bevel: 0.02 },
     )
-    for (let i = -2; i <= 2; i++) a3.box(-0.54, i * 0.13, -0.42, 0.14, 0.05, 0.05, STEEL, 'metal', { r: 0.004 })
+    for (let i = -2; i <= 2; i++) {
+      a3.box(-0.54, i * 0.13, -0.42, 0.14, 0.05, 0.05, STEEL, 'metal', { r: 0.004 })
+    }
     cup.add(a3.done(true, 1))
     stick.add(a2, cup)
     arm.add(a1, stick)
@@ -684,7 +710,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         .box(0.35, s * 0.96, 0.76, 0.14, 0.14, 0.09, c, 'gloss')
         .box(-1.95, s * 0.72, 0.88, 0.1, 0.05, 0.3, '#14161b')
       b.tin(-2.17, s * 0.3, 0.34, 0.07, 0.1, STEEL, 'metal', { ry: Math.PI / 2 })
-      for (const x of [-1.28, 1.3]) b.tin(x, s * 0.88, 0.0, 0.4, 0.12, '#0f1116', 'matte', { rx: Math.PI / 2 })
+      for (const x of [-1.28, 1.3]) {
+        b.tin(x, s * 0.88, 0.0, 0.4, 0.12, '#0f1116', 'matte', { rx: Math.PI / 2 })
+      }
     }
     b.box(-1.98, 0, 1.17, 0.36, 1.86, 0.04, c, 'gloss', { ry: -0.12 })
       .box(0.9, 0, 0.6, 1.4, 0.24, 0.02, '#fff4e4', 'gloss', { r: 0, ry: 0.19 })
@@ -726,18 +754,20 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     )
     b.box(1.66, 0, 1.24, 0.03, 1.56, 0.86, DARK, 'gloss', { ry: -0.69, r: 0.01 })
     if (kind === 'van') {
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         b.box(-0.75, s * 0.936, 0.95, 2.6, 0.02, 0.62, '#e07a3f', 'matte', { r: 0 })
           .box(-0.75, s * 0.95, 1.2, 1.9, 0.012, 0.12, '#fff4dc', 'matte', { r: 0 })
           .box(-1.4, s * 0.95, 1.02, 0.5, 0.012, 0.1, '#fff4dc', 'matte', { r: 0 })
+      }
       b.box(-0.6, 0, 2.14, 2.6, 1.4, 0.05, '#8d9199', 'metal')
         .box(-1.1, 0.2, 2.19, 0.8, 0.7, 0.44, '#c89a62')
         .box(-0.2, -0.2, 2.19, 0.6, 0.6, 0.34, '#d8b684')
     } else {
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         b.box(-0.4, s * 0.936, 0.9, 3.9, 0.02, 0.26, '#e2392c', 'matte', { r: 0 })
           .box(-1.2, s * 0.94, 1.32, 0.16, 0.02, 0.56, '#e2392c', 'matte', { r: 0 })
           .box(-1.2, s * 0.94, 1.52, 0.56, 0.02, 0.16, '#e2392c', 'matte', { r: 0 })
+      }
       const q = new Bag()
       q.box(0.5, 0.4, 2.14, 0.24, 0.5, 0.16, '#3f8bff', 'glow', { k: 2.2 })
       const w = new Bag()
@@ -750,7 +780,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     }
     for (const s of [-1, 1]) {
       b.box(1.55, s * 1.04, 1.3, 0.1, 0.16, 0.26, '#22252b')
-      for (const x of [-1.45, 1.52]) b.tin(x, s * 0.88, 0, 0.44, 0.12, '#14161b', 'matte', { rx: Math.PI / 2 })
+      for (const x of [-1.45, 1.52]) {
+        b.tin(x, s * 0.88, 0, 0.44, 0.12, '#14161b', 'matte', { rx: Math.PI / 2 })
+      }
     }
     b.box(-2.44, 0, 0.34, 0.03, 0.03, 1.7, '#8d9199', 'matte', { r: 0 })
       .box(2.46, 0, 0.3, 0.06, 1.7, 0.18, '#2a2d33')
@@ -792,8 +824,11 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       .box(0.05, 0, 1.4, 9.94, 2.48, 0.92, DARK, 'gloss', { r: 0.1 })
       .box(0, 0, 0.75, 9.93, 2.47, 0.12, '#fff4dc', 'gloss', { r: 0 })
       .box(-1, 0, 2.94, 3, 1.4, 0.24, '#c4c8cf', 'matte')
-    for (const s of [-1, 1])
-      for (let i = 0; i < 6; i++) b.box(-3.9 + i * 1.5, s * 1.235, 1.38, 0.1, 0.03, 0.96, c, 'gloss', { r: 0 })
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        b.box(-3.9 + i * 1.5, s * 1.235, 1.38, 0.1, 0.03, 0.96, c, 'gloss', { r: 0 })
+      }
+    }
     b.box(4.98, 0, 2.42, 0.03, 1.7, 0.34, '#ffb648', 'glow', { r: 0, k: 1.3 }).box(
       -4.98,
       0,
@@ -807,7 +842,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     )
     for (const s of [-1, 1]) {
       b.box(4.75, s * 1.4, 1.7, 0.1, 0.16, 0.5, '#22252b')
-      for (const x of [-2.9, 3.0]) b.tin(x, s * 1.14, 0, 0.56, 0.12, '#14161b', 'matte', { rx: Math.PI / 2 })
+      for (const x of [-2.9, 3.0]) {
+        b.tin(x, s * 1.14, 0, 0.56, 0.12, '#14161b', 'matte', { rx: Math.PI / 2 })
+      }
     }
     lights(4.95, -4.96, 0.86, 0.6, 0.36, 0.2)
     wheels(0.48, 0.3, [3.0, -2.9], 1.06)
@@ -843,7 +880,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
         'metal',
         { rx: Math.PI / 2 },
       )
-      for (let i = 0; i < 6; i++) q.tin(0, 0, -0.31, 0.004, 0.62, '#dfe3e8', 'metal', { ry: (i * Math.PI) / 6, n: 5 })
+      for (let i = 0; i < 6; i++) {
+        q.tin(0, 0, -0.31, 0.004, 0.62, '#dfe3e8', 'metal', { ry: (i * Math.PI) / 6, n: 5 })
+      }
       const o = new Group()
       const w = q.done(true, 1)
       o.add(w)
@@ -877,10 +916,11 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       .box(-0.45, 0, 0.0, 1.7, 0.42, 0.26, '#1c1e23', 'matte', { r: 0.12 })
       .tin(0.3, 0, 0.96, 0.018, 0.7, '#2a2d33', 'metal', { rx: Math.PI / 2 })
       .box(0.58, 0, 0.86, 0.03, 0.5, 0.34, '#bfe0f2', 'glass', { ry: -0.6 })
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       b.box(1.02, s * 0.46, 0.0, 1.1, 0.15, 0.035, '#e8452c', 'gloss', { r: 0.015 })
         .box(1.6, s * 0.46, 0.06, 0.26, 0.15, 0.03, '#e8452c', 'gloss', { ry: -0.6, r: 0.01 })
         .tin(1.0, s * 0.36, 0.03, 0.025, 0.42, STEEL, 'metal', { rx: s * 0.5 })
+    }
     lights(1.25, -1.36, 0.2, 0.5, 0.16, 0.08)
     rider(-0.42, 0.06, 'ride')
   } else if (kind === 'boat') {
@@ -897,7 +937,7 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
     b.cut(hull(0.92), -0.16, 0.34, '#c8452f', 'gloss', { bevel: 0.05 })
       .cut(hull(1), 0.14, 0.42, c, 'gloss', { bevel: 0.05 })
       .cut(
-        hull(0.86).map(([x, y]) => [Math.min(x, 0.5), y] as [number, number]),
+        hull(0.86).map(([x, y]) => [Math.min(x, 0.5), y] satisfies [number, number]),
         0.5,
         0.09,
         '#a8703f',
@@ -924,7 +964,9 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       .tin(0, 0, 2.55, 0.06, 0.42, STEEL, 'metal')
     for (const s of [-1, 1]) {
       b.tin(0.1, s * 0.86, 0.08 - 1.4, 0.045, 2.8, '#2a2d33', 'metal', { ry: Math.PI / 2 })
-      for (const x of [-0.6, 0.7]) b.tin(x, s * 0.7, 0.08, 0.03, 0.72, '#2a2d33', 'metal', { rx: s * 0.42 })
+      for (const x of [-0.6, 0.7]) {
+        b.tin(x, s * 0.7, 0.08, 0.03, 0.72, '#2a2d33', 'metal', { rx: s * 0.42 })
+      }
     }
     b.box(1.75, 0, 0.9, 0.1, 0.2, 0.12, '#fff3cf', 'glow', { k: 1.6 }).box(
       -4.0,
@@ -938,18 +980,19 @@ export const model = (kind: Kind, look: Look, world: World, color?: string, own?
       { k: 2.4 },
     )
     const r = new Bag()
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       r.box(
         Math.cos((i * Math.PI) / 2) * 1.75,
         Math.sin((i * Math.PI) / 2) * 1.75,
         0,
-        i % 2 ? 0.2 : 3.4,
-        i % 2 ? 3.4 : 0.2,
+        i % 2 !== 0 ? 0.2 : 3.4,
+        i % 2 !== 0 ? 3.4 : 0.2,
         0.03,
         '#2a2d33',
         'matte',
         { r: 0 },
       )
+    }
     r.tin(0, 0, -0.06, 0.16, 0.14, STEEL, 'metal')
     const top = r.done(true, 1)
     top.position.set(0, 0, 2.98)

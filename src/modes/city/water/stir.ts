@@ -17,7 +17,6 @@ import {
   RGBAFormat,
   Scene,
   ShaderMaterial,
-  type Texture,
   Vector4,
   type WebGLRenderer,
   WebGLRenderTarget,
@@ -36,18 +35,18 @@ const GRAVITY = 1.96
 /** Behind a hull, in units of speed² / gravity. */
 const [BACK, SIDE] = [64, 26]
 
-const _c = new Color()
+const c_ = new Color()
 /** Nothing at all, whatever color the page is. */
 export const blank = (gl: WebGLRenderer) => {
-  gl.getClearColor(_c)
+  gl.getClearColor(c_)
   const a = gl.getClearAlpha()
   gl.setClearColor(0, 0)
   gl.clear()
-  gl.setClearColor(_c, a)
+  gl.setClearColor(c_, a)
 }
 
 export class Stir {
-  private to = new WebGLRenderTarget(SIZE, SIZE, {
+  private readonly to = new WebGLRenderTarget(SIZE, SIZE, {
     type: HalfFloatType,
     format: RGBAFormat,
     minFilter: LinearMipmapLinearFilter,
@@ -55,7 +54,7 @@ export class Stir {
     generateMipmaps: true,
     depthBuffer: false,
   })
-  private kelvin = new WebGLRenderTarget(512, 256, {
+  private readonly kelvin = new WebGLRenderTarget(512, 256, {
     type: HalfFloatType,
     format: RGBAFormat,
     minFilter: LinearMipmapLinearFilter,
@@ -64,21 +63,21 @@ export class Stir {
     depthBuffer: false,
   })
   /** z: one over how wide it is; 0 when there is none. */
-  readonly u = { uStir: { value: this.to.texture as Texture }, uStirBox: { value: new Vector4(0, 0, 0, 0) } }
-  private where = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
-  private how = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
+  readonly u = { uStir: { value: this.to.texture }, uStirBox: { value: new Vector4(0, 0, 0, 0) } }
+  private readonly where = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
+  private readonly how = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4)
   private n = 0
   private rings: Array<{ x: number; y: number; size: number; t: number; for: number }> = []
   /** Where water falls into water: they never stop. */
   readonly pools: Array<{ x: number; y: number; r: number; much: number }> = []
-  private stage = new Scene()
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly stage = new Scene()
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private drawn = false
   /**
    * The wake that every hull draws on deep water, small ones and big ones alike: long waves across, short ones to both sides, all inside the same narrow angle. Lord Kelvin's sum:
    * every wave that keeps up with the boat, from every direction.
    */
-  private sum = new ShaderMaterial({
+  private readonly sum = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -97,7 +96,8 @@ export class Stir {
         gl_FragColor = vec4(s, 0., 1.);
       }`,
   })
-  private draw = new ShaderMaterial({
+  private readonly uTime = { value: 0 }
+  private readonly draw = new ShaderMaterial({
     side: DoubleSide,
     depthTest: false,
     depthWrite: false,
@@ -107,7 +107,7 @@ export class Stir {
     blendSrc: OneFactor,
     blendDst: OneFactor,
     toneMapped: false,
-    uniforms: { uBox: this.u.uStirBox, tKelvin: { value: this.kelvin.texture as Texture }, uTime: { value: 0 } },
+    uniforms: { uBox: this.u.uStirBox, tKelvin: { value: this.kelvin.texture }, uTime: this.uTime },
     vertexShader: `attribute vec4 aWhere, aHow; varying vec2 vP; flat varying vec4 vW, vH; uniform vec4 uBox;
       void main(){
         vW = aWhere; vH = aHow; vec2 p = position.xy;
@@ -157,8 +157,8 @@ export class Stir {
         gl_FragColor = vec4(lean, foam, 0.);
       }`,
   })
-  private quad = new FullScreenQuad(this.sum)
-  private g = new InstancedBufferGeometry()
+  private readonly quad = new FullScreenQuad(this.sum)
+  private readonly g = new InstancedBufferGeometry()
 
   constructor() {
     this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3))
@@ -193,26 +193,33 @@ export class Stir {
       this.n >= MOST ||
       Math.abs(x - this.box.x) > this.box.r + reach ||
       Math.abs(y - this.box.y) > this.box.r + reach
-    )
+    ) {
       return
+    }
     this.where.setXYZW(this.n, x, y, a, size)
     this.how.setXYZW(this.n++, kind, p, much, more)
   }
   /** Something that goes through the water, now: `a` the way it goes, `v` how fast, `half` half as long as it is, `bend` how sharply it turns (radians a unit), `much` 0 to 1. */
   wake(x: number, y: number, a: number, v: number, half: number, much: number, bend = 0) {
-    if (much < 0.02 || v < 0.01) return
+    if (much < 0.02 || v < 0.01) {
+      return
+    }
     // Slower than this its waves are too short to be seen: a duck still draws a line behind it.
     this.put(x, y, a, half, 0, Math.max(v, 0.2), much * Math.min(1, v / 0.12), Math.max(-0.9, Math.min(0.9, bend)), 6)
   }
   /** Something fell in, or came up. */
   ring(x: number, y: number, size: number, time = 3.6) {
-    if (this.rings.length > 60) this.rings.shift()
+    if (this.rings.length > 60) {
+      this.rings.shift()
+    }
     this.rings.push({ x, y, size, t: 0, for: time })
   }
   /** Draws what was asked for since the last time. `x`, `y`: where you look, `far`: from how far off. */
   update(gl: WebGLRenderer, dt: number, time: number, x: number, y: number, far: number) {
     const { u } = this
-    for (const r of this.rings) r.t += dt
+    for (const r of this.rings) {
+      r.t += dt
+    }
     // First those that are over: past its end a ring is no number, and one of those turns a whole lake white.
     this.rings = this.rings.filter((r) => r.t < r.for)
     for (const r of this.rings) {
@@ -229,23 +236,27 @@ export class Stir {
         2,
       )
     }
-    for (const p of this.pools) this.put(p.x, p.y, 0, p.r, 2, 0, p.much, 0, p.r)
+    for (const p of this.pools) {
+      this.put(p.x, p.y, 0, p.r, 2, 0, p.much, 0, p.r)
+    }
     const was = gl.getRenderTarget()
     if (!this.drawn) {
       gl.setRenderTarget(this.kelvin)
       this.quad.render(gl)
       this.drawn = true
     }
-    if (this.n) {
+    if (this.n !== 0) {
       this.g.instanceCount = this.n
       this.where.needsUpdate = this.how.needsUpdate = true
-      this.draw.uniforms.uTime.value = time
+      this.uTime.value = time
       gl.setRenderTarget(this.to)
       blank(gl)
       gl.render(this.stage, this.eye)
       gl.setRenderTarget(was)
       u.uStirBox.value.set(this.box.x, this.box.y, 1 / (this.box.r * 2), 1)
-    } else u.uStirBox.value.z = 0
+    } else {
+      u.uStirBox.value.z = 0
+    }
     // Where the next ones are looked for. It moves by whole dots, or the lines would crawl.
     const r = Math.min(70, Math.max(7, far * 0.75))
     const dot = (r * 2) / SIZE
@@ -253,7 +264,9 @@ export class Stir {
     this.n = 0
   }
   dispose() {
-    for (const q of [this.to, this.kelvin, this.sum, this.draw, this.quad, this.g]) q.dispose()
+    for (const q of [this.to, this.kelvin, this.sum, this.draw, this.quad, this.g]) {
+      q.dispose()
+    }
   }
 }
 

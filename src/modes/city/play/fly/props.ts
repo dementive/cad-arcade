@@ -1,7 +1,8 @@
 /** Shapes the flying games put in the air: nuts, parachutes, drums, rings and the other things to fly through or collect. */
 
+import { must } from '../../../../core/must'
 import {
-  AdditiveBlending,
+  type BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   CylinderGeometry,
@@ -33,8 +34,11 @@ const hexShape = (r: number, hole: number) => {
   const s = new Shape()
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2
-    if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-    else s.moveTo(r, 0)
+    if (i !== 0) {
+      s.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+    } else {
+      s.moveTo(r, 0)
+    }
   }
   const h = new Path()
   h.absarc(0, 0, hole, 0, Math.PI * 2, true)
@@ -88,7 +92,7 @@ export const chute = () => {
         .rotateX(Math.PI / 2)
         .scale(inside, 0.98, 0.72)
         .translate(0, 0, 0.4),
-      i % 2 ? '#f3efe4' : '#e8622c',
+      i % 2 !== 0 ? '#f3efe4' : '#e8622c',
     )
   const bar = (a: [number, number, number], b: [number, number, number], r: number, color: string) => {
     const [from, to] = [new Vector3(...a), new Vector3(...b)]
@@ -135,7 +139,7 @@ export const blower = () =>
           .rotateZ(-Math.PI / 2 + 0.2)
           .translate(0.06, 1, 0)
           .rotateX((i / 8) * Math.PI * 2),
-        i % 2 ? '#e8622c' : '#c9d0d6',
+        i % 2 !== 0 ? '#e8622c' : '#c9d0d6',
       ),
     ),
   ])
@@ -150,7 +154,9 @@ export const flag = (color: string) =>
 export const bull = (r: number) =>
   merge(
     [1, 0.8, 0.6, 0.4, 0.2]
-      .map((k, i) => paint(new CircleGeometry(r * k, 36).translate(0, 0, 0.03 + i * 0.006), i % 2 ? WHITE : '#e8622c'))
+      .map((k, i) =>
+        paint(new CircleGeometry(r * k, 36).translate(0, 0, 0.03 + i * 0.006), i % 2 !== 0 ? WHITE : '#e8622c'),
+      )
       .concat([
         box(r + 0.1, 0, 0, 0.05, 0.05, 2.2, '#e8e2d2'),
         slab(r + 0.1, 0.42, 1.75, 0.03, 0.8, 0.03, 0.5, 0.42, '#e8622c'),
@@ -194,13 +200,17 @@ export const window_ = () =>
 
 /** Warm air, to be seen: faint streaks that climb. One mesh for all of them. */
 export class Columns {
-  readonly mesh: InstancedMesh
+  readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>
+  readonly u: Uniforms
+  readonly list: Array<{ x: number; y: number; z: number; r: number; high: number }>
   constructor(
-    readonly u: Uniforms,
-    readonly list: Array<{ x: number; y: number; z: number; r: number; high: number }>,
+    u: Uniforms,
+    list: Array<{ x: number; y: number; z: number; r: number; high: number }>,
     color: [number, number, number] = [1, 0.86, 0.6],
     far = 1,
   ) {
+    this.u = u
+    this.list = list
     const g = new CylinderGeometry(1, 1, 1, 28, 10, true).rotateX(Math.PI / 2).translate(0, 0, 0.5)
     const m = quick(
       new ShaderMaterial({
@@ -218,9 +228,9 @@ export class Columns {
       }),
     )
     this.mesh = new InstancedMesh(g, m, Math.max(1, list.length))
-    const _m = new Matrix4()
+    const m_ = new Matrix4()
     list.forEach((c, i) =>
-      this.mesh.setMatrixAt(i, _m.compose(new Vector3(c.x, c.y, c.z), new Quaternion(), new Vector3(c.r, c.r, c.high))),
+      this.mesh.setMatrixAt(i, m_.compose(new Vector3(c.x, c.y, c.z), new Quaternion(), new Vector3(c.r, c.r, c.high))),
     )
     this.mesh.count = list.length
     this.mesh.frustumCulled = false
@@ -229,7 +239,9 @@ export class Columns {
   /** One of them gets thinner. */
   thin(i: number, k: number) {
     const c = this.list[i]
-    if (!c) return
+    if (!c) {
+      return
+    }
     this.mesh.setMatrixAt(
       i,
       new Matrix4().compose(
@@ -242,13 +254,13 @@ export class Columns {
   }
   end() {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as ShaderMaterial).dispose()
+    this.mesh.material.dispose()
   }
 }
 /** Words on a board. */
 export const board = (text: string, w = 512, h = 72, back = '#ffcf87', ink = '#2b2f36') => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   g.fillStyle = back
   g.fillRect(0, 0, w, h)
   g.fillStyle = ink
@@ -262,7 +274,6 @@ export const board = (text: string, w = 512, h = 72, back = '#ffcf87', ink = '#2
   return t
 }
 export const flatBoard = (w: number, h: number) => new PlaneGeometry(w, h).rotateX(Math.PI / 2).rotateZ(Math.PI / 2)
-void AdditiveBlending
 
 // ---------------------------------------------------------------- where things may stand
 
@@ -281,30 +292,36 @@ export function* survey(world: World, solid: Solid, out: Array<Site>): Steps {
   const p = new Vector3()
   const down = (x: number, y: number) => solid.ray(p.set(x, y, max.z + 90), DOWN, 400, 0.1)
   let n = 0
-  for (let x = min.x + step * 0.6; x < max.x; x += step)
+  for (let x = min.x + step * 0.6; x < max.x; x += step) {
     for (let y = min.y + step * 0.6; y < max.y; y += step) {
-      if (++n % 24 === 0) yield
+      if (++n % 24 === 0) {
+        yield
+      }
       const h = down(x, y)
-      if (!h) continue
+      if (!h) {
+        continue
+      }
       const w = solid.water(x, y)
       const s: Site = { x, y, z: h.z, what: h.what, flat: h.nz > 0.97 }
       if (w > h.z) {
         s.z = w
         s.what = 'water'
       }
-      if (s.flat)
+      if (s.flat) {
         for (const [a, b] of [
           [1.1, 0],
           [-1.1, 0],
           [0, 1.1],
           [0, -1.1],
-        ]) {
+        ] as const) {
           const q = down(x + a, y + b)
           if (!q || Math.abs(q.z - h.z) > 0.2) {
             s.flat = false
             break
           }
         }
+      }
       out.push(s)
     }
+  }
 }

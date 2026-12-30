@@ -160,14 +160,17 @@ const BOOK: Array<Array<Group>> = [
 ]
 /** After the thirtieth it goes on for as long as you do. */
 export const waveOf = (n: number): Array<Group> => {
-  if (n <= BOOK.length) return BOOK[n - 1]
+  if (n <= BOOK.length) {
+    return BOOK[n - 1]!
+  }
   const k = n - WAVES
-  if (n % 10 === 0)
+  if (n % 10 === 0) {
     return [
       g('mother', 1 + Math.floor(k / 20), 14),
       g('tripod', 2 + Math.floor(k / 10), 9, 3),
       g('grey', 70 + k * 2, 0.2, 6),
     ]
+  }
   const pairs: Array<[AlienId, AlienId]> = [
     ['grey', 'marine'],
     ['blob', 'saucer'],
@@ -176,7 +179,7 @@ export const waveOf = (n: number): Array<Group> => {
     ['saucer', 'cloak'],
     ['marine', 'blob'],
   ]
-  const [a, b] = pairs[k % pairs.length]
+  const [a, b] = pairs[k % pairs.length]!
   const many = (id: AlienId) => Math.round((id === 'grey' ? 76 : 24) * (1 + k * 0.03))
   return [g(a, many(a), a === 'grey' ? 0.16 : 0.4), g(b, many(b), b === 'grey' ? 0.16 : 0.45, 5)]
 }

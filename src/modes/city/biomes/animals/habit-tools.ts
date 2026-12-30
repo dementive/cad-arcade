@@ -19,12 +19,15 @@ export const straight = (h: Herd, b: Being, x: number, y: number, slow = 1) => {
 }
 /** The nearest open water. */
 export const pool = (yard: Yard, b: { x: number; y: number }, far: number, deep = false): [number, number] | null => {
-  for (let d = 0.2; d < far; d += 0.2)
+  for (let d = 0.2; d < far; d += 0.2) {
     for (let k = 0; k < 12; k++) {
       const a = k * 0.5236 + d * 3
       const [x, y] = [b.x + Math.cos(a) * d, b.y + Math.sin(a) * d]
       const s = yard.t.is(x, y)
-      if (s === WATER || (!deep && s === SHALLOW)) return [x, y]
+      if (s === WATER || (!deep && s === SHALLOW)) {
+        return [x, y]
+      }
     }
+  }
   return null
 }

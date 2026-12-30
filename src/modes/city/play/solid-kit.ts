@@ -1,6 +1,6 @@
 /** What the solid is built from: the kinds of surface, how a mesh is told apart by name, and the triangle pile they are collected in. */
 
-import { type What } from './solid'
+import type { What } from './solid'
 import { type BufferGeometry, Vector3 } from 'three'
 
 export const NAMES: ReadonlyArray<What> = [
@@ -64,7 +64,9 @@ export const planesOf = (g: BufferGeometry) => {
   const corners = g.index ? g.index.count : p.count
   const normals: Array<[number, number, number]> = []
   const add = (x: number, y: number, z: number, near: number) => {
-    if (!normals.some((q) => q[0] * x + q[1] * y + q[2] * z > near)) normals.push([x, y, z])
+    if (!normals.some((q) => q[0] * x + q[1] * y + q[2] * z > near)) {
+      normals.push([x, y, z])
+    }
   }
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()]
   for (let i = 0; i < corners && normals.length < 13; i += 3) {
@@ -82,15 +84,19 @@ export const planesOf = (g: BufferGeometry) => {
     for (let k = 0; k < 8; k++) {
       const [x, y] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]
       normals.push([x, y, 0], [x * 0.7071, y * 0.7071, 0.7071])
-      if (k % 2) normals.push([x * 0.7071, y * 0.7071, -0.7071])
+      if (k % 2 !== 0) {
+        normals.push([x * 0.7071, y * 0.7071, -0.7071])
+      }
     }
   }
   add(0, 0, 1, 0.999)
   add(0, 0, -1, 0.999)
   return normals.map((n) => {
     let d = -Infinity
-    for (let i = 0; i < p.count; i++) d = Math.max(d, n[0] * p.getX(i) + n[1] * p.getY(i) + n[2] * p.getZ(i))
-    return [...n, d] as [number, number, number, number]
+    for (let i = 0; i < p.count; i++) {
+      d = Math.max(d, n[0] * p.getX(i) + n[1] * p.getY(i) + n[2] * p.getZ(i))
+    }
+    return [...n, d] satisfies [number, number, number, number]
   })
 }
 

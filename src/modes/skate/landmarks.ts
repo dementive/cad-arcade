@@ -1,6 +1,7 @@
 // What a park offers to find and play with, placed once its floors are known: letters, the secret, wall patches
 // for paint, names for places, the gaps to jump, and homes for the things that move.
 
+import { must } from '../../core/must'
 import { Vector3 } from 'three'
 import type { Part } from '../../core/part'
 import type { Field } from './field'
@@ -56,29 +57,41 @@ export const findLetters = ({
   for (const c of main.cells) {
     for (const o of [1, -1, nx, -nx]) {
       let wall = 0
-      for (let s = 1; s < 8 && !wall; s++) if (heights[c + o * s] > floorZ + 9) wall = s
-      if (!wall || c % 5) continue
-      const lip = heights[c + o * (wall + 1)]
+      for (let s = 1; s < 8 && wall === 0; s++) {
+        if (heights[c + o * s]! > floorZ + 9) {
+          wall = s
+        }
+      }
+      if (wall === 0 || c % 5 !== 0) {
+        continue
+      }
+      const lip = heights[c + o * (wall + 1)]!
       const p = new Vector3(px(c + o * (wall - 1)), py(c + o * (wall - 1)), lip + 5.5)
-      if (lip < floorZ + 32 && field.at(p) > 1.5) spots[1].push(p)
+      if (lip < floorZ + 32 && field.at(p) > 1.5) {
+        spots[1]!.push(p)
+      }
     }
   }
   for (const r of rails) {
     for (let d = 6; d < r.length - 4; d += 12) {
-      if (r.name === 'the Coolant Hose' || (part.shop && !arena && !reachable({ floor }, r))) break
+      if (r.name === 'the Coolant Hose' || (part.shop && !arena && !reachable({ floor }, r))) {
+        break
+      }
       const p = railPoint(r, d).add(new Vector3(0, 0, 3.6))
-      if (inPark(p) && field.at(p) > 2) spots[2].push(p)
+      if (inPark(p) && field.at(p) > 2) {
+        spots[2]!.push(p)
+      }
     }
   }
   const random = seeded(7)
   const letters: Park['letters'] = []
-  for (const [i, char] of [...WORD].entries()) {
-    const pool = spots[[0, 1, 2, 1, 0, 2, 1][i]]
-    const options = pool.length ? pool : spots.find((s) => s.length)!
-    let best = options[0]
+  for (const [i, char] of Array.from(WORD).entries()) {
+    const pool = spots[[0, 1, 2, 1, 0, 2, 1][i]!]!
+    const options = pool.length !== 0 ? pool : must(spots.find((s) => s.length !== 0))
+    let best = options[0]!
     let far = -1
     for (let t = 0; t < 400; t++) {
-      const p = options[(random() * options.length) | 0]
+      const p = options[(random() * options.length) | 0]!
       const d = Math.min(p.distanceTo(spawn) * 1.3, ...letters.map((l) => l.position.distanceTo(p)))
       if (d > far) {
         far = d
@@ -92,8 +105,9 @@ export const findLetters = ({
   const kept = letters.filter((_, i) => i !== 0 && i !== 4)
   const free = (p: Vector3) =>
     field.xyz(p.x, p.y, p.z + 6) > 4 && p.distanceTo(spawn) > 14 && kept.every((l) => l.position.distanceTo(p) > 12)
-  for (const [i, h] of hiding(part, k, floor, free).entries())
-    letters[i * 4] = { ...letters[i * 4], position: h.at.clone().add(new Vector3(0, 0, 3.4)), says: h.says }
+  for (const [i, h] of hiding(part, k, floor, free).entries()) {
+    letters[i * 4] = { ...letters[i * 4]!, position: h.at.clone().add(new Vector3(0, 0, 3.4)), says: h.says }
+  }
   return letters
 }
 
@@ -120,12 +134,14 @@ export const findSecret = ({
   py: Cell
 }) => {
   const others = floors.slice(1).filter((f) => f.cells.length > 60 && f.enclosure > 0.55)
-  let secret = floor[floor.length - 1].clone()
+  let secret = floor[floor.length - 1]!.clone()
   let away = 0
-  for (const f of others.length ? others : [main]) {
+  for (const f of others.length !== 0 ? others : [main]) {
     for (let q = 0; q < f.cells.length; q += 9) {
-      const p = new Vector3(px(f.cells[q]), py(f.cells[q]), f.z)
-      if (field.xyz(p.x, p.y, p.z + 4) < 2.5 || (part.shop && !arena && above({ floor }, p) > 11)) continue
+      const p = new Vector3(px(f.cells[q]!), py(f.cells[q]!), f.z)
+      if (field.xyz(p.x, p.y, p.z + 4) < 2.5 || (part.shop && !arena && above({ floor }, p) > 11)) {
+        continue
+      }
       const d = p.distanceTo(spawn)
       if (d > away) {
         away = d
@@ -145,14 +161,20 @@ export const findWalls = (field: Field, floor: Array<Vector3>) => {
     for (let a = 0; a < 12; a++) {
       ray.set(Math.cos(a * 0.5236), Math.sin(a * 0.5236), 0)
       const from = new Vector3(f.x, f.y, f.z + 13)
-      if (field.at(from) < 3) continue
+      if (field.at(from) < 3) {
+        continue
+      }
       let r = 0
       while (r < 90) {
         const d = field.xyz(from.x + ray.x * r, from.y + ray.y * r, from.z)
-        if (d < 0.05) break
+        if (d < 0.05) {
+          break
+        }
         r += Math.max(0.1, d)
       }
-      if (r > 60) continue
+      if (r > 60) {
+        continue
+      }
       const p = from.addScaledVector(ray, r)
       walls.push({ point: p, normal: field.normal(p, new Vector3()) })
     }
@@ -208,7 +230,9 @@ export const nameFloors = ({
           : `${where} ${what}`
     const n = (usedNames.get(name) ?? 0) + 1
     usedNames.set(name, n)
-    if (n > 1) name += ` ${n}`
+    if (n > 1) {
+      name += ` ${n}`
+    }
     f.name = name
   }
   return named
@@ -246,7 +270,9 @@ export const findGaps = ({
   bores.forEach((b, i) =>
     gaps.push({
       id: `bore${i}`,
-      name: roundName(part, b.face!, false, (b.radius * 2) / k / part.scale) ?? `Ø${real(b.radius * 2)} Bore Gap`,
+      name:
+        (b.face === undefined ? undefined : roundName(part, b.face, false, (b.radius * 2) / k / part.scale)) ??
+        `Ø${real(b.radius * 2)} Bore Gap`,
       base: 500 + b.radius * 30,
       over: b,
     }),
@@ -257,20 +283,26 @@ export const findGaps = ({
     .forEach((b, i) =>
       gaps.push({
         id: `post${i}`,
-        name: roundName(part, b.face!, true, (b.radius * 2) / k / part.scale) ?? `Ø${real(b.radius * 2)} Boss Hop`,
+        name:
+          (b.face === undefined ? undefined : roundName(part, b.face, true, (b.radius * 2) / k / part.scale)) ??
+          `Ø${real(b.radius * 2)} Boss Hop`,
         base: 600,
         over: b,
       }),
     )
   for (const [i, p] of pieces.entries()) {
     const center = p.min.clone().add(p.max).multiplyScalar(0.5).setZ(p.max.z)
-    if (p.name === 'Vee Block')
+    if (p.name === 'Vee Block') {
       gaps.push({ id: `spine${i}`, name: 'Vee Block Spine', base: 800, over: { center, radius: 5 } })
-    if (p.name === 'Hex Nut') gaps.push({ id: `nut${i}`, name: 'Hex Nut Hop', base: 450, over: { center, radius: 5 } })
-    if (p.name === 'Gauge Block')
+    }
+    if (p.name === 'Hex Nut') {
+      gaps.push({ id: `nut${i}`, name: 'Hex Nut Hop', base: 450, over: { center, radius: 5 } })
+    }
+    if (p.name === 'Gauge Block') {
       gaps.push({ id: `wall${i}`, name: 'Gauge Block Gap', base: 1500, over: { center, radius: 6 } })
+    }
     if (p.name === 'Sine Bar' && pieces[i + 1]?.name === 'Sine Bar') {
-      const other = pieces[i + 1]
+      const other = pieces[i + 1]!
       gaps.push({
         id: `sine${i}`,
         name: 'Sine Bar Gap',
@@ -288,7 +320,11 @@ export const findGaps = ({
   // Which floors, and which rails, are a jump apart?
   const near = (a: Array<Vector3>, b: Array<Vector3>) => {
     let best = Infinity
-    for (const p of a) for (const q of b) best = Math.min(best, Math.hypot(p.x - q.x, p.y - q.y))
+    for (const p of a) {
+      for (const q of b) {
+        best = Math.min(best, Math.hypot(p.x - q.x, p.y - q.y))
+      }
+    }
     return best
   }
   const some = named.map((f) =>
@@ -297,14 +333,16 @@ export const findGaps = ({
   const jumps: Array<Gap & { d: number }> = []
   named.forEach((f, i) => {
     for (let j = i + 1; j < named.length; j++) {
-      const d = near(some[i], some[j])
-      const dz = Math.abs(f.z - named[j].z)
-      if (d > 30 || dz > 30 || dz < 2) continue
+      const d = near(some[i]!, some[j]!)
+      const dz = Math.abs(f.z - named[j]!.z)
+      if (d > 30 || dz > 30 || dz < 2) {
+        continue
+      }
       jumps.push({
         id: `floor${i}-${j}`,
-        name: `${f.name.replace('the ', '')} to ${named[j].name.replace('the ', '')}`,
+        name: `${f.name.replace('the ', '')} to ${named[j]!.name.replace('the ', '')}`,
         base: 400 + dz * 20 + d * 10,
-        floors: [floors.indexOf(f as (typeof floors)[number]), floors.indexOf(named[j] as (typeof floors)[number])],
+        floors: [floors.indexOf(f), floors.indexOf(named[j]!)],
         d: d + dz,
       })
     }
@@ -314,10 +352,14 @@ export const findGaps = ({
   const beads = rails.map((r) => Array.from({ length: Math.ceil(r.length / 5) }, (_, i) => railPoint(r, i * 5)))
   rails.forEach((r, i) => {
     for (let j = i + 1; j < rails.length; j++) {
-      if (r.length < 14 || rails[j].length < 14 || Math.abs(r.z - rails[j].z) > 14 || r.name === rails[j].name) continue
-      const d = near(beads[i], beads[j])
-      if (d < 5 || d > 24 || hops.some((h) => h.name === `${r.name} to ${rails[j].name}`)) continue
-      hops.push({ id: `rail${i}-${j}`, name: `${r.name} to ${rails[j].name}`, base: 600 + d * 25, rails: [i, j], d })
+      if (r.length < 14 || rails[j]!.length < 14 || Math.abs(r.z - rails[j]!.z) > 14 || r.name === rails[j]!.name) {
+        continue
+      }
+      const d = near(beads[i]!, beads[j]!)
+      if (d < 5 || d > 24 || hops.some((h) => h.name === `${r.name} to ${rails[j]!.name}`)) {
+        continue
+      }
+      hops.push({ id: `rail${i}-${j}`, name: `${r.name} to ${rails[j]!.name}`, base: 600 + d * 25, rails: [i, j], d })
     }
   })
   gaps.push(
@@ -349,15 +391,19 @@ export const findHomes = ({
     let best: Vector3 | null = null
     let far = apart
     for (let t = 0; t < 500; t++) {
-      const p = floor[(lottery() * floor.length) | 0]
-      if (field.xyz(p.x, p.y, p.z + clear) < clear * 0.97 || field.xyz(p.x, p.y, p.z + height) < 4) continue
+      const p = floor[(lottery() * floor.length) | 0]!
+      if (field.xyz(p.x, p.y, p.z + clear) < clear * 0.97 || field.xyz(p.x, p.y, p.z + height) < 4) {
+        continue
+      }
       const d = Math.min(70, ...homes.map((h) => h.distanceTo(p)))
       if (d > far) {
         far = d
         best = p
       }
     }
-    if (best) homes.push(best)
+    if (best) {
+      homes.push(best)
+    }
     return best?.clone()
   }
   const list = (n: number, make: () => Vector3 | undefined) => Array.from({ length: n }, make).filter((p) => !!p)
@@ -366,7 +412,7 @@ export const findHomes = ({
   let mill: Park['spots']['mill'] = null
   let reach = arena ? 44 : 75
   for (let t = 0; t < 500; t++) {
-    const p = floor[(lottery() * floor.length) | 0]
+    const p = floor[(lottery() * floor.length) | 0]!
     const angle = ((lottery() * 8) | 0) * 0.7854
     const d = run(p.x, p.y, p.z, angle, 130)
     if (d > reach && p.distanceTo(spawn) > 30) {

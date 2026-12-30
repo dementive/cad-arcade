@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import { Data3DTexture, LinearFilter, RedFormat, Vector3 } from 'three'
 import type { Part } from '../../core/part'
 import type { Open } from '../kart/look'
@@ -48,13 +49,19 @@ const made = new WeakMap<Part, Making>()
 /** The roads found on parts that came with none, and how strong the bots found the aliens to be there. Forgotten when the rules of the game change. */
 const KEY = 'arcade.line.roads'
 const RULES = 3
+/** What this game wrote under the key, as far as it can be told. */
+const isRoads = (x: unknown): x is Record<string, Array<Saved>> => typeof x === 'object' && x !== null
 const recall = (): Record<string, Array<Saved>> => {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
-      rules?: number
-      roads?: Record<string, Array<Saved>>
-    }
-    return raw?.rules === RULES && raw.roads && typeof raw.roads === 'object' ? raw.roads : {}
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return typeof raw === 'object' &&
+      raw !== null &&
+      'rules' in raw &&
+      raw.rules === RULES &&
+      'roads' in raw &&
+      isRoads(raw.roads)
+      ? raw.roads
+      : {}
   } catch {
     return {}
   }
@@ -76,7 +83,7 @@ const remember = (key: string, roads: Array<Saved>) => {
 const nap = (ms: number) => new Promise((go) => setTimeout(go, ms))
 const crew = () =>
   Array.from(
-    { length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 4)) },
+    { length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency !== 0 ? navigator.hardwareConcurrency : 4) - 4)) },
     () => new Worker(new URL('./tuner.ts', import.meta.url), { type: 'module' }),
   )
 /** Looks for roads with everything the processor has. */
@@ -85,13 +92,18 @@ const search = async (job: Job, searches: Array<[Setup, number]>, tell: (done: n
   let [next, done] = [0, 0]
   await Promise.all(
     Array.from(
-      { length: Math.min(searches.length, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)) },
+      {
+        length: Math.min(
+          searches.length,
+          Math.max(2, (navigator.hardwareConcurrency !== 0 ? navigator.hardwareConcurrency : 4) - 2),
+        ),
+      },
       async () => {
         const w = new Worker(new URL('./finder.ts', import.meta.url), { type: 'module' })
         try {
           w.postMessage(job satisfies Find)
           while (next < searches.length) {
-            const one = searches[next++]
+            const one = searches[next++]!
             found.push(
               ...(await new Promise<Array<Track>>((go, no) => {
                 w.onmessage = (e: MessageEvent<Array<Track>>) => go(e.data)
@@ -118,17 +130,23 @@ interface Task {
 /** The bots play all maps, the one that is wanted first, a round at a time. */
 const judge = async (tasks: Array<Task>, all: () => boolean, ready: Ready, done: (m: GameMap) => void) => {
   // First the picture: loading needs the processor more.
-  while (!ready.up) await nap(60)
+  while (!ready.up) {
+    await nap(60)
+  }
   const workers = crew()
   try {
-    while (tasks.length || !all()) {
+    while (tasks.length !== 0 || !all()) {
       const task = tasks.find((t) => t.map.level === ready.wanted) ?? (ready.playing ? undefined : tasks[0])
       if (!task) {
         await nap(200)
         continue
       }
       const { map, field, tuner } = task
-      if (!task.sent) for (const w of workers) w.postMessage({ level: map.level, field } satisfies Ask)
+      if (!task.sent) {
+        for (const w of workers) {
+          w.postMessage({ level: map.level, field } satisfies Ask)
+        }
+      }
       task.sent = true
       const games = tuner.next()
       // One bot at a time while somebody plays: the picture needs the processor.
@@ -145,17 +163,21 @@ const judge = async (tasks: Array<Task>, all: () => boolean, ready: Ready, done:
       )
       tuner.learn(
         games,
-        games.map((_, i) => got[i % team.length][Math.floor(i / team.length)]),
+        games.map((_, i) => got[i % team.length]![Math.floor(i / team.length)]!),
       )
       map.kind = tuner.kind
       map.known = tuner.round >= ROUNDS
       ready.tell(map)
-      if (!map.known) continue
+      if (!map.known) {
+        continue
+      }
       tasks.splice(tasks.indexOf(task), 1)
       done(map)
     }
   } finally {
-    for (const w of workers) w.terminate()
+    for (const w of workers) {
+      w.terminate()
+    }
   }
 }
 
@@ -168,18 +190,23 @@ const make = async (part: Part, first: Level, tell: (done: number) => void): Pro
   const light = new Promise<Pick<Ready, 'open' | 'edges'>>((go, no) => {
     lighter.onerror = (e) => no(new Error(e.message))
     lighter.onmessage = ({ data }: MessageEvent<Lit>) => {
-      const texture = new Data3DTexture(data.data as Uint8Array<ArrayBuffer>, ...data.dim)
+      const texture = new Data3DTexture(data.data, ...data.dim)
       texture.format = RedFormat
       texture.minFilter = texture.magFilter = LinearFilter
       texture.unpackAlignment = 1
       texture.needsUpdate = true
       mark('light')
-      go({ open: { texture, o: new Vector3(...data.o), size: new Vector3(...data.size) }, edges: data.edges })
+      go({
+        open: { texture, data: data.data, o: new Vector3(...data.o), size: new Vector3(...data.size) },
+        edges: data.edges,
+      })
     }
   })
   // Faces that the Toolpath API split for its own reasons are one face to look at.
   const face = new Int32Array(job.position.length / 9).fill(-1)
-  for (const r of part.model.regions) face.fill(r.splitOrigin, r.triangles.start, r.triangles.end)
+  for (const r of part.model.regions) {
+    face.fill(r.splitOrigin, r.triangles.start, r.triangles.end)
+  }
   lighter.postMessage({ ...job, face })
   const mapper = new Worker(new URL('./mapper.ts', import.meta.url), { type: 'module' })
   const routes = new Map<Level, (r: Route) => void>()
@@ -195,28 +222,29 @@ const make = async (part: Part, first: Level, tell: (done: number) => void): Pro
     mapper.onmessage = ({ data }: MessageEvent<Word>) => {
       if (data.type === 'ask') {
         tell(0.02)
-        search(job, data.searches, (k) => tell(0.02 + k * 0.85)).then(
-          (tracks) => (mark('search'), order({ tracks })),
-          no,
-        )
-      } else if (data.type === 'found') remember(key, (mine = data.roads))
-      else if (data.type === 'cards') {
+        search(job, data.searches, (k) => tell(0.02 + k * 0.85)).then((tracks) => {
+          mark('search')
+          order({ tracks })
+        }, no)
+      } else if (data.type === 'found') {
+        remember(key, (mine = data.roads))
+      } else if (data.type === 'cards') {
         list = data.cards.map((c) => ({
           ...c,
           route: new Promise((done) => routes.set(c.level, done)),
           kind: c.kind ?? 0.85,
-          known: !!c.kind,
+          known: !((c.kind ?? 0) === 0),
         }))
         left = list.length
         mark('cards')
         tell(0.95)
         go(list)
       } else if (data.type === 'map') {
-        routes.get(data.dump.level)!(revive(part, data.dump))
+        must(routes.get(data.dump.level))(revive(part, data.dump))
         mark(`map ${data.dump.level}`)
       } else {
         left--
-        const map = list.find((m) => m.level === data.level)!
+        const map = must(list.find((m) => m.level === data.level))
         tasks.push({ map, field: data.field, tuner: new Tuner(map.level), sent: false })
       }
     }
@@ -226,11 +254,14 @@ const make = async (part: Part, first: Level, tell: (done: number) => void): Pro
   tell(1)
   const known = (m: GameMap) => {
     mark(`bots ${m.level}`)
-    if (mine) remember(key, (mine = mine.map((r) => (r.level === m.level ? { ...r, kind: +m.kind.toFixed(3) } : r))))
+    if (mine) {
+      remember(key, (mine = mine.map((r) => (r.level === m.level ? { ...r, kind: +m.kind.toFixed(3) } : r))))
+    }
   }
   left -= maps.filter((m) => m.known).length
-  if (maps.some((m) => !m.known))
-    judge(tasks, () => left <= 0, ready, known).catch((e) => console.warn('The bots are out:', e))
+  if (maps.some((m) => !m.known)) {
+    judge(tasks, () => left <= 0, ready, known).catch((e: unknown) => console.warn('The bots are out:', e))
+  }
   return ready
 }
 /** Starts once per part; asking again gives the same. */

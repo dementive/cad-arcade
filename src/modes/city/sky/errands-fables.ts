@@ -3,7 +3,7 @@ import { BANNERS } from '../ui/words'
 import { lie, type Lie, turned, smooth } from './routes'
 
 import type { Errand } from './errands'
-import { _a, _b, _l, _v, PI, across, behind, round, near, glide, solo, every, back } from './errand-tools'
+import { a_, b_, l_, v_, PI, across, behind, round, near, glide, solo, every, back } from './errand-tools'
 
 export const FABLES: Array<Errand> = [
   {
@@ -24,7 +24,9 @@ export const FABLES: Array<Errand> = [
         far: 140,
         see: 2,
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const s = w.squad('goose', 8)
       const l = lie()
       const d = solo(w, c, 'trike', {
@@ -47,7 +49,7 @@ export const FABLES: Array<Errand> = [
         draw: (t, dt, k, sky) => {
           d.draw(t, dt, k, sky)
           for (let i = 0; i < 8; i++) {
-            const [b, y] = [1.6 + (i >> 1) * 0.95, (i % 2 ? 1 : -1) * (0.9 + (i >> 1) * 0.75)]
+            const [b, y] = [1.6 + (i >> 1) * 0.95, (i % 2 !== 0 ? 1 : -1) * (0.9 + (i >> 1) * 0.75)]
             behind(c, t, b + 0.5, v, y, l, 0.2 + Math.sin(t * 1.7 + i * 2) * 0.12)
             l.pitch *= 0.5
             s.set(i, l, k * 1.2, t + i * 0.13)
@@ -67,8 +69,10 @@ export const FABLES: Array<Errand> = [
         .filter((s) => s.kind === 'office' || s.kind === 'landmark')
         .sort((a, b) => b.z + b.h - a.z - a.h)
         .slice(0, 8)
-      const from = roofs.length ? w.any(roofs) : w.sites.cliffs[0] && { ...w.sites.cliffs[0], h: 0 }
-      if (!from) return null
+      const from = roofs.length !== 0 ? w.any(roofs) : w.sites.cliffs[0] && { ...w.sites.cliffs[0], h: 0 }
+      if (!from) {
+        return null
+      }
       const top = w.top(from.x, from.y)
       const to = near(
         w,
@@ -76,7 +80,9 @@ export const FABLES: Array<Errand> = [
         from,
         12,
       )
-      if (!to || !Number.isFinite(top)) return null
+      if (!to || !Number.isFinite(top)) {
+        return null
+      }
       const tos = [
         to,
         ...w.sites.open
@@ -159,30 +165,44 @@ export const FABLES: Array<Errand> = [
     wind: 0.5,
     *plan(w) {
       const roofs = w.level.spots.filter((s) => s.kind !== 'cliff' && s.h > 1)
-      if (roofs.length < 6) return null
+      if (roofs.length < 6) {
+        return null
+      }
       const stops: Array<{ x: number; y: number; z: number }> = []
       let p = w.any(roofs)
       // Room to come down: nothing next to it stands higher.
       const add = (s: typeof p) => {
         const z = w.top(s.x, s.y)
-        if (!Number.isFinite(z)) return false
-        for (let a = 0; a < 8; a++)
-          for (const r of [0.7, 1.4])
-            if (w.top(s.x + Math.cos(a * 0.785) * r, s.y + Math.sin(a * 0.785) * r) > z + 0.25) return false
+        if (!Number.isFinite(z)) {
+          return false
+        }
+        for (let a = 0; a < 8; a++) {
+          for (const r of [0.7, 1.4]) {
+            if (w.top(s.x + Math.cos(a * 0.785) * r, s.y + Math.sin(a * 0.785) * r) > z + 0.25) {
+              return false
+            }
+          }
+        }
         stops.push({ x: s.x, y: s.y, z: z + 0.42 })
         return true
       }
-      for (let i = 0; i < 20 && !add(p); i++) p = w.any(roofs)
+      for (let i = 0; i < 20 && !add(p); i++) {
+        p = w.any(roofs)
+      }
       for (let i = 0; i < 40 && stops.length < 6; i++) {
         const q = w.any(roofs)
         const d = Math.hypot(q.x - p.x, q.y - p.y)
-        if (d > 9 && d < 42 && add(q)) p = q
+        if (d > 9 && d < 42 && add(q)) {
+          p = q
+        }
       }
-      if (stops.length < 3) return null
+      if (stops.length < 3) {
+        return null
+      }
       yield
       // Up, over and down again, high enough for all that is in between.
       const jumps = stops.slice(1).map((q, i) => {
-        const o = stops[i]
+        const o = stops[i]!
         const d = Math.hypot(q.x - o.x, q.y - o.y)
         let h = d * 0.32
         for (let k = Math.min(0.3, 1 / d); k < 1 - Math.min(0.3, 1 / d); k += 0.6 / d) {
@@ -193,16 +213,22 @@ export const FABLES: Array<Errand> = [
         }
         return { o, q, h, time: 1.6 + d / 11 + h * 0.06 }
       })
-      if (jumps.some((j) => j.h > 60)) return null
+      if (jumps.some((j) => j.h > 60)) {
+        return null
+      }
       const [rest, times] = [1.6, [1.2]]
-      for (const j of jumps) times.push(times[times.length - 1] + j.time + rest)
+      for (const j of jumps) {
+        times.push(times[times.length - 1]! + j.time + rest)
+      }
       const s = w.squad('rocketeer')
       const l = lie()
       const lead = (t: number, out: Lie) => {
         let i = 0
-        while (i < jumps.length - 1 && t > times[i + 1] - 0.01) i++
-        const j = jumps[i]
-        const k = smooth(0, 1, Math.min(1, Math.max(0, (t - times[i]) / j.time)))
+        while (i < jumps.length - 1 && t > times[i + 1]! - 0.01) {
+          i++
+        }
+        const j = jumps[i]!
+        const k = smooth(0, 1, Math.min(1, Math.max(0, (t - times[i]!) / j.time)))
         out.x = j.o.x + (j.q.x - j.o.x) * k
         out.y = j.o.y + (j.q.y - j.o.y) * k
         out.z = j.o.z + (j.q.z - j.o.z) * k + 4 * j.h * k * (1 - k)
@@ -217,7 +243,7 @@ export const FABLES: Array<Errand> = [
           sub: 'Roof to roof, no stairs',
           text: w.any(['One parcel, one fire extinguisher.', 'Rapid moves in Z first. He learned that once.']),
         },
-        life: times[times.length - 1] + 1,
+        life: times[times.length - 1]! + 1,
         r: 1,
         distance: 5,
         outside: 1,
@@ -225,12 +251,13 @@ export const FABLES: Array<Errand> = [
         draw: (t, dt, k) => {
           lead(t, l)
           s.set(0, l, k * 1.2, t)
-          if (dt > 0 && Math.abs(l.pitch) > 0.08)
+          if (dt > 0 && Math.abs(l.pitch) > 0.08) {
             for (const y of [0.07, -0.07]) {
               const p2 = back(l, -0.15, y, -0.35)
               w.smoke.puff(p2.x, p2.y, p2.z, '#e8e4dc', 0.28, 1.8, 0, 0, -2)
               w.smoke.puff(p2.x, p2.y, p2.z, '#ff9a3a', 0.16, -0.22, 0, 0, -3)
             }
+          }
         },
       }
     },
@@ -254,7 +281,9 @@ export const FABLES: Array<Errand> = [
         see: 3,
         lean: 0.5,
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const rug = w.rug
       const at = (
         rug.geometry as {
@@ -347,7 +376,9 @@ export const FABLES: Array<Errand> = [
     *plan(w) {
       const v = 11
       const c = yield* across(w, { high: 7, hug: true, speed: v, radius: 14, wide: 2, clear: 4.2, climb: 0.4, see: 3 })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const [s, first, deer] = [w.squad('sleigh'), w.squad('lead'), w.squad('deer', 5)]
       const l = lie()
       return {
@@ -374,7 +405,7 @@ export const FABLES: Array<Errand> = [
               t,
               0.95 + (i >> 1) * 1.05 + (i === 4 ? 0 : 0),
               v,
-              i === 4 ? 0 : (i % 2 ? 1 : -1) * 0.24,
+              i === 4 ? 0 : (i % 2 !== 0 ? 1 : -1) * 0.24,
               l,
               Math.sin(t * 3 + i) * 0.05,
             )
@@ -383,20 +414,21 @@ export const FABLES: Array<Errand> = [
           behind(c, t, 5, v, 0, l, 0.05)
           s.set(0, l, k, t)
           w.ropes.line(
-            px[0],
-            px[1],
-            px[2] + 0.05,
+            px[0]!,
+            px[1]!,
+            px[2]! + 0.05,
             l.x + Math.cos(l.yaw) * 0.8,
             l.y + Math.sin(l.yaw) * 0.8,
             l.z + 0.25,
             0.018,
             '#6b2a1e',
           )
-          if (dt > 0)
+          if (dt > 0) {
             for (let i = 0; i < 2; i++) {
               const p = back(l, -0.8, (Math.random() - 0.5) * 0.6, (Math.random() - 0.3) * 0.4)
               w.smoke.puff(p.x, p.y, p.z, Math.random() < 0.5 ? '#ffe28a' : '#ffffff', 0.08, -1.6, 0, 0, -0.4)
             }
+          }
         },
       }
     },
@@ -412,7 +444,9 @@ export const FABLES: Array<Errand> = [
     *plan(w) {
       const peaks = [...w.level.land.lava, ...w.level.land.roosts, ...w.sites.cliffs].sort((a, b) => b.z - a.z)
       const s = w.level.land.lava[0] ?? peaks[0]
-      if (!s) return null
+      if (!s) {
+        return null
+      }
       const c = yield* round(w, s, 15, 2.5, Math.max(w.max.z + 7, s.z + 11) + w.lift, {
         speed: 11,
         radius: 12,
@@ -421,12 +455,14 @@ export const FABLES: Array<Errand> = [
         climb: 0.4,
         lean: 0.7,
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const fire = every(60, () => {
-        const g = back(_l, 4, 0, 0.7)
-        const h = back(_l, 5, 0, 0.6).clone()
-        back(_l, 4, 0, 0.7)
-        const v = h.sub(_v)
+        const g = back(l_, 4, 0, 0.7)
+        const h = back(l_, 5, 0, 0.6).clone()
+        back(l_, 4, 0, 0.7)
+        const v = h.sub(v_)
         w.smoke.puff(
           g.x,
           g.y,
@@ -456,8 +492,10 @@ export const FABLES: Array<Errand> = [
         scale: 1.6,
         news: 'Dragon over the city. Heat treatment department denies everything',
         also: (t, dt, l) => {
-          Object.assign(_l, l)
-          if (t > 14 && t % 7 < 1.5) fire(dt)
+          Object.assign(l_, l)
+          if (t > 14 && t % 7 < 1.5) {
+            fire(dt)
+          }
         },
       })
     },
@@ -521,7 +559,9 @@ export const FABLES: Array<Errand> = [
       }
       by.push([q[0], q[1], high + 14])
       const c = yield* w.plot({ by, speed: 5.6, radius: 34, wide: 5, clear: 9, climb: 0.12, lean: 0.1 })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       w.flag.say(w.any(BANNERS))
       const l = lie()
       return {
@@ -547,9 +587,9 @@ export const FABLES: Array<Errand> = [
           },
           also: (t, _dt, _l, k) => {
             w.flag.lay((s, out) => behind(c, t, 10.5 + s, 5.6, 0, out, -0.8), l, t * 0.6, k)
-            behind(c, t, 6.8, 5.6, 0, _a)
-            behind(c, t, 10.6, 5.6, 0, _b)
-            w.ropes.line(_a.x, _a.y, _a.z - 0.4, _b.x, _b.y, _b.z - 0.8, 0.05, '#6b5b4c')
+            behind(c, t, 6.8, 5.6, 0, a_)
+            behind(c, t, 10.6, 5.6, 0, b_)
+            w.ropes.line(a_.x, a_.y, a_.z - 0.4, b_.x, b_.y, b_.z - 0.8, 0.05, '#6b5b4c')
           },
         }),
         lead: (t: number, out: Lie, i = 0) => void behind(c, t, i * 20, 5.6, 0, out),

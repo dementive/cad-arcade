@@ -23,9 +23,9 @@ export { waterMaterial } from './surface'
 
 /** What all water shares: its waves, what it mirrors, and what lies below. */
 export class Sea {
-  private waves = new Waves()
-  private mirror = new Mirror()
-  private floor = new Floor(this.waves.to.texture)
+  private readonly waves = new Waves()
+  private readonly mirror = new Mirror()
+  private readonly floor = new Floor(this.waves.to.texture)
   /** Wakes, rings, and where falls land. */
   readonly stir = new Stir()
   /** What of it is ice. */
@@ -35,7 +35,10 @@ export class Sea {
   private seen = 2
   private turn = 0
   private late = 0
-  constructor(private u: Uniforms) {}
+  private readonly u: Uniforms
+  constructor(u: Uniforms) {
+    this.u = u
+  }
   compile(gl: WebGLRenderer) {
     const mesh = new Mesh(new PlaneGeometry())
     const eye = new OrthographicCamera()
@@ -61,7 +64,9 @@ export class Sea {
     const rest = far > 34 && this.turn % 2 > 0
     this.mirror.on = this.seen > 0
     this.mirror.rest = rest
-    if (this.seen-- <= 0) return
+    if (this.seen-- <= 0) {
+      return
+    }
     if (!rest) {
       this.waves.update(gl, this.late, this.u.uGale.value)
       this.late = 0
@@ -73,6 +78,8 @@ export class Sea {
   see = (gl: WebGLRenderer, seen: WebGLRenderTarget, far: WebGLRenderTarget, camera: PerspectiveCamera) =>
     this.mirror.take(gl, seen, far, camera)
   dispose() {
-    for (const q of [this.waves, this.mirror, this.floor, this.stir]) q.dispose()
+    for (const q of [this.waves, this.mirror, this.floor, this.stir]) {
+      q.dispose()
+    }
   }
 }

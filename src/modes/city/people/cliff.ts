@@ -70,7 +70,9 @@ export const climbers = (
 ) => {
   LOOKS.forEach((look, i) => {
     const mine = list.filter((_, k) => k % LOOKS.length === i)
-    if (!mine.length) return
+    if (mine.length === 0) {
+      return
+    }
     order(person(look).shape, 2, 0.4, () => {
       const g = carved(look, SIZE, 'stand', {
         how: (rig, s) => {
@@ -81,8 +83,8 @@ export const climbers = (
           // One hand high, the other at the shoulder, one knee up.
           rig.plant(s, i % 2, OFF - 0.1, 0.17, 0.42, 0.5, 0.5, 0.2)
           rig.plant(s, 1 - (i % 2), OFF - 0.13, 0.12, 0.02, 0.55, 0.35, 0.25)
-          rig.reach(s, i % 2, [OFF, (i % 2 ? -1 : 1) * 0.24, 1.42], [-0.4, i % 2 ? -1 : 1, -0.9])
-          rig.reach(s, 1 - (i % 2), [OFF, (i % 2 ? 1 : -1) * 0.16, 1.98], [-0.5, i % 2 ? 1 : -1, -0.3])
+          rig.reach(s, i % 2, [OFF, (i % 2 !== 0 ? -1 : 1) * 0.24, 1.42], [-0.4, i % 2 !== 0 ? -1 : 1, -0.9])
+          rig.reach(s, 1 - (i % 2), [OFF, (i % 2 !== 0 ? 1 : -1) * 0.16, 1.98], [-0.5, i % 2 !== 0 ? 1 : -1, -0.3])
           s[S.curl] = s[S.curl + 1] = 1
         },
       })

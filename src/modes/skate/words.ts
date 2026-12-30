@@ -1,5 +1,6 @@
 // All the lines the game says: bail and trick call-outs, goal text and the shop's remarks, picked from the part's own facts.
 
+import { must } from '../../core/must'
 import { pick, pickFor, type Talk, trueOf, truths } from '../../core/shoptalk'
 import type { Part } from '../../core/part'
 import type { ShopFeature } from '../../core/shop'
@@ -254,14 +255,16 @@ const TURNED = [
 const COMPLETE = ['Last op. Ship it', 'That was the whole plan. Send the invoice', 'Off the traveler, into the box']
 export const stamped = (stop: Stop, orders: Orders) => {
   const left = orders.stops.length - orders.next
-  if (!left) return pick(COMPLETE)
+  if (left === 0) {
+    return pick(COMPLETE)
+  }
   const talk = {
     op: stop.name,
     left: String(left),
-    card: stop.ops.length ? cardOf(stop.ops[stop.ops.length - 1]) : undefined,
+    card: stop.ops.length !== 0 ? cardOf(stop.ops[stop.ops.length - 1]!) : undefined,
     setup: String((orders.stop?.ops[0]?.setup ?? 0) + 1),
   }
-  return pickFor(orders.next === orders.first ? TURNED : stop.ops.length ? STAMPED : STAMPED_ROUND, talk)
+  return pickFor(orders.next === orders.first ? TURNED : stop.ops.length !== 0 ? STAMPED : STAMPED_ROUND, talk)
 }
 
 /** What the inspector says about the feature under your wheels. */
@@ -299,7 +302,7 @@ const SPOTS = {
   slope: ['{name}. It was a sharp edge. Then somebody bled on it.', '{name}. Officially not a kicker.'],
 }
 export const spotted = (f: ShopFeature, part: Part) => {
-  const op = part.shop!.ops[f.ops[0]]
+  const op = must(part.shop, 'shop').ops[f.ops[0]!]
   const name = nameOf(f)
   const list = isUndercut(f)
     ? SPOTS.undercut
@@ -307,7 +310,7 @@ export const spotted = (f: ShopFeature, part: Part) => {
       ? SPOTS.hole
       : isPocket(f)
         ? SPOTS.pocket
-        : f.diameter
+        : (f.diameter ?? 0) !== 0
           ? SPOTS.boss
           : /fillet$/.test(f.type)
             ? SPOTS.fillet
@@ -315,13 +318,13 @@ export const spotted = (f: ShopFeature, part: Part) => {
   const line = pickFor(list, {
     name,
     deep: f.depth > 0.6 ? say(f.depth) : undefined,
-    gap: f.gap && f.pinches.length && f.depth > 0.6 ? say(f.gap) : undefined,
+    gap: f.gap !== undefined && f.gap !== 0 && f.pinches.length !== 0 && f.depth > 0.6 ? say(f.gap) : undefined,
     reach: f.reach > f.depth * 1.3 ? say(f.reach) : undefined,
-    op: op && String(op.n),
-    tool: op?.tool.diameter ? say(op.tool.diameter) : undefined,
-    rpm: op?.speed ? comma(op.speed) : undefined,
+    op: op === undefined ? undefined : String(op.n),
+    tool: op?.tool.diameter !== undefined && op.tool.diameter !== 0 ? say(op.tool.diameter) : undefined,
+    rpm: op?.speed !== undefined && op.speed !== 0 ? comma(op.speed) : undefined,
   })
-  return line[0].toUpperCase() + line.slice(1)
+  return line[0]!.toUpperCase() + line.slice(1)
 }
 
 /** Written under the photographs. */
@@ -415,27 +418,30 @@ export const traveler = (
       `${t.bails}×`,
       t.bails === 0 ? 'lucky' : t.bails < 4 ? by(['passed', 'no dents']) : by(['part OK', 'floor: scrap']),
     ],
-    t.jets ? ['40', 'Wash', `${t.jets}×`, by(['wet', 'very wet'])] : ['40', 'Wash', 'none', by(['it shows', 'Friday'])],
+    t.jets !== 0
+      ? ['40', 'Wash', `${t.jets}×`, by(['wet', 'very wet'])]
+      : ['40', 'Wash', 'none', by(['it shows', 'Friday'])],
   ]
-  if (names[0]?.[1] > 3)
-    rows[3] = ['40', `${names[0][0]}, again`, `${names[0][1]}×`, by(['only tool set', 'canned cycle'])]
-  if (orders?.stops.length) {
+  if ((names[0]?.[1] ?? 0) > 3) {
+    rows[3] = ['40', `${names[0]![0]}, again`, `${names[0]![1]}×`, by(['only tool set', 'canned cycle'])]
+  }
+  if (orders !== undefined && orders.stops.length !== 0) {
     const { stops, next } = orders
     const all = stops.flatMap((s) => s.ops)
     const done = stops.slice(0, next).flatMap((s) => s.ops)
     // The real plan, as far as it got.
     rows.push(
-      all.length
+      all.length !== 0
         ? [
             'Plan',
-            next
-              ? `Op ${done[0].n}${done.length > 1 ? ` to ${done[done.length - 1].n}` : ''}, in order`
-              : `Op ${all[0].n} to ${all[all.length - 1].n}`,
-            next ? `${done.length} of ${all.length} ops` : 'not begun',
+            next !== 0
+              ? `Op ${done[0]!.n}${done.length > 1 ? ` to ${done[done.length - 1]!.n}` : ''}, in order`
+              : `Op ${all[0]!.n} to ${all[all.length - 1]!.n}`,
+            next !== 0 ? `${done.length} of ${all.length} ops` : 'not begun',
             next === stops.length
               ? by(['shipped', 'no notes'])
-              : next
-                ? `stuck at op ${stops[next].ops[0].n}`
+              : next !== 0
+                ? `stuck at op ${stops[next]!.ops[0]!.n}`
                 : by(['next week', 'on hold']),
           ]
         : [
@@ -449,7 +455,7 @@ export const traveler = (
   return {
     rows,
     note:
-      t.bails === 0 && t.names.size
+      t.bails === 0 && t.names.size !== 0
         ? pick(SPOTLESS)
         : t.bails > 7 && Math.random() < 0.6
           ? pick(WRECK)

@@ -31,7 +31,7 @@ const chipsnake = (c: Clay) => {
         const now: [V3, V3] = [p(0), p(0.03)]
         if (was) {
           const col = i % 7 < 2 ? BLUE : i % 11 < 3 ? GOLD : STEEL_
-          c.flat([was[0], was[1], now[1], now[0]], col).flat([was[1], was[0], now[0], now[1]], DARK)
+          c.sheet([was[0], was[1], now[1], now[0]], col).sheet([was[1], was[0], now[0], now[1]], DARK)
         }
         was = now
       }
@@ -52,7 +52,7 @@ const chipsnake = (c: Clay) => {
     )
     eyes(c, 0.272, 0.021, 0.078, 0.0095)
     c.fine(() =>
-      c.flat(
+      c.sheet(
         [
           [0.318, 0, 0.049],
           [0.352, 0.01, 0.046],
@@ -69,13 +69,13 @@ const chipsnake = (c: Clay) => {
 const insertcrab = (c: Clay) => {
   const pts = [0, 1, 2, 3, 4, 5].map((i) => {
     const a = (i / 6) * 6.283 + 0.52
-    const r = i % 2 ? 0.052 : 0.068
+    const r = i % 2 !== 0 ? 0.052 : 0.068
     return [Math.cos(a) * r, Math.sin(a) * r]
   })
   metal(c, () => {
-    pts.forEach(([x, y], i) => {
-      const [u, v] = pts[(i + 1) % 6]
-      c.flat(
+    pts.forEach(([x = 0, y = 0], i) => {
+      const [u = 0, v = 0] = pts[(i + 1) % 6]!
+      c.sheet(
         [
           [x * 0.9, y * 0.9, 0.046],
           [u * 0.9, v * 0.9, 0.046],
@@ -84,7 +84,7 @@ const insertcrab = (c: Clay) => {
         ],
         TIN,
       )
-      c.flat(
+      c.sheet(
         [
           [0, 0, 0.072],
           [x, y, 0.078],
@@ -92,7 +92,7 @@ const insertcrab = (c: Clay) => {
         ],
         GOLD,
       )
-      c.flat(
+      c.sheet(
         [
           [0, 0, 0.046],
           [u * 0.9, v * 0.9, 0.046],
@@ -110,17 +110,18 @@ const insertcrab = (c: Clay) => {
       10,
     )
     c.fine(() => {
-      for (let i = 0; i < 3; i++)
+      for (let i = 0; i < 3; i++) {
         c.slab(0, 0, 0.083, 0.026, 0.006, 0.026, 0.006, 0.002, '#22262c').turn(
           c.corners - 24,
           [0, 0, 0],
           'z',
           i * 1.047,
         )
+      }
     })
-    for (const s of [1, -1] as const)
+    for (const s of [1, -1] as const) {
       c.rod([0.045, s * 0.03, 0.06], [0.088, s * 0.058, 0.064], 0.008, 0.008, DARK, 5)
-        .flat(
+        .sheet(
           [
             [0.08, s * 0.048, 0.066],
             [0.13, s * 0.046, 0.066],
@@ -128,7 +129,7 @@ const insertcrab = (c: Clay) => {
           ],
           GOLD,
         )
-        .flat(
+        .sheet(
           [
             [0.13, s * 0.046, 0.066],
             [0.08, s * 0.048, 0.066],
@@ -136,6 +137,7 @@ const insertcrab = (c: Clay) => {
           ],
           TIN,
         )
+    }
   })
   metal(c, () => legs(c, 3, 0.03, -0.034, 0.036, 0.1, 0.055, 0.022, 0.006, DARK, 0.5))
   c.rod([0.04, 0.016, 0.076], [0.048, 0.018, 0.104], 0.004, 0.004, DARK, 4).rod(
@@ -169,7 +171,7 @@ const millhog = (c: Clay) => {
     [2, 0.035, -1, 0],
     [3, -0.035, 1, 0],
     [4, -0.035, -1, 0.5],
-  ] as const)
+  ] as const) {
     c.on(i, [x, 0.034, 0.2, o], () =>
       metal(c, () =>
         c.rod([x, s * 0.026, 0.034], [x, s * 0.03, 0.005], 0.0085, 0.007, STEEL_, 6).loft(
@@ -182,24 +184,32 @@ const millhog = (c: Clay) => {
         ),
       ),
     )
+  }
   metal(c, () => {
     const rows = c.far ? 3 : 5
-    for (let i = 0; i < rows; i++)
+    for (let i = 0; i < rows; i++) {
       for (let k = 0; k < (c.far ? 3 : 6); k++) {
         const [u, v] = [(i / (rows - 1) - 0.5) * 2, ((k + (i % 2) * 0.5) / (c.far ? 2.5 : 5.5) - 0.5) * 2.3]
         const n: V3 = [-0.35 + u * -0.5, Math.sin(v) * 0.8, Math.cos(v) * 0.95]
         const a: V3 = [u * 0.05 - 0.012, Math.sin(v) * 0.038, 0.056 + Math.cos(v) * 0.032]
         const at = (t: number): V3 => [a[0] + n[0] * t, a[1] + n[1] * t, a[2] + n[2] * t]
-        const col = [TIN, STEEL_, '#6a5aa8', STEEL_, '#c86a3a'][(i * 3 + k) % 5]
+        const col = [TIN, STEEL_, '#6a5aa8', STEEL_, '#c86a3a'][(i * 3 + k) % 5]!
         c.rod(at(0), at(0.03), 0.0062, 0.0062, STEEL_, 6).loft(
           [0.03, 0.038, 0.046, 0.054, 0.062].map((t, j) => {
             const q = at(t)
-            return [...q, j % 2 ? 0.0074 : 0.0056, j % 2 ? 0.0056 : 0.0074] as [number, number, number, number, number]
+            return [...q, j % 2 !== 0 ? 0.0074 : 0.0056, j % 2 !== 0 ? 0.0056 : 0.0074] satisfies [
+              number,
+              number,
+              number,
+              number,
+              number,
+            ]
           }),
           col,
           6,
         )
       }
+    }
   })
   c.fine(() => eyes(c, 0.078, 0.014, 0.058, 0.0085))
   c.bones = {
@@ -260,10 +270,10 @@ const colletsnail = (c: Clay) => {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * 6.283
         const p = (x: number, r: number, d: number): V3 => [x, Math.cos(a + d) * r, 0.068 + Math.sin(a + d) * r]
-        c.flat(
+        c.sheet(
           [p(0.0515, 0.02, -0.03), p(0.0485, 0.046, -0.03), p(0.0485, 0.046, 0.03), p(0.0515, 0.02, 0.03)],
           '#22262c',
-        ).flat(
+        ).sheet(
           [p(0.0145, 0.0512, -0.03), p(-0.05, 0.0325, -0.05), p(-0.05, 0.0325, 0.05), p(0.0145, 0.0512, 0.03)],
           '#22262c',
         )
@@ -324,7 +334,7 @@ const drillbird = (c: Clay) => {
         8,
       )
       const n = c.far ? 3 : 12
-      for (let j = 0; j < 2; j++)
+      for (let j = 0; j < 2; j++) {
         for (let i = 0; i < n; i++) {
           const p = (k: number, d: number): V3 => {
             const t = k / n
@@ -332,21 +342,22 @@ const drillbird = (c: Clay) => {
             const r = 0.0078 * (t > 0.92 ? 0.1 : 1)
             return [0.1 + t * 0.072, Math.cos(a) * r, 0.146 + Math.sin(a) * r]
           }
-          c.flat([p(i, 0), p(i + 1, 0), p(i + 1, 2.1), p(i, 2.1)], i % 2 ? GOLD : TIN).flat(
+          c.sheet([p(i, 0), p(i + 1, 0), p(i + 1, 2.1), p(i, 2.1)], i % 2 !== 0 ? GOLD : TIN).sheet(
             [p(i, 2.1), p(i + 1, 2.1), p(i + 1, 0), p(i, 0)],
             DARK,
           )
         }
+      }
     })
     eyes(c, 0.066, 0.018, 0.158, 0.009)
-    c.flat(
+    c.sheet(
       [
         [0.05, 0.001, 0.168],
         [0.02, 0.001, 0.2],
         [0.034, 0.001, 0.164],
       ],
       '#e23a2a',
-    ).flat(
+    ).sheet(
       [
         [0.034, -0.001, 0.164],
         [0.02, -0.001, 0.2],
@@ -362,8 +373,8 @@ const drillbird = (c: Clay) => {
           [0, 0.055, STEEL_],
           [0.05, 0.05, '#a8b0ba'],
           [0.1, 0.04, STEEL_],
-        ] as const)
-          c.flat(
+        ] as const) {
+          c.sheet(
             [
               [0.02 - o * 0.1, s * (0.028 + o), 0.094],
               [0.014 - o * 0.1, s * (0.076 + o), 0.094],
@@ -371,7 +382,7 @@ const drillbird = (c: Clay) => {
               [-w, s * (0.028 + o), 0.09],
             ],
             col,
-          ).flat(
+          ).sheet(
             [
               [-w, s * (0.028 + o), 0.09],
               [-w + 0.006, s * (0.07 + o), 0.09],
@@ -380,6 +391,7 @@ const drillbird = (c: Clay) => {
             ],
             DARK,
           )
+        }
       }),
     ),
   )
@@ -405,16 +417,19 @@ const caliper = (c: Clay) => {
   )
   c.fine(() => {
     c.both((s) => {
-      for (let i = 0; i < 5; i++)
+      for (let i = 0; i < 5; i++) {
         c.slab(-0.046 + i * 0.012, s * 0.0272, 0.259, 0.006, 0.0012, 0.006, 0.0012, 0.016, '#17301d')
+      }
     })
     for (const [x, col] of [
       [-0.075, '#e23a2a'],
       [-0.06, '#f2c01e'],
-    ] as const)
+    ] as const) {
       c.both((s) => c.slab(x, s * 0.026, 0.236, 0.009, 0.004, 0.009, 0.004, 0.009, col))
-    for (let i = 0; i < 13; i++)
-      c.slab(-0.215 + i * 0.009, 0, 0.2805, 0.0016, 0.012, 0.0016, 0.012, i % 5 ? 0.003 : 0.006, DARK)
+    }
+    for (let i = 0; i < 13; i++) {
+      c.slab(-0.215 + i * 0.009, 0, 0.2805, 0.0016, 0.012, 0.0016, 0.012, i % 5 !== 0 ? 0.003 : 0.006, DARK)
+    }
   })
   c.on(NECK, [0.11, 0.262, 0, 0], () =>
     metal(c, () => c.slab(0.118, 0, 0.25, 0.026, 0.014, 0.022, 0.014, 0.14, STEEL_, 0.02)),
@@ -454,13 +469,15 @@ const burr = (c: Clay) => {
       const r = Math.sqrt(1 - z * z)
       const a = i * 2.4
       const d: V3 = [Math.cos(a) * r, Math.sin(a) * r, z]
-      if (d[2] < -0.6) continue
+      if (d[2] < -0.6) {
+        continue
+      }
       c.rod(
         [d[0] * 0.026, d[1] * 0.026, 0.042 + d[2] * 0.026],
         [d[0] * 0.052, d[1] * 0.052, 0.042 + d[2] * 0.05],
         0.007,
         0.0008,
-        i % 3 ? STEEL_ : GOLD,
+        i % 3 !== 0 ? STEEL_ : GOLD,
         4,
       )
     }

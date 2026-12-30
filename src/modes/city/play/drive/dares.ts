@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import type { Drive } from './drive'
 import type { Rig } from './rig'
 import type { Kind } from './rides'
@@ -154,8 +155,12 @@ const DARES: Array<Dare> = [
     unit: 's',
     pts: 350,
     at: (w) => {
-      if (w.hit) w.m.now = 0
-      if (w.r.speed > 1.4) w.m.now = (w.m.now ?? 0) + w.dt
+      if (w.hit) {
+        w.m.now = 0
+      }
+      if (w.r.speed > 1.4) {
+        w.m.now = (w.m.now ?? 0) + w.dt
+      }
       return w.m.now ?? 0
     },
     done: ['Not a mark on it', 'Surface finish: excellent'],
@@ -189,8 +194,12 @@ const DARES: Array<Dare> = [
     need: 1,
     pts: 250,
     at: (w) => {
-      if (w.d.fuel > 0.55) w.m.full = 1
-      if (w.m.full && w.d.fuel < 0.03) w.m.n = 1
+      if (w.d.fuel > 0.55) {
+        w.m.full = 1
+      }
+      if ((w.m.full ?? 0) !== 0 && w.d.fuel < 0.03) {
+        w.m.n = 1
+      }
       return w.m.n ?? 0
     },
     done: ['G0 all the way', 'It smells like overtime'],
@@ -210,7 +219,9 @@ const DARES: Array<Dare> = [
     need: 1,
     pts: 400,
     at: (w) => {
-      if (w.d.run?.over && !w.m.was) w.m.n = 1
+      if (w.d.run?.over && (w.m.was ?? 0) === 0) {
+        w.m.n = 1
+      }
       w.m.was = w.d.run?.over ? 1 : 0
       return w.m.n ?? 0
     },
@@ -287,10 +298,11 @@ export class Dares {
   private last: Array<string> = []
   private struck = false
   private nut = false
-  constructor(
-    readonly drive: Drive,
-    public count = 0,
-  ) {
+  readonly drive: Drive
+  count: number
+  constructor(drive: Drive, count = 0) {
+    this.drive = drive
+    this.count = count
     this.now = this.draw()
   }
   private draw(): Dare {
@@ -298,8 +310,8 @@ export class Dares {
     const l = DARES.filter((d) => (!d.only || d.only.includes(k)) && !d.not?.includes(k))
     const fresh = l.filter((d) => !this.last.includes(d.id))
     // The easy ones first.
-    const q = (fresh.length ? fresh : l).filter((d) => this.count > 3 || d.pts <= 400)
-    const d = (q.length ? q : l)[Math.floor(Math.random() * (q.length || l.length))]
+    const q = (fresh.length !== 0 ? fresh : l).filter((d) => this.count > 3 || d.pts <= 400)
+    const d = (q.length !== 0 ? q : l)[Math.floor(Math.random() * (q.length !== 0 ? q.length : l.length))]!
     this.last = [d.id, ...this.last].slice(0, Math.min(6, l.length - 1))
     this.m = {}
     this.at = 0
@@ -311,9 +323,12 @@ export class Dares {
   }
   /** For the vehicle one has changed to. */
   suit() {
-    const k = this.drive.rig!.kind
-    if ((this.now.only && !this.now.only.includes(k)) || this.now.not?.includes(k)) this.next()
-    else this.m = {}
+    const k = must(this.drive.rig, 'rig').kind
+    if ((this.now.only && !this.now.only.includes(k)) || this.now.not?.includes(k)) {
+      this.next()
+    } else {
+      this.m = {}
+    }
   }
   hit() {
     this.struck = true
@@ -328,17 +343,22 @@ export class Dares {
     this.seen = Math.max(this.seen, d.pops.at(-1)?.n ?? -1)
     this.at = Math.min(
       this.now.need,
-      this.now.at({ d, r: d.rig!, dt, tricks, hit: this.struck, nut: this.nut, m: this.m }),
+      this.now.at({ d, r: must(d.rig, 'rig'), dt, tricks, hit: this.struck, nut: this.nut, m: this.m }),
     )
     this.struck = this.nut = false
-    if (this.at < this.now.need) return null
+    if (this.at < this.now.need) {
+      return null
+    }
     const was = this.now
     this.count++
     d.score += was.pts
     d.fuel = 1
     const rank = RANKS.find(([n]) => n === this.count)?.[1]
     this.next()
-    return { text: rank ?? 'Signed off', sub: `${was.done[Math.floor(Math.random() * was.done.length)]} · +${was.pts}` }
+    return {
+      text: rank ?? 'Signed off',
+      sub: `${was.done[Math.floor(Math.random() * was.done.length)]!} · +${was.pts}`,
+    }
   }
   get text() {
     const { now, at } = this

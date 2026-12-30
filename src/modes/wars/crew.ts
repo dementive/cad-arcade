@@ -38,7 +38,9 @@ export interface Moment {
 export class Pose {
   /** Three angles per bone, then three slides per bone. */
   a: Float32Array
-  constructor(readonly n: number) {
+  readonly n: number
+  constructor(n: number) {
+    this.n = n
     this.a = new Float32Array(n * 6)
   }
   clear() {
@@ -46,9 +48,9 @@ export class Pose {
   }
   /** Adds to a joint: roll, pitch, yaw. Pitch forward is positive. */
   turn(b: number, x = 0, y = 0, z = 0) {
-    this.a[b * 3] += x
-    this.a[b * 3 + 1] += y
-    this.a[b * 3 + 2] += z
+    this.a[b * 3]! += x
+    this.a[b * 3 + 1]! += y
+    this.a[b * 3 + 2]! += z
     return this
   }
   /** Moves the whole figure. */
@@ -57,9 +59,9 @@ export class Pose {
   }
   slide(b: number, x = 0, y = 0, z = 0) {
     const o = (this.n + b) * 3
-    this.a[o] += x
-    this.a[o + 1] += y
-    this.a[o + 2] += z
+    this.a[o]! += x
+    this.a[o + 1]! += y
+    this.a[o + 2]! += z
     return this
   }
 }
@@ -111,32 +113,38 @@ interface Person {
   nose?: number
 }
 const person = (k: Kit, o: Person) => {
-  const skin = SKINS[o.skin]
+  const skin = SKINS[o.skin]!
   const shirt = o.shirt ?? 'team'
   const belly = o.belly ?? 0
   k.on(B.hips).box([1.35, 1.9, 0.95], o.trousers, [0, 0, 2.65])
   k.on(B.chest).box([1.5 + belly * 0.6, 2.3 + belly * 0.4, 2.35], shirt, [belly * 0.18, 0, 3.95], { r: 0.55 })
-  if (belly) k.ball(1.25 + belly * 0.35, o.apron ?? shirt, [0.42, 0, 3.6], { squash: [1, 0.98, 0.95] })
+  if (belly !== 0) {
+    k.ball(1.25 + belly * 0.35, o.apron ?? shirt, [0.42, 0, 3.6], { squash: [1, 0.98, 0.95] })
+  }
   k.box([1.6 + belly * 0.7, 2.36 + belly * 0.4, 0.34], '#2b2320', [belly * 0.2, 0, 2.92], { r: 0.1 })
-  if (o.apron)
+  if (o.apron) {
     k.box([0.22, 1.75 + belly * 0.4, 2.1 - belly * 0.5], o.apron, [0.8 + belly * 0.5, 0, 3.75 + belly * 0.5], {
       r: 0.1,
     })
       .box([0.24, 1.9, 1.15], o.apron, [0.85 + belly * 0.4, 0, 2.1], { r: 0.1 })
       .box([1.72, 0.2, 0.2], o.apron, [0.1, -0.62, 5.08], { r: 0.05 })
       .box([1.72, 0.2, 0.2], o.apron, [0.1, 0.62, 5.08], { r: 0.05 })
-  if (o.coat)
+  }
+  if (o.coat) {
     k.box([1.72, 2.5, 2.2], o.coat, [-0.12, 0, 4], { r: 0.5 })
       .on(B.hips)
       .box([1.62, 2.4, 1.75], o.coat, [-0.16, 0, 2.05], { r: 0.4 })
       .on(B.chest)
       .box([0.12, 0.7, 1.7], shirt, [0.76, 0, 4.15], { r: 0.04 })
-  if (o.vest)
-    for (const y of [-0.72, 0.72])
+  }
+  if (o.vest) {
+    for (const y of [-0.72, 0.72]) {
       k.box([1.66, 0.75, 2.05], o.vest, [0, y, 4.05], { r: 0.25 }).box([1.7, 0.78, 0.26], '#eef3f6', [0, y, 3.8], {
         r: 0.06,
         glow: 0.12,
       })
+    }
+  }
   k.on(B.head)
     .rod(0.5, 0.5, 0.5, skin, [0, 0, 4.95])
     .ball(1.42, skin, [0.05, 0, 6.35], { squash: [0.98, 0.98, 1] })
@@ -144,10 +152,11 @@ const person = (k: Kit, o: Person) => {
   k.ball(nose, skin, [1.42, 0, 6.15])
     .ball(0.3, skin, [0, -1.4, 6.25], { squash: [0.6, 0.6, 1] })
     .ball(0.3, skin, [0, 1.4, 6.25], { squash: [0.6, 0.6, 1] })
-  for (const y of [-0.5, 0.5])
+  for (const y of [-0.5, 0.5]) {
     k.ball(0.27, '#ffffff', [1.22, y, 6.5], { squash: [0.5, 1, 1.15] }).ball(0.15, '#14161f', [1.35, y * 0.94, 6.48], {
       squash: [0.5, 1, 1.2],
     })
+  }
   for (const [arm, fore, y] of [
     [B.armR, B.foreR, -1],
     [B.armL, B.foreL, 1],
@@ -181,7 +190,9 @@ const brow = (k: Kit, color: string, mean = 0.35) =>
 /** Points the tool at an angle to the floor whatever the arm is doing: 0 straight ahead, negative up. */
 const aim = (p: Pose, angle: number) => {
   let sum = 0
-  for (const b of [B.hips, B.chest, B.armR, B.foreR]) sum += p.a[b * 3 + 1]
+  for (const b of [B.hips, B.chest, B.armR, B.foreR]) {
+    sum += p.a[b * 3 + 1]!
+  }
   p.a[B.tool * 3 + 1] = angle - sum
 }
 /** Walking, standing, falling over: the same for everybody with two legs, in their own way. */
@@ -247,7 +258,6 @@ const people =
     tumble(p, m, u.k.r > 2.5 ? 1 : 0)
   }
 
-const grey = '#8b929c'
 const steel: { metal: number } = { metal: 1 }
 
 const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
@@ -258,8 +268,8 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ball(1.55, 'dark', [-0.02, 0, 6.75], { cap: 1.5, squash: [1.02, 1.02, 0.8] })
       .box([1.5, 1.7, 0.2], 'dark', [1.55, 0, 6.92], { r: 0.09 })
       .ball(0.18, 'team', [0, 0, 7.98])
-      .ball(0.4, SKINS[3], [-0.1, -1.55, 6.3], { squash: [0.4, 0.8, 1.1] })
-      .ball(0.4, SKINS[3], [-0.1, 1.55, 6.3], { squash: [0.4, 0.8, 1.1] })
+      .ball(0.4, SKINS[3]!, [-0.1, -1.55, 6.3], { squash: [0.4, 0.8, 1.1] })
+      .ball(0.4, SKINS[3]!, [-0.1, 1.55, 6.3], { squash: [0.4, 0.8, 1.1] })
     k.on(B.tool)
       .rod(0.24, 0.3, 1.3, '#d79a4e', [0.15, -1.62, 2.3], { axis: 'x' })
       .box([3.6, 0.75, 0.22], '#aab3bd', [3.1, -1.62, 2.3], { ...steel, r: 0.04 })
@@ -293,12 +303,13 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ring(1.43, 0.2, 'team', [0.02, 0, 6.9])
       .box([1.1, 0.12, 0.36], 'team', [-1.85, 0.25, 6.6], { turn: [0, -0.35, 0.3], r: 0.04 })
       .box([0.9, 0.12, 0.32], 'team', [-1.75, -0.2, 6.4], { turn: [0, -0.7, -0.2], r: 0.04 })
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       k.on(B.chest).rod(0.13, 0.13, 0.95, '#c9ced6', [0.98, -0.85 + i * 0.42, 3.3 + i * 0.42], {
         ...steel,
         turn: [0.5, 0, 0],
         sides: 8,
       })
+    }
     k.box([0.2, 3.1, 0.42], '#3a2416', [0.98, 0.05, 4.1], { turn: [0.78, 0, 0], r: 0.05 })
     k.on(B.tool)
       .rod(0.17, 0.17, 1.4, '#c9ced6', [0.15, -1.62, 2.3], { ...steel, axis: 'x' })
@@ -335,7 +346,9 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ball(0.55, hair, [-0.35, -1.2, 6.35])
       .ball(0.55, hair, [-0.35, 1.2, 6.35])
       .ball(0.7, hair, [-1, 0, 6.2], { squash: [0.7, 1.5, 0.9] })
-    for (const y of [-0.52, 0.52]) k.ring(0.36, 0.07, '#23262e', [1.52, y, 6.34], { axis: 'x' })
+    for (const y of [-0.52, 0.52]) {
+      k.ring(0.36, 0.07, '#23262e', [1.52, y, 6.34], { axis: 'x' })
+    }
     brow(k, hair, -0.15)
     k.ball(1.2, 'dark', [-0.1, 0, 7.15], { cap: 1.4, squash: [1.05, 1.1, 0.6] }).box(
       [1, 1.5, 0.2],
@@ -388,8 +401,9 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ring(1.85, 0.26, '#c3cad3', [1.5, -1.62, 2.3], { ...steel, axis: 'y' })
       .rod(0.45, 0.45, 0.5, 'team', [1.5, -1.87, 2.3], { axis: 'y' })
       .ball(0.36, '#d8483a', [3.25, -2.1, 2.3])
-    for (const a of [0.5, 2.6, 4.7])
+    for (const a of [0.5, 2.6, 4.7]) {
       k.limb([1.5, -1.62, 2.3], [1.5 + Math.cos(a) * 1.8, -1.62, 2.3 + Math.sin(a) * 1.8], 0.15, '#a7afb9', steel)
+    }
     return {
       kit: k,
       bones: PEOPLE,
@@ -480,12 +494,13 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
     for (const [leg, foot, y] of [
       [5, 7, -1.05],
       [6, 8, 1.05],
-    ] as const)
+    ] as const) {
       k.on(leg)
         .limb([-0.4, y, 2.6], [-0.4, y, 1.4], 0.62, '#39424d')
         .on(foot)
         .limb([-0.4, y, 1.3], [-0.4, y, 0.8], 0.5, '#39424d')
         .box([2.2, 1.35, 0.8], '#c98b2f', [0, y, 0.4], { r: 0.25 })
+    }
     const bones: Array<Bone> = [
       { parent: -1, at: [-0.4, 0, 2.5] },
       { parent: 0, at: [-1.2, 0, 8.4] },
@@ -504,7 +519,7 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       size: 0.92,
       pose: (p, u, m) => {
         machineWalk(p, m, [5, 6, 7, 8], 0.55, 0.12)
-        p.turn(9, 0, m.step * 0.7).turn(4, 0, 0, m.time * (m.wind || m.hit ? 34 : 4))
+        p.turn(9, 0, m.step * 0.7).turn(4, 0, 0, m.time * (m.wind !== 0 || m.hit !== 0 ? 34 : 4))
         p.turn(1, 0, Math.sin(m.time * 1.4 + m.own * 9) * 0.03)
         // Rears up, then leans the whole head into it.
         p.turn(0, 0, -0.3 * m.wind + 0.55 * m.hit)
@@ -522,7 +537,9 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ball(1.55, 'team', [-0.05, 0, 6.8], { cap: 1.55, squash: [1.02, 1, 0.92] })
       .box([1.1, 1.9, 0.18], 'team', [1.35, 0, 6.98], { r: 0.08 })
       .box([0.24, 2.1, 0.55], '#bfe8ff', [1.36, 0, 6.5], { glow: 0.18, r: 0.12 })
-    for (const y of [-1.5, 1.5]) k.rod(0.55, 0.55, 0.45, '#e33f2f', [0, y - (y > 0 ? 0 : 0.45), 6.35], { axis: 'y' })
+    for (const y of [-1.5, 1.5]) {
+      k.rod(0.55, 0.55, 0.45, '#e33f2f', [0, y - (y > 0 ? 0 : 0.45), 6.35], { axis: 'y' })
+    }
     // The button came off the machine at some point. It still works.
     k.on(B.tool)
       .rod(0.18, 0.18, 2.6, '#2b3038', [0.15, -1.62, 2.3], { axis: 'x' })
@@ -635,12 +652,13 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
     for (const [leg, foot, y] of [
       [5, 7, -1.9],
       [6, 8, 1.9],
-    ] as const)
+    ] as const) {
       k.on(leg)
         .limb([-0.5, y, 2.8], [-0.5, y, 1.5], 0.75, '#4a5260')
         .on(foot)
         .limb([-0.5, y, 1.4], [-0.5, y, 0.8], 0.6, '#4a5260')
         .box([2.7, 1.8, 0.85], '#23262e', [-0.1, y, 0.42], { r: 0.28 })
+    }
     const bones: Array<Bone> = [
       { parent: -1, at: [-0.5, 0, 2.8] },
       { parent: 0, at: [2.4, 2.6, 6.3] },
@@ -687,9 +705,10 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       [-0.3, 1.2],
       [0.35, 1.05],
       [0.95, 0.85],
-    ] as const)
+    ] as const) {
       k.rod(0.5, 0.06, l, hair, [-0.1, a, 7.6], { turn: [-a * 0.7, -0.3 + a * 0.3, 0], sides: 7 })
-    for (const y of [-0.52, 0.52])
+    }
+    for (const y of [-0.52, 0.52]) {
       k.box([0.12, 0.72, 0.56], '#8ff0ff', [1.48, y, 6.48], { glow: 1, r: 0.1 }).ring(
         0.42,
         0.08,
@@ -697,6 +716,7 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
         [1.46, y, 6.48],
         { axis: 'x' },
       )
+    }
     k.on(B.extra)
       .box([1.1, 2, 2.5], 'team', [-1.35, 0, 4], { r: 0.35 })
       .box([0.5, 1.5, 1], 'dark', [-1.9, 0, 3.6], { r: 0.2 })
@@ -836,8 +856,9 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
         [-1.8, -2.4],
         [-1.8, 2.4],
       ] as const
-    ).entries())
+    ).entries()) {
       legs.push({ parent: 3 + i, at: [x * 1.75, y * 1.6, 3.9] })
+    }
     const bones: Array<Bone> = [
       { parent: -1, at: [0, 0, 3] },
       { parent: 0, at: [0, 0, 7] },
@@ -853,7 +874,10 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
           const s = Math.sin(m.step * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI))
           p.turn(3 + i, 0, 0, s * 0.35 * m.go).turn(
             7 + i,
-            (i % 2 ? 1 : -1) * Math.max(0, Math.cos(m.step * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.35 * m.go,
+            (i % 2 !== 0 ? 1 : -1) *
+              Math.max(0, Math.cos(m.step * 1.3 + (i === 0 || i === 3 ? 0 : Math.PI))) *
+              0.35 *
+              m.go,
           )
         }
         p.shift(0, 0, Math.sin(m.step * 2.6) * 0.12 * m.go - 0.7 * m.wind + 0.5 * m.hit)
@@ -888,15 +912,17 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .ball(0.65, 'dark', [2.3, 0, 6.6])
       .rod(0.55, 0.5, 0.8, '#e9edf2', [2.3, 0, 6.6], { axis: 'x' })
       .ring(0.56, 0.12, '#7df9ff', [2.9, 0, 6.6], { axis: 'x', glow: 1 })
-    for (const y of [-0.5, 0.5])
+    for (const y of [-0.5, 0.5]) {
       k.box([1.3, 0.28, 0.6], '#3a4048', [3.8, y, 6.6], { ...steel, r: 0.08, turn: [0, 0, y * -0.35] })
+    }
     for (const [b, y] of [
       [4, -1.35],
       [5, 1.35],
-    ] as const)
+    ] as const) {
       k.on(b)
         .rod(0.8, 0.8, 0.5, '#23262e', [0, y - 0.25, 0.8], { axis: 'y' })
         .box([1.1, 0.54, 0.22], '#8b929c', [0, y, 0.8], { r: 0.03 })
+    }
     const bones: Array<Bone> = [
       { parent: -1, at: [0, 0, 0.8] },
       { parent: 0, at: [-0.2, 0, 3.2] },
@@ -941,10 +967,11 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       [-2, -2],
       [-2, 2],
     ]
-    for (const [x, y] of at)
+    for (const [x, y] of at) {
       k.limb([x * 0.4, y * 0.4, 1.7], [x, y, 2], 0.22, '#2b3038')
         .rod(0.35, 0.3, 0.7, '#c3cad3', [x, y, 1.8], steel)
         .ring(1.35, 0.1, 'dark', [x, y, 2.3])
+    }
     at.forEach(([x, y], i) =>
       k
         .on(1 + i)
@@ -956,24 +983,29 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
       .box([2.8, 0.4, 0.4], '#b5854a', [0, -0.9, -0.15], { r: 0.03 })
       .box([2.8, 0.4, 0.4], '#b5854a', [0, 0.9, -0.15], { r: 0.03 })
       .box([1.2, 1.2, 0.8], '#8b929c', [0.3, 0, 0.6], { ...steel, r: 0.1 })
-    for (const [x, y] of at) k.limb([x * 0.5, y * 0.45, 0.2], [x * 0.3, y * 0.3, 1.2], 0.06, '#23262e')
+    for (const [x, y] of at) {
+      k.limb([x * 0.5, y * 0.45, 0.2], [x * 0.3, y * 0.3, 1.2], 0.06, '#23262e')
+    }
     const bones: Array<Bone> = [
       { parent: -1, at: [0, 0, 1.6] },
-      ...at.map(([x, y]) => ({ parent: 0, at: [x, y, 2.4] as V3 })),
+      ...at.map(([x, y]) => ({ parent: 0, at: [x, y, 2.4] satisfies V3 })),
       { parent: 0, at: [0, 0, 1.4] },
     ]
     return {
       kit: k,
       bones,
       size: 1.05,
-      pose: (p, u, m) => {
+      pose: (p, _u, m) => {
         const w = m.time * (m.down > 0 ? 6 : 47)
-        for (let i = 0; i < 4; i++) p.turn(1 + i, 0, 0, i % 2 ? w : -w)
+        for (let i = 0; i < 4; i++) {
+          p.turn(1 + i, 0, 0, i % 2 !== 0 ? w : -w)
+        }
         p.turn(0, Math.sin(m.time * 1.9 + m.own * 9) * 0.07, 0.22 * m.go - 0.25 * m.wind + 0.4 * m.hit)
           .turn(5, 0, -0.2 * m.go - 0.3 * m.hit + Math.sin(m.time * 2.3 + m.own * 5) * 0.08)
           .shift(0, 0, 0.5 * m.wind - 0.8 * m.hit)
-        if (m.down > 0) p.turn(0, m.down * 5, m.down * 3, 0)
-        void u
+        if (m.down > 0) {
+          p.turn(0, m.down * 5, m.down * 3, 0)
+        }
       },
     }
   },
@@ -983,20 +1015,23 @@ const MAKE: Record<KindId, () => Omit<Look, 'geometry'> & { kit: Kit }> = {
     k.on(0)
       .box([7.6, 6, 1.5], 'team', [0, 0, 2.5], { r: 0.35 })
       .box([7.7, 6.1, 0.4], '#1b2029', [0, 0, 1.95], { r: 0.1 })
-    for (const y of [-2.9, 2.9])
+    for (const y of [-2.9, 2.9]) {
       k.box([8, 1.3, 1.7], '#23262e', [0, y, 0.9], { r: 0.6 }).box([7, 1.36, 0.28], '#5d646d', [0, y, 0.9], { r: 0.1 })
+    }
     // Its own fence, for safety. Of whom is not stated.
     for (const [x, y] of [
       [-3.5, -2.7],
       [-3.5, 2.7],
       [3.5, -2.7],
       [3.5, 2.7],
-    ])
+    ] as const) {
       k.rod(0.16, 0.16, 3.4, '#f4c22e', [x, y, 3.1])
-    for (const z of [4.4, 6.2])
+    }
+    for (const z of [4.4, 6.2]) {
       k.box([7, 0.13, 0.13], '#f4c22e', [0, -2.7, z], { r: 0 })
         .box([7, 0.13, 0.13], '#f4c22e', [0, 2.7, z], { r: 0 })
         .box([0.13, 5.4, 0.13], '#f4c22e', [-3.5, 0, z], { r: 0 })
+    }
     k.box([1.9, 3.6, 2.6], '#e9edf2', [-2.3, 0, 4.4], { r: 0.25 })
       .box([0.2, 1.4, 0.9], '#7df9ff', [-1.3, -0.8, 5], { glow: 1, r: 0.06 })
       .box([0.3, 3.8, 0.45], '#7df9ff', [3.85, 0, 2.55], { glow: 1, r: 0.12 })
@@ -1049,7 +1084,11 @@ const shield = () => {
   const g = k.done()
   // Only the front of the tube.
   const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) if (p.getX(i) < 0.35) p.setX(i, 0.35)
+  for (let i = 0; i < p.count; i++) {
+    if (p.getX(i) < 0.35) {
+      p.setX(i, 0.35)
+    }
+  }
   g.deleteAttribute('kit')
   g.deleteAttribute('color')
   return g
@@ -1071,7 +1110,9 @@ const machineWalk = (
 }
 /** Machines do not faint. They tip. */
 const machineFall = (p: Pose, m: Moment, u: Unit) => {
-  if (m.stun > 0) p.turn(0, Math.sin(m.time * 16) * 0.12 * Math.min(1, m.stun * 3), -0.18 * Math.min(1, m.stun * 3))
+  if (m.stun > 0) {
+    p.turn(0, Math.sin(m.time * 16) * 0.12 * Math.min(1, m.stun * 3), -0.18 * Math.min(1, m.stun * 3))
+  }
   if (m.down > 0) {
     const f = Math.min(1, m.down * 3)
     const g = f * f
@@ -1082,8 +1123,6 @@ const machineFall = (p: Pose, m: Moment, u: Unit) => {
     )
   }
 }
-void grey
-
 const made = new Map<KindId, Look>()
 export const lookOf = (id: KindId): Look => {
   let l = made.get(id)

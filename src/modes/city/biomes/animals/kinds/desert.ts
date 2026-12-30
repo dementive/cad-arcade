@@ -24,7 +24,7 @@ const camel = (c: Clay) => {
     tip: 0.18,
   })
   q.ears(-0.03, 0.026, 0.028, 0.032, 0.012, 0.6, '#a87f4c')
-  for (const x of [-0.1, 0.075])
+  for (const x of [-0.1, 0.075]) {
     c.loft(
       [
         [x - 0.075, 0, 0.45, 0.05, 0.02],
@@ -36,6 +36,7 @@ const camel = (c: Clay) => {
       (_a, up) => (up > 0.5 ? '#94693a' : '#b98f58'),
       9,
     )
+  }
   // A blanket with a fringe, between the humps, and a rope.
   c.loft(
     [
@@ -118,7 +119,7 @@ const scorpion = (c: Clay) => {
       [0.04, 0, 0.034, 0.023, 0.016],
       [0.06, 0, 0.032, 0.012, 0.009],
     ],
-    (l) => (Math.floor(l * 9) % 2 ? a : b),
+    (l) => (Math.floor(l * 9) % 2 !== 0 ? a : b),
     9,
   )
   legs(c, 4, 0.03, -0.045, 0.018, 0.075, 0.034, 0.024, 0.0055, b, 0.5)
@@ -150,7 +151,7 @@ const scorpion = (c: Clay) => {
       [0.01, 0.13, 0.013],
       [-0.018, 0.112, 0.002],
     ],
-    (l) => (l > 0.8 ? '#1c120c' : Math.floor(l * 12) % 2 ? a : b),
+    (l) => (l > 0.8 ? '#1c120c' : Math.floor(l * 12) % 2 !== 0 ? a : b),
     7,
   )
   c.fine(() => c.both((s) => c.ball(0.05, s * 0.007, 0.047, 0.007, 0.006, 0.006, BLACK, 0, 0)))
@@ -255,7 +256,7 @@ const tumbleweed = (c: Clay) => {
         r + (ez * Math.cos(t) + fz * Math.sin(t)) * w,
       ]
     })
-    c.horn(way, c.far ? 0.009 : 0.0048, 0.003, i % 3 ? '#a98752' : '#8a6a3e', 4)
+    c.horn(way, c.far ? 0.009 : 0.0048, 0.003, i % 3 !== 0 ? '#a98752' : '#8a6a3e', 4)
   }
   c.bones = { fore: 0, hind: 0, hip: r, neck: [0, 0], skull: [0, 0], nose: [0, 0], belly: 0 }
 }
@@ -282,7 +283,7 @@ const snake = (c: Clay) => {
   )
   // The rattle, up and buzzing.
   c.on(TAIL, [-0.36, 0.006, 1, 0], () => {
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       c.ball(
         -0.365 - i * 0.006,
         0,
@@ -290,10 +291,11 @@ const snake = (c: Clay) => {
         0.012,
         0.014 - i * 0.002,
         0.012,
-        i % 2 ? '#d8c494' : '#b89a64',
+        i % 2 !== 0 ? '#d8c494' : '#b89a64',
         1,
         0,
       )
+    }
   })
   c.on(FACE, [0.24, 0.012, 0.245, 0.014], () => {
     c.loft(
@@ -309,7 +311,7 @@ const snake = (c: Clay) => {
     c.fine(() => {
       c.both((s) => {
         c.ball(0.283, s * 0.0135, 0.025, 0.007, 0.005, 0.007, '#1b140c', 0, 0)
-        c.flat(
+        c.sheet(
           [
             [0.322, 0, 0.012],
             [0.345, s * 0.008, 0.011],
@@ -345,8 +347,9 @@ const roadrunner = (c: Clay) => {
       [-0.012, 0.03],
       [0, 0.036],
       [0.01, 0.028],
-    ])
+    ] as const) {
       c.rod([b.hx + x, 0, b.hz + 0.018], [b.hx + x - 0.02, 0, b.hz + 0.018 + h], 0.007, 0.001, '#3f3022', 4)
+    }
     c.fine(() => c.both((s) => c.ball(b.hx, s * 0.0165, b.hz + 0.009, 0.018, 0.005, 0.008, '#d8653a', 0, 0)))
   })
 }

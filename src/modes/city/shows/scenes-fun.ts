@@ -30,7 +30,9 @@ export const hotDog: Scene = {
     mk.box(0, 0, 0.175, 0.33, 0.18, 0.008, '#aeb6bc', 0, 0.003)
     mk.box(0, 0, 0.083, 0.34, 0.185, 0.006, '#8f979d', 0, 0.002)
     for (const s of [-1, 1]) {
-      for (const x of [-0.13, 0.13]) mk.rod([x, s * 0.07, 0.075], [x, s * 0.07, 0.0], 0.005, C.dark)
+      for (const x of [-0.13, 0.13]) {
+        mk.rod([x, s * 0.07, 0.075], [x, s * 0.07, 0.0], 0.005, C.dark)
+      }
       mk.rod([0.0, s * 0.105, 0.075], [0.0, s * 0.115, 0.075], 0.075, C.rubber, 0.075, 0, 18)
       mk.rod([0.0, s * 0.116, 0.075], [0.0, s * 0.119, 0.075], 0.05, '#c9ccd0', 0.05, 0, 14)
       mk.rod([0, s * 0.119, 0.075], [0, s * 0.122, 0.075], 0.012, C.dark)
@@ -38,16 +40,17 @@ export const hotDog: Scene = {
     }
     mk.rod([-0.3, -0.06, 0.19], [-0.3, 0.06, 0.19], 0.006, C.dark)
     mk.box(0.05, 0.04, 0.182, 0.1, 0.07, 0.004, '#6a7278', 0, 0.001)
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       mk.rod(
         [0.03 + i * 0.01, 0.012, 0.19],
         [0.03 + i * 0.01, 0.068, 0.19],
         0.0065,
-        ['#c9654a', '#b8523c', '#c9654a', '#d07a56'][i],
+        ['#c9654a', '#b8523c', '#c9654a', '#d07a56'][i]!,
         0.0065,
         0,
         8,
       )
+    }
     for (let i = 0; i < 3; i++) {
       mk.box(0.05 + i * 0.025, -0.05, 0.183, 0.02, 0.04, 0.014, '#dba85e', 0, 0.005)
       mk.box(0.05 + i * 0.025, -0.05, 0.197, 0.02, 0.003, 0.003, '#f0d9a0', 0, 0)
@@ -90,7 +93,13 @@ const START = ink(200, 50, (c, w, h) => {
   c.fillStyle = '#f2efe6'
   c.fillRect(0, 0, w, h)
   c.fillStyle = '#16181c'
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) c.fillRect(i * 10, j * 10, 10, 10)
+  for (let i = 0; i < 20; i++) {
+    for (let j = 0; j < 5; j++) {
+      if ((i + j) % 2 !== 0) {
+        c.fillRect(i * 10, j * 10, 10, 10)
+      }
+    }
+  }
 })
 const BANNER = ink(220, 56, (c, w, h) => {
   c.fillStyle = '#1f4a7a'
@@ -115,13 +124,19 @@ export const soapbox: Scene = {
     // The ramp: a wooden start that falls away towards +x, with a checkered line and a banner.
     mk.at(-0.7, 0, 0, 0, () => {
       mk.plank([0, 0, 0.17], [0.9, 0, 0.03], 0.82, 0.02, '#a8794a', 0, 0.004)
-      for (const s of [-1, 1]) mk.plank([0, s * 0.41, 0.17], [0.9, s * 0.41, 0.03], 0.012, 0.045, '#d9322a', 0, 0.002)
-      for (const x of [0.05, 0.4, 0.8])
-        for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
+        mk.plank([0, s * 0.41, 0.17], [0.9, s * 0.41, 0.03], 0.012, 0.045, '#d9322a', 0, 0.002)
+      }
+      for (const x of [0.05, 0.4, 0.8]) {
+        for (const s of [-1, 1]) {
           mk.rod([x, s * 0.37, 0.17 - 0.14 * (x / 0.9) - 0.012], [x, s * 0.37, 0.0], 0.007, C.woodDark)
+        }
+      }
       mk.box(0.2, 0, 0.1445, 0.04, 0.8, 0.004, '#f2efe6', 0, 0.0005)
       mk.sign(START, [0.2, 0, 0.1486], [0, 0, 1], 0.8, 0.04)
-      for (const s of [-1, 1]) mk.rod([0.0, s * 0.42, 0.17], [0.0, s * 0.42, 0.5], 0.008, C.woodDark)
+      for (const s of [-1, 1]) {
+        mk.rod([0.0, s * 0.42, 0.17], [0.0, s * 0.42, 0.5], 0.008, C.woodDark)
+      }
       mk.box(0.0, 0, 0.45, 0.012, 0.88, 0.1, '#1f4a7a', 0, 0.003)
       mk.sign(BANNER, [0.0066, 0, 0.5], [1, 0, 0], 0.78, 0.2)
       mk.sign(BANNER, [-0.0066, 0, 0.5], [-1, 0, 0], 0.78, 0.2)
@@ -130,22 +145,26 @@ export const soapbox: Scene = {
       [0.5, 0.52, 0.1],
       [0.78, 0.5, -0.1],
       [0.6, -0.52, 0.05],
-    ] as Array<[number, number, number]>)
+    ] satisfies Array<[number, number, number]>) {
       mk.at(x, y, 0, a, () => {
         mk.box(0, 0, 0, 0.14, 0.07, 0.06, '#d8b865', 0, 0.01)
-        for (let i = 0; i < 4; i++) mk.box(0, -0.03 + i * 0.02, 0.06, 0.13, 0.002, 0.001, '#a8883a', 0, 0)
+        for (let i = 0; i < 4; i++) {
+          mk.box(0, -0.03 + i * 0.02, 0.06, 0.13, 0.002, 0.001, '#a8883a', 0, 0)
+        }
       })
+    }
     parasol(mk, -0.95, -0.5, 0.2, 0.34, '#1f4a7a', '#f6eed6', 8)
     mk.box(-0.95, -0.5, 0, 0.12, 0.08, 0.1, '#8a6a42', 0, 0.004)
     mk.cyl(-0.95, -0.5, 0.1, 0.012, 0.012, '#f1efe9', 0.01, 0, 10)
     // Two carts waiting on the ramp. A drill chuck on a plank frame and a crate with a plywood bonnet; the third racer is a bathtub, a piece of its own.
     mk.at(-0.42, -0.22, 0.12, 0.0, () => {
       mk.box(0, 0, 0.03, 0.3, 0.1, 0.012, '#a8794a', 0, 0.004)
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         for (const x of [-0.1, 0.1]) {
           mk.rod([x, s * 0.05, 0.036], [x, s * 0.05, 0.022], 0.004, C.dark)
           wheel(mk, x, s * 0.062, 0.022, 0.022, '#d9322a')
         }
+      }
       mk.cyl(0.075, 0, 0.042, 0.06, 0.05, '#4a5058', 0.058, 0, 20)
       mk.ring(0.075, 0, 0.092, 0.058, 0.0035, C.chrome, 'z', 0, 24)
       mk.cyl(0.075, 0, 0.092, 0.018, 0.004, '#2a2d31', 0.018, 0, 10)
@@ -168,11 +187,12 @@ export const soapbox: Scene = {
     })
     mk.at(-0.42, 0.0, 0.12, 0.0, () => {
       mk.box(0, 0, 0.03, 0.26, 0.1, 0.012, '#7a5a3a', 0, 0.003)
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         for (const x of [-0.09, 0.09]) {
           mk.rod([x, s * 0.05, 0.036], [x, s * 0.05, 0.022], 0.004, C.dark)
           wheel(mk, x, s * 0.062, 0.022, 0.022, '#e6b422')
         }
+      }
       mk.box(-0.06, 0, 0.042, 0.1, 0.1, 0.07, '#c9a46a', 0, 0.004)
       mk.box(0.07, 0, 0.042, 0.1, 0.09, 0.04, '#d9322a', 0, 0.01)
       mk.ball(0.12, 0, 0.065, 0.012, 0.05, 0.008, '#f6eed6', 0, 8)
@@ -208,11 +228,12 @@ export const soapbox: Scene = {
     )
     bath.box(0.0, 0, 0.032, 0.16, 0.1, 0.02, '#f2f2ee', 0, 0.01)
     bath.ball(0, 0, 0.065, 0.1, 0.06, 0.03, '#f2f2ee', 0, 12)
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       for (const x of [-0.07, 0.07]) {
         bath.rod([x, s * 0.05, 0.03], [x, s * 0.05, 0.02], 0.004, C.dark)
         wheel(bath, x, s * 0.062, 0.022, 0.022)
       }
+    }
     bath.cyl(0.098, 0.0, 0.085, 0.006, 0.014, C.chrome, 0.006, 0, 8)
     bath.ring(0.12, 0, 0.098, 0.018, 0.003, C.chrome, 'x')
     bath.raw(
@@ -299,9 +320,9 @@ export const dogWalker: Scene = {
       const [lx, ly] = [-fy, fx]
       const wob = 0.02 * Math.sin(t * 1.3 + i * 2)
       return {
-        x: walker.x + fx * (lead[i] + wob) + lx * side[i],
-        y: walker.y + fy * (lead[i] + wob) + ly * side[i],
-        a: Math.atan2(fy + ly * side[i] * 0.4, fx + lx * side[i] * 0.4),
+        x: walker.x + fx * (lead[i]! + wob) + lx * side[i]!,
+        y: walker.y + fy * (lead[i]! + wob) + ly * side[i]!,
+        a: Math.atan2(fy + ly * side[i]! * 0.4, fx + lx * side[i]! * 0.4),
       }
     }
     const step = (time: number) => {
@@ -316,7 +337,7 @@ export const dogWalker: Scene = {
       const bob = (t: number) => 0.006 * sc * Math.abs(Math.sin(t * gait * 0.5))
       pieces.push(
         {
-          geo: D[i].body,
+          geo: D[i]!.body,
           at: [0, 0, 0],
           run: (o, t) => {
             step(t.time)
@@ -326,11 +347,10 @@ export const dogWalker: Scene = {
           },
         },
         {
-          geo: D[i].front,
+          geo: D[i]!.front,
           at: [0, 0, 0],
           run: (o, t) => {
             const w = where(i, t.time)
-            const k = 0.065 * sc
             place(
               o,
               w.x + Math.cos(w.a) * 0.05 * sc,
@@ -340,11 +360,10 @@ export const dogWalker: Scene = {
               0.7 * Math.sin(t.time * gait * 0.5),
             )
             o.scale.setScalar(sc)
-            void k
           },
         },
         {
-          geo: D[i].hind,
+          geo: D[i]!.hind,
           at: [0, 0, 0],
           run: (o, t) => {
             const w = where(i, t.time)
@@ -375,8 +394,8 @@ export const dogWalker: Scene = {
         cord.set(n++, hx, hy, 0.16)
         for (let i = 0; i < 5; i++) {
           const w = where(i, t.time)
-          const [dx, dy] = [w.x + Math.cos(w.a) * 0.03 * coats[i][2], w.y + Math.sin(w.a) * 0.03 * coats[i][2]]
-          const dz = 0.105 * coats[i][2]
+          const [dx, dy] = [w.x + Math.cos(w.a) * 0.03 * coats[i]![2], w.y + Math.sin(w.a) * 0.03 * coats[i]![2]]
+          const dz = 0.105 * coats[i]![2]
           cord.set(n++, hx + (dx - hx) * 0.5, hy + (dy - hy) * 0.5, (0.16 + dz) / 2 - 0.02)
           cord.set(n++, dx, dy, dz)
           cord.set(n++, hx + (dx - hx) * 0.5, hy + (dy - hy) * 0.5, (0.16 + dz) / 2 - 0.02)
@@ -392,10 +411,10 @@ export const dogWalker: Scene = {
       people: [{ x: R, y: 0, h: Math.PI / 2, does: 'walk', ink: { top: '#3a7a9a', legs: '#3a3a42' }, who: 'she' }],
       walk: (t, folk: Array<Folk>) => {
         step(t.time)
-        folk[0].x = walker.x
-        folk[0].y = walker.y
-        folk[0].h = walker.h
-        folk[0].does = 'walk'
+        folk[0]!.x = walker.x
+        folk[0]!.y = walker.y
+        folk[0]!.h = walker.h
+        folk[0]!.does = 'walk'
       },
       card: {
         icon: 'dog',
@@ -418,7 +437,9 @@ export const sailor: Scene = {
     // A sea chest, a barrel, a coil of rope, a ship's wheel on a post.
     mk.box(0.22, -0.2, 0, 0.16, 0.09, 0.07, '#7a4a2a', 0, 0.008)
     mk.box(0.22, -0.2, 0.07, 0.16, 0.09, 0.012, '#6a3e22', 0, 0.01)
-    for (const x of [0.16, 0.28]) mk.box(x, -0.2, 0.0, 0.01, 0.092, 0.082, C.dark, 0, 0.002)
+    for (const x of [0.16, 0.28]) {
+      mk.box(x, -0.2, 0.0, 0.01, 0.092, 0.082, C.dark, 0, 0.002)
+    }
     mk.box(0.3, -0.2, 0.04, 0.006, 0.02, 0.016, C.brass, 0, 0.001)
     mk.lathe(
       -0.3,
@@ -437,7 +458,9 @@ export const sailor: Scene = {
       0,
       14,
     )
-    for (const z of [0.015, 0.095]) mk.ring(-0.3, 0.25, z, 0.043, 0.003, C.dark)
+    for (const z of [0.015, 0.095]) {
+      mk.ring(-0.3, 0.25, z, 0.043, 0.003, C.dark)
+    }
     mk.ring(0.35, 0.18, 0.006, 0.03, 0.007, '#c9a46a')
     mk.ring(0.35, 0.18, 0.013, 0.022, 0.007, '#d8b87a')
     mk.rod([-0.4, -0.32, 0.0], [-0.4, -0.32, 0.17], 0.01, '#6a3e22', 0.008, 0, 8)
@@ -467,7 +490,9 @@ export const sailor: Scene = {
     bird.ball(0.012, 0, 0.0285, 0.0022, 0.0022, 0.0022, '#16181c', 0, 4)
     bird.ball(0.014, 0, 0.022, 0.0065, 0.0055, 0.008, '#f0c030', 0, 6)
     bird.ball(0.021, 0, 0.019, 0.004, 0.003, 0.005, '#16181c', 0, 5)
-    for (const s of [-1, 1]) bird.ball(-0.002, s * 0.0105, 0.001, 0.005, 0.0035, 0.015, '#1f78c8', 0, 6)
+    for (const s of [-1, 1]) {
+      bird.ball(-0.002, s * 0.0105, 0.001, 0.005, 0.0035, 0.015, '#1f78c8', 0, 6)
+    }
     bird.plank([-0.004, 0, -0.012], [-0.03, 0, -0.045], 0.011, 0.002, '#d9322a', 0, 0.0008)
     bird.plank([-0.004, 0.003, -0.012], [-0.028, 0.006, -0.046], 0.008, 0.002, '#1f78c8', 0, 0.0008)
     const me = { x: 0.0, y: 0.0 }

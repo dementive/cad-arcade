@@ -1,9 +1,10 @@
 /** The sky side of a part: holes and bosses become wells, wheels and fountains, with galleries round deep shafts. The other kinds of ground are laid out in ledges.ts, shores.ts, rails.ts, cliffs.ts, tunnels.ts and underside.ts, and re-exported here. */
+import { must } from '../../../core/must'
 import { Vector3 } from 'three'
 import { raycast } from '../../../core/surface'
 import { anchor, GRASS, type Mayor } from '../plan/build'
 import type { Feature } from '../plan/features'
-import { type P2 } from '../streets/grid'
+import type { P2 } from '../streets/grid'
 import { fern, flowers, giantTree, rock } from '../ground/flora'
 import { MATTE, METAL, lamp } from '../render/kit'
 import { cards, loreCard } from '../plan/lore'
@@ -22,7 +23,7 @@ export const bores = (m: Mayor) => {
   const list = m.features
     .filter(
       (q) =>
-        q.r &&
+        q.r !== 0 &&
         q.up.z > 0.999 &&
         ['through hole', 'blind hole', 'counterbore', 'threaded hole'].includes(q.kind) &&
         f.heightAt(q.at.x, q.at.y) < q.at.z - Math.min(1, q.depth * 0.5) &&
@@ -41,18 +42,26 @@ export const bores = (m: Mayor) => {
     const [x, y] = [q.at.x, q.at.y]
     let z = q.at.z
     const wide = q.wide?.r ?? q.r
-    if (done.some((d) => Math.hypot(d.x - x, d.y - y) < Math.max(d.r, wide))) continue
+    if (done.some((d) => Math.hypot(d.x - x, d.y - y) < Math.max(d.r, wide))) {
+      continue
+    }
     // Level ground round the mouth?
     let ok = 0
     for (let a = 0; a < TAU; a += TAU / 24) {
       const n = f.at(x + Math.cos(a) * (wide + 0.8), y + Math.sin(a) * (wide + 0.8))
       // The Toolpath API knows a counterbore when its mouth is bevelled, too.
-      if (n >= 0 && Math.abs(f.height[n] - z) < (q.real && q.kind === 'counterbore' ? 2 : 0.6)) ok++
+      if (n >= 0 && Math.abs(f.height[n]! - z) < (q.real && q.kind === 'counterbore' ? 2 : 0.6)) {
+        ok++
+      }
     }
-    if (ok < 17 || wide < 0.42 || made > 130) continue
+    if (ok < 17 || wide < 0.42 || made > 130) {
+      continue
+    }
     // Of many theatres the last two are given up: a rocket and a big wheel want round ground of their own as well.
     if (q.real && q.kind === 'counterbore' && q.set && q.set.of > 3 && q.set.n >= q.set.of - 2 && m.kinds.length > 1) {
-      if (!m.kinds.slice(0, 2).includes(2)) m.kinds = [2, 1, ...m.kinds.filter((v) => v !== 2 && v !== 1)]
+      if (!m.kinds.slice(0, 2).includes(2)) {
+        m.kinds = [2, 1, ...m.kinds.filter((v) => v !== 2 && v !== 1)]
+      }
       m.place(
         `Ø${m.mm(wide * 2)} counterbore over a Ø${m.mm(q.r * 2)} hole, one of ${q.set.of}`,
         'wanted by the theater company, sold to somebody louder',
@@ -70,7 +79,11 @@ export const bores = (m: Mayor) => {
     const of = q.set ? `, one of ${q.set.of}${q.set.ring ? ' on a bolt circle' : ''}` : ''
     const est =
       q.real && m.trade
-        ? m.trade.est([...new Set(q.real.flatMap((s) => s.ops))].sort((a, b) => a - b).map((o) => m.trade!.shop.ops[o]))
+        ? m.trade.est(
+            [...new Set(q.real.flatMap((s) => s.ops))]
+              .sort((a, b) => a - b)
+              .map((o) => must(m.trade, 'trade').shop.ops[o]!),
+          )
         : ''
     const put = (what: string, is: string, name: string, h = 1.2, r = wide) =>
       m.spot('landmark', x, y, z - 0.6, r, h + 0.6, name, {
@@ -80,8 +93,9 @@ export const bores = (m: Mayor) => {
     // The members of a set all become the same thing.
     let job = q.set ? kinds.get(q.set.id) : undefined
     if (!job) {
-      if (q.kind === 'threaded hole' && q.r > 1.1) job = 'park'
-      else if (
+      if (q.kind === 'threaded hole' && q.r > 1.1) {
+        job = 'park'
+      } else if (
         q.kind === 'counterbore' &&
         wide > 1.7 &&
         wide < 16 &&
@@ -96,7 +110,9 @@ export const bores = (m: Mayor) => {
       } else if (q.through && q.r > 3 && falls < 4) {
         job = 'falls'
         falls += q.set?.of ?? 1
-      } else if (q.through && q.r > 2.2) job = 'shaft'
+      } else if (q.through && q.r > 2.2) {
+        job = 'shaft'
+      }
       // One hole on its own is hot at the bottom. The biggest is for water.
       else if (!q.through && !q.set && !crater && q.r > 1.7 && q.r < 9 && q.depth > 1.2 && (q.r <= 3.4 || full > 0)) {
         job = 'crater'
@@ -104,13 +120,20 @@ export const bores = (m: Mayor) => {
       } else if (!q.through && q.r > 3.4) {
         job = 'reservoir'
         full++
-      } else if (!q.through && q.r > 1.7) job = 'gas'
-      else if (q.real && q.set && q.set.of > 3 && q.r > 0.85)
+      } else if (!q.through && q.r > 1.7) {
+        job = 'gas'
+      } else if (q.real && q.set && q.set.of > 3 && q.r > 0.85) {
         job = q.depth > 10 ? 'silo' : q.depth > 5 ? 'flag' : 'well'
-      else if (!q.through && q.r > 0.85 && q.set && q.set.of > 3) job = 'silo'
-      else if (q.r > 0.8) job = 'well'
-      else job = 'drain'
-      if (q.set) kinds.set(q.set.id, job)
+      } else if (!q.through && q.r > 0.85 && q.set && q.set.of > 3) {
+        job = 'silo'
+      } else if (q.r > 0.8) {
+        job = 'well'
+      } else {
+        job = 'drain'
+      }
+      if (q.set) {
+        kinds.set(q.set.id, job)
+      }
     }
     // Water goes over the inner lip, which is the bottom of the counterbore.
     if (job === 'falls') {
@@ -119,7 +142,9 @@ export const bores = (m: Mayor) => {
       )
         .filter(Number.isFinite)
         .sort((a, b) => a - b)
-      if (lip.length > 12) z = lip[lip.length >> 1]
+      if (lip.length > 12) {
+        z = lip[lip.length >> 1]!
+      }
     }
     m.keep(x, y, wide + (job === 'falls' ? 1.35 : job === 'stadium' ? 1.2 : 0.55))
     level.glows.push({ x, y, z, a: Math.min(2, 0.5 + wide * 0.3) })
@@ -144,7 +169,9 @@ export const bores = (m: Mayor) => {
         const [a, b] = [(i / n) * TAU, ((i + 1) / n) * TAU]
         const g = (a + b) / 2
         // Round a wide one there is room for people too: then it falls in three places only.
-        if (q.r >= 6 && (g + 0.4) % (TAU / 3) > 0.55) continue
+        if (q.r >= 6 && (g + 0.4) % (TAU / 3) > 0.55) {
+          continue
+        }
         level.falls.push({
           a: [x + Math.cos(a) * (q.r + 0.03), y + Math.sin(a) * (q.r + 0.03)],
           b: [x + Math.cos(b) * (q.r + 0.03), y + Math.sin(b) * (q.r + 0.03)],
@@ -173,7 +200,9 @@ export const bores = (m: Mayor) => {
           lamp(6, 0.1),
         )
       }
-      if (q.r >= 6) galleries(m, q)
+      if (q.r >= 6) {
+        galleries(m, q)
+      }
       put(
         `${d} through hole, ${deep} deep${of}`,
         'a waterfall. Nobody has found the other end',
@@ -181,7 +210,7 @@ export const bores = (m: Mayor) => {
         2,
         q.r,
       )
-      if (falls === 1 || !level.sights.some((s) => s.id === 'falls'))
+      if (falls === 1 || !level.sights.some((s) => s.id === 'falls')) {
         level.sights.push({
           id: 'falls',
           label: 'Bore Falls',
@@ -192,8 +221,14 @@ export const bores = (m: Mayor) => {
           far: Math.max(14, q.r * 4.2),
           lift: 1.0,
         })
+      }
     } else if (job === 'theatre') {
-      level.stages.push({ x, y, z: S.amphitheatre(k, x, y, z, wide, q.r, q.wide!.depth, rng), r: q.r * 0.9 })
+      level.stages.push({
+        x,
+        y,
+        z: S.amphitheatre(k, x, y, z, wide, q.r, must(q.wide, 'wide').depth, rng),
+        r: q.r * 0.9,
+      })
       m.shows.push({
         x,
         y,
@@ -201,18 +236,19 @@ export const bores = (m: Mayor) => {
         r: wide,
         name: q.set ? `Counterbore Theater No. ${q.set.n + 1}` : 'The Counterbore Theater',
       })
-      if (q.real && m.trade)
+      if (q.real && m.trade) {
         cards.set(
           q.set ? `Counterbore Theater No. ${q.set.n + 1}` : 'The Counterbore Theater',
           loreCard('theatre', m.trade.talk),
         )
+      }
       put(
         `Ø${m.mm(wide * 2)} counterbore over a ${d} hole${of}`,
         'an amphitheater: the seats were already there',
         q.set ? `Counterbore Theater No. ${q.set.n + 1}` : 'The Counterbore Theater',
         0.8,
       )
-      if (!level.sights.some((s) => s.id === 'theatre'))
+      if (!level.sights.some((s) => s.id === 'theatre')) {
         level.sights.push({
           id: 'theatre',
           label: 'Theater',
@@ -222,6 +258,7 @@ export const bores = (m: Mayor) => {
           far: Math.max(9, wide * 5),
           lift: 0.9,
         })
+      }
     } else if (job === 'park') {
       S.carPark(k, x, y, z, q.r, Math.min(q.depth, 14), rng)
       put(
@@ -238,8 +275,10 @@ export const bores = (m: Mayor) => {
       level.moats.push({ loops: [ring(x, y, q.r)], z: wz })
       // The floor of the hole is under water now, so nothing else is built down there.
       const floor = f.plateaus[f.plateauAt(x, y)]
-      if (floor && floor.z < z - 0.5 && floor.area < Math.PI * q.r * q.r * 1.1) level.served.add(floor.id)
-      if (q.r > 5 && !level.sights.some((s) => s.id === 'lake'))
+      if (floor && floor.z < z - 0.5 && floor.area < Math.PI * q.r * q.r * 1.1) {
+        level.served.add(floor.id)
+      }
+      if (q.r > 5 && !level.sights.some((s) => s.id === 'lake')) {
         level.sights.push({
           id: 'lake',
           label: 'Blind Hole Reservoir',
@@ -249,6 +288,7 @@ export const bores = (m: Mayor) => {
           far: q.r * 3.2,
           lift: 0.62,
         })
+      }
       k.at(x, y, z, 0, 0.5)
       const n = Math.round(q.r * 7)
       for (let i = 0; i < n; i++) {
@@ -262,7 +302,7 @@ export const bores = (m: Mayor) => {
           dy: (Math.cos(t) * Math.PI * r) / n,
         })
       }
-      for (let i = 0; i < n; i++)
+      for (let i = 0; i < n; i++) {
         k.put(
           'box',
           Math.cos((i / n) * TAU) * (q.r + 0.16),
@@ -271,10 +311,11 @@ export const bores = (m: Mayor) => {
           0.26,
           (TAU * (q.r + 0.16)) / n + 0.03,
           0.26,
-          i % 2 ? '#d3c9b5' : '#c2b8a3',
+          i % 2 !== 0 ? '#d3c9b5' : '#c2b8a3',
           MATTE,
           (i / n) * TAU,
         )
+      }
       anchor(level, x, y, wz, q.r, 2, rng)
       put(
         `${d} x ${deep} blind hole${of}`,
@@ -287,7 +328,9 @@ export const bores = (m: Mayor) => {
       // It wobbles, so a little of it is in the wall all round.
       level.land.lava.push({ x, y, z: lz, r: q.r * 1.07 })
       const floor = f.plateaus[f.plateauAt(x, y)]
-      if (floor && floor.z < z - 0.5 && floor.area < Math.PI * q.r * q.r * 1.1) level.served.add(floor.id)
+      if (floor && floor.z < z - 0.5 && floor.area < Math.PI * q.r * q.r * 1.1) {
+        level.served.add(floor.id)
+      }
       // Slag round the mouth, and a few pieces that have not sunk yet.
       const n = Math.round(q.r * 9)
       for (let i = 0; i < n; i++) {
@@ -308,7 +351,7 @@ export const bores = (m: Mayor) => {
         'Dry Plunge Crater',
         0.8,
       )
-      if (!level.sights.some((s) => s.id === 'crater'))
+      if (!level.sights.some((s) => s.id === 'crater')) {
         level.sights.push({
           id: 'crater',
           label: 'Dry Plunge Crater',
@@ -319,6 +362,7 @@ export const bores = (m: Mayor) => {
           far: Math.max(7, q.r * 3.4),
           lift: 0.8,
         })
+      }
     } else if (job === 'gas') {
       S.gasHolder(k, x, y, z, q.r, rng.range(0.5, 1.4))
       k.put('tube', 0, 0, f.heightAt(x, y) - z, q.r * 1.7, q.r * 1.7, z - f.heightAt(x, y), '#7f8890')
@@ -332,7 +376,12 @@ export const bores = (m: Mayor) => {
       const h = q.r * rng.range(3, 3.6)
       // All the way down to the bottom of its hole, and up out of it.
       S.silo(k, x, y, z, q.r * 0.95, h, undefined, z - f.heightAt(x, y))
-      put(`${d} x ${deep} blind hole${of}`, 'a silo that fits like a pin', `Silo ${q.set!.n + 1} of ${q.set!.of}`, h)
+      put(
+        `${d} x ${deep} blind hole${of}`,
+        'a silo that fits like a pin',
+        `Silo ${must(q.set, 'set').n + 1} of ${must(q.set, 'set').of}`,
+        h,
+      )
     } else if (job === 'flag') {
       // A pole as deep in the ground as its hole, and a third of that above it.
       const [low, h] = [f.heightAt(x, y) - z, q.depth * 0.36]
@@ -343,10 +392,13 @@ export const bores = (m: Mayor) => {
       put(
         `${d} x ${deep} blind hole${of}`,
         'a flagpole. The hole was the hard part',
-        `Flagpole ${q.set!.n + 1} of ${q.set!.of}`,
+        `Flagpole ${must(q.set, 'set').n + 1} of ${must(q.set, 'set').of}`,
         h,
       )
-      level.places[level.places.length - 1].flag = [z + h, ['#d1495b', '#2e6f95', '#edae49', '#3f8f5f'][q.set!.n % 4]]
+      level.places[level.places.length - 1]!.flag = [
+        z + h,
+        ['#d1495b', '#2e6f95', '#edae49', '#3f8f5f'][must(q.set, 'set').n % 4]!,
+      ]
     } else if (job === 'well') {
       S.well(k, x, y, z, q.r, Math.min(1.4, q.depth * 0.5))
       put(
@@ -366,17 +418,22 @@ export const bores = (m: Mayor) => {
     .filter((q) => q.kind === 'boss' && !q.set && q.up.z ** 2 > 0.99 && q.r > 1.6 && q.r <= 5.2)
     .sort((a, b) => b.r - a.r)[0]
   for (const q of m.features) {
-    if (q.kind !== 'boss' || q.up.z ** 2 < 0.99 || q.r < 1.2 || q.r > 5.2) continue
+    if (q.kind !== 'boss' || q.up.z ** 2 < 0.99 || q.r < 1.2 || q.r > 5.2) {
+      continue
+    }
     const top = f.heightAt(q.at.x, q.at.y)
-    if (!Number.isFinite(top) || top < q.at.z - 0.5 || top > q.at.z + 0.5) continue
+    if (!Number.isFinite(top) || top < q.at.z - 0.5 || top > q.at.z + 0.5) {
+      continue
+    }
     if (
       level.posts.some((o) => Math.hypot(o.x - q.at.x, o.y - q.at.y) < 1) ||
       level.islands.some((i) => Math.hypot(i.x - q.at.x, i.y - q.at.y) < i.r)
-    )
+    ) {
       continue
+    }
     // Its roots reach as far as there is boss.
     const h = Math.min(12, q.r * 3.6)
-    if (q === lone && m.roof[f.at(q.at.x, q.at.y)] > h + 1) {
+    if (q === lone && m.roof[f.at(q.at.x, q.at.y)]! > h + 1) {
       const [x, y] = [q.at.x, q.at.y]
       m.wonders.add('giant')
       level.plates.add([ring(x, y, q.r * 0.97)], top + 0.1, GRASS, 0.1)
@@ -384,8 +441,11 @@ export const bores = (m: Mayor) => {
       for (let i = 0; i < q.r * 7; i++) {
         const [a, out] = [rng.range(0, TAU), q.r * rng.range(0.62, 0.86)]
         const [u, v] = [x + Math.cos(a) * out, y + Math.sin(a) * out]
-        if (i % 3) flowers(k, u, v, top + 0.1, rng.range(0.24, 0.36), rng)
-        else fern(k, u, v, top + 0.1, rng.range(0.3, 0.5), rng)
+        if (i % 3 !== 0) {
+          flowers(k, u, v, top + 0.1, rng.range(0.24, 0.36), rng)
+        } else {
+          fern(k, u, v, top + 0.1, rng.range(0.3, 0.5), rng)
+        }
       }
       m.spot('landmark', x, y, top, q.r * 0.8, h, 'The Old Datum', {
         use: 'park',
@@ -438,7 +498,9 @@ const galleries = (m: Mayor, q: Feature) => {
     k.at(x, y, z, 0, rng.next())
     for (let i = 0; i < n; i++) {
       const g = ((i + 0.5) / n) * TAU
-      if (q.r >= 6 && (g + 0.4) % (TAU / 3) < 0.75) continue
+      if (q.r >= 6 && (g + 0.4) % (TAU / 3) < 0.75) {
+        continue
+      }
       // Only where the shaft still has its wall: another cut may have opened it, or it may get wider.
       const wall = [-0.05, 0.6].map((up) =>
         raycast(
@@ -448,7 +510,9 @@ const galleries = (m: Mayor, q: Feature) => {
           1.2,
         ),
       )
-      if (wall.some((v) => !v || Math.abs(v.distance - 0.6) > 0.12)) continue
+      if (wall.some((v) => !v || Math.abs(v.distance - 0.6) > 0.12)) {
+        continue
+      }
       const lit = rng.chance(0.8)
       const w = (TAU * q.r) / n
       k.put(

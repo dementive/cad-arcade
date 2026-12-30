@@ -37,7 +37,7 @@ export const Office = ({
       </h1>
       <p className="line">They want it by Friday. It is always Friday.</p>
       <div className="desk">
-        <section className="rival" style={{ '--c': rival.color } as React.CSSProperties}>
+        <section className="rival" style={{ '--c': rival.color }}>
           <img src={faceOf(rival)} alt="" />
           <small>{rung < 8 ? `Shop ${rung + 1} of 8` : `Merger ${rung - 7}`}</small>
           <h2>{rival.name}</h2>
@@ -48,6 +48,7 @@ export const Office = ({
               .slice(Math.max(0, Math.max(8, top + 1) - 12))
               .map((i) => (
                 <button
+                  type="button"
                   key={i}
                   data-on={i === rung}
                   data-done={i < top}
@@ -75,6 +76,7 @@ export const Office = ({
                 const price = perkPrice(book, p.id)
                 return (
                   <button
+                    type="button"
                     key={p.id}
                     disabled={price === undefined || book.hours < price}
                     onClick={() => save(buyPerk(book, p.id))}
@@ -103,16 +105,17 @@ export const Office = ({
             </div>
             <nav className="ages">
               {AGES.map((a, i) => (
-                <button key={a.name} data-on={i === age} onClick={() => setAge(i)}>
+                <button type="button" key={a.name} data-on={i === age} onClick={() => setAge(i)}>
                   {a.name}
                 </button>
               ))}
             </nav>
             <div className="twists">
-              {CREWS[age].map((k) => {
+              {CREWS[age]!.map((k) => {
                 const have = book.up.twists.includes(k.id)
                 return (
                   <button
+                    type="button"
                     key={k.id}
                     data-have={have}
                     disabled={have || book.hours < k.twist.cost}
@@ -146,18 +149,19 @@ export const Office = ({
       <div className="levels">
         {LEVELS.map((l) => (
           <button
+            type="button"
             key={l.id}
             data-on={book.level === l.id}
             title={l.what}
             onClick={() => save({ ...book, level: l.id })}
           >
-            <b>{l.id[0].toUpperCase() + l.id.slice(1)}</b>
+            <b>{l.id[0]!.toUpperCase() + l.id.slice(1)}</b>
             <i>{l.name}</i>
             {l.pay !== 1 && <small>× {l.pay}</small>}
           </button>
         ))}
       </div>
-      <button className="go" onClick={start}>
+      <button type="button" className="go" onClick={start}>
         OPEN FOR BUSINESS
       </button>
       <p className="keys">
@@ -182,6 +186,7 @@ export const Office = ({
       </p>
       {!first && (
         <button
+          type="button"
           className="wipe"
           onClick={() => {
             if (sure) {

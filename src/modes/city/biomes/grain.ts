@@ -44,10 +44,10 @@ export const grainMap = () => {
     LinearMipmapLinearFilter,
     8,
   )
-  t.mipmaps = levels.map((data, l) => ({ data, width: N >> l, height: N >> l })) as unknown as typeof t.mipmaps
+  t.mipmaps = levels.map((data, l) => ({ data, width: N >> l, height: N >> l }))
   t.needsUpdate = true
   void drawn.then((all) => {
-    all.forEach((l, i) => levels[i].set(l))
+    all.forEach((l, i) => levels[i]!.set(l))
     t.needsUpdate = true
   })
   return t

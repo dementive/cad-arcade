@@ -53,21 +53,21 @@ const elk = (c: Clay, horns: boolean) => {
       c.fine(() => {
         for (let i = 0; i < 11; i++) {
           const t = -0.2 + i * 0.1
-          const s = i % 2 ? 1 : -1
+          const s = i % 2 !== 0 ? 1 : -1
           const [x, , z] = at(t, 0.075 - t * 0.02)
           c.rod(
             [x - 0.02, s * 0.014, z + 0.02],
             [x + 0.012 - t * 0.012, s * 0.016, z - 0.046 + t * 0.016],
             0.013,
             0.001,
-            i % 3 ? dark : '#3a261b',
+            i % 3 !== 0 ? dark : '#3a261b',
             5,
           )
         }
       })
     }),
   )
-  if (horns)
+  if (horns) {
     q.face(() =>
       c.both((s) => {
         // Six points a side, swept back over the shoulders.
@@ -88,7 +88,7 @@ const elk = (c: Clay, horns: boolean) => {
           [2, 0.65, -0.142, 0.182, 0.266],
           [3, 0.6, -0.242, 0.16, 0.324],
         ] as const) {
-          const [a, b] = [way[i], way[i + 1]]
+          const [a, b] = [way[i]!, way[i + 1]!]
           const from: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
           const to = q.at(l, s * y, h)
           c.horn(
@@ -105,6 +105,7 @@ const elk = (c: Clay, horns: boolean) => {
         }
       }),
     )
+  }
   tail(
     c,
     q.tail,
@@ -159,9 +160,9 @@ const blackbear = (c: Clay) => {
       for (const [i, x] of [
         [1, 0.125],
         [2, 0.125],
-      ] as const)
+      ] as const) {
         c.on(i, [x, 0.155, 0.8, i === 1 ? 0.12 : 0.62], () => {
-          for (let k = -2; k <= 2; k++)
+          for (let k = -2; k <= 2; k++) {
             c.rod(
               [x + 0.044, (i === 1 ? 1 : -1) * 0.053 + k * 0.009, 0.016],
               [x + 0.064, (i === 1 ? 1 : -1) * 0.053 + k * 0.011, 0.004],
@@ -170,7 +171,9 @@ const blackbear = (c: Clay) => {
               '#5a5048',
               4,
             )
+          }
         })
+      }
     })
   })
   tail(
@@ -238,7 +241,7 @@ const slug = (c: Clay) => {
           0,
         )
         // A keel down its back, and wrinkles.
-        for (let i = 0; i < 9; i++)
+        for (let i = 0; i < 9; i++) {
           c.both((s) => {
             const x = -0.05 - i * 0.026
             const r = 0.045 * (1 - (i / 9) ** 1.7 * 0.75)
@@ -254,6 +257,7 @@ const slug = (c: Clay) => {
               4,
             )
           })
+        }
       })
       // The sole: a skirt that touches the ground all round.
       c.loft(
@@ -340,17 +344,18 @@ const spottedowl = (c: Clay) => {
     })
   })
   c.fine(() => {
-    for (let i = 0; i < 4; i++)
-      c.flat(
+    for (let i = 0; i < 4; i++) {
+      c.sheet(
         [-0.032 + i * 0.001, 0.032 - i * 0.001]
           .flatMap((y, k): Array<V3> => [
             [-0.052 - i * 0.004, y, 0.03 - i * 0.012 + k * 0.0001],
             [-0.054 - i * 0.004, y, 0.026 - i * 0.012],
           ])
           .sort((p, q) => p[1] - q[1])
-          .map((p, k, l) => l[[0, 1, 3, 2][k]]),
+          .map((_p, k, l) => l[[0, 1, 3, 2][k]!]!),
         pale,
       )
+    }
   })
   b.head(() => {
     c.both((s) => {
@@ -360,8 +365,9 @@ const spottedowl = (c: Clay) => {
         [0.84, 0.0245, '#8a6c50'],
         [0.68, 0.0275, '#a98c6c'],
         [0.5, 0.03, '#8f7154'],
-      ] as const)
+      ] as const) {
         c.ball(b.hx + x, s * 0.0185, b.hz + 0.005, 0.02, 0.046 * r, 0.054 * r, col, 0.05, 1)
+      }
       c.ball(b.hx + 0.0365, s * 0.0168, b.hz + 0.009, 0.013, 0.02, 0.02, '#1c120c', 0, 1)
       c.fine(() =>
         c.ball(b.hx + 0.0426, s * 0.0138, b.hz + 0.014, 0.003, 0.005, 0.005, '#ffffff', 0, 0).horn(
@@ -391,11 +397,12 @@ const spottedowl = (c: Clay) => {
   })
   // Bars across the belly, more or less level.
   c.fine(() => {
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       for (const s of [-1, 1]) {
         const [x, z] = b.on(0.045 - i * 0.021, -0.047 + Math.abs(i - 2) * 0.003)
         c.ball(x + 0.004, s * (0.012 + (i % 2) * 0.007), z, 0.007, 0.018, 0.007, pale, 0, 0)
       }
+    }
   })
 }
 
@@ -430,18 +437,18 @@ const chipmunk = (c: Clay) => {
       [0.0122, '#1e1512', 0.0028],
       [0.0164, '#f8eedc', 0.0032],
       [0.0202, '#1e1512', 0.0024],
-    ] as const)
-      for (const s of y ? [1, -1] : [1]) {
+    ] as const) {
+      for (const s of y !== 0 ? [1, -1] : [1]) {
         const [x0, z0] = [0.036, 0.045]
         c.loft(
           [-0.05, -0.034, -0.01, 0.014, 0.036].map((x, i): [number, number, number, number, number] => {
-            const r = [0.0265, 0.0285, 0.027, 0.025, 0.0225][i]
+            const r = [0.0265, 0.0285, 0.027, 0.025, 0.0225][i]!
             const u = Math.min(0.98, y / 0.0265)
             return [
               x + (x0 - 0.036),
               s * u * r * 0.97,
-              z0 + Math.sqrt(1 - u * u) * r * [0.78, 1, 1, 0.98, 0.94][i] - (i === 0 ? 0.004 : 0),
-              w * (i % 4 ? 1 : 0.4),
+              z0 + Math.sqrt(1 - u * u) * r * [0.78, 1, 1, 0.98, 0.94][i]! - (i === 0 ? 0.004 : 0),
+              w * (i % 4 !== 0 ? 1 : 0.4),
               0.0022,
             ]
           }),
@@ -449,6 +456,7 @@ const chipmunk = (c: Clay) => {
           5,
         )
       }
+    }
   })
   q.face(() =>
     c.both((s) => {
@@ -477,7 +485,7 @@ const chipmunk = (c: Clay) => {
       [0.056, 0.062, 0.0115],
       [0.062, 0.086, 0.003],
     ],
-    (a) => (Math.floor(a * 9) % 2 ? '#5a3a24' : '#a57a4e'),
+    (a) => (Math.floor(a * 9) % 2 !== 0 ? '#5a3a24' : '#a57a4e'),
     7,
   )
 }
@@ -527,7 +535,7 @@ const condor = (c: Clay) => {
         [b.nx + 0.034 + z * -0.012, y * 0.055, b.nz + 0.022 + z * 0.046],
         0.014,
         0.001,
-        i % 2 ? '#0f0e12' : '#2c2a31',
+        i % 2 !== 0 ? '#0f0e12' : '#2c2a31',
         5,
       )
     }
@@ -579,7 +587,7 @@ const bigfoot = (c: Clay) => {
             [Math.sin(a) * 0.044 - 0.012, s * (0.168 + Math.cos(a) * 0.036), z - 0.068],
             0.02,
             0.001,
-            i % 3 ? fur : '#46321f',
+            i % 3 !== 0 ? fur : '#46321f',
             5,
           )
         }
@@ -596,7 +604,7 @@ const bigfoot = (c: Clay) => {
         [x * (d + 0.014), y * (w + 0.012), z - 0.074],
         0.021,
         0.001,
-        i % 3 ? fur : '#432f20',
+        i % 3 !== 0 ? fur : '#432f20',
         5,
       )
     }
@@ -609,7 +617,7 @@ const bigfoot = (c: Clay) => {
             [Math.sin(a) * 0.056 - 0.006, s * (0.066 + Math.cos(a) * 0.054), 0.075 - i * 0.006],
             0.023,
             0.001,
-            i % 2 ? '#2e2018' : '#432f20',
+            i % 2 !== 0 ? '#2e2018' : '#432f20',
             5,
           ),
         )
@@ -635,7 +643,7 @@ const bigfoot = (c: Clay) => {
             [0.022 - Math.sin(a) * 0.075, s * Math.cos(a) * 0.092, 0.606 - (i % 3) * 0.012],
             0.022,
             0.001,
-            i % 2 ? '#46321f' : dark,
+            i % 2 !== 0 ? '#46321f' : dark,
             5,
           )
         }

@@ -37,11 +37,11 @@ const CALM_B = new Color('#2aa6f0')
 const HOT_A = new Color('#a3240c')
 const HOT_B = new Color('#d8480c')
 const MOTES = 260
-const _q = new Quaternion()
-const _q2 = new Quaternion()
-const _v = new Vector3()
-const _w = new Vector3()
-const _s = new Vector3()
+const q_ = new Quaternion()
+const q2_ = new Quaternion()
+const v_ = new Vector3()
+const w_ = new Vector3()
+const s_ = new Vector3()
 
 interface Shock {
   x: number
@@ -71,19 +71,29 @@ interface Mote {
  * crystals, cables and barriers at its edges, and the fine things in the air over it. Everything about the road itself is in one small
  * data texture, one row of samples with a few numbers each, read by the road's one material.
  */
+type Layers = [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array, Float32Array]
+const layers = (n: number): Layers => [
+  new Float32Array(n),
+  new Float32Array(n),
+  new Float32Array(n),
+  new Float32Array(n),
+  new Float32Array(n),
+  new Float32Array(n),
+]
+
 export class Living {
   readonly root = new Group()
-  private count: number
+  private readonly count: number
   /** heat, frost, step, slime, jump, char. */
-  private d = Array.from({ length: 6 }, () => new Float32Array(0))
-  private bytes: Uint8Array
-  private tex: DataTexture
+  private readonly d = layers(0)
+  private readonly bytes: Uint8Array
+  private readonly tex: DataTexture
   private shocks: Array<Shock> = []
   private mood = 0
   private danger = 0
   private phase = 0
-  private junk: Array<{ dispose: () => void }> = []
-  private motes: Array<Mote> = Array.from({ length: MOTES }, () => ({
+  private readonly junk: Array<{ dispose: () => void }> = []
+  private readonly motes: Array<Mote> = Array.from({ length: MOTES }, () => ({
     p: new Vector3(),
     v: new Vector3(),
     life: 0,
@@ -96,25 +106,30 @@ export class Living {
     g: 0,
   }))
   private next = 0
-  private iP: InstancedBufferAttribute
-  private iC: InstancedBufferAttribute
-  private sprites: Mesh
-  private crystals: Array<{ p: Vector3; side: number; i: number }> = []
-  private vents: Array<{ p: Vector3; n: Vector3; i: number; hot: boolean }> = []
+  private readonly iP: InstancedBufferAttribute
+  private readonly iC: InstancedBufferAttribute
+  private readonly iPData = new Float32Array(MOTES * 4)
+  private readonly iCData = new Float32Array(MOTES * 4)
+  private readonly spriteGeometry = new InstancedBufferGeometry()
+  private readonly sprites: Mesh
+  private readonly crystals: Array<{ p: Vector3; side: number; i: number }> = []
+  private readonly vents: Array<{ p: Vector3; n: Vector3; i: number; hot: boolean }> = []
   private arcClock = 0
-  private spawnAcc = [0, 0, 0, 0]
-  private props: Array<InstancedMesh> = []
+  private readonly spawnAcc = [0, 0, 0, 0]
+  private readonly props: Array<InstancedMesh> = []
   /** Where the camera looks at, for fine things only where somebody can see them. */
   seen: Uint8Array = new Uint8Array(0)
   arc: (a: Vector3, b: Vector3, up: Vector3, color: Color) => void = () => {}
 
-  constructor(
-    readonly route: Route,
-    readonly road: Road,
-    readonly crowd: Crowd,
-  ) {
+  readonly route: Route
+  readonly road: Road
+  readonly crowd: Crowd
+  constructor(route: Route, road: Road, crowd: Crowd) {
+    this.route = route
+    this.road = road
+    this.crowd = crowd
     this.count = route.count
-    this.d = this.d.map(() => new Float32Array(this.count))
+    this.d = layers(this.count)
     this.bytes = new Uint8Array(this.count * 8)
     this.tex = new DataTexture(this.bytes, this.count, 2, RGBAFormat, UnsignedByteType)
     this.tex.minFilter = this.tex.magFilter = LinearFilter
@@ -124,11 +139,11 @@ export class Living {
     this.place()
     // The fine things in the air: one sprite each, soft and additive.
     const quad = new PlaneGeometry(2, 2)
-    const g = new InstancedBufferGeometry()
+    const g = this.spriteGeometry
     g.index = quad.index
     g.setAttribute('position', quad.getAttribute('position'))
-    this.iP = new InstancedBufferAttribute(new Float32Array(MOTES * 4), 4).setUsage(DynamicDrawUsage)
-    this.iC = new InstancedBufferAttribute(new Float32Array(MOTES * 4), 4).setUsage(DynamicDrawUsage)
+    this.iP = new InstancedBufferAttribute(this.iPData, 4).setUsage(DynamicDrawUsage)
+    this.iC = new InstancedBufferAttribute(this.iCData, 4).setUsage(DynamicDrawUsage)
     g.setAttribute('iP', this.iP)
     g.setAttribute('iC', this.iC)
     g.instanceCount = 0
@@ -153,7 +168,9 @@ export class Living {
     const u = this.road.uniforms
     u.uLive.value = this.tex
     u.uMood.value = this.mood
-    for (const s of u.uShock.value) s.set(-99, 0, 0, 1)
+    for (const s of u.uShock.value) {
+      s.set(-99, 0, 0, 1)
+    }
   }
 
   /** Crystals where it is grown, cables and boxes where it is a machine, barriers where it burns. */
@@ -173,18 +190,22 @@ export class Living {
       p: Vector3,
       i: number,
       along: number,
-      up: number,
+      _up: number,
       scale: Vector3,
       side: number,
       tilt = 0,
       k = 0,
       glow = 1,
     ) => {
-      stand(route.n[i], route.t[i], _q)
-      if (tilt) _q.multiply(_q2.setFromAxisAngle(V(1, 0, 0), tilt * side))
-      if (along) _q.multiply(_q2.setFromAxisAngle(V(0, 0, 1), along))
-      lists[list].push({
-        m: new Matrix4().compose(p, _q.clone(), scale),
+      stand(route.n[i]!, route.t[i]!, q_)
+      if (tilt !== 0) {
+        q_.multiply(q2_.setFromAxisAngle(V(1, 0, 0), tilt * side))
+      }
+      if (along !== 0) {
+        q_.multiply(q2_.setFromAxisAngle(V(0, 0, 1), along))
+      }
+      lists[list]!.push({
+        m: new Matrix4().compose(p, q_.clone(), scale),
         k,
         ph: rand(),
         glow,
@@ -206,13 +227,13 @@ export class Living {
           if (rand() < org * 0.95 + mach * 0.2 + scor * 0.35) {
             const n = 1 + Math.floor(rand() * (org > 0.4 ? 3 : 2))
             for (let c = 0; c < n; c++) {
-              _v.copy(A)
-                .addScaledVector(route.t[i], (rand() - 0.5) * 0.5 * u)
-                .addScaledVector(route.b[i], side * rand() * 0.09 * u)
+              v_.copy(A)
+                .addScaledVector(route.t[i]!, (rand() - 0.5) * 0.5 * u)
+                .addScaledVector(route.b[i]!, side * rand() * 0.09 * u)
               const h = (0.1 + rand() * 0.2) * u * (c === 0 ? 1.2 : 0.8) * (scor > 0.5 ? 0.6 : 1)
               push(
                 0,
-                _v.clone(),
+                v_.clone(),
                 i,
                 rand() * TAU,
                 0,
@@ -222,7 +243,9 @@ export class Living {
                 0,
                 0.5 + rand() * 0.5,
               )
-              if (c === 0) this.crystals.push({ p: _v.clone().addScaledVector(route.n[i], h * 0.8), side, i })
+              if (c === 0) {
+                this.crystals.push({ p: v_.clone().addScaledVector(route.n[i]!, h * 0.8), side, i })
+              }
             }
           }
         }
@@ -238,19 +261,21 @@ export class Living {
         if (ok(i) && rand() < mach * 0.9) {
           const len = 6 + Math.floor(rand() * 10)
           for (let j = i; j < Math.min(count - 12, i + len * 4); j += 4) {
-            if (!ok(j) || !ok(j + 4)) continue
+            if (!ok(j) || !ok(j + 4)) {
+              continue
+            }
             road.edge(j, side, A, 0)
-            road.edge(j + 4, side, _w, 0)
+            road.edge(j + 4, side, w_, 0)
             const o = 0.035 * u
-            A.addScaledVector(route.n[j], o).addScaledVector(route.b[j], side * 0.03 * u)
-            _w.addScaledVector(route.n[j + 4], o).addScaledVector(route.b[j + 4], side * 0.03 * u)
-            const d = _s.copy(_w).sub(A)
+            A.addScaledVector(route.n[j]!, o).addScaledVector(route.b[j]!, side * 0.03 * u)
+            w_.addScaledVector(route.n[j + 4]!, o).addScaledVector(route.b[j + 4]!, side * 0.03 * u)
+            const d = s_.copy(w_).sub(A)
             const l = d.length()
-            _q.setFromUnitVectors(V(1, 0, 0), d.divideScalar(l || 1))
-            lists[1].push({
+            q_.setFromUnitVectors(V(1, 0, 0), d.divideScalar(l !== 0 ? l : 1))
+            lists[1]!.push({
               m: new Matrix4().compose(
                 A.clone().addScaledVector(d, l * 0.5),
-                _q.clone(),
+                q_.clone(),
                 V(l * 0.5 + 0.01, 0.022 * u, 0.022 * u),
               ),
               k: 1,
@@ -258,10 +283,10 @@ export class Living {
               glow: 0.4 + rand() * 0.6,
               s: (j * STEP) / route.length,
             })
-            if ((j - i) % 12 === 0)
+            if ((j - i) % 12 === 0) {
               push(
                 2,
-                A.clone().addScaledVector(route.n[j], -0.02 * u),
+                A.clone().addScaledVector(route.n[j]!, -0.02 * u),
                 j,
                 0,
                 0,
@@ -271,9 +296,12 @@ export class Living {
                 2,
                 0.8,
               )
+            }
           }
           i += len * 4 + 8
-        } else i += 12
+        } else {
+          i += 12
+        }
       }
     }
     // A vent here and there where it is a machine or burning.
@@ -282,11 +310,11 @@ export class Living {
       while (i < count - 30) {
         if (ok(i) && rand() < 0.55) {
           road.edge(i, side, A, 0)
-          A.addScaledVector(route.b[i], side * 0.1 * u)
+          A.addScaledVector(route.b[i]!, side * 0.1 * u)
           push(2, A.clone(), i, 0, 0, V(0.3 * u, 0.2 * u, 0.1 * u), side, 0, 2, 0.5)
           this.vents.push({
-            p: A.clone().addScaledVector(route.n[i], 0.12 * u),
-            n: route.n[i],
+            p: A.clone().addScaledVector(route.n[i]!, 0.12 * u),
+            n: route.n[i]!,
             i,
             hot: i / count > 0.58,
           })
@@ -298,9 +326,11 @@ export class Living {
     for (const side of sides) {
       for (let s = route.length - 4.4; s > route.length - 22; s -= 1.5 + rand() * 0.6) {
         const i = Math.round(s / STEP)
-        if (!ok(i)) continue
+        if (!ok(i)) {
+          continue
+        }
         road.edge(i, side, A, 0)
-        A.addScaledVector(route.b[i], side * 0.1 * u)
+        A.addScaledVector(route.b[i]!, side * 0.1 * u)
         push(2, A.clone(), i, 0, 0, V(0.5 * u, 0.1 * u, 0.15 * u), side, 0, 3, 1)
       }
     }
@@ -325,8 +355,10 @@ export class Living {
     })
     this.junk.push(mat)
     for (const [list, geo] of [crystal, cable, block].entries()) {
-      const items = lists[list]
-      if (!items.length) continue
+      const items = lists[list]!
+      if (items.length === 0) {
+        continue
+      }
       const mesh = new InstancedMesh(geo, mat, items.length)
       const iP = new Float32Array(items.length * 4)
       items.forEach((it, j) => {
@@ -349,11 +381,13 @@ export class Living {
     const r = Math.max(1, radius / STEP)
     for (let j = Math.max(0, Math.floor(c - r * 2)); j <= Math.min(this.count - 1, Math.ceil(c + r * 2)); j++) {
       const k = Math.exp(-(((j - c) / r) ** 2)) * amount
-      a[j] = add ? Math.min(1, a[j] + k) : Math.max(a[j], k)
+      a[j] = add ? Math.min(1, a[j]! + k) : Math.max(a[j]!, k)
     }
   }
   private shock(x: number, speed: number, dir: number, color: string, strength = 1, sparks = false) {
-    if (this.shocks.length >= 3) this.shocks.shift()
+    if (this.shocks.length >= 3) {
+      this.shocks.shift()
+    }
     this.shocks.push({ x, y: strength, speed, dir, fade: strength, sparks, color: new Color(color), slot: 0 })
   }
 
@@ -370,22 +404,34 @@ export class Living {
     } else if (e.type === 'collapse') {
       this.splat(heat, e.dot.s, e.dot.area, 1)
       this.splat(char, e.dot.s, e.dot.area * 0.8, 0.8)
-    } else if (e.type === 'swell') this.splat(frost, e.swell.s, 1.6, 0.8)
-    else if (e.type === 'stomp') {
+    } else if (e.type === 'swell') {
+      this.splat(frost, e.swell.s, 1.6, 0.8)
+    } else if (e.type === 'stomp') {
       this.splat(heat, e.a.s, 1.3, 1)
       this.splat(char, e.a.s, 1.1, 0.9)
       this.splat(bump, e.a.s, 1.4, 1)
-    } else if (e.type === 'shed') this.splat(heat, e.a.s, 1.6, 1)
-    else if (e.type === 'die') {
-      if (!e.a.fly) this.splat(heat, e.a.s, e.a.k.boss ? 1.6 : 0.3, e.a.k.boss ? 1 : 0.3)
-      if (!e.a.fly && e.a.kind === 'blob') this.splat(slime, e.a.s, 0.7, 1)
+    } else if (e.type === 'shed') {
+      this.splat(heat, e.a.s, 1.6, 1)
+    } else if (e.type === 'die') {
+      if (!e.a.fly) {
+        this.splat(heat, e.a.s, e.a.k.boss ? 1.6 : 0.3, e.a.k.boss ? 1 : 0.3)
+      }
+      if (!e.a.fly && e.a.kind === 'blob') {
+        this.splat(slime, e.a.s, 0.7, 1)
+      }
     } else if (e.type === 'wave') {
       const boss = sim.wave % 10 === 0 || e.n % 10 === 0
       this.shock(0, route.length / 1.3, 1, boss ? '#ff2a4a' : '#ff4ab8', 1)
-      if (boss) this.shock(-5, route.length / 1.3, 1, '#ffb040', 1)
-    } else if (e.type === 'clear') this.shock(route.length + 2, route.length / 1.2, -1, '#ffe27a', 0.9, false)
-    else if (e.type === 'leak') this.shock(route.length + 1, route.length / 0.9, -1, '#ff2a1a', 1.2, true)
-    else if (e.type === 'yesterday') this.shock(0, route.length / 1.0, 1, '#ffe27a', 1)
+      if (boss) {
+        this.shock(-5, route.length / 1.3, 1, '#ffb040', 1)
+      }
+    } else if (e.type === 'clear') {
+      this.shock(route.length + 2, route.length / 1.2, -1, '#ffe27a', 0.9, false)
+    } else if (e.type === 'leak') {
+      this.shock(route.length + 1, route.length / 0.9, -1, '#ff2a1a', 1.2, true)
+    } else if (e.type === 'yesterday') {
+      this.shock(0, route.length / 1.0, 1, '#ffe27a', 1)
+    }
   }
 
   private spawn(
@@ -397,7 +443,7 @@ export class Living {
     alpha: number,
     o: { pull?: number; grow?: number; g?: number } = {},
   ) {
-    const m = this.motes[this.next]
+    const m = this.motes[this.next]!
     this.next = (this.next + 1) % MOTES
     m.p.copy(p)
     m.v.copy(v)
@@ -426,11 +472,15 @@ export class Living {
       Math.exp(-dt * 0.045),
     ]
     this.d.forEach((a, c) => {
-      for (let i = 0; i < n; i++) a[i] *= k[c]
+      for (let i = 0; i < n; i++) {
+        a[i]! *= k[c]!
+      }
     })
     // Who is on it.
     for (const a of sim.aliens) {
-      if (a.dead || a.gone > 0) continue
+      if (a.dead || a.gone > 0) {
+        continue
+      }
       const big = a.k.size >= 0.7
       if (a.fly) {
         // A bow wave ahead of a saucer.
@@ -439,21 +489,27 @@ export class Living {
         continue
       }
       this.splat(step, a.s, 0.4 + a.k.size * 0.6, big ? 1 : 0.65)
-      if (a.kind === 'blob') this.splat(slime, a.s - 0.2, 0.32, 0.9)
-      else if (a.kind === 'marine') this.splat(char, a.s, 0.22, 0.22 * dt * 12, true)
-      if (a.slowT > 0) this.splat(frost, a.s, 1, 0.6 * clamp(a.slowT * 2))
-      if (a.k.boss || a.kind === 'blob')
+      if (a.kind === 'blob') {
+        this.splat(slime, a.s - 0.2, 0.32, 0.9)
+      } else if (a.kind === 'marine') {
+        this.splat(char, a.s, 0.22, 0.22 * dt * 12, true)
+      }
+      if (a.slowT > 0) {
+        this.splat(frost, a.s, 1, 0.6 * clamp(a.slowT * 2))
+      }
+      if (a.k.boss || a.kind === 'blob') {
         this.splat(bump, a.s, big ? 1.2 : 0.4, (big ? 0.9 : 0.22) * Math.abs(Math.sin(a.age * (big ? 3.2 : 5))))
+      }
     }
     // Pack.
     const b = this.bytes
     for (let i = 0; i < n; i++) {
-      b[i * 4] = Math.min(255, heat[i] * 255)
-      b[i * 4 + 1] = Math.min(255, frost[i] * 255)
-      b[i * 4 + 2] = Math.min(255, step[i] * 255)
-      b[i * 4 + 3] = Math.min(255, slime[i] * 255)
-      b[(n + i) * 4] = Math.min(255, bump[i] * 255)
-      b[(n + i) * 4 + 1] = Math.min(255, char[i] * 255)
+      b[i * 4] = Math.min(255, heat[i]! * 255)
+      b[i * 4 + 1] = Math.min(255, frost[i]! * 255)
+      b[i * 4 + 2] = Math.min(255, step[i]! * 255)
+      b[i * 4 + 3] = Math.min(255, slime[i]! * 255)
+      b[(n + i) * 4] = Math.min(255, bump[i]! * 255)
+      b[(n + i) * 4 + 1] = Math.min(255, char[i]! * 255)
     }
     this.tex.needsUpdate = true
     // Mood: calm and teal, or hot with a wave, red near the base when little is left.
@@ -475,22 +531,23 @@ export class Living {
       s.y = s.fade * (1 - far * far * 0.6)
       if (s.sparks && s.x > 0 && s.x < route.length) {
         const i = clamp(Math.round(s.x / STEP), 0, n - 1)
-        for (let c = 0; c < 2; c++)
+        for (let c = 0; c < 2; c++) {
           this.spawn(
-            _v
-              .copy(route.p[i])
-              .addScaledVector(route.n[i], 0.1 * u)
-              .addScaledVector(route.b[i], (Math.random() - 0.5) * 0.8 * u),
-            _w
-              .copy(route.n[i])
+            v_
+              .copy(route.p[i]!)
+              .addScaledVector(route.n[i]!, 0.1 * u)
+              .addScaledVector(route.b[i]!, (Math.random() - 0.5) * 0.8 * u),
+            w_
+              .copy(route.n[i]!)
               .multiplyScalar((0.8 + Math.random() * 1.6) * u)
-              .addScaledVector(route.t[i], -Math.random() * u),
+              .addScaledVector(route.t[i]!, -Math.random() * u),
             0.5 + Math.random() * 0.4,
             0.045 * u,
             new Color('#ff7a2a'),
             1,
             { g: -2.5 * u },
           )
+        }
       }
       return !gone
     })
@@ -499,9 +556,11 @@ export class Living {
     for (let i = 0; i < 3; i++) {
       const s = this.shocks[i]
       if (s) {
-        list[i].set(s.x, s.y, 0, s.dir)
-        cs[i].set(s.color.r, s.color.g, s.color.b)
-      } else list[i].set(-99, 0, 0, 1)
+        list[i]!.set(s.x, s.y, 0, s.dir)
+        cs[i]!.set(s.color.r, s.color.g, s.color.b)
+      } else {
+        list[i]!.set(-99, 0, 0, 1)
+      }
     }
     this.air(dt)
   }
@@ -511,29 +570,31 @@ export class Living {
     const { route, seen } = this
     const { u, count } = route
     const uni = this.road.uniforms
-    const tintA = uni.uVeinA.value as Color
+    const tintA = uni.uVeinA.value
     const rate = (per: number, slot: number) => {
-      this.spawnAcc[slot] += dt * per
-      const n = Math.floor(this.spawnAcc[slot])
-      this.spawnAcc[slot] -= n
+      this.spawnAcc[slot]! += dt * per
+      const n = Math.floor(this.spawnAcc[slot]!)
+      this.spawnAcc[slot]! -= n
       return Math.min(3, n)
     }
-    const visible = (i: number) => !seen.length || seen[Math.min(seen.length - 1, i)] > 0
+    const visible = (i: number) => seen.length === 0 || seen[Math.min(seen.length - 1, i)]! > 0
     // Motes rise from the seams.
     for (let c = rate(10 + this.mood * 14, 0); c > 0; c--) {
       const i = Math.floor(Math.random() * count)
-      if (!visible(i) || route.bed[i] === INSIDE) continue
-      const p = _v
-        .copy(route.p[i])
-        .addScaledVector(route.b[i], (Math.random() - 0.5) * 0.9 * u)
-        .addScaledVector(route.n[i], 0.04 * u)
+      if (!visible(i) || route.bed[i] === INSIDE) {
+        continue
+      }
+      const p = v_
+        .copy(route.p[i]!)
+        .addScaledVector(route.b[i]!, (Math.random() - 0.5) * 0.9 * u)
+        .addScaledVector(route.n[i]!, 0.04 * u)
       const col = new Color().copy(tintA).lerp(new Color('#ffffff'), 0.35)
       this.spawn(
         p,
-        _w
-          .copy(route.n[i])
+        w_
+          .copy(route.n[i]!)
           .multiplyScalar((0.12 + Math.random() * 0.2) * u)
-          .addScaledVector(route.t[i], (0.4 + this.mood * 0.8) * u * Math.random()),
+          .addScaledVector(route.t[i]!, (0.4 + this.mood * 0.8) * u * Math.random()),
         2 + Math.random() * 1.8,
         (0.022 + Math.random() * 0.02) * u,
         col,
@@ -542,75 +603,88 @@ export class Living {
     }
     // Steam and embers at the vents.
     for (const v of this.vents) {
-      if (!visible(v.i) || Math.random() > dt * 5) continue
-      if (v.hot)
+      if (!visible(v.i) || Math.random() > dt * 5) {
+        continue
+      }
+      if (v.hot) {
         this.spawn(
           v.p,
-          _w
+          w_
             .copy(v.n)
             .multiplyScalar(1.1 * u)
-            .add(_s.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.5 * u)),
+            .add(s_.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.5 * u)),
           1.2 + Math.random(),
           0.03 * u,
           new Color('#ff7a2a'),
           1,
           { g: 0.2 * u },
         )
-      else
+      } else {
         this.spawn(
           v.p,
-          _w.copy(v.n).multiplyScalar(0.55 * u),
+          w_.copy(v.n).multiplyScalar(0.55 * u),
           1.6 + Math.random() * 0.8,
           0.07 * u,
           new Color('#7ea7c4'),
           0.2,
           { grow: 0.12 * u },
         )
+      }
     }
     // Dust is pulled to the portal.
     if (visible(1) || visible(8)) {
       for (let c = rate(8 + this.mood * 12, 1); c > 0; c--) {
         const a = Math.random() * TAU
         const r = (1.6 + Math.random() * 1.6) * u
-        const p = _v
-          .copy(route.p[0])
-          .addScaledVector(route.b[0], Math.cos(a) * r)
-          .addScaledVector(route.t[0], Math.sin(a) * r)
-          .addScaledVector(route.n[0], 0.08 * u)
-        this.spawn(p, _w.set(0, 0, 0), 1.2 + Math.random() * 0.5, 0.025 * u, new Color('#8dffcb'), 0.7, { pull: 1 })
+        const p = v_
+          .copy(route.p[0]!)
+          .addScaledVector(route.b[0]!, Math.cos(a) * r)
+          .addScaledVector(route.t[0]!, Math.sin(a) * r)
+          .addScaledVector(route.n[0]!, 0.08 * u)
+        this.spawn(p, w_.set(0, 0, 0), 1.2 + Math.random() * 0.5, 0.025 * u, new Color('#8dffcb'), 0.7, { pull: 1 })
       }
     }
     // A small arc now and then between crystals.
     this.arcClock -= dt
     if (this.arcClock <= 0 && this.crystals.length > 3) {
       this.arcClock = 0.5 + Math.random() * 0.8
-      const c = this.crystals[Math.floor(Math.random() * this.crystals.length)]
+      const c = this.crystals[Math.floor(Math.random() * this.crystals.length)]!
       if (visible(c.i)) {
         const d = this.crystals.find(
           (o) => o !== c && o.side === c.side && Math.abs(o.i - c.i) > 2 && Math.abs(o.i - c.i) < 9,
         )
-        if (d) this.arc(c.p, d.p, route.n[c.i], new Color().copy(tintA).lerp(new Color('#ffffff'), 0.5))
+        if (d) {
+          this.arc(c.p, d.p, route.n[c.i]!, new Color().copy(tintA).lerp(new Color('#ffffff'), 0.5))
+        }
       }
     }
     // Draw.
-    const P = this.iP.array as Float32Array
-    const C = this.iC.array as Float32Array
+    const P = this.iPData
+    const C = this.iCData
     let count2 = 0
     for (const m of this.motes) {
-      if (m.life <= 0) continue
-      m.life -= dt
-      if (m.pull) {
-        _v.copy(route.p[0])
-          .addScaledVector(route.n[0], 0.15 * u)
-          .sub(m.p)
-        const d = _v.length()
-        if (d < 0.3 * u) m.life = 0
-        m.v.addScaledVector(_v.divideScalar(d || 1), (2.2 + 3 / (d / u + 0.5)) * u * dt)
+      if (m.life <= 0) {
+        continue
       }
-      if (m.g) m.v.addScaledVector(_s.copy(route.up).multiplyScalar(m.g), dt)
+      m.life -= dt
+      if (m.pull !== 0) {
+        v_.copy(route.p[0]!)
+          .addScaledVector(route.n[0]!, 0.15 * u)
+          .sub(m.p)
+        const d = v_.length()
+        if (d < 0.3 * u) {
+          m.life = 0
+        }
+        m.v.addScaledVector(v_.divideScalar(d !== 0 ? d : 1), (2.2 + 3 / (d / u + 0.5)) * u * dt)
+      }
+      if (m.g !== 0) {
+        m.v.addScaledVector(s_.copy(route.up).multiplyScalar(m.g), dt)
+      }
       m.v.multiplyScalar(1 - Math.min(1, dt * 0.8))
       m.p.addScaledVector(m.v, dt)
-      if (m.life <= 0) continue
+      if (m.life <= 0) {
+        continue
+      }
       const k = m.life / m.max
       const fade = Math.min(1, k * 3) * Math.min(1, (1 - k) * 6 + 0.2)
       P[count2 * 4] = m.p.x
@@ -620,20 +694,20 @@ export class Living {
       C[count2 * 4] = m.color.r
       C[count2 * 4 + 1] = m.color.g
       C[count2 * 4 + 2] = m.color.b
-      C[count2 * 4 + 3] = m.alpha * fade * (m.pull ? 0.8 : 1)
+      C[count2 * 4 + 3] = m.alpha * fade * (m.pull !== 0 ? 0.8 : 1)
       count2++
     }
-    ;(this.sprites.geometry as InstancedBufferGeometry).instanceCount = count2
+    this.spriteGeometry.instanceCount = count2
     this.iP.needsUpdate = this.iC.needsUpdate = true
   }
 
   /** The same sparks the road throws when a life is lost, for a place: used by the portal and the base. */
   burst(p: Vector3, up: Vector3, n: number, color: Color, speed = 3) {
     const { u } = this.route
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       this.spawn(
         p,
-        _w
+        w_
           .set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
           .normalize()
           .addScaledVector(up, 0.8)
@@ -644,10 +718,15 @@ export class Living {
         1,
         { g: -2 * u },
       )
+    }
   }
 
   dispose() {
-    for (const j of this.junk) j.dispose()
-    for (const p of this.props) p.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
+    for (const p of this.props) {
+      p.dispose()
+    }
   }
 }

@@ -77,11 +77,11 @@ export interface Park {
   /** The real part, as W × D × H. */
   size: string
   /** Park units as millimetres of the real part. */
-  mm(units: number): string
+  mm: (units: number) => string
   /** Which floor each column of the grid belongs to, or -1. */
   floorOf: Int32Array
   /** The same for a point close to that floor. */
-  floorAt(p: Vector3): number
+  floorAt: (p: Vector3) => number
   pieces: Array<Pick<Piece, 'name' | 'look'>>
   /** Where the moving things live. */
   spots: { jets: Array<Vector3>; chips: Array<Vector3>; ball: Vector3; mill: { a: Vector3; b: Vector3 } | null }
@@ -116,7 +116,7 @@ export const floorFinder =
   ({ nx, cell, origin }: Field, floorOf: Int32Array, floors: Array<Pick<Floor, 'z'>>) =>
   (p: Vector3) => {
     const f = floorOf[Math.round((p.x - origin.x) / cell) + nx * Math.round((p.y - origin.y) / cell)] ?? -1
-    return f >= 0 && Math.abs(floors[f].z - p.z) < 3 ? f : -1
+    return f >= 0 && Math.abs(floors[f]!.z - p.z) < 3 ? f : -1
   }
 
 /** `plan` is where the furniture goes; without one the part decides. `trowel` makes something to look at of the pour. */
@@ -143,14 +143,18 @@ export const buildPark = async (
   // Ramps join the bench to the deck on open parts, and are neither.
   const step = arena ? 0.22 : 0.8
   for (let i = 0; i < plane; i++) {
-    if (label[i] >= 0 || (heights[i] <= groundZ + 0.5 && !arena) || toDrop[i] < 5) continue
+    if (label[i]! >= 0 || (heights[i]! <= groundZ + 0.5 && !arena) || toDrop[i]! < 5) {
+      continue
+    }
     const cells = [i]
     label[i] = floors.length
     for (let q = 0; q < cells.length; q++) {
-      const c = cells[q]
+      const c = cells[q]!
       for (const o of [1, -1, nx, -nx]) {
         const j = c + o
-        if (j < 0 || j >= plane || label[j] >= 0 || toDrop[j] < 5 || Math.abs(heights[j] - heights[c]) > step) continue
+        if (j < 0 || j >= plane || label[j]! >= 0 || toDrop[j]! < 5 || Math.abs(heights[j]! - heights[c]!) > step) {
+          continue
+        }
         label[j] = floors.length
         cells.push(j)
       }
@@ -163,9 +167,9 @@ export const buildPark = async (
         for (let r = 2; r < 260; r += 2) {
           if (
             field.xyz(
-              px(cells[q]) + Math.cos(a * 0.785) * r,
-              py(cells[q]) + Math.sin(a * 0.785) * r,
-              heights[cells[q]] + 5,
+              px(cells[q]!) + Math.cos(a * 0.785) * r,
+              py(cells[q]!) + Math.sin(a * 0.785) * r,
+              heights[cells[q]!]! + 5,
             ) < 0
           ) {
             walled++
@@ -175,7 +179,7 @@ export const buildPark = async (
       }
     }
     const enclosure = walled / rays
-    floors.push({ name: '', cells, z: heights[i], enclosure, score: cells.length * (0.12 + enclosure ** 2) })
+    floors.push({ name: '', cells, z: heights[i]!, enclosure, score: cells.length * (0.12 + enclosure ** 2) })
   }
   const ids = floors.map((f) => f)
   // The ground outside the poured bowl is nowhere to be.
@@ -211,18 +215,23 @@ export const buildPark = async (
       r < most &&
       field.xyz(x + Math.cos(angle) * r, y + Math.sin(angle) * r, z + 5) > 2.5 &&
       Math.abs(field.xyz(x + Math.cos(angle) * r, y + Math.sin(angle) * r, z)) < 1.4
-    )
+    ) {
       r += 2
+    }
     return r
   }
   for (const g of grounds) {
     for (let q = 0; q < g.cells.length; q += Math.max(1, Math.floor(total / 700))) {
-      const c = g.cells[q]
+      const c = g.cells[q]!
       const x = px(c)
       const y = py(c)
-      if (field.xyz(x, y, g.z + 5) < 4.5 || Math.abs(field.xyz(x, y, g.z)) > 0.5) continue
+      if (field.xyz(x, y, g.z + 5) < 4.5 || Math.abs(field.xyz(x, y, g.z)) > 0.5) {
+        continue
+      }
       floor.push(new Vector3(x, y, g.z))
-      if (g !== main) continue
+      if (g !== main) {
+        continue
+      }
       for (let a = 0; a < 16; a++) {
         const r = run(x, y, g.z, a * 0.3927)
         if (r > longest) {
@@ -237,42 +246,55 @@ export const buildPark = async (
     spawn.set(part.center.x * k, part.center.y * k, part.max.z * k)
     floor.push(spawn.clone())
   }
-  if (longest === 0) spawn.copy(floor[0])
+  if (longest === 0) {
+    spawn.copy(floor[0]!)
+  }
 
   progress(0.9, 'Waxing the edges')
   await breathe()
   const rails = findRails(part, k, field)
-  for (const r of findLips(field, heights, [...rails, ...pieces.flatMap((p) => p.rails.map(railOf))], floorZ))
+  for (const r of findLips(field, heights, [...rails, ...pieces.flatMap((p) => p.rails.map(railOf))], floorZ)) {
     rails.push({ ...r, id: rails.length })
+  }
   if (lip) {
     const at = [0]
-    for (let i = 1; i < lip.length; i++) at.push(at[i - 1] + lip[i].distanceTo(lip[i - 1]))
-    rails.push({ id: rails.length, points: lip, at, length: at[at.length - 1], closed: true, z: lip[0].z, name: '' })
+    for (let i = 1; i < lip.length; i++) {
+      at.push(at[i - 1]! + lip[i]!.distanceTo(lip[i - 1]!))
+    }
+    rails.push({ id: rails.length, points: lip, at, length: at[at.length - 1]!, closed: true, z: lip[0]!.z, name: '' })
   }
-  const poured = rails[rails.length - 1]
+  const poured = rails[rails.length - 1]!
   for (const piece of pieces) {
     for (const edge of piece.rails) {
       const points = aboveGround(field, edge)
-      if (points.length < 2) continue
+      if (points.length < 2) {
+        continue
+      }
       const at = [0]
-      for (let i = 1; i < points.length; i++) at.push(at[i - 1] + points[i].distanceTo(points[i - 1]))
+      for (let i = 1; i < points.length; i++) {
+        at.push(at[i - 1]! + points[i]!.distanceTo(points[i - 1]!))
+      }
       rails.push({
         id: rails.length,
         points,
         at,
-        length: at[at.length - 1],
-        closed: points[0].distanceTo(points[points.length - 1]) < 0.01,
-        z: points[0].z,
+        length: at[at.length - 1]!,
+        closed: points[0]!.distanceTo(points[points.length - 1]!) < 0.01,
+        z: points[0]!.z,
         name: `the ${piece.name}`,
       })
     }
   }
-  const loops = rails.filter((r) => r.length > 60).sort((a, b) => b.z - a.z || b.length - a.length)
+  const loops = rails.filter((r) => r.length > 60).sort((a, b) => (b.z - a.z !== 0 ? b.z - a.z : b.length - a.length))
   let rim: Rail | null =
     loops.filter((r) => r.z > (loops[0]?.z ?? 0) - 3).sort((a, b) => b.length - a.length)[0] ?? null
-  if (lip) rim = poured
+  if (lip) {
+    rim = poured
+  }
   for (const r of rails) {
-    if (r.name) continue
+    if (r.name) {
+      continue
+    }
     r.name =
       rim && Math.abs(r.z - rim.z) < 3
         ? 'the Rim'

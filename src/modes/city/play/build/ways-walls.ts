@@ -1,6 +1,6 @@
 /** Walls, fences and hedges drawn by hand: the wall itself, its towers and the hats on top. */
 
-import { type Way } from './item'
+import type { Way } from './item'
 import { type Mason, hash, type V3 } from './mason'
 import { M } from './matter'
 import { country, DOORS, PLASTERS, lookFor } from './style'
@@ -12,13 +12,13 @@ import { beside, UPV } from './ways-bridges'
 export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
   const { steps } = c
   const n = steps.length
-  const biome = lay.biome(steps[0].x, steps[0].y)
+  const biome = lay.biome(steps[0]!.x, steps[0]!.y)
   const inGate = (s: number) => c.gates.find((g) => Math.abs(g.s - s) < g.w / 2)
   const run = (i: number) => i * STEP
   if (w.kind === 'fence') {
     const white = hash(w.seed, 2) < 0.4
     for (let i = 0; i < n; i += 3) {
-      const p = steps[i]
+      const p = steps[i]!
       if (!(p.z > -Infinity) || !p.dry || inGate(run(i)) || p.in >= 0) continue
       k.piece(`F${i / 3}`, p.x, p.y, p.z, i * 0.01, true)
       k.of(M.wood, white ? '#e8e0cf' : '#8a6c4c', 0.85 + 0.25 * hash(i, w.seed)).box(
@@ -31,7 +31,7 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
         0.15,
       )
       const j = Math.min(n - 1, i + 3)
-      const q = steps[j]
+      const q = steps[j]!
       if (j <= i || !(q.z > -Infinity) || !q.dry || inGate(run(j)) || Math.abs(q.z - p.z) > 0.8) continue
       for (const h of [0.2, 0.38])
         k.bar(
@@ -52,21 +52,21 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
     for (const [gi, g] of c.gates.entries()) {
       const i = Math.max(1, Math.min(n - 2, Math.round(g.s / STEP)))
       const d = dirAt(steps, i)
-      k.piece(`FG${gi}`, steps[i].x, steps[i].y, steps[i].z, 0.2, true)
+      k.piece(`FG${gi}`, steps[i]!.x, steps[i]!.y, steps[i]!.z, 0.2, true)
       for (const q of [-1, 1]) {
-        const [x, y] = [steps[i].x + d[0] * q * g.w * 0.5, steps[i].y + d[1] * q * g.w * 0.5]
-        k.of(M.wood, '#6b4f38').box(x, y, steps[i].z - 0.1, 0.1, 0.1, 1.25)
+        const [x, y] = [steps[i]!.x + d[0] * q * g.w * 0.5, steps[i]!.y + d[1] * q * g.w * 0.5]
+        k.of(M.wood, '#6b4f38').box(x, y, steps[i]!.z - 0.1, 0.1, 0.1, 1.25)
       }
       k.bar(
-        [steps[i].x - d[0] * (g.w * 0.5 + 0.15), steps[i].y - d[1] * (g.w * 0.5 + 0.15), steps[i].z + 1.13],
-        [steps[i].x + d[0] * (g.w * 0.5 + 0.15), steps[i].y + d[1] * (g.w * 0.5 + 0.15), steps[i].z + 1.13],
+        [steps[i]!.x - d[0] * (g.w * 0.5 + 0.15), steps[i]!.y - d[1] * (g.w * 0.5 + 0.15), steps[i]!.z + 1.13],
+        [steps[i]!.x + d[0] * (g.w * 0.5 + 0.15), steps[i]!.y + d[1] * (g.w * 0.5 + 0.15), steps[i]!.z + 1.13],
         0.09,
         0.09,
       )
       k.leaves(
-        steps[i].x,
-        steps[i].y,
-        steps[i].z + 1.18,
+        steps[i]!.x,
+        steps[i]!.y,
+        steps[i]!.z + 1.18,
         Math.abs(d[0]) * g.w * 0.55 + 0.1,
         Math.abs(d[1]) * g.w * 0.55 + 0.1,
         0.11,
@@ -76,9 +76,9 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
         country(biome).green,
       )
       k.leaves(
-        steps[i].x,
-        steps[i].y,
-        steps[i].z + 1.2,
+        steps[i]!.x,
+        steps[i]!.y,
+        steps[i]!.z + 1.2,
         Math.abs(d[0]) * g.w * 0.55 + 0.1,
         Math.abs(d[1]) * g.w * 0.55 + 0.1,
         0.12,
@@ -93,10 +93,10 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
   }
   if (w.kind === 'hedge') {
     for (let i = 0; i < n; i += 2) {
-      const p = steps[i]
+      const p = steps[i]!
       if (!p.dry || inGate(run(i)) || p.in >= 0) continue
       k.piece(`H${i / 2}`, p.x, p.y, p.z, i * 0.01, true)
-      k.of(M.leaf, country(biome).green[0], 0.55).ball(p.x, p.y, p.z + 0.25, 0.3, 0.3, 0.27, 0.2, i, 6)
+      k.of(M.leaf, country(biome).green[0]!, 0.55).ball(p.x, p.y, p.z + 0.25, 0.3, 0.3, 0.27, 0.2, i, 6)
       k.leaves(p.x, p.y, p.z + 0.27, 0.34, 0.34, 0.31, 46, 0.1, i + w.seed, country(biome).green)
       if (hash(w.seed, 4) < 0.5)
         k.leaves(p.x, p.y, p.z + 0.32, 0.35, 0.35, 0.3, 7, 0.06, i + w.seed + 5, ['#f3f0ea', '#e9a0b8'], M.petal)
@@ -104,26 +104,26 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
     return
   }
   // Of stone, with a walk on top and teeth, stepping with the ground.
-  const color = ['#a99f8b', '#b1a48c', '#9d978a'][Math.floor(hash(w.seed, 1) * 3)]
+  const color = ['#a99f8b', '#b1a48c', '#9d978a'][Math.floor(hash(w.seed, 1) * 3)]!
   const half = 0.2
   const crown = steps.map((p, i) => {
     let h = -Infinity
     for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++)
-      if (steps[j].z > -Infinity && Math.abs(steps[j].z - p.z) < 2.6) h = Math.max(h, steps[j].z)
+      if (steps[j]!.z > -Infinity && Math.abs(steps[j]!.z - p.z) < 2.6) h = Math.max(h, steps[j]!.z)
     return h + w.h
   })
   for (let i = 0; i + 1 < n; i++) {
-    const [p, q] = [steps[i], steps[i + 1]]
+    const [p, q] = [steps[i]!, steps[i + 1]!]
     if (i % 3 === 0) k.piece(`W${i / 3}`, p.x, p.y, p.z, i * 0.01, true)
     if (!(p.z > -Infinity) && !(q.z > -Infinity)) continue
-    if (!(crown[i] > -Infinity) || !(crown[i + 1] > -Infinity)) continue
+    if (!(crown[i]! > -Infinity) || !(crown[i + 1]! > -Infinity)) continue
     const gate = inGate(run(i) + STEP / 2)
     const foot = (s: Step, o: number) => {
       const d = dirAt(steps, i)
       const h = lay.at(s.x - d[1] * o, s.y + d[0] * o)
       return (h > -Infinity ? h : s.z) - 0.15
     }
-    const top = Math.round(Math.max(crown[i], crown[i + 1]) / 0.12) * 0.12
+    const top = Math.round(Math.max(crown[i]!, crown[i + 1]!) / 0.12) * 0.12
     const [u0, u1] = [run(i), run(i + 1)]
     const lowG = gate
       ? gate.z + 0.62 + 0.42 * Math.sqrt(Math.max(0, 1 - ((run(i) + STEP / 2 - gate.s) / (gate.w / 2)) ** 2))
@@ -135,7 +135,7 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
         beside(steps, i, e * half, gate ? lowG : foot(p, e * half)),
         beside(steps, i + 1, e * half, gate ? lowG : foot(q, e * half)),
       ]
-      const [a2, b2]: Array<V3> = [
+      const [a2, b2]: [V3, V3] = [
         [a[0] + d[1] * e * 0.03, a[1] - d[0] * e * 0.03, top],
         [b[0] + d[1] * e * 0.03, b[1] - d[0] * e * 0.03, top],
       ]
@@ -156,8 +156,8 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
       k.box(0, 0, 0, STEP + 0.02, half * 2 + 0.09, 0.07)
       if (w.h > 1.05 && i % 3 !== 0) k.of(M.stone, color).box(0, -half + 0.03, 0.06, STEP + 0.01, 0.12, 0.2, 0, true)
       if (
-        top - Math.max(crown[Math.max(0, i - 1)], 0) > 0.3 ||
-        (i > 0 && Math.abs(Math.round(Math.max(crown[i - 1], crown[i]) / 0.12) * 0.12 - top) > 0.05)
+        top - Math.max(crown[Math.max(0, i - 1)]!, 0) > 0.3 ||
+        (i > 0 && Math.abs(Math.round(Math.max(crown[i - 1]!, crown[i]!) / 0.12) * 0.12 - top) > 0.05)
       )
         k.of(M.stone, color).box(-STEP / 2, 0, -0.5, 0.04, half * 2, 0.5)
     })
@@ -173,7 +173,7 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
           [-d[1] * e, d[0] * e, 0.2],
           0.085,
           hash(i * 9 + j, 5) * 6.28,
-          country(biome).green[j % country(biome).green.length],
+          country(biome).green[j % country(biome).green.length]!,
           M.leaf,
           0.7 + 0.5 * hash(j, i),
         )
@@ -181,20 +181,20 @@ export const wall = (k: Mason, w: Way, c: Course, lay: Lay) => {
     }
   }
   for (const e of [0, n - 1]) {
-    const p = steps[e]
-    if (!(crown[e] > -Infinity)) continue
+    const p = steps[e]!
+    if (!(crown[e]! > -Infinity)) continue
     const d = dirAt(steps, e)
     k.at(p.x, p.y, 0, Math.atan2(d[1], d[0]), () => {
       k.piece(`We${e ? 1 : 0}`, 0, 0, p.z, 0.1, true)
-      k.of(M.ashlar, color, 1.08).box(0, 0, p.z - 0.2, 0.34, 0.54, crown[e] - p.z + 0.32)
-      k.box(0, 0, crown[e] + 0.12, 0.42, 0.62, 0.07)
+      k.of(M.ashlar, color, 1.08).box(0, 0, p.z - 0.2, 0.34, 0.54, crown[e]! - p.z + 0.32)
+      k.box(0, 0, crown[e]! + 0.12, 0.42, 0.62, 0.07)
     })
   }
   for (const [gi, g] of c.gates.entries()) {
     const i = Math.max(1, Math.min(n - 2, Math.round(g.s / STEP)))
     const d = dirAt(steps, i)
-    k.piece(`WG${gi}`, steps[i].x, steps[i].y, g.z, 0.2, true)
-    k.at(steps[i].x, steps[i].y, g.z, Math.atan2(d[1], d[0]), () => {
+    k.piece(`WG${gi}`, steps[i]!.x, steps[i]!.y, g.z, 0.2, true)
+    k.at(steps[i]!.x, steps[i]!.y, g.z, Math.atan2(d[1], d[0]), () => {
       for (const q of [-1, 1]) {
         k.of(M.ashlar, '#b9ae99')
         k.box(q * (g.w / 2 + 0.05), 0, -0.2, 0.2, 0.52, 0.85)
@@ -394,4 +394,4 @@ const topHat = (l: { top: Way['look']['top']; hue: number }) =>
     slate: ['#5c6672', '#6a6f78', '#55606a', '#6d6470'],
     copper: ['#8a6248', '#7d6a52'],
     shingle: ['#7a6048', '#8b6c4e', '#6b5a4c'],
-  })[l.top][l.hue % ({ tile: 5, thatch: 3, slate: 4, copper: 2, shingle: 3 } as const)[l.top]]
+  })[l.top][l.hue % ({ tile: 5, thatch: 3, slate: 4, copper: 2, shingle: 3 } as const)[l.top]]!

@@ -1,9 +1,9 @@
 // How the map is painted: the shaders that colour each cell, the little person and the room the metal reflects.
 import {
+  type BufferGeometry,
   BackSide,
   BoxGeometry,
   BufferAttribute,
-  BufferGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -72,7 +72,7 @@ export const personShape = () => {
   add(new SphereGeometry(0.17, 10, 7).translate(0, 0, 0.62), 0)
   add(lift(new SphereGeometry(0.2, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0.66), 1)
   add(lift(new CylinderGeometry(0.27, 0.27, 0.035, 12), 0.67), 1)
-  return mergeGeometries(bits)!
+  return mergeGeometries(bits)
 }
 
 /** What the metal reflects: soft boxes all round, so that no side of the part ever goes black. */
@@ -82,7 +82,9 @@ export const makeLight = (gl: WebGLRenderer) => {
   const mats: Array<MeshBasicMaterial> = []
   const add = (at: [number, number, number], size: [number, number, number], color: string, power: number) => {
     const m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: BackSide })
-    if (size[0] < 90) m.side = DoubleSide
+    if (size[0] < 90) {
+      m.side = DoubleSide
+    }
     mats.push(m)
     const mesh = new Mesh(box, m)
     mesh.position.set(...at)
@@ -90,7 +92,9 @@ export const makeLight = (gl: WebGLRenderer) => {
     room.add(mesh)
   }
   add([0, 0, 0], [100, 100, 100], '#4b566e', 0.62)
-  for (const x of [-24, 0, 24]) add([x, 0, 44], [9, 70, 1], '#ffffff', 5.5)
+  for (const x of [-24, 0, 24]) {
+    add([x, 0, 44], [9, 70, 1], '#ffffff', 5.5)
+  }
   add([-46, -10, 12], [1, 46, 26], '#dbe9ff', 2.6)
   add([46, 14, 8], [1, 40, 24], '#ffdcb0', 2)
   add([6, -46, 10], [46, 1, 18], '#f2f6ff', 1.7)

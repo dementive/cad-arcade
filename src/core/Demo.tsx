@@ -1,4 +1,5 @@
 // The smallest example of a game: a ball that drives on the part. Start here to see how a game uses the core.
+import { must } from './must'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { type Mesh, PerspectiveCamera, Vector3 } from 'three'
@@ -21,9 +22,11 @@ const Ball = ({ part }: ModeProps) => {
     const dt = Math.min(delta, 0.05)
     speed.current += (keys.y() * 60 - speed.current) * Math.min(1, dt * 4)
     walker.turn(-keys.x() * 2.5 * dt)
-    if (keys.hit('Space')) walker.jump(45)
+    if (keys.hit('Space')) {
+      walker.jump(45)
+    }
     walker.step(dt, speed.current)
-    mesh.current!.position.copy(walker.center)
+    must(mesh.current, 'current').position.copy(walker.center)
     const eye = walker.center.clone().addScaledVector(walker.forward, -22).addScaledVector(walker.up, 12)
     camera.position.lerp(eye, 1 - Math.exp(-6 * dt))
     camera.up.lerp(walker.up, 1 - Math.exp(-6 * dt)).normalize()
@@ -32,7 +35,7 @@ const Ball = ({ part }: ModeProps) => {
       camera.near = 0.2
       camera.updateProjectionMatrix()
     }
-    const gap = part.bvh.closestPointToPoint(walker.center)!.distance
+    const gap = must(part.bvh.closestPointToPoint(walker.center)).distance
     window.__arcade = {
       center: walker.center.toArray(),
       normal: walker.normal.toArray(),

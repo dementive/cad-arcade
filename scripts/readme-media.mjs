@@ -4,11 +4,9 @@ process.env.OUT ??= 'docs/readme'
 const { studio } = await import('./film.mjs')
 
 const which = (process.argv[2] ?? 'kart,skate,fit,wars,stock,line').split(',')
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const N = (name, d) => Number(process.env[name] ?? d)
 
 /** What is in the way of a good picture: menus, buttons, banners. Each game keeps what makes it understandable. */
-const CITY = '.back,.mute,.modes,.bleft,.build .tools,.build .bhint'
 const APP = '.back,.mute,.code,.pause-button'
 const HIDE = {
   build: `${APP},.hint,.notice`,
@@ -30,7 +28,9 @@ const sharp = async (p, want = 1.45) => {
       const c = document.querySelector('canvas')
       return c.width / c.clientWidth
     })
-    if (have >= want) return have
+    if (have >= want) {
+      return have
+    }
     await p.skip(1.5)
   }
   console.log(
@@ -45,7 +45,9 @@ const sharp = async (p, want = 1.45) => {
 /** Waits until the loading picture has gone. */
 const loaded = async (p) => {
   for (let i = 0; i < 30; i++) {
-    if (await p.evaluate(() => !document.querySelector('.getting'))) return
+    if (await p.evaluate(() => !document.querySelector('.getting'))) {
+      return
+    }
     await p.skip(0.5)
     await p.wait(0.3)
   }
@@ -74,7 +76,7 @@ const scenes = {
       await p.wait(1)
       await sharp(p)
       await p.evaluate(() => {
-        __line.world.sim.cash = 90000
+        window.__line.world.sim.cash = 90000
       })
       // A dozen weapons, two of each kind, close together where the road has good places: the real build, on the spots the road offers.
       const where = await p.evaluate(
@@ -86,8 +88,12 @@ const scenes = {
           const centre = spots.reduce((best, q) => (dense(q) > dense(best) ? q : best), spots[0])
           const chosen = []
           for (const q of [...spots].sort((a, b) => a.p.distanceTo(centre.p) - b.p.distanceTo(centre.p))) {
-            if (chosen.length >= count) break
-            if (chosen.every((o) => o.p.distanceTo(q.p) > 1.7 * u)) chosen.push(q)
+            if (chosen.length >= count) {
+              break
+            }
+            if (chosen.every((o) => o.p.distanceTo(q.p) > 1.7 * u)) {
+              chosen.push(q)
+            }
           }
           const ids = ['regret', 'tide', 'tuesday', 'shy', 'choir', 'needle']
           chosen.forEach((q, i) => sim.build(ids[i % ids.length], q))
@@ -96,7 +102,9 @@ const scenes = {
           let near = Infinity
           route.p.forEach((q, i) => {
             const d = q.distanceTo(centre.p)
-            if (d < near) [near, s] = [d, (i / (route.p.length - 1)) * route.length]
+            if (d < near) {
+              ;[near, s] = [d, (i / (route.p.length - 1)) * route.length]
+            }
           })
           return { n: sim.arms.length, s, length: route.length }
         },
@@ -118,8 +126,9 @@ const scenes = {
             (s) => window.__line.world.sim.aliens.some((a) => a.s > s - 10 * window.__line.world.route.u),
             where.s,
           )
-        )
+        ) {
           break
+        }
         await p.skip(0.5)
       }
       await p.evaluate(
@@ -147,7 +156,7 @@ const scenes = {
       await p.skip(N('FROM', 5))
       await sharp(p)
     },
-    each: (p) => (t, u) =>
+    each: (p) => (_t, u) =>
       p.evaluate(
         ([u, turn, zoom, low]) => {
           const L = window.__line
@@ -190,9 +199,13 @@ const scenes = {
               let cost = Math.abs(dx) * 0.3
               for (let dy = 1; dy <= 7; dy++) {
                 const kind = sim.world.kind[x + dx + Math.min(H - 1, y + dy) * W]
-                if (kind === SHELL || kind === HARD) cost += (8 - dy) * 3
+                if (kind === SHELL || kind === HARD) {
+                  cost += (8 - dy) * 3
+                }
               }
-              if (cost < best.cost) best = { dx, cost }
+              if (cost < best.cost) {
+                best = { dx, cost }
+              }
             }
             return { x: Math.max(-1, Math.min(1, (x + best.dx + 0.5 - sim.x) * 2)), up: 0, down: true }
           }
@@ -232,7 +245,7 @@ const scenes = {
       )
       await p.skip(N('FROM', 50))
     },
-    each: (p) => (t, u) =>
+    each: (p) => (_t, u) =>
       p.evaluate(
         ([u, turn]) => {
           const { play } = window.__fit
@@ -253,13 +266,13 @@ const scenes = {
       await p.wait(1)
       await p.evaluate(
         ([crowd]) => {
-          __wars.sim.muster(crowd)
+          window.__wars.sim.muster(crowd)
         },
         [N('CROWD', 40)],
       )
       await p.evaluate(
         ([age]) => {
-          for (const x of __wars.sim.sides) {
+          for (const x of window.__wars.sim.sides) {
             x.age = age
             x.money = 900 * age
             // `muster` is for measuring, with walls that never fall.
@@ -271,11 +284,11 @@ const scenes = {
       await p.evaluate(() => window.__three().setDpr(1.5))
       await p.skip(N('FROM', 22))
       await p.evaluate(() => {
-        __wars.link.follow = false
+        window.__wars.link.follow = false
         window.__mid = null
       })
     },
-    each: (p) => async (t, u) => {
+    each: (p) => async (_t, u) => {
       // The special goes off a little way in, when it is charged.
       if (u > N('SPECIAL', 0.3) && !p.fired && (await p.evaluate(() => window.__arcade.sides[0].charge >= 1))) {
         p.fired = true
@@ -283,7 +296,7 @@ const scenes = {
       }
       await p.evaluate(
         ([u, dist, up, turn, aim]) => {
-          const w = __wars
+          const w = window.__wars
           const { sim } = w
           const L = w.arena.L
           const [a, b] = [sim.front(0), sim.front(1)]
@@ -326,7 +339,11 @@ const scenes = {
           const k = window.__kart
           k.view.close = true
           // The others are a little quicker than the autopilot, so that the pack is in the picture.
-          for (const x of k.game.karts) if (!x.human) x.skill *= skill
+          for (const x of k.game.karts) {
+            if (!x.human) {
+              x.skill *= skill
+            }
+          }
         },
         N('SK', 1.12),
       )
@@ -345,7 +362,7 @@ const scenes = {
 
 /** Runs code inside Tiny City's game, with the usual handles at hand. */
 const inGame = (p, body, ...a) =>
-  p.evaluate(new Function('a', `return (async()=>{const g=window.__game,l=g.land,T=g.town,H=g.hands;${body}})()`), a)
+  p.evaluate(`(async()=>{const a=${JSON.stringify(a)};const g=window.__game,l=g.land,T=g.town,H=g.hands;${body}})()`)
 /** One building put down with the pointer, as a person would, on a place the rules like, near where the camera looks. */
 const put = async (p, kind, near = 7, best = false) => {
   const at = await inGame(
@@ -356,7 +373,9 @@ const put = async (p, kind, near = 7, best = false) => {
     best,
     N('SEED', 7),
   )
-  if (!at) return false
+  if (!at) {
+    return false
+  }
   await p.mouse.move(at[0], at[1], { steps: 3 })
   await p.evaluate(() => window.__tick(40))
   const was = await inGame(p, 'return T.items.size')
@@ -391,7 +410,7 @@ Object.assign(scenes, {
     ready: () => window.__game && window.__city,
     async setup(p) {
       await p.wait(4)
-      await p.evaluate(() => __hold(true))
+      await p.evaluate(() => window.__hold(true))
       await inGame(p, 'g.mode(false)')
       await p.skip(1)
       const b = [N('PX', 0), N('PY', 0), N('YAW', 0.4)]
@@ -408,17 +427,18 @@ Object.assign(scenes, {
       await p.skip(1.5)
       // A village is there already.
       let n = 0
-      for (let i = 0; i < 30 && n < N('VILLAGE', 7); i++)
+      for (let i = 0; i < 30 && n < N('VILLAGE', 7); i++) {
         if (await put(p, HOMES[n], N('NEAR', 9))) {
           n++
           await p.skip(0.5)
         }
+      }
       console.log('  village', n)
       await p.skip(1.5)
       p.base = { b, yaw: N('YAW', b[2]) }
       p.made = 0
     },
-    each: (p) => async (t, u) => {
+    each: (p) => async (_t, u) => {
       const { b, yaw } = p.base
       // One more every so often, from the start.
       const due = Math.min(N('MORE', 6), Math.floor((u * N('SECS', 5.5) - 0.2) / N('GAP', 0.85)) + 1)
@@ -450,7 +470,7 @@ Object.assign(scenes, {
       await p.wait(3)
       // The city is built in slices by the clock: finish it before the clock is held.
       await p.evaluate(() => window.__game.air.drawAll())
-      await p.evaluate(() => __hold(true))
+      await p.evaluate(() => window.__hold(true))
       await p.evaluate(
         async (skill) => {
           const g = window.__game
@@ -480,7 +500,7 @@ Object.assign(scenes, {
     ready: () => window.__game?.drive?.rig,
     async setup(p) {
       await p.wait(3)
-      await p.evaluate(() => __hold(true))
+      await p.evaluate(() => window.__hold(true))
       await p.evaluate(
         ([gain, ahead, slide, boost]) => {
           const g = window.__game
@@ -495,14 +515,16 @@ Object.assign(scenes, {
               const speed = Math.hypot(r.v.x, r.v.y)
               const far = Math.max(2.4, speed * ahead)
               let k = d.way.i
-              while (k < line.length - 1 && Math.hypot(line[k].x - r.p.x, line[k].y - r.p.y) < far) k++
+              while (k < line.length - 1 && Math.hypot(line[k].x - r.p.x, line[k].y - r.p.y) < far) {
+                k++
+              }
               const err = wrap(Math.atan2(line[k].y - r.p.y, line[k].x - r.p.x) - r.h)
               window.__drive = { err, aim: [line[k].x, line[k].y], speed }
               go.x = Math.max(-1, Math.min(1, err * gain))
               go.y = Math.abs(err) > 1.4 ? 0.4 : 1
               go.hand = Math.abs(err) > slide && speed > 3
               go.boost = Math.abs(err) < boost && speed > 3
-              if (window.__dbg && (window.__n = (window.__n ?? 0) + 1) % 12 === 0)
+              if (window.__dbg && (window.__n = (window.__n ?? 0) + 1) % 12 === 0) {
                 window.__dbg.push([
                   +r.p.x.toFixed(1),
                   +r.p.y.toFixed(1),
@@ -515,6 +537,7 @@ Object.assign(scenes, {
                   d.way.i,
                   line.length,
                 ])
+              }
             } else {
               go.y = 1
             }
@@ -545,8 +568,12 @@ for (const name of which) {
     await p.waitForFunction(sc.ready, null, { timeout: 120_000 })
     await p.addStyleTag({ content: `${HIDE[name]}{display:none!important}` })
     await loaded(p)
-    if ((await sc.setup(p)) !== false) break
-    if (take >= 8) throw new Error(`${name}: no good take in ${take} tries`)
+    if ((await sc.setup(p)) !== false) {
+      break
+    }
+    if (take >= 8) {
+      throw new Error(`${name}: no good take in ${take} tries`)
+    }
     console.log('  take', take, 'was not the one, again')
     await s.close()
   }

@@ -73,8 +73,12 @@ const [
 ] = await Promise.all(['map.ts', 'board.ts', 'sim.ts', 'bots.ts', 'sides.ts'].map(load))
 const you = { ...LEVELS[1], pace: +(flags.pace ?? 2.5), slip: 0.08 }
 for (const [k, v] of Object.entries(flags)) {
-  if (k in RULES) RULES[k] = +v
-  if (k in HABITS.you) HABITS.you[k] = +v
+  if (k in RULES) {
+    RULES[k] = +v
+  }
+  if (k in HABITS.you) {
+    HABITS.you[k] = +v
+  }
 }
 const q = (l, k = 0.5) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0
 const t = {
@@ -100,15 +104,29 @@ const t = {
 }
 const rows = []
 for (const name of names(dir)) {
-  if (flags.parts && !flags.parts.split(',').some((w) => name.toLowerCase().includes(w.toLowerCase()))) continue
+  if (flags.parts && !flags.parts.split(',').some((w) => name.toLowerCase().includes(w.toLowerCase()))) {
+    continue
+  }
   const map = openMap(partOf(dir, name), makeMap(partOf(dir, name)))
   const { board, groups } = boardOf(map)
   const n = board.cells.length
   const problems = []
   const seen = new Set([0])
-  for (const c of seen) for (const w of board.cells[c].ways) seen.add(w.to)
-  if (seen.size !== n) problems.push('NOT ONE MAP')
-  if (new Set(groups.map((g) => g.name)).size !== groups.length) problems.push('names repeat')
+  const queue = [0]
+  for (let q = 0; q < queue.length; q++) {
+    for (const w of board.cells[queue[q]].ways) {
+      if (!seen.has(w.to)) {
+        seen.add(w.to)
+        queue.push(w.to)
+      }
+    }
+  }
+  if (seen.size !== n) {
+    problems.push('NOT ONE MAP')
+  }
+  if (new Set(groups.map((g) => g.name)).size !== groups.length) {
+    problems.push('names repeat')
+  }
   const sides = rivalsFor(board, +(flags.crowd ?? 1)) + 1
   const times = []
   let wins = 0
@@ -137,7 +155,9 @@ for (const name of names(dir)) {
           game.hidden[i] = c.n.x * Math.cos(a) * s + c.n.y * Math.sin(a) * s + c.n.z * z < 0.1 ? 1 : 0
         })
       }
-      for (const b of bots) b.update(game, dt)
+      for (const b of bots) {
+        b.update(game, dt)
+      }
       game.step(dt)
       game.events.length = 0
       const top = game.lead()
@@ -145,9 +165,13 @@ for (const name of names(dir)) {
         lead = top
         leads++
       }
-      if (!half && game.share(top) >= 0.35) half = game.time
-      if (!full && !game.owner.includes(NOBODY)) full = game.time
-      for (const m of [60, 120, 180, 240])
+      if (!half && game.share(top) >= 0.35) {
+        half = game.time
+      }
+      if (!full && !game.owner.includes(NOBODY)) {
+        full = game.time
+      }
+      for (const m of [60, 120, 180, 240]) {
         if (!marks.has(m) && game.time >= m) {
           marks.add(m)
           t.left[m].push(game.left / sides)
@@ -157,6 +181,7 @@ for (const name of names(dir)) {
             t.pushes.push(game.pushes.length)
           }
         }
+      }
     }
     if (game.winner === null) {
       problems.push(`round ${r} never ends`)
@@ -165,11 +190,18 @@ for (const name of names(dir)) {
     t.rounds++
     times.push(game.time)
     t.leads.push(leads)
-    if (half) t.mop.push(game.time - half)
-    if (!game.out[YOU]) t.whole.push(game.time)
-    else t.out.push(game.time)
+    if (half) {
+      t.mop.push(game.time - half)
+    }
+    if (!game.out[YOU]) {
+      t.whole.push(game.time)
+    } else {
+      t.out.push(game.time)
+    }
     t.full.push(full || game.time)
-    if (at3 >= 0 && at3 !== game.winner) t.back++
+    if (at3 >= 0 && at3 !== game.winner) {
+      t.back++
+    }
     if (game.winner === YOU) {
       wins++
       t.won.push(game.time)
@@ -181,20 +213,30 @@ for (const name of names(dir)) {
       t.place.push(game.out[YOU] ? game.place[YOU] : game.ranking().indexOf(YOU) + 1)
       if (game.out[YOU]) {
         out++
-        if (game.time < 120) t.early++
-        if (game.time < 180) t.soon++
+        if (game.time < 120) {
+          t.early++
+        }
+        if (game.time < 180) {
+          t.soon++
+        }
       }
     }
   }
   t.wins += wins
   t.times.push(...times)
-  if (q(times, 1) > 720) problems.push(`one took ${(q(times, 1) / 60).toFixed(1)} min`)
-  if (problems.length) t.bad.push(`${name}: ${problems.join(', ')}`)
+  if (q(times, 1) > 720) {
+    problems.push(`one took ${(q(times, 1) / 60).toFixed(1)} min`)
+  }
+  if (problems.length) {
+    t.bad.push(`${name}: ${problems.join(', ')}`)
+  }
   rows.push(
     `${name.padEnd(30)} ${String(n).padStart(3)} cells ${String(sides - 1).padStart(2)} rivals ${String(groups.length).padStart(2)} features  won ${String(wins).padStart(2)} thrown out ${String(out).padStart(2)}  ${(q(times) / 60).toFixed(1)} min (${(q(times, 0) / 60).toFixed(1)}..${(q(times, 1) / 60).toFixed(1)}) ${problems.join(', ')}`,
   )
 }
-if (flags.table) console.log(`${rows.join('\n')}\n`)
+if (flags.table) {
+  console.log(`${rows.join('\n')}\n`)
+}
 const pc = (x) => `${Math.round(x * 100)}%`
 const min = (x) => (x / 60).toFixed(1)
 console.log(

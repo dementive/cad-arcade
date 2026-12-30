@@ -2,8 +2,9 @@
  * The camera while one looks: it flies to places, goes along with somebody, and gives way to the hand. Where it may be and how it gets there is in lens.ts; until that has
  * been worked out, a second or so after the curtain goes up, it stays with the opening shot.
  */
+import { must, or } from '../../../core/must'
 import { type PerspectiveCamera, Vector3 } from 'three'
-import { type Flight, Fly, Lens, room, spring, swing, THIN, turned } from './lens'
+import { type Lens, type Flight, Fly, room, spring, swing, THIN, turned } from './lens'
 import type { View } from './views'
 import type { Playing } from '../shows/here'
 import type { Followed } from '../world/world'
@@ -14,7 +15,7 @@ const SIDES = [0, 0.4, 0.9].flatMap((l) =>
 )
 
 const o = new Vector3()
-const _p = new Vector3()
+const p_ = new Vector3()
 const UP = new Vector3(0, 0, 1)
 
 export class Director {
@@ -37,8 +38,8 @@ export class Director {
     target: Vector3
     time: number
     keen: number
-    shun?: number
-    or?: Array<Vector3>
+    shun?: number | undefined
+    or?: Array<Vector3> | undefined
   } | null = null
   private waited = 0
   /** Whether you turned the camera yourself, and your own zoom while you follow (1 is as near as we would go). */
@@ -49,10 +50,12 @@ export class Director {
   readonly eye = new Vector3()
   readonly target = new Vector3()
   /** How fast both of them go. */
-  private v = new Vector3()
-  private w = new Vector3()
+  private readonly v = new Vector3()
+  private readonly w = new Vector3()
 
-  constructor(readonly start: View) {
+  readonly start: View
+  constructor(start: View) {
+    this.start = start
     // Drift in from a little further out while the houses come up.
     const [eye, target] = [start.eye.clone(), start.target.clone()]
     this.eye.copy(eye).sub(target).multiplyScalar(1.32).applyAxisAngle(UP, 0.3).add(target)
@@ -103,7 +106,7 @@ export class Director {
     // From below or from right above there is no such side.
     const a = turn ?? (Math.hypot(o.x, o.y) > far * 0.15 ? Math.atan2(o.y, o.x) : -2)
     this.goto(
-      _p.set(
+      p_.set(
         target.x + Math.cos(a) * Math.cos(lift) * far,
         target.y + Math.sin(a) * Math.cos(lift) * far,
         target.z + Math.sin(lift) * far,
@@ -113,23 +116,29 @@ export class Director {
       turn === undefined ? 0.35 : 2,
       shun,
     )
-    this.ask!.or = or
+    must(this.ask, 'ask').or = or
   }
   /** The same for one of shows/: right there, or along with it. */
   attend(q: NonNullable<Playing['see']>) {
-    if (!q.along) return this.show(q.target, q.distance, q.up ?? 0.5, undefined, undefined, q.turn)
+    if (!q.along) {
+      this.show(q.target, q.distance, q.up ?? 0.5, undefined, undefined, q.turn)
+      return
+    }
     let last = q.along()
-    if (last)
+    if (last) {
       this.chase({
         distance: q.distance,
         rise: q.up === undefined ? undefined : 1.02 * Math.tan(q.up),
-        position: () => (last = q.along!() ?? last)!,
-        gone: () => !q.along!(),
+        position: () => must((last = must(q.along, 'along')() ?? last)),
+        gone: () => !must(q.along, 'along')(),
       })
+    }
   }
   /** After somebody. Going from one to the next, the way back stays where it was, and you keep your zoom. */
   chase(f: Followed) {
-    if (!this.before) this.zoom = 1
+    if (!this.before) {
+      this.zoom = 1
+    }
     this.before ??= this.ask
       ? [this.ask.eye, this.ask.target]
       : this.fly
@@ -138,23 +147,32 @@ export class Director {
     this.ask = this.fly = null
     this.follow = f
     this.turned = false
-    this.join(null)
+    this.attach(null)
   }
   /** Back to where you were. */
   back() {
     this.follow = null
-    if (this.before) this.goto(...this.before)
+    if (this.before) {
+      this.goto(...this.before)
+    }
   }
   /** Somebody has taken hold of the picture. */
   hold(camera: PerspectiveCamera, target: Vector3) {
     this.ask = null
-    if (!this.fly) return
+    if (!this.fly) {
+      return
+    }
     this.fly = null
     this.v.set(0, 0, 0)
     this.w.set(0, 0, 0)
-    if (this.follow) return this.take(camera, target)
+    if (this.follow) {
+      this.take(camera, target)
+      return
+    }
     // Caught on the way: from now on it turns about what is in the middle, not about something behind the next hill.
-    if (!this.lens) return
+    if (!this.lens) {
+      return
+    }
     const far = camera.position.distanceTo(target)
     camera.getWorldDirection(o)
     target.copy(camera.position).addScaledVector(o, Math.max(0.8, this.lens.seen(camera.position, o, far)))
@@ -163,39 +181,40 @@ export class Director {
 
   // ---------------------------------------------------------------- going along
   /** Who is followed, a little softer than they walk, and round them: which way they go, how far from right behind, how high up, how far off. */
-  private at = [
+  private readonly at = [
     { x: 0, v: 0 },
     { x: 0, v: 0 },
     { x: 0, v: 0 },
   ]
-  private head = { x: 0, v: 0 }
-  private side = { x: 0, v: 0 }
-  private up = { x: 0.5, v: 0 }
-  private far = { x: 5, v: 0 }
+  private readonly head = { x: 0, v: 0 }
+  private readonly side = { x: 0, v: 0 }
+  private readonly up = { x: 0.5, v: 0 }
+  private readonly far = { x: 5, v: 0 }
   private pick: [number, number] = [0, 0]
   private wait = 0
   private shut = 0
   private stuck = 0
   /** Where it would like to be by now. */
-  private now = { eye: new Vector3(), target: new Vector3() }
+  private readonly now = { eye: new Vector3(), target: new Vector3() }
   /** Behind and above, or out over the edge with the city in the picture; for whoever climbs a wall, off the wall. */
   private aim(f: Followed, p: Vector3, dir: Vector3, side: [number, number]) {
     const d = f.distance * this.zoom
     const up = f.up ?? UP
-    if (up.z <= 0.9)
+    if (up.z <= 0.9) {
       o.copy(dir)
         .multiplyScalar(-d * (0.55 + 0.45 * up.z ** 2))
         .addScaledVector(up, d * (1 - 0.38 * up.z ** 2))
-    else {
-      const { center } = this.lens!.world.part
-      const l = Math.hypot(p.x - center.x, p.y - center.y) || 1
+    } else {
+      const { center } = must(this.lens, 'lens').world.part
+      const l = or(Math.hypot(p.x - center.x, p.y - center.y), 1)
       const s = f.outside ?? 0
-      const [x, y] = s
-        ? [((p.x - center.x) / l) * s - dir.x * 0.7, ((p.y - center.y) / l) * s - dir.y * 0.7]
-        : [-dir.x, -dir.y]
+      const [x, y] =
+        s !== 0
+          ? [((p.x - center.x) / l) * s - dir.x * 0.7, ((p.y - center.y) / l) * s - dir.y * 0.7]
+          : [-dir.x, -dir.y]
       const a = Math.atan2(y, x)
       const flat = d * Math.max(0.12, 1.02 - side[1] * 0.6)
-      o.set(Math.cos(a) * flat, Math.sin(a) * flat, d * ((s ? 0.42 : (f.rise ?? 0.55)) + side[1]))
+      o.set(Math.cos(a) * flat, Math.sin(a) * flat, d * ((s !== 0 ? 0.42 : (f.rise ?? 0.55)) + side[1]))
     }
     const far = o.length()
     return { yaw: Math.atan2(o.y, o.x), up: Math.asin(clamp(o.z / far, -1, 1)), far }
@@ -209,18 +228,24 @@ export class Director {
   }
   /** How bad it is to stand there: 0 is fine, leaves are a pity, a wall is out of the question. */
   private bad(p: Vector3, eye: Vector3) {
-    const { solid, world } = this.lens!
-    _p.set(p.x, p.y, p.z + 0.3)
-    o.subVectors(eye, _p)
+    const { solid, world } = must(this.lens, 'lens')
+    p_.set(p.x, p.y, p.z + 0.3)
+    o.subVectors(eye, p_)
     const l = o.length()
-    const h = solid.ray(_p, o.divideScalar(l), l, 0.3, true)
-    if (h && h.what !== 'leaves') return 1
-    if (!solid.free(eye, 0.4, THIN) || !world.sees(_p, eye, 0.2)) return 1
+    const h = solid.ray(p_, o.divideScalar(l), l, 0.3, true)
+    if (h && h.what !== 'leaves') {
+      return 1
+    }
+    if (!solid.free(eye, 0.4, THIN) || !world.sees(p_, eye, 0.2)) {
+      return 1
+    }
     return h ? 0.2 : 0
   }
   /** The best side, just now and where they are in a moment; the one it is on already if there is little in it. */
   private round(f: Followed, p: Vector3, dir: Vector3) {
-    if ((f.up ?? UP).z <= 0.9) return this.pick
+    if ((f.up ?? UP).z <= 0.9) {
+      return this.pick
+    }
     const eye = new Vector3()
     const soon = p.clone().addScaledVector(dir, Math.min(f.distance * 0.5, 2.5))
     let best = this.pick
@@ -231,10 +256,14 @@ export class Director {
         q[1] * 0.25 +
         Math.abs(turned(q[0] - this.pick[0])) * 0.12 +
         Math.abs(q[1] - this.pick[1]) * 0.12
-      if (c >= least) continue
+      if (c >= least) {
+        continue
+      }
       const g = this.aim(f, p, dir, q)
       const cost = c + this.bad(p, this.put(eye, p, g.yaw + q[0], g.up, g.far)) * 6
-      if (cost >= least) continue
+      if (cost >= least) {
+        continue
+      }
       const all = cost + this.bad(soon, this.put(eye, soon, g.yaw + q[0], g.up, g.far)) * 2
       if (all < least) {
         least = all
@@ -244,32 +273,41 @@ export class Director {
     return best
   }
   /** Goes after whoever it is, by a way that is clear, and is behind them when it gets there. */
-  private join(from: { camera: PerspectiveCamera; target: Vector3 } | null) {
+  private attach(from: { camera: PerspectiveCamera; target: Vector3 } | null) {
     this.joining = !from || !this.lens
     if (this.joining) {
       this.waited = 0
       return
     }
-    const f = this.follow!
+    const f = must(this.follow, 'follow')
     const { p, dir } = f.position()
     this.goal.copy(p)
     this.shut = this.stuck = 0
     this.wait = 0.5
     const { eye, target } = this.now
-    if (f.track) f.track(this.lens!, this.zoom, eye, target, 0)
-    else {
+    if (f.track) {
+      f.track(must(this.lens, 'lens'), this.zoom, eye, target, 0)
+    } else {
       this.pick = this.round(f, p, dir)
       const g = this.aim(f, p, dir, this.pick)
       Object.assign(this.head, { x: g.yaw, v: 0 })
       Object.assign(this.side, { x: this.pick[0], v: 0 })
       Object.assign(this.up, { x: g.up, v: 0 })
       Object.assign(this.far, { x: g.far, v: 0 })
-      p.toArray().forEach((x, i) => Object.assign(this.at[i], { x, v: 0 }))
+      p.toArray().forEach((x, i) => Object.assign(this.at[i]!, { x, v: 0 }))
       this.put(eye, p, g.yaw + this.pick[0], g.up, g.far)
       target.copy(p)
     }
     this.fly = new Fly(
-      this.lens!.route(from!.camera.position, from!.target, eye, target, 1.1, 2.2, this.v),
+      must(this.lens, 'lens').route(
+        must(from, 'from').camera.position,
+        must(from, 'from').target,
+        eye,
+        target,
+        1.1,
+        2.2,
+        this.v,
+      ),
       eye.clone(),
       target.clone(),
       this.v.clone(),
@@ -279,16 +317,16 @@ export class Director {
   private joining = false
   /** One step along with them: where it should be is in `now`. */
   private tail(dt: number, speed: number) {
-    const f = this.follow!
+    const f = must(this.follow, 'follow')
     const { eye, target } = this.now
     if (f.track) {
-      f.track(this.lens!, this.zoom, eye, target, dt)
+      f.track(must(this.lens, 'lens'), this.zoom, eye, target, dt)
       return
     }
     const { p, dir } = f.position()
     const q = Math.sqrt(speed)
-    p.toArray().forEach((x, i) => spring(this.at[i], x, (i < 2 ? 9 : 5) * speed, dt))
-    target.set(this.at[0].x, this.at[1].x, this.at[2].x)
+    p.toArray().forEach((x, i) => spring(this.at[i]!, x, (i < 2 ? 9 : 5) * speed, dt))
+    target.set(this.at[0]!.x, this.at[1]!.x, this.at[2]!.x)
     this.wait -= dt
     if (this.wait < 0 && !this.turned && !this.fly) {
       this.wait = 0.3
@@ -312,7 +350,7 @@ export class Director {
   /** From here on as it stands: you have turned it, or zoomed. */
   private take(camera: PerspectiveCamera, target: Vector3) {
     o.subVectors(camera.position, target)
-    const far = o.length() || 1
+    const far = or(o.length(), 1)
     const yaw = Math.atan2(o.y, o.x)
     Object.assign(this.side, { x: turned(yaw - this.head.x), v: 0 })
     Object.assign(this.up, { x: Math.asin(clamp(o.z / far, -1, 1)), v: 0 })
@@ -326,20 +364,25 @@ export class Director {
   step(dt: number, camera: PerspectiveCamera, target: Vector3, held: boolean, speed: number) {
     const { lens } = this
     if (this.follow && this.joining) {
-      if (lens) this.join({ camera, target })
-      else if ((this.waited += dt) > 4) this.follow = null
+      if (lens) {
+        this.attach({ camera, target })
+      } else if ((this.waited += dt) > 4) {
+        this.follow = null
+      }
     }
     if (this.ask && (lens || (this.waited += dt) > 4)) {
       const { eye, target: to, time, keen, shun, or } = this.ask
       this.ask = null
       // `keen` 2: exactly there, as the show asked.
       let at = lens && keen < 2 ? lens.stand(to, eye, keen, shun) : eye
-      if (lens && or?.length) {
+      if (lens && or && or.length !== 0) {
         let best = lens.view(at, to)
         const off = eye.clone().sub(to)
         const first = to.clone()
         for (const q of or) {
-          if (best > 0.8) break
+          if (best > 0.8) {
+            break
+          }
           const p = lens.stand(q, q.clone().add(off), keen, shun)
           const much = lens.view(p, q) - 0.05
           if (much > best) {
@@ -348,7 +391,9 @@ export class Director {
             to.copy(q)
           }
         }
-        if (!first.equals(to)) this.goal.copy(to)
+        if (!first.equals(to)) {
+          this.goal.copy(to)
+        }
       }
       const from: [Vector3, Vector3] = [camera.position.clone(), target.clone()]
       const plain: Flight = {
@@ -368,7 +413,9 @@ export class Director {
     }
     if (this.fly) {
       const f = this.follow
-      if (f) this.tail(dt, speed)
+      if (f) {
+        this.tail(dt, speed)
+      }
       if (this.fly.step(dt, camera.position, target, f ? this.now : undefined)) {
         this.fly = null
         if (f) {
@@ -380,23 +427,28 @@ export class Director {
       return
     }
     const f = this.follow
-    if (!f || !lens || this.joining) return
+    if (!f || !lens || this.joining) {
+      return
+    }
     const far = camera.position.distanceTo(target)
-    if (this.was)
+    if (this.was !== 0) {
       this.zoom = clamp(
         this.zoom * (far / this.was),
         0.85 / f.distance,
         Math.max(1, (lens.world.part.size.length() * 1.5) / f.distance),
       )
+    }
     const mine = this.turned || held
     if (mine) {
       // It stays on that side, and comes along.
-      if (!f.track) this.take(camera, target)
+      if (!f.track) {
+        this.take(camera, target)
+      }
       o.subVectors(camera.position, target)
       this.tail(dt, speed)
-      _p.subVectors(this.now.target, target)
+      p_.subVectors(this.now.target, target)
       target.copy(this.now.target)
-      camera.position.add(_p)
+      camera.position.add(p_)
       return
     }
     this.tail(dt, speed)
@@ -412,22 +464,30 @@ export class Director {
     // Along the rails all of it has been looked at before.
     if (lens && !this.fly && !(f?.track && !this.turned)) {
       const far = p.distanceTo(target)
-      const want = _p.copy(p).clone()
+      const want = p_.copy(p).clone()
       lens.slide(this.eye, p, f ? Math.min(0.3, far * 0.1) : clamp(Math.min(far * 0.12, room(far)), 0.25, 1.4))
       // Left behind at a corner: it finds a way round by itself.
       if (f && !this.joining && !this.turned) {
         this.stuck = want.distanceTo(p) > far * 0.35 + 0.3 ? this.stuck + dt : Math.max(0, this.stuck - dt)
-        if (this.stuck > 0.7) this.join({ camera, target })
+        if (this.stuck > 0.7) {
+          this.attach({ camera, target })
+        }
       }
     }
     // Whoever it is may have gone round a corner meanwhile.
-    else if (lens && f && !f.track && !this.fly?.flight.blink) lens.slide(this.eye, p, 0.25)
+    else if (lens && f && !f.track && !this.fly?.flight.blink) {
+      lens.slide(this.eye, p, 0.25)
+    }
     if (dt > 0) {
       o.subVectors(p, this.eye).divideScalar(dt)
-      if (o.length() > 400) o.set(0, 0, 0)
+      if (o.length() > 400) {
+        o.set(0, 0, 0)
+      }
       this.v.lerp(o, 0.35)
       o.subVectors(target, this.target).divideScalar(dt)
-      if (o.length() > 400) o.set(0, 0, 0)
+      if (o.length() > 400) {
+        o.set(0, 0, 0)
+      }
       this.w.lerp(o, 0.35)
     }
     this.eye.copy(p)

@@ -1,5 +1,8 @@
+import { must } from '../../../core/must'
+import { Pass } from './pass'
 import {
   BoxGeometry,
+  BufferAttribute,
   CanvasTexture,
   Color,
   ConeGeometry,
@@ -13,19 +16,18 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
-  ShaderMaterial,
   SRGBColorSpace,
   Vector3,
 } from 'three'
 import { paint, type Uniforms } from '../render/kit'
 import type { Lie } from './routes'
 
-const _m = new Matrix4()
-const _a = new Vector3()
-const _d = new Vector3()
-const _q = new Quaternion()
-const _s = new Vector3()
-const _c = new Color()
+const m_ = new Matrix4()
+const a_ = new Vector3()
+const d_ = new Vector3()
+const q_ = new Quaternion()
+const s_ = new Vector3()
+const c_ = new Color()
 const X = new Vector3(1, 0, 0)
 
 /** Lines from one thing to another: strings, winches, slings. Asked for again every frame; what is not, is gone. */
@@ -33,39 +35,42 @@ export class Ropes {
   mesh: InstancedMesh
   private n = 0
   private was = 0
-  constructor(
-    material: Material,
-    readonly u: Uniforms,
-    readonly most = 40,
-    glow = 0,
-  ) {
+  readonly u: Uniforms
+  readonly most: number
+  constructor(material: Material, u: Uniforms, most = 40, glow = 0) {
+    this.u = u
+    this.most = most
     this.mesh = new InstancedMesh(paint(new BoxGeometry(1, 1, 1).translate(0.5, 0, 0), '#ffffff', glow), material, most)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
     for (let i = 0; i < most; i++) {
-      this.mesh.setMatrixAt(i, _m.makeScale(0, 0, 0))
-      this.mesh.setColorAt(i, _c.set('#fff'))
+      this.mesh.setMatrixAt(i, m_.makeScale(0, 0, 0))
+      this.mesh.setColorAt(i, c_.set('#fff'))
     }
     this.mesh.visible = false
   }
   line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, color: string) {
-    if (this.n >= this.most) return
-    _a.set(ax, ay, az)
-    _d.set(bx, by, bz).sub(_a)
-    const l = _d.length()
+    if (this.n >= this.most) {
+      return
+    }
+    a_.set(ax, ay, az)
+    d_.set(bx, by, bz).sub(a_)
+    const l = d_.length()
     // Never thinner than a pixel, or it falls apart into dashes.
-    r = Math.max(r, this.u.uEye.value.distanceTo(_a) * this.u.uPixel.value * 1.1)
-    _m.compose(_a, _q.setFromUnitVectors(X, _d.divideScalar(l || 1)), _s.set(l, r, r))
-    this.mesh.setMatrixAt(this.n, _m)
-    this.mesh.setColorAt(this.n++, _c.set(color))
+    r = Math.max(r, this.u.uEye.value.distanceTo(a_) * this.u.uPixel.value * 1.1)
+    m_.compose(a_, q_.setFromUnitVectors(X, d_.divideScalar(l !== 0 ? l : 1)), s_.set(l, r, r))
+    this.mesh.setMatrixAt(this.n, m_)
+    this.mesh.setColorAt(this.n++, c_.set(color))
   }
   /** Once a frame, after everybody has asked. */
   draw() {
-    for (let i = this.n; i < this.was; i++) this.mesh.setMatrixAt(i, _m.makeScale(0, 0, 0))
+    for (let i = this.n; i < this.was; i++) {
+      this.mesh.setMatrixAt(i, m_.makeScale(0, 0, 0))
+    }
     this.mesh.visible = this.n > 0
-    if (this.n || this.was) {
+    if (this.n !== 0 || this.was !== 0) {
       this.mesh.instanceMatrix.needsUpdate = true
-      this.mesh.instanceColor!.needsUpdate = true
+      must(this.mesh.instanceColor, 'instanceColor').needsUpdate = true
     }
     this.was = this.n
     this.n = 0
@@ -75,19 +80,20 @@ export class Ropes {
 /** A long cloth that goes exactly where whoever pulls it went. */
 export class Cloth {
   mesh: Mesh
-  private ctx: CanvasRenderingContext2D
-  private map: CanvasTexture
-  private at
-  constructor(
-    u: Uniforms,
-    readonly long: number,
-    readonly high: number,
-    readonly seg = 44,
-  ) {
+  private readonly ctx: CanvasRenderingContext2D
+  private readonly map: CanvasTexture
+  private readonly at
+  readonly long: number
+  readonly high: number
+  readonly seg: number
+  constructor(u: Uniforms, long: number, high: number, seg = 44) {
+    this.long = long
+    this.high = high
+    this.seg = seg
     const c = document.createElement('canvas')
     c.width = 1536
     c.height = 128
-    this.ctx = c.getContext('2d')!
+    this.ctx = must(c.getContext('2d'))
     this.map = new CanvasTexture(c)
     this.map.colorSpace = SRGBColorSpace
     this.map.minFilter = LinearFilter
@@ -95,7 +101,9 @@ export class Cloth {
     this.map.anisotropy = 8
     const g = new PlaneGeometry(1, 1, seg, 1)
     this.at = g.getAttribute('position')
-    ;(this.at as { usage: number }).usage = DynamicDrawUsage
+    if (this.at instanceof BufferAttribute) {
+      this.at.usage = DynamicDrawUsage
+    }
     const mat = new MeshStandardMaterial({
       map: this.map,
       side: DoubleSide,
@@ -149,13 +157,14 @@ export class Cloth {
       const side = Math.sin(k * long * 0.45 - t * 5.2) * 0.42 * free + Math.sin(k * long * 0.2 - t * 2.3) * 0.5 * free
       const [nx, ny] = [-Math.sin(l.yaw), Math.cos(l.yaw)]
       const lean = Math.sin(k * long * 0.3 - t * 3.7) * 0.22 * k
-      for (const e of [1, -1])
+      for (const e of [1, -1]) {
         at.setXYZ(
           e > 0 ? i : i + n,
           l.x + nx * (side + e * lean * high * 0.5),
           l.y + ny * (side + e * lean * high * 0.5),
           l.z + (e * high * size) / 2 + Math.sin(k * 4 - t * 1.9) * 0.3 * free,
         )
+      }
     }
     at.needsUpdate = true
     this.mesh.geometry.computeVertexNormals()
@@ -168,18 +177,21 @@ export const rugGeometry = () => {
   const c = document.createElement('canvas')
   c.width = 128
   c.height = 84
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   const ring = (k: number, color: string) => {
     g.fillStyle = color
     g.fillRect(k, k, 128 - k * 2, 84 - k * 2)
   }
-  ;[
+  const rings: Array<[string, number]> = [
     ['#e0b13a', 0],
     ['#7a1f2b', 5],
     ['#e0b13a', 14],
     ['#23405c', 17],
     ['#7a1f2b', 28],
-  ].forEach(([q, k]) => ring(k as number, q as string))
+  ]
+  for (const [q, k] of rings) {
+    ring(k, q)
+  }
   g.fillStyle = '#f3e2b8'
   for (let i = 0; i < 9; i++) {
     g.save()
@@ -202,7 +214,7 @@ export const rugGeometry = () => {
 export const beam = () => {
   const m = new Mesh(
     new ConeGeometry(1, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2),
-    new ShaderMaterial({
+    new Pass({
       transparent: true,
       depthWrite: false,
       side: DoubleSide,

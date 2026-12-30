@@ -20,7 +20,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
  */
 
 export class Mirror {
-  private to = new WebGLRenderTarget(4, 4, {
+  private readonly to = new WebGLRenderTarget(4, 4, {
     type: UnsignedInt101111Type,
     format: RGBFormat,
     minFilter: LinearMipmapLinearFilter,
@@ -29,7 +29,7 @@ export class Mirror {
     depthBuffer: false,
   })
   readonly u = {
-    tSeen: { value: this.to.texture as Texture },
+    tSeen: { value: this.to.texture },
     tSeenFar: { value: null as Texture | null },
     /** From the world into that picture. */
     uSeen: { value: new Matrix4() },
@@ -42,17 +42,18 @@ export class Mirror {
   on = true
   /** The colors of the last one will do once more. */
   rest = false
+  private readonly uMap: { value: Texture | null } = { value: null }
   readonly material = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
     toneMapped: false,
-    uniforms: { tMap: { value: null as Texture | null } },
+    uniforms: { tMap: this.uMap },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader:
       'precision highp float; varying vec2 vUv; uniform sampler2D tMap; void main(){ gl_FragColor = vec4(min(texture2D(tMap, vUv).rgb, vec3(12.)), 1.); }',
   })
-  private quad = new FullScreenQuad(this.material)
+  private readonly quad = new FullScreenQuad(this.material)
 
   /** Keeps what was just drawn. */
   take(gl: WebGLRenderer, seen: WebGLRenderTarget, far: WebGLRenderTarget, camera: PerspectiveCamera) {
@@ -62,9 +63,9 @@ export class Mirror {
       return
     }
     const [w, h] = [Math.ceil(seen.width / 2), Math.ceil(seen.height / 2)]
-    if (!this.rest || !u.uSeenK.value.x) {
+    if (!this.rest || u.uSeenK.value.x === 0) {
       this.to.setSize(w, h)
-      this.material.uniforms.tMap.value = seen.texture
+      this.uMap.value = seen.texture
       gl.setRenderTarget(this.to)
       this.quad.render(gl)
     }

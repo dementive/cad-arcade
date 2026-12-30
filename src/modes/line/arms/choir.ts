@@ -1,7 +1,9 @@
-import { Color, Group } from 'three'
+import type { Group } from 'three'
+import { Color } from 'three'
 import { ball, box, clock, hoop, HUES, lathe, lump, MAT, rod, solids, TAU, wire, type XYZ } from '../kit'
-import { type Tier } from '../tables'
-import { Bolts, CYAN, DARK, GUN, HUE, Kit, LIE, Model, RED, STEEL, bar, ringAt, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model } from './kit'
+import { Bolts, CYAN, DARK, GUN, HUE, Kit, LIE, RED, STEEL, bar, ringAt, round } from './kit'
 
 /** Electrodes that need no wire, over the coil that made them so. */
 export const choir = (tier: Tier): Model => {
@@ -12,8 +14,8 @@ export const choir = (tier: Tier): Model => {
   const floats: Array<{ o: Group; i: number; z: number }> = []
   const float = (i: number, at: XYZ, r: number, kind = i % 4) => {
     const o = k.group(at)
-    const c = HUES[(i * 3 + 4) % 8].clone().lerp(new Color('#cfe2ff'), 0.45)
-    k.mesh([lump(solids[kind](r), `#${c.getHexString()}`)], MAT.pearl, o)
+    const c = HUES[(i * 3 + 4) % 8]!.clone().lerp(new Color('#cfe2ff'), 0.45)
+    k.mesh([lump(solids[kind]!(r), `#${c.getHexString()}`)], MAT.pearl, o)
     floats.push({ o, i, z: at[2] })
   }
   /** Copper on ceramic. */
@@ -39,7 +41,7 @@ export const choir = (tier: Tier): Model => {
             ],
             18,
           ),
-          i % 2 ? '#8a4a2e' : '#a35a38',
+          i % 2 !== 0 ? '#8a4a2e' : '#a35a38',
           [x, y, z + i * 0.05],
         ),
       ),
@@ -62,18 +64,19 @@ export const choir = (tier: Tier): Model => {
       ...Array.from({ length: 6 }, (_, i) =>
         lump(
           rod(0.17 - i * 0.006, 0.045, 0.12 - i * 0.006, 24),
-          i % 2 ? '#8a4a2e' : '#a35a38',
+          i % 2 !== 0 ? '#8a4a2e' : '#a35a38',
           [0.26 + i * 0.1, 0, H],
           LIE,
         ),
       ),
     )
     b.glow.push(lump(ball(0.085, 14), '#dcecff', [1.2, 0, H]))
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
         b.paint.push(lump(rod(0.09, 0.36), '#31416e', [-0.36 + i * 0.2, s * 0.52, 0.32]))
         b.glow.push(lump(rod(0.05, 0.02), '#9cc8ff', [-0.36 + i * 0.2, s * 0.52, 0.51]))
       }
+    }
     b.metal.push(
       lump(
         wire(
@@ -110,12 +113,12 @@ export const choir = (tier: Tier): Model => {
     b.metal.push(lump(hoop(0.2, 0.07, 36), ring, [0, 0, top + 0.09]), lump(ball(0.1, 16), ring, [0, 0, top + 0.12]))
     b.glow.push(lump(ball(0.05, 10), '#dcecff', [0, 0, top + 0.24]))
     k.muzzle.position.set(0, 0, top + 0.24)
-    const n = [3, 5, 8, 11, 18][tier]
+    const n = [3, 5, 8, 11, 18][tier]!
     for (let i = 0; i < n; i++) {
       const row = i < 8 ? 0 : 1
-      const inRow = row ? i - 8 : i
-      const a = (inRow / (row ? n - 8 : Math.min(8, n))) * TAU + row * 0.3
-      const r = row ? 0.34 : 0.42 + (n > 5 ? 0.04 : 0)
+      const inRow = row !== 0 ? i - 8 : i
+      const a = (inRow / (row !== 0 ? n - 8 : Math.min(8, n))) * TAU + row * 0.3
+      const r = row !== 0 ? 0.34 : 0.42 + (n > 5 ? 0.04 : 0)
       float(i, [Math.cos(a) * r, Math.sin(a) * r, top + 0.12 + row * 0.34 + (i % 2) * 0.1], 0.12 - row * 0.015)
     }
     if (tier >= 1) {
@@ -127,12 +130,13 @@ export const choir = (tier: Tier): Model => {
               [24, 0.55],
             ]
           : [[12, 0.4]]
-      for (const [m, r] of rows)
+      for (const [m = 0, r = 0] of rows) {
         for (const [x, y] of round(m, r)) {
           const w = tier === 4 ? 0.032 : 0.055
           b.metal.push(lump(rod(w, 0.16, undefined, 10), '#e08a4a', [x, y, 0.22]))
           b.glow.push(lump(ball(w * 0.55, 6), '#9cc8ff', [x, y, 0.32]))
         }
+      }
       for (const s of tier === 4 ? [-1, 0, 1] : [0]) {
         const [x, y] = [Math.cos(Math.PI + s * 0.75) * 0.72, Math.sin(Math.PI + s * 0.75) * 0.72]
         b.paint.push(
@@ -147,7 +151,7 @@ export const choir = (tier: Tier): Model => {
         )
       }
     }
-    if (tier >= 2)
+    if (tier >= 2) {
       for (const a of tier === 4 ? [0, 2.1, -2.1] : [2.35]) {
         // It looks for them by itself.
         const [x, y] = [Math.cos(a) * 0.6, Math.sin(a) * 0.6]
@@ -157,16 +161,19 @@ export const choir = (tier: Tier): Model => {
         )
         b.glow.push(lump(ball(0.04, 10), RED, [x, y, 1.42]))
       }
-    if (tier >= 3)
-      for (const a of tier === 4 ? [1.05, -1.05] : [0.8, -0.8])
+    }
+    if (tier >= 3) {
+      for (const a of tier === 4 ? [1.05, -1.05] : [0.8, -0.8]) {
         insulator(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.06, 8)
+      }
+    }
     if (tier === 3) {
       b.paint.push(lump(box(0.16, 0.3, 0.3, 0.02), DARK, [0.66, 0, 0.26], [0, -0.25, 0]))
       b.glow.push(
         ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
           lump(
             box(0.012, 0.03, 0.05 + ((i * 5) % 7) * 0.02),
-            i % 3 ? CYAN : '#ffd34d',
+            i % 3 !== 0 ? CYAN : '#ffd34d',
             [0.755, -0.108 + i * 0.036, 0.3],
             [0, -0.25, 0],
           ),

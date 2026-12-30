@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -9,6 +10,7 @@ import {
   ExtrudeGeometry,
   LatheGeometry,
   Matrix4,
+  type Mesh,
   type Object3D,
   Quaternion,
   Shape,
@@ -38,9 +40,9 @@ export class Mk {
   readonly all: Array<BufferGeometry> = []
   /** Lettering and pictures: quads with uv in the shared atlas; `lit` ones keep their brightness at night. */
   readonly decals: Array<{ g: BufferGeometry; lit: boolean }> = []
-  private stack: Array<Matrix4> = [new Matrix4()]
-  private get m() {
-    return this.stack[this.stack.length - 1]
+  private readonly stack: Array<Matrix4> = [new Matrix4()]
+  private get m(): Matrix4 {
+    return must(this.stack[this.stack.length - 1], 'frame')
   }
   /** Draws what `f` draws in a frame at (x, y, z), turned by `a` about z, scaled by `s`. */
   at(x: number, y: number, z: number, a: number, f: () => void, s = 1) {
@@ -92,7 +94,9 @@ export class Mk {
     const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
     const l = d.length()
     const side = new Vector3().crossVectors(Z, d).normalize()
-    if (side.lengthSq() < 0.5) side.set(0, 1, 0)
+    if (side.lengthSq() < 0.5) {
+      side.set(0, 1, 0)
+    }
     const up = new Vector3().crossVectors(d, side).normalize()
     const q = new Matrix4()
       .makeBasis(d.clone().normalize(), side, up)
@@ -175,8 +179,12 @@ export class Mk {
     seg = 20,
   ) {
     const g = new TorusGeometry(R, r, 7, seg)
-    if (axis === 'x') g.rotateY(Math.PI / 2)
-    if (axis === 'y') g.rotateX(Math.PI / 2)
+    if (axis === 'x') {
+      g.rotateY(Math.PI / 2)
+    }
+    if (axis === 'y') {
+      g.rotateX(Math.PI / 2)
+    }
     return this.put(g.translate(x, y, z), color, glow)
   }
   /** A bent tube through points. */
@@ -224,12 +232,13 @@ export class Mk {
   /** A picture or lettering on a flat quad: corner `o`, `u` along its width, `v` along its height. Put it 0.0015 off what it lies on. */
   decal(i: Ink, o: V3, u: V3, v: V3, lit = false) {
     const g = new BufferGeometry()
-    const [a, b, c, d] = [
+    const corners: [V3, V3, V3, V3] = [
       o,
       [o[0] + u[0], o[1] + u[1], o[2] + u[2]],
       [o[0] + u[0] + v[0], o[1] + u[1] + v[1], o[2] + u[2] + v[2]],
       [o[0] + v[0], o[1] + v[1], o[2] + v[2]],
-    ] as Array<V3>
+    ]
+    const [a, b, c, d] = corners
     g.setAttribute('position', new BufferAttribute(new Float32Array([...a, ...b, ...c, ...a, ...c, ...d]), 3))
     g.setAttribute(
       'uv',
@@ -247,7 +256,9 @@ export class Mk {
   sign(i: Ink, c: V3, n: V3, w: number, h: number, lit = false) {
     const nn = new Vector3(...n).normalize()
     const u = new Vector3().crossVectors(Z, nn).normalize()
-    if (u.lengthSq() < 0.5) u.set(1, 0, 0)
+    if (u.lengthSq() < 0.5) {
+      u.set(1, 0, 0)
+    }
     const v = new Vector3().crossVectors(nn, u).normalize()
     const o = new Vector3(...c)
       .addScaledVector(u, -w / 2)
@@ -259,7 +270,9 @@ export class Mk {
     return mergeGeometries(this.all, false)
   }
   dispose() {
-    for (const g of this.all) g.dispose()
+    for (const g of this.all) {
+      g.dispose()
+    }
   }
 }
 
@@ -312,12 +325,15 @@ export const C = {
 export class Spot {
   c = 1
   s = 0
-  constructor(
-    public x = 0,
-    public y = 0,
-    public z = 0,
-    public a = 0,
-  ) {
+  x: number
+  y: number
+  z: number
+  a: number
+  constructor(x = 0, y = 0, z = 0, a = 0) {
+    this.x = x
+    this.y = y
+    this.z = z
+    this.a = a
     this.turn(a)
   }
   turn(a: number) {
@@ -362,16 +378,16 @@ export interface Tick {
 export interface Piece {
   geo: BufferGeometry
   at: V3
-  run: (o: Object3D, t: Tick) => void
+  run: (o: Mesh, t: Tick) => void
 }
 interface Person {
   x: number
   y: number
-  z?: number
+  z?: number | undefined
   h: number
   does: Move
-  who?: string
-  ink?: Partial<Palette>
+  who?: string | undefined
+  ink?: Partial<Palette> | undefined
 }
 /** Somebody who walks about: where they are in the scene's frame, set every frame while one is near. */
 export interface Folk {
@@ -428,7 +444,7 @@ export const atlas = () => {
   const size = 2048
   const c = document.createElement('canvas')
   c.width = c.height = size
-  const x = c.getContext('2d')!
+  const x = must(c.getContext('2d'))
   let [px, py, row] = [2, 2, 0]
   for (const i of INKS) {
     if (px + i.w + 2 > size) {
@@ -459,7 +475,7 @@ export const place = (o: Object3D, x: number, y: number, z: number, yaw = 0, pit
 
 // ---------------------------------------------------------------- things that bend
 
-const _c = new Color()
+const c_ = new Color()
 /**
  * A cloth hanging from its left edge (u = 0) or from its top: a grid of `nx` x `ny` squares, `w` along x and `h` along z, one color per square from `color(i, j)`.
  * `wave` moves its points: the free parts follow the wind.
@@ -469,31 +485,31 @@ export class Cloth {
   private readonly pos: Float32Array
   private readonly nx: number
   private readonly ny: number
-  constructor(
-    private readonly w: number,
-    private readonly h: number,
-    nx: number,
-    ny: number,
-    color: (i: number, j: number) => string,
-  ) {
+  private readonly w: number
+  private readonly h: number
+  constructor(w: number, h: number, nx: number, ny: number, color: (i: number, j: number) => string) {
+    this.w = w
+    this.h = h
     this.nx = nx
     this.ny = ny
     const n = (nx + 1) * (ny + 1)
     this.pos = new Float32Array(n * 3)
     const col = new Float32Array(n * 4)
-    for (let j = 0; j <= ny; j++)
+    for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
-        _c.set(color(Math.min(i, nx - 1), Math.min(j, ny - 1)))
-        col.set([_c.r, _c.g, _c.b, 0], (i + j * (nx + 1)) * 4)
+        c_.set(color(Math.min(i, nx - 1), Math.min(j, ny - 1)))
+        col.set([c_.r, c_.g, c_.b, 0], (i + j * (nx + 1)) * 4)
       }
+    }
     this.geo.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(35048))
     this.geo.setAttribute('paint', new BufferAttribute(col, 4))
     const idx: Array<number> = []
-    for (let j = 0; j < ny; j++)
+    for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const a = j * (nx + 1) + i
         idx.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1)
       }
+    }
     this.geo.setIndex(idx)
     this.geo.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3), 3))
     this.wave(0, 0, 1, 0, 0)
@@ -501,7 +517,7 @@ export class Cloth {
   /** `lift`: how far it stands out sideways (the wind). Direction of the wind (dx, dy) in the cloth's frame, which hangs along x with its face to y. */
   wave(time: number, wind: number, dx: number, dy: number, seed: number) {
     const { nx, ny, w, h, pos } = this
-    for (let j = 0; j <= ny; j++)
+    for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
         const [u, v] = [i / nx, j / ny]
         // Free at the bottom, tied at the top: the wave grows with how far it hangs and with the wind.
@@ -514,9 +530,12 @@ export class Cloth {
         pos[k + 1] = out + side
         pos[k + 2] = -v * h * (1 - 0.06 * wind * v)
       }
+    }
     this.geo.getAttribute('position').needsUpdate = true
     // Cloth shifts slowly: new normals every third time are enough.
-    if (this.turn++ % 3 === 0 || time === 0) this.geo.computeVertexNormals()
+    if (this.turn++ % 3 === 0 || time === 0) {
+      this.geo.computeVertexNormals()
+    }
   }
   private turn = 0
 }
@@ -524,24 +543,25 @@ export class Cloth {
 export class Strand {
   readonly geo = new BufferGeometry()
   private readonly pos: Float32Array
-  constructor(
-    n: number,
-    private readonly r: number,
-    color: string,
-  ) {
+  private readonly r: number
+  constructor(n: number, r: number, color: string) {
+    this.r = r
     this.pos = new Float32Array(n * 3 * 3)
     const col = new Float32Array(n * 3 * 4)
-    _c.set(color)
-    for (let i = 0; i < n * 3; i++) col.set([_c.r, _c.g, _c.b, 0], i * 4)
+    c_.set(color)
+    for (let i = 0; i < n * 3; i++) {
+      col.set([c_.r, c_.g, c_.b, 0], i * 4)
+    }
     this.geo.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(35048))
     this.geo.setAttribute('paint', new BufferAttribute(col, 4))
     this.geo.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3 * 3), 3))
     const idx: Array<number> = []
-    for (let i = 0; i < n - 1; i++)
+    for (let i = 0; i < n - 1; i++) {
       for (let k = 0; k < 3; k++) {
         const [a, b] = [i * 3 + k, i * 3 + ((k + 1) % 3)]
         idx.push(a, b, a + 3, b, b + 3, a + 3)
       }
+    }
     this.geo.setIndex(idx)
   }
   /** Point i at (x, y, z) in the local frame of the mesh. */
@@ -559,6 +579,8 @@ export class Strand {
   update() {
     this.geo.getAttribute('position').needsUpdate = true
     // The light changes slowly along a thin cord: new normals every third time are enough.
-    if (this.turn++ % 3 === 0) this.geo.computeVertexNormals()
+    if (this.turn++ % 3 === 0) {
+      this.geo.computeVertexNormals()
+    }
   }
 }

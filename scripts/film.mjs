@@ -54,15 +54,18 @@ const clock = () => {
   const run = (t) => {
     const now = queue
     queue = new Map()
-    for (const f of now.values())
+    for (const f of now.values()) {
       try {
         f(t)
       } catch (e) {
         console.error(e)
       }
+    }
   }
   const pump = () => {
-    if (!held) run(real.now())
+    if (!held) {
+      run(real.now())
+    }
     real.raf(pump)
   }
   real.raf(pump)
@@ -76,18 +79,23 @@ const clock = () => {
   performance.now = () => (held ? at : real.now())
   // Games that read the frame time from the document's timeline (skate) must see the stepped time too.
   const timeline = Object.getOwnPropertyDescriptor(AnimationTimeline.prototype, 'currentTime')?.get
-  if (timeline)
+  if (timeline) {
     Object.defineProperty(document.timeline, 'currentTime', {
       configurable: true,
       get: () => (held ? at : timeline.call(document.timeline)),
     })
+  }
   Date.now = () => (held ? day : real.date())
   window.__hold = (on) => {
-    if (on === held) return
+    if (on === held) {
+      return
+    }
     at = real.now()
     day = real.date()
     held = on
-    for (const a of document.getAnimations()) on ? a.pause() : a.play()
+    for (const a of document.getAnimations()) {
+      on ? a.pause() : a.play()
+    }
   }
   window.__tick = (ms) => {
     at += ms
@@ -108,18 +116,24 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
     p.on('pageerror', (e) => console.log('  ERROR', e.message.slice(0, 200)))
     await p.addInitScript(clock)
     const file = part && (parts.find((f) => f.toLowerCase().includes(part.toLowerCase())) ?? '')
-    if (part && !file) throw new Error(`no part like ${part}`)
+    if (part && !file) {
+      throw new Error(`no part like ${part}`)
+    }
     await p.goto(`${base}/?${url}${file ? `&part=${encodeURIComponent(file)}` : ''}`)
-    if (url.includes('mode=')) await p.waitForSelector('canvas', { timeout: 120_000 })
+    if (url.includes('mode=')) {
+      await p.waitForSelector('canvas', { timeout: 120_000 })
+    }
     p.wait = (s) => p.waitForTimeout(s * 1000)
     /** Seconds of the page's own time, as fast as it goes. */
     p.skip = async (s) => {
       await p.evaluate(
         async (n) => {
-          __hold(true)
+          window.__hold(true)
           for (let i = 0; i < n; i++) {
-            __tick(1000 / 30)
-            if (i % 4 === 0) await new Promise((r) => setTimeout(r))
+            window.__tick(1000 / 30)
+            if (i % 4 === 0) {
+              await new Promise((r) => setTimeout(r))
+            }
           }
         },
         Math.round(s * 30),
@@ -160,7 +174,7 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
       const dir = process.env.KEEP ? join(process.env.KEEP, name) : mkdtempSync(join(tmpdir(), 'film-'))
       rmSync(dir, { recursive: true, force: true })
       mkdirSync(dir, { recursive: true })
-      await p.evaluate(() => __hold(true))
+      await p.evaluate(() => window.__hold(true))
       const count = Math.round((seconds + fade) * fps)
       const steps = Math.max(1, Math.round((60 * speed) / fps))
       for (let i = 0; i < count; i++) {
@@ -168,7 +182,7 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
         await p.evaluate(
           async ([n, ms]) => {
             for (let k = 0; k < n; k++) {
-              __tick(ms)
+              window.__tick(ms)
               await new Promise((r) => setTimeout(r))
             }
           },
@@ -184,7 +198,9 @@ export const studio = async ({ width = 1200, height = 675, scale = 2 } = {}) => 
       encode(join(dir, '%04d.jpg'), fps, `${size},${loop}`, `${folder}/${name}.avif`, q)
       const still = join(dir, `${String(Math.floor(count * at)).padStart(4, '0')}.jpg`)
       execFileSync('cwebp', ['-quiet', '-q', '82', '-resize', String(out), '0', still, '-o', `${folder}/${name}.webp`])
-      if (!process.env.KEEP) rmSync(dir, { recursive: true })
+      if (!process.env.KEEP) {
+        rmSync(dir, { recursive: true })
+      }
       console.log(name, `${count} frames, ${(statSync(`${folder}/${name}.avif`).size / 1048576).toFixed(1)} MB`)
     }
     return p

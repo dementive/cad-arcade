@@ -96,7 +96,7 @@ const thimble = (c: CanvasRenderingContext2D, W: number, H: number) => {
   c.fillStyle = '#b9c0c6'
   c.fillRect(0, 0, W, H)
   for (let i = 0; i < 150; i++) {
-    c.fillStyle = i % 2 ? '#d9dee2' : '#9aa2a9'
+    c.fillStyle = i % 2 !== 0 ? '#d9dee2' : '#9aa2a9'
     c.fillRect((i / 150) * W, 0, W / 300, H * 0.84)
   }
   c.fillStyle = '#e5e9ec'
@@ -129,7 +129,9 @@ export const micrometer: Fixture = {
   label: 'Micrometer',
   *raise(h, group: Group) {
     const spot = yield* settle(h, group, 'micrometer', 2.4)
-    if (!spot) return null
+    if (!spot) {
+      return null
+    }
     const u = h.u
     const main = stuff(u)
     const sleeveMap = canvas(1024, 1024, (c) => sleeve(c, 1024, 1024))
@@ -146,7 +148,9 @@ export const micrometer: Fixture = {
     add(at(blk(4.15, 1.0, 0.11, 0.015, 0.03), 0, -0.05, 0.045), '#c4beb0', 0, 0.75)
     add(at(blk(4.2, 1.04, 0.02, 0.006, 0.03), 0, -0.05, 0.155), '#8f8c84', 0.05, 0.6)
     add(at(blk(3.4, 0.32, 0.1, 0.012, 0.03), 0, 1.02, 0.045), '#b8b2a3', 0, 0.7)
-    for (const x of [-1.2, 0, 1.2]) add(at(blk(0.5, 0.34, 0.02, 0.004, 0.03), x, 1.02, 0.145), '#a39d8e', 0, 0.7)
+    for (const x of [-1.2, 0, 1.2]) {
+      add(at(blk(0.5, 0.34, 0.02, 0.004, 0.03), x, 1.02, 0.145), '#a39d8e', 0, 0.7)
+    }
     // ---- the frame: a red lacquered arch, 0.36 deep, two black heat pads and a brass plate
     // the profile as one outline: out along the outside, back along the inside
     const [LEG, TOPB] = [0.95, 0.85]
@@ -179,13 +183,14 @@ export const micrometer: Fixture = {
     // insulating plates, one each side of the left leg (where the hand holds it), and a brass plate on the right
     for (const s of [-1, 1]) {
       add(at(blk(0.25, 0.026, 0.46, 0.01, 0.02), -1.7, s * (D / 2 + 0.008), PL + 0.28), '#16181a', 0, 0.5)
-      for (const z of [0.32, 0.68])
+      for (const z of [0.32, 0.68]) {
         add(
           at(cyl(0.014, 0.014, 0.008, 8), -1.7, s * (D / 2 + 0.021), PL + z, 0, (s * Math.PI) / 2),
           '#b5893a',
           0.9,
           0.3,
         )
+      }
     }
     add(at(blk(0.2, 0.012, 0.09, 0.003), -0.5, D / 2 + 0.006, PL + 0.5), BRASS, 0.9, 0.3)
     // ---- anvil and spindle: faces of ground carbide, set in steel
@@ -199,7 +204,9 @@ export const micrometer: Fixture = {
     add(ball(0.04, 10).translate(0.02, 0, ZA + 0.44), BLACK, 0.2, 0.5)
     add(at(cyl(0.2, 0.2, 0.05, 28), 0, 0, 0, 0, 0, Math.PI / 2).translate(-0.34, 0, ZA), STEEL, 1, 0.2)
     // ---- cradles under the barrel
-    for (const x of [0.1, 1.2]) add(at(blk(0.3, 0.5, 0.12, 0.012, 0.03), x, 0, PL - 0.005), '#9d988b', 0, 0.7)
+    for (const x of [0.1, 1.2]) {
+      add(at(blk(0.3, 0.5, 0.12, 0.012, 0.03), x, 0, PL - 0.005), '#9d988b', 0, 0.7)
+    }
     // ---- the ratchet, with fine ribs
     add(at(cyl(0.07, 0.07, 0.2, 18), 0, 0, 0, 0, 0, Math.PI / 2).translate(1.35, 0, ZA), STEEL, 1, 0.2)
     add(
@@ -304,15 +311,22 @@ export const micrometer: Fixture = {
       0.7,
       0.3,
     )
-    for (const g of tag.place(-1.35, 1.05, 0.045, 0)) S.push(g)
+    for (const g of tag.place(-1.35, 1.05, 0.045, 0)) {
+      S.push(g)
+    }
     group.add(tag.node)
     for (const [x, y] of [
       [-1.95, 0.95],
       [1.9, 1.0],
-    ] as Array<[number, number]>)
-      for (const g of bed(h, x, y, 0.28)) S.push(g)
+    ] satisfies Array<[number, number]>) {
+      for (const g of bed(h, x, y, 0.28)) {
+        S.push(g)
+      }
+    }
     const LP: V3 = [1.9, -0.8, 0]
-    for (const g of lantern(1.3)) S.push(at(g, LP[0], LP[1], 0.045))
+    for (const g of lantern(1.3)) {
+      S.push(at(g, LP[0], LP[1], 0.045))
+    }
     for (const g of floods(
       [
         [-1.1, 0.4],
@@ -320,8 +334,9 @@ export const micrometer: Fixture = {
         [0.5, 0.42],
       ],
       0.155,
-    ))
+    )) {
       S.push(g)
+    }
     mesh(fuse(S), main, group)
 
     const home = people(h, spot, [
@@ -340,11 +355,15 @@ export const micrometer: Fixture = {
     let t = 0
     return {
       see: { target: mid.clone(), turn: spot.front, distance: 7.2, up: 0.35 },
-      update(dt, time, eye) {
+      update(dt, _time, eye) {
         home.tick(h.hour)
         const far = eye.distanceTo(mid)
-        if (far > 90) return true
-        if (far < 60) h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        if (far > 90) {
+          return true
+        }
+        if (far < 60) {
+          h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        }
         t += dt
         // He breathes in about five seconds; the thimble goes with him, a division or three, and he swells a little.
         const b = Math.sin(t * 1.25)
@@ -354,7 +373,6 @@ export const micrometer: Fixture = {
           h.lamp(lamp.x, lamp.y, lamp.z, '#ffd49a', 0.75 * h.night, 4 * spot.k)
           h.lamp(low.x, low.y, low.z, '#ffe6bf', 0.55 * h.night, 4.5 * spot.k)
         }
-        void time
         return true
       },
       pick: (ray, wall) =>

@@ -13,9 +13,9 @@ export const M = 0.2
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 export const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-const _a = new Vector3()
-const _b = new Vector3()
-const _c = new Vector3()
+const a_ = new Vector3()
+const b_ = new Vector3()
+const c_ = new Vector3()
 
 export class Eye {
   yaw = 0
@@ -23,21 +23,23 @@ export class Eye {
   far = 1.95
   /** How far it is just now: something may be in the way. */
   private near = { x: 1.95, v: 0 }
-  private spin = { x: 0, v: 0 }
+  private readonly spin = { x: 0, v: 0 }
   /** What the hand adds to where a train is seen from. */
   private add = { turn: 0, tip: 0 }
   /** Who is parked or drives around here: x, y, z. */
   others: Array<number> = []
-  private at = new Vector3()
+  private readonly at = new Vector3()
   private free = 0
   readonly look = new Vector3()
   fov = 52
   /** Swings behind by itself. */
   lazy = 1.6
-  constructor(
-    readonly camera: PerspectiveCamera,
-    readonly solid: Solid,
-  ) {}
+  readonly camera: PerspectiveCamera
+  readonly solid: Solid
+  constructor(camera: PerspectiveCamera, solid: Solid) {
+    this.camera = camera
+    this.solid = solid
+  }
   drag(dx: number, dy: number) {
     this.yaw -= dx * 0.0052
     this.pitch = clamp(this.pitch + dy * 0.004, -0.25, 1.25)
@@ -73,29 +75,35 @@ export class Eye {
       swing(this.spin, h, this.lazy * 1.5 * stiff * back * Math.sqrt(Math.min(1, v)), dt)
       this.yaw = this.spin.x
       this.pitch += (0.27 - this.pitch) * (1 - Math.exp(-dt * 0.5))
-    } else this.spin.v = 0
-    _a.set(p.x, p.y, p.z + lift)
+    } else {
+      this.spin.v = 0
+    }
+    a_.set(p.x, p.y, p.z + lift)
     // Along a wall it looks over the other shoulder, or the wall is half the picture.
-    this.side += (this.room(_a, far) - this.side) * (1 - Math.exp(-dt * 2.2))
-    _a.x += Math.sin(this.yaw) * this.side
-    _a.y -= Math.cos(this.yaw) * this.side
+    this.side += (this.room(a_, far) - this.side) * (1 - Math.exp(-dt * 2.2))
+    a_.x += Math.sin(this.yaw) * this.side
+    a_.y -= Math.cos(this.yaw) * this.side
     // Up and down more softly than along.
-    this.look.x += (_a.x - this.look.x) * (1 - Math.exp(-dt * 22))
-    this.look.y += (_a.y - this.look.y) * (1 - Math.exp(-dt * 22))
-    this.look.z += (_a.z - this.look.z) * (1 - Math.exp(-dt * 9))
-    if (this.look.distanceTo(_a) > 2.5) this.look.copy(_a)
+    this.look.x += (a_.x - this.look.x) * (1 - Math.exp(-dt * 22))
+    this.look.y += (a_.y - this.look.y) * (1 - Math.exp(-dt * 22))
+    this.look.z += (a_.z - this.look.z) * (1 - Math.exp(-dt * 9))
+    if (this.look.distanceTo(a_) > 2.5) {
+      this.look.copy(a_)
+    }
     const { camera, solid } = this
     // The clearest of a few heights: over the hedge before into the wall. Looked for a few times a second, and not left again for a trifle.
     if ((this.wait -= dt) < 0) {
       this.wait = 0.12
       let score = 0
       let best = 0
-      this.leafy = false
+      this.clearLeaves()
       const was = this.now
       // Under a tree it rather goes lower than into the leaves.
       for (const up of [0, -0.17, -0.3, 0.28, 0.6, 0.95]) {
         const q = this.pitch + up
-        if (up < 0 && (!this.leafy || q < -0.05)) continue
+        if (up < 0 && (!this.leafy || q < -0.05)) {
+          continue
+        }
         const d = this.reach(q, far)
         // To stand in a tree is worth little, however far back.
         const k = (this.buried ? d * 0.4 : d) * (up === was ? 1.2 : 1)
@@ -124,13 +132,16 @@ export class Eye {
     let low = this.reach(this.tilt.x, far)
     const bare = low
     const yaw = this.yaw
-    for (const a of [0.16, 0.34])
+    for (const a of [0.16, 0.34]) {
       for (const k of [-1, 1]) {
         this.yaw = yaw + a * k
         low = Math.min(low, this.reach(this.tilt.x, far) * (1 + a * 1.5))
       }
+    }
     this.yaw = yaw
-    if (this.first) this.near = { x: low, v: 0 }
+    if (this.first) {
+      this.near = { x: low, v: 0 }
+    }
     spring(this.near, low, low < this.near.x ? 16 : 3.2, dt)
     this.dir(this.tilt.x)
     if (this.near.x > bare) {
@@ -139,7 +150,7 @@ export class Eye {
     }
     this.near.x = Math.max(0.24, this.near.x)
     this.first = false
-    camera.position.copy(this.look).addScaledVector(_b, this.near.x)
+    camera.position.copy(this.look).addScaledVector(b_, this.near.x)
     solid.push(camera.position, 0.11, 0.12)
     camera.fov += (this.fov - camera.fov) * (1 - Math.exp(-dt * 6))
     camera.up.set(0, 0, 1)
@@ -151,20 +162,22 @@ export class Eye {
   private turn = 0
   /** How far to stand to the right (or, below zero, to the left) of whoever is followed. One side is looked at each time. */
   private room(p: Vector3, far: number) {
-    if (far > 3) return 0
+    if (far > 3) {
+      return 0
+    }
     const i = (this.turn = 1 - this.turn)
-    const k = i ? 1 : -1
-    _c.set(Math.sin(this.yaw) * k, -Math.cos(this.yaw) * k, 0)
-    this.walls[i] = this.sight(p, _c, 0.8)
-    return clamp((this.walls[1] - this.walls[0]) * 0.45, -0.3, 0.3)
+    const k = i !== 0 ? 1 : -1
+    c_.set(Math.sin(this.yaw) * k, -Math.cos(this.yaw) * k, 0)
+    this.walls[i] = this.sight(p, c_, 0.8)
+    return clamp((this.walls[1]! - this.walls[0]!) * 0.45, -0.3, 0.3)
   }
-  private tilt = { x: 0.3, v: 0 }
+  private readonly tilt = { x: 0.3, v: 0 }
   /** The height chosen, and for how long another one has been better. */
   private now = 0
   private held = 0
   private wait = 0
   private first = true
-  private n = new Vector3()
+  private readonly n = new Vector3()
   /** Behind a train, whose front is at `s`. All of it is known beforehand, but for what the hand adds. */
   ride(dt: number, track: Track, s: number, zoom: number, fast: number) {
     const { camera, add, n } = this
@@ -189,7 +202,9 @@ export class Eye {
             ),
           )
         : 1
-    if (this.first) this.near = { x: 1, v: 0 }
+    if (this.first) {
+      this.near = { x: 1, v: 0 }
+    }
     this.first = false
     spring(this.near, low, low < this.near.x ? 12 : 2.5, dt)
     camera.position.sub(this.look).multiplyScalar(this.near.x).add(this.look)
@@ -199,27 +214,33 @@ export class Eye {
     camera.updateProjectionMatrix()
   }
   private leafy = false
+  private clearLeaves() {
+    this.leafy = false
+  }
   /** Leaves right behind whoever is looked at. */
   private buried = false
   private dir(pitch: number) {
-    _b.set(-Math.cos(this.yaw) * Math.cos(pitch), -Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch))
+    b_.set(-Math.cos(this.yaw) * Math.cos(pitch), -Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch))
   }
   /** How far back there is room, looking down at `pitch`. */
   private reach(pitch: number, far: number) {
     this.dir(pitch)
-    let h = this.solid.ray(this.look, _b, far + 0.15, THIN, true)
+    let h = this.solid.ray(this.look, b_, far + 0.15, THIN, true)
     this.leafy = h?.what === 'leaves' || this.leafy
     // In the middle of a bush there is nothing to be done.
     this.buried = h?.what === 'leaves' && h.d < 0.75
-    if (this.buried) h = this.solid.ray(this.look, _b, far + 0.15, THIN)
+    if (this.buried) {
+      h = this.solid.ray(this.look, b_, far + 0.15, THIN)
+    }
     let d = h ? Math.max(0.28, h.d - 0.14) : far
     // Nobody's roof right before the lens.
     const { others: o, look } = this
     for (let i = 0; i < o.length; i += 3) {
-      const [x, y, z] = [o[i] - look.x, o[i + 1] - look.y, o[i + 2] + 0.15 - look.z]
-      const t = x * _b.x + y * _b.y + z * _b.z
-      if (t > far * 0.4 && t < d + 0.5 && x * x + y * y + z * z - t * t < 0.2)
+      const [x, y, z] = [o[i]! - look.x, o[i + 1]! - look.y, o[i + 2]! + 0.15 - look.z]
+      const t = x * b_.x + y * b_.y + z * b_.z
+      if (t > far * 0.4 && t < d + 0.5 && x * x + y * y + z * z - t * t < 0.2) {
         d = Math.max(far * 0.4, Math.min(d, t - 0.55))
+      }
     }
     return d
   }

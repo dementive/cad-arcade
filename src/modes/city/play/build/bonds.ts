@@ -73,12 +73,12 @@ export const spanOf = (town: Town, i: Item): (Span & { mine: boolean }) | null =
     const [u, v] = local(i, x, y)
     const e = [-v - i.d / 2, u - i.l / 2, v - i.d / 2, -u - i.l / 2]
     const side = e.indexOf(Math.max(...e))
-    return { side, u: [u, v, -u, -v][side], far: s.far, mine }
+    return { side, u: [u, v, -u, -v][side]!, far: s.far, mine }
   }
   return null
 }
 const skyway = (k: Mason, i: Item, s: Span) => {
-  const beam = BEAMS[Math.floor(hash(i.seed, 27) * BEAMS.length)]
+  const beam = BEAMS[Math.floor(hash(i.seed, 27) * BEAMS.length)]!
   const w = 0.44
   const [z, h] = [STOREY + 0.02, 0.6]
   onSide(k, s.side, (s.side % 2 ? i.l : i.d) / 2, () => {
@@ -205,7 +205,7 @@ const flags = (k: Mason, town: Town, i: Item) => {
     // Nothing in between that is higher.
     let clear = true
     for (let t = 0.08; clear && t < 0.94; t += 0.35 / L) {
-      const [x, y, z] = at(t)
+      const [x, y, z = 0] = at(t)
       const h = town.inside(x, y, 0.12, i.id)
       if ((h && h.id !== o.id && town.topOf(h, x, y) > z - 0.3) || town.land.over(x, y) > z - 0.5) clear = false
     }
@@ -218,18 +218,18 @@ const flags = (k: Mason, town: Town, i: Item) => {
       ['#d9523c', '#f0e6cf', '#e3a53a'],
       ['#3f8290', '#f0e6cf', '#d9523c'],
       ['#e3a53a', '#5f8f55', '#f0e6cf', '#c8553d'],
-    ][Math.floor(hash(i.seed, 201) * 3)]
+    ][Math.floor(hash(i.seed, 201) * 3)]!
     for (let e = 0; e < m; e++) {
       const [p, q] = [at(e / m), at((e + 1) / m)]
       if (e % 3 === 0) k.piece(`fl${o.id}${e / 3}`, ...p, 0.3 + e * 0.022)
       k.of(M.cloth, '#a3957d').bar(p, q, 0.011)
       if (k.coarse && e % 2) continue
-      const [f, g]: Array<V3> = [
+      const [f, g]: [V3, V3] = [
         [p[0] + (q[0] - p[0]) * 0.1, p[1] + (q[1] - p[1]) * 0.1, p[2] + (q[2] - p[2]) * 0.1],
         [p[0] + (q[0] - p[0]) * 0.9, p[1] + (q[1] - p[1]) * 0.9, p[2] + (q[2] - p[2]) * 0.9],
       ]
       const tip: V3 = [(f[0] + g[0]) / 2, (f[1] + g[1]) / 2, (f[2] + g[2]) / 2 - 0.29]
-      k.of(M.cloth, hues[e % hues.length]).quad(tip, tip, g, f, [0.5, 1.7, 0.5, 1.7, 1, 0, 0, 0], [-cy, cx, 0])
+      k.of(M.cloth, hues[e % hues.length]!).quad(tip, tip, g, f, [0.5, 1.7, 0.5, 1.7, 1, 0, 0, 0], [-cy, cx, 0])
     }
     k.mark('bond', at(0.5))
     base(k, i)
@@ -292,7 +292,7 @@ const planks = (k: Mason, town: Town, i: Item) => {
 // ------------------------------------------------------------------ a well among houses
 const square = (k: Mason, town: Town, i: Item) => {
   const R = i.l / 2
-  const homes = town.near(i.x, i.y, R + 3.4, i.id).filter((o) => !KINDS[o.kind].thin && Math.abs(o.z - i.z) < 0.8)
+  const homes = town.near(i.x, i.y, R + 3.4, i.id).filter((o) => !KINDS[o.kind]!.thin && Math.abs(o.z - i.z) < 0.8)
   if (homes.length < 2) return
   const { land } = town
   const n = 32
@@ -305,7 +305,7 @@ const square = (k: Mason, town: Town, i: Item) => {
       if (!(Math.abs(h - i.z) < 0.5) || land.water(x, y) === land.water(x, y)) break
       const o = town.inside(x, y, 0.02, i.id)
       if (o) {
-        if (!KINDS[o.kind].thin) r += 0.12
+        if (!KINDS[o.kind]!.thin) r += 0.12
         break
       }
     }
@@ -314,7 +314,7 @@ const square = (k: Mason, town: Town, i: Item) => {
   const at = (e: number, t: number): V3 => {
     const q = ((e % n) + n) % n
     const g = (q / n) * 6.2832
-    const r = R * 0.7 * (1 - t) + ((reach[q] * 2 + reach[(q + 1) % n] + reach[(q + n - 1) % n]) / 4) * t
+    const r = R * 0.7 * (1 - t) + ((reach[q]! * 2 + reach[(q + 1) % n]! + reach[(q + n - 1) % n]!) / 4) * t
     const [x, y] = [i.x + Math.cos(g) * r, i.y + Math.sin(g) * r]
     const h = land.at(x, y)
     return [x, y, (h > -Infinity ? Math.max(i.z - 0.6, Math.min(i.z + 0.6, h)) : i.z) + (t === 1 ? 0.012 : 0.042)]
@@ -328,7 +328,7 @@ const square = (k: Mason, town: Town, i: Item) => {
       [0, 0.5],
       [0.5, 0.94],
       [0.94, 1],
-    ]) {
+    ] as const) {
       const [a, b, c, d] = [at(e, t0), at(e, t1), at(e + 1, t1), at(e + 1, t0)]
       k.quad(a, b, c, d, [a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]], UP)
     }
@@ -338,7 +338,7 @@ const square = (k: Mason, town: Town, i: Item) => {
   let put = 0
   const green = country(land.biome(i.x, i.y)).green
   for (let e = 0; e < n && put < 5; e++) {
-    const r = reach[e]
+    const r = reach[e]!
     if (r < R + 0.75 || e - last < 5 || (put && n - e < 3)) continue
     const g = (e / n) * 6.2832
     const [x, y] = [i.x + Math.cos(g) * (r - 0.28), i.y + Math.sin(g) * (r - 0.28)]
@@ -388,7 +388,7 @@ const cellar = (k: Mason, town: Town, i: Item) => {
     const [a, m, b] = [rock(-w * 0.42), rock(0), rock(w * 0.42)]
     if (m > 1.45 || a > 1.6 || b > 1.6 || m < 0.12 || Math.abs(a - b) > 0.7) continue
     onSide(k, side, (side % 2 ? i.l : i.d) / 2, () => {
-      const beam = BEAMS[Math.floor(hash(i.seed, 27) * BEAMS.length)]
+      const beam = BEAMS[Math.floor(hash(i.seed, 27) * BEAMS.length)]!
       const L = w - 0.1
       const [z0, z1] = [STOREY * 0.98, STOREY * 0.98 + 0.12 + m * 0.42]
       // A roof from the eaves to the rock, on posts and poles, with whatever wants to stay dry under it.
@@ -438,7 +438,7 @@ const cellar = (k: Mason, town: Town, i: Item) => {
           if (Math.abs(h) < 0.4 && !town.inside(gx, gy, 0.05, i.id))
             pot(k, e * (L / 2 + 0.16), -m * 0.5, h, 1.1, hash(i.seed, 212 + e), [
               ...country(land.biome(i.x, i.y)).green,
-              FLOWERS[1],
+              FLOWERS[1]!,
             ])
         }
       k.mark('bond', [0, -m / 2, z1])

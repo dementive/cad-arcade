@@ -6,18 +6,20 @@ import {
   FrontSide,
   HalfFloatType,
   LinearFilter,
+  Line,
+  type Material,
   Mesh,
-  type MeshBasicMaterial,
   MeshDepthMaterial,
   NoBlending,
   type Object3D,
   type PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  Points,
   RGBFormat,
   Scene,
   ShaderMaterial,
-  type Texture,
+  Texture,
   UnsignedInt101111Type,
   UnsignedIntType,
   Vector2,
@@ -26,6 +28,7 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import { breathe } from '../../core/Loading'
+import { must } from '../../core/must'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 /*
@@ -34,7 +37,10 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
  * part is worked out beforehand, and edges are smoothed at the end instead of drawing everything twice.
  */
 
-const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
+type Slot<T> = { value: T }
+const texel = () => ({ value: new Vector2() })
+const map = () => ({ value: null as Texture | null })
+const pass = (fragmentShader: string, uniforms: Record<string, Slot<unknown>>) =>
   new ShaderMaterial({
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `precision highp float; varying vec2 vUv;${fragmentShader}`,
@@ -52,6 +58,13 @@ float cocAt(float z){
   float r = z / uFocus;
   return (r > 1. ? smoothstep(1.6, 4.6, r) * (z > uRange.y * .5 ? .6 : 1.) : smoothstep(2.4, 6., 1. / r) * .3) * uCap;
 }`
+const depthUniforms = (tDepth: DepthTexture | null) => ({
+  tDepth: { value: tDepth },
+  uRange: { value: new Vector2(1, 100) },
+  uFocus: { value: 100 },
+  uCap: { value: 0 },
+})
+type DepthUniforms = ReturnType<typeof depthUniforms>
 const ease = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -59,12 +72,35 @@ const ease = (a: number, b: number, x: number) => {
 /** Below this nobody can see it. */
 const LEAST = 0.02
 
+interface Program {
+  isReady: () => boolean
+  getUniforms: () => void
+}
+const isProgram = (p: unknown): p is Program =>
+  typeof p === 'object' && p !== null && 'isReady' in p && 'getUniforms' in p
 /** Asks every shader for its inputs: later the answer would wait for all the drawing before it. */
-const known = (gl: WebGLRenderer) =>
-  (gl.info.programs ?? []) as unknown as Array<{ isReady: () => boolean; getUniforms: () => void }>
+const known = (gl: WebGLRenderer) => {
+  const found: Array<Program> = []
+  for (const p of gl.info.programs ?? []) {
+    if (isProgram(p)) {
+      found.push(p)
+    }
+  }
+  return found
+}
+/** Reads something three keeps to itself. */
+const secret = <T>(of: object, name: string, is: (v: unknown) => v is T): T | undefined => {
+  const v: unknown = Reflect.get(of, name)
+  return is(v) ? v : undefined
+}
+const isSizer = (v: unknown): v is (n: number) => void => typeof v === 'function'
+const isAllocator = (v: unknown): v is () => WebGLRenderTarget => typeof v === 'function'
+const isShader = (v: unknown): v is ShaderMaterial => v instanceof ShaderMaterial
 /** Not every browser says when they are done, so it also waits its turn behind them. */
 const linked = async (gl: WebGLRenderer) => {
-  for (let i = 0; i < 400 && known(gl).some((p) => !p.isReady()); i++) await new Promise((r) => setTimeout(r, 12))
+  for (let i = 0; i < 400 && known(gl).some((p) => !p.isReady()); i++) {
+    await new Promise((r) => setTimeout(r, 12))
+  }
   await settled(gl)
 }
 /**
@@ -73,23 +109,24 @@ const linked = async (gl: WebGLRenderer) => {
  */
 export const compiled = async (gl: WebGLRenderer, room: Scene) => {
   // Two of them three keeps to itself, and waits for in the middle of the work.
-  const own = new PMREMGenerator(gl) as unknown as {
-    _setSize?: (n: number) => void
-    _allocateTargets?: () => WebGLRenderTarget
-    _blurMaterial?: ShaderMaterial
-    _ggxMaterial?: ShaderMaterial
-    dispose: () => void
-  }
-  own._setSize?.(256)
-  const to = own._allocateTargets?.() ?? new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+  const own = new PMREMGenerator(gl)
+  secret(own, '_setSize', isSizer)?.call(own, 256)
+  const to =
+    secret(own, '_allocateTargets', isAllocator)?.call(own) ?? new WebGLRenderTarget(1, 1, { type: HalfFloatType })
   const camera = new Camera()
   const plate = new PlaneGeometry().deleteAttribute('normal')
   gl.setRenderTarget(to)
-  for (const m of [own._blurMaterial, own._ggxMaterial]) if (m) gl.compile(new Mesh(plate, m), camera)
+  for (const m of [secret(own, '_blurMaterial', isShader), secret(own, '_ggxMaterial', isShader)]) {
+    if (m) {
+      gl.compile(new Mesh(plate, m), camera)
+    }
+  }
   gl.compile(room, camera)
   gl.setRenderTarget(null)
   await linked(gl)
-  for (const p of [...known(gl)]) p.getUniforms()
+  for (const p of known(gl)) {
+    p.getUniforms()
+  }
   return () => {
     to.dispose()
     own.dispose()
@@ -98,29 +135,58 @@ export const compiled = async (gl: WebGLRenderer, room: Scene) => {
 
 /** Waits until the graphics chip has done all it was given. */
 export const settled = async (gl: WebGLRenderer) => {
-  const c = gl.getContext() as WebGL2RenderingContext
+  const context = gl.getContext()
+  const c = must(context instanceof WebGL2RenderingContext ? context : null, 'WebGL 2 context')
   const fence = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  if (!fence) return
+  if (!fence) {
+    return
+  }
   c.flush()
-  for (let i = 0; i < 90 && c.clientWaitSync(fence, 0, 0) === c.TIMEOUT_EXPIRED; i++) await breathe()
+  for (let i = 0; i < 90 && c.clientWaitSync(fence, 0, 0) === c.TIMEOUT_EXPIRED; i++) {
+    await breathe()
+  }
   c.deleteSync(fence)
 }
 
+type Drawn = Mesh | Line | Points
+const isDrawn = (o: Object3D): o is Drawn => o instanceof Mesh || o instanceof Line || o instanceof Points
+const isTexture = (v: unknown): v is Texture => v instanceof Texture
+/** Three types it as always there; until somebody sets one it is not. */
+const customOf = (o: Object3D): Material | undefined => o.customDepthMaterial
+
 export class Lens {
-  private quad = new FullScreenQuad()
-  private main: WebGLRenderTarget
-  private half: WebGLRenderTarget
-  private blur: WebGLRenderTarget
-  private down: Array<WebGLRenderTarget> = []
-  private up: Array<WebGLRenderTarget> = []
-  private mHalf
-  private mGather
-  private mDown
-  private mUp
-  private mOut
-  private depth: Record<string, { value: unknown }>
-  private dir = new Vector3()
-  private was = { p: new Vector3(), d: new Vector3(), on: false }
+  private readonly quad = new FullScreenQuad()
+  private readonly main: WebGLRenderTarget
+  private readonly half: WebGLRenderTarget
+  private readonly blur: WebGLRenderTarget
+  private readonly down: Array<WebGLRenderTarget> = []
+  private readonly up: Array<WebGLRenderTarget> = []
+  private readonly mHalf
+  private readonly mGather
+  private readonly mDown
+  private readonly mUp
+  private readonly mOut
+  private readonly depth: DepthUniforms
+  private readonly uHalf: DepthUniforms & { tMap: Slot<Texture | null> }
+  private readonly uGather: { tMap: Slot<Texture | null>; uTexel: Slot<Vector2> }
+  private readonly uDown: { tMap: Slot<Texture | null>; uTexel: Slot<Vector2>; uCut: Slot<number> }
+  private readonly uUp: { tMap: Slot<Texture | null>; tAdd: Slot<Texture | null>; uTexel: Slot<Vector2> }
+  private readonly uOut: DepthUniforms & {
+    tMap: Slot<Texture | null>
+    tBlur: Slot<Texture | null>
+    tBloom: Slot<Texture | null>
+    uTexel: Slot<Vector2>
+    uHalf: Slot<Vector2>
+    uLens: Slot<Vector2>
+    uHaze: Slot<Color>
+    uSpan: Slot<number>
+    uStart: Slot<number>
+    uExposure: Slot<number>
+    uBloom: Slot<number>
+    uShade: Slot<number>
+  }
+  private readonly dir = new Vector3()
+  private readonly was = { p: new Vector3(), d: new Vector3(), on: false }
   private rush = 0
   private amount = 0
   private w = 0
@@ -135,7 +201,9 @@ export class Lens {
   /** Dims it for whatever lies over it, 0..1. As a sheet on the page that would cost much more. */
   shade = 0
 
-  constructor(readonly gl: WebGLRenderer) {
+  readonly gl: WebGLRenderer
+  constructor(gl: WebGLRenderer) {
+    this.gl = gl
     // Eleven bits a color are plenty before the tone curve, and half as much to carry about.
     const small = () =>
       new WebGLRenderTarget(4, 4, {
@@ -162,20 +230,36 @@ export class Lens {
     })
     this.half = wide()
     this.blur = wide()
-    for (let i = 0; i < 4; i++) this.down.push(small())
-    for (let i = 0; i < 3; i++) this.up.push(small())
-    this.depth = {
-      tDepth: { value: this.main.depthTexture },
-      uRange: { value: new Vector2(1, 100) },
-      uFocus: { value: 100 },
-      uCap: { value: 0 },
+    for (let i = 0; i < 4; i++) {
+      this.down.push(small())
     }
-    const texel = () => ({ value: new Vector2() })
-    const map = () => ({ value: null as Texture | null })
+    for (let i = 0; i < 3; i++) {
+      this.up.push(small())
+    }
+    this.depth = depthUniforms(this.main.depthTexture)
+    this.uHalf = { ...this.depth, tMap: map() }
+    this.uGather = { tMap: map(), uTexel: texel() }
+    this.uDown = { tMap: map(), uTexel: texel(), uCut: { value: 0 } }
+    this.uUp = { tMap: map(), tAdd: map(), uTexel: texel() }
+    this.uOut = {
+      ...this.depth,
+      tMap: map(),
+      tBlur: map(),
+      tBloom: map(),
+      uTexel: texel(),
+      uHalf: texel(),
+      uLens: texel(),
+      uHaze: { value: this.haze },
+      uSpan: { value: 400 },
+      uStart: { value: 0 },
+      uExposure: { value: 1 },
+      uBloom: { value: 0.1 },
+      uShade: { value: 0 },
+    }
     this.mHalf = pass(
       `${DEPTH} uniform sampler2D tMap;
       void main(){ vec3 c = texture2D(tMap, vUv).rgb; gl_FragColor = vec4(c * min(1., 1.7 / max(max(c.r, max(c.g, c.b)), 1e-4)), cocAt(depthAt(vUv))); }`,
-      { ...this.depth, tMap: map() },
+      this.uHalf,
     )
     this.mGather = pass(
       `uniform sampler2D tMap; uniform vec2 uTexel;
@@ -192,13 +276,13 @@ export class Lens {
         }
         gl_FragColor = vec4(sum / w, c.a);
       }`,
-      { tMap: map(), uTexel: texel() },
+      this.uGather,
     )
     this.mDown = pass(
       `uniform sampler2D tMap; uniform vec2 uTexel; uniform float uCut;
       vec3 take(vec2 o){ vec3 c = texture2D(tMap, vUv + o * uTexel).rgb; float l = max(c.r, max(c.g, c.b)); return c * max(0., l - uCut) / max(l, 1e-4); }
       void main(){ gl_FragColor = vec4((take(vec2(-.5)) + take(vec2(.5, -.5)) + take(vec2(-.5, .5)) + take(vec2(.5))) * .25, 1.); }`,
-      { tMap: map(), uTexel: texel(), uCut: { value: 0 } },
+      this.uDown,
     )
     this.mUp = pass(
       `uniform sampler2D tMap, tAdd; uniform vec2 uTexel;
@@ -207,7 +291,7 @@ export class Lens {
         for (int i = 0; i < 4; i++) { float s = i < 2 ? 1. : -1.; vec2 a = i % 2 == 0 ? vec2(s, 0.) : vec2(0., s), b = vec2(s, i % 2 == 0 ? 1. : -1.); c += texture2D(tMap, vUv + a * uTexel).rgb * 2. + texture2D(tMap, vUv + b * uTexel).rgb; }
         gl_FragColor = vec4(c / 16. * .85 + texture2D(tAdd, vUv).rgb, 1.);
       }`,
-      { tMap: map(), tAdd: map(), uTexel: texel() },
+      this.uUp,
     )
     this.mOut = pass(
       `${DEPTH} uniform sampler2D tMap, tBlur, tBloom; uniform vec2 uTexel, uHalf, uLens; uniform vec3 uHaze; uniform float uSpan, uStart, uExposure, uBloom, uShade;
@@ -252,44 +336,36 @@ export class Lens {
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
         gl_FragColor = vec4(c, 1.);
       }`,
-      {
-        ...this.depth,
-        tMap: map(),
-        tBlur: map(),
-        tBloom: map(),
-        uTexel: texel(),
-        uHalf: texel(),
-        uLens: texel(),
-        uHaze: { value: this.haze },
-        uSpan: { value: 400 },
-        uStart: { value: 0 },
-        uExposure: { value: 1 },
-        uBloom: { value: 0.1 },
-        uShade: { value: 0 },
-      },
+      this.uOut,
     )
   }
 
   size(w: number, h: number) {
     w = Math.round(w)
     h = Math.round(h)
-    if (w === this.w && h === this.h) return
+    if (w === this.w && h === this.h) {
+      return
+    }
     this.w = w
     this.h = h
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)]
     this.main.setSize(w, h)
-    for (const t of [this.half, this.blur]) t.setSize(a, b)
+    for (const t of [this.half, this.blur]) {
+      t.setSize(a, b)
+    }
     this.down.forEach((t, i) => t.setSize(Math.max(2, a >> (i + 1)), Math.max(2, b >> (i + 1))))
-    this.up.forEach((t, i) => t.setSize(this.down[i].width, this.down[i].height))
+    this.up.forEach((t, i) => t.setSize(this.down[i]!.width, this.down[i]!.height))
   }
   /** Hands every shader to the graphics chip, a few at a time, and waits without holding anything up. */
   async warm(scene: Scene, camera: PerspectiveCamera, pause: () => Promise<void>) {
     const { gl } = this
     const plate = new PlaneGeometry().deleteAttribute('normal')
-    const depths: Array<MeshDepthMaterial> = []
+    const depths: Array<Material> = []
     const done = new Set<unknown>()
     const make = async (x: Object3D, m: unknown, to: WebGLRenderTarget | null, lights: Scene) => {
-      if (done.has(m)) return
+      if (done.has(m)) {
+        return
+      }
       done.add(m)
       gl.setRenderTarget(to)
       gl.compile(x, camera, lights)
@@ -297,34 +373,46 @@ export class Lens {
       await pause()
     }
     const bare = new Scene()
-    for (const m of [this.mHalf, this.mGather, this.mDown, this.mUp, this.mOut])
+    for (const m of [this.mHalf, this.mGather, this.mDown, this.mUp, this.mOut]) {
       await make(new Mesh(plate, m), m, m === this.mOut ? null : this.main, bare)
-    const all: Array<Mesh> = []
+    }
+    const all: Array<Drawn> = []
     scene.traverse((x) => {
-      if ('material' in x) all.push(x as Mesh)
+      if (isDrawn(x)) {
+        all.push(x)
+      }
     })
     for (const x of all) {
       await make(x, x.material, this.main, scene)
-      if (!x.castShadow || done.has(x.customDepthMaterial ?? x.geometry)) continue
+      const custom = customOf(x)
+      const { material } = x
+      // A list of materials has no one side or map to copy.
+      if (!x.castShadow || done.has(custom ?? x.geometry) || Array.isArray(material)) {
+        continue
+      }
       // The same thing as its shadow sees it.
       done.add(x.geometry)
-      const { material } = x
-      const { side, shadowSide, map, alphaTest } = material as MeshBasicMaterial
-      const m = (x.customDepthMaterial as MeshDepthMaterial | undefined) ?? new MeshDepthMaterial({ map, alphaTest })
+      const { side, shadowSide, alphaTest } = material
+      const map = 'map' in material && isTexture(material.map) ? material.map : null
+      const m: Material = custom ?? new MeshDepthMaterial({ map, alphaTest })
       m.side = shadowSide ?? (side === FrontSide ? BackSide : side === BackSide ? FrontSide : side)
-      if (!x.customDepthMaterial) depths.push(m)
+      if (!custom) {
+        depths.push(m)
+      }
       x.material = m
       await make(x, m, this.main, scene)
       x.material = material
     }
     await linked(gl)
-    for (const p of [...known(gl)]) {
+    for (const p of known(gl)) {
       p.getUniforms()
       await pause()
     }
     plate.dispose()
     return () => {
-      for (const m of depths) m.dispose()
+      for (const m of depths) {
+        m.dispose()
+      }
     }
   }
   private draw(m: ShaderMaterial, to: WebGLRenderTarget | null) {
@@ -356,37 +444,37 @@ export class Lens {
       ((1 - ease(0.7, 2, this.rush)) * (1 - ease(100, 175, focus)) * (1 - ease(0.86, 0.975, -dir.z)) - this.amount) *
       (1 - Math.exp(-dt * 6))
     const soft = this.amount > LEAST
-    this.depth.uRange.value = (this.depth.uRange.value as Vector2).set(camera.near, camera.far)
+    this.depth.uRange.value.set(camera.near, camera.far)
     this.depth.uFocus.value = focus
     this.depth.uCap.value = soft ? (this.h / 2) * 0.0052 * this.amount : 0
 
     const { width, height } = this.half
-    this.mHalf.uniforms.tMap.value = this.main.texture
+    this.uHalf.tMap.value = this.main.texture
     this.draw(this.mHalf, this.half)
     if (soft) {
-      this.mGather.uniforms.tMap.value = this.half.texture
-      this.mGather.uniforms.uTexel.value.set(1 / width, 1 / height)
+      this.uGather.tMap.value = this.half.texture
+      this.uGather.uTexel.value.set(1 / width, 1 / height)
       this.draw(this.mGather, this.blur)
     }
     let from = this.half
     this.down.forEach((to, i) => {
-      const u = this.mDown.uniforms
+      const u = this.uDown
       u.tMap.value = from.texture
       u.uTexel.value.set(1 / from.width, 1 / from.height)
-      u.uCut.value = i ? 0 : 0.75
+      u.uCut.value = i !== 0 ? 0 : 0.75
       this.draw(this.mDown, to)
       from = to
     })
     for (let i = this.up.length - 1; i >= 0; i--) {
-      const u = this.mUp.uniforms
+      const u = this.uUp
       u.tMap.value = from.texture
       u.uTexel.value.set(1 / from.width, 1 / from.height)
-      u.tAdd.value = this.down[i].texture
-      this.draw(this.mUp, this.up[i])
-      from = this.up[i]
+      u.tAdd.value = this.down[i]!.texture
+      this.draw(this.mUp, this.up[i]!)
+      from = this.up[i]!
     }
     const lens = Math.tan((camera.fov * Math.PI) / 360)
-    const u = this.mOut.uniforms
+    const u = this.uOut
     u.tMap.value = this.main.texture
     u.tBlur.value = this.blur.texture
     u.tBloom.value = from.texture
@@ -403,8 +491,12 @@ export class Lens {
 
   dispose() {
     this.main.depthTexture?.dispose()
-    for (const t of [this.main, this.half, this.blur, ...this.down, ...this.up]) t.dispose()
-    for (const m of [this.mHalf, this.mGather, this.mDown, this.mUp, this.mOut]) m.dispose()
+    for (const t of [this.main, this.half, this.blur, ...this.down, ...this.up]) {
+      t.dispose()
+    }
+    for (const m of [this.mHalf, this.mGather, this.mDown, this.mUp, this.mOut]) {
+      m.dispose()
+    }
     this.quad.dispose()
   }
 }

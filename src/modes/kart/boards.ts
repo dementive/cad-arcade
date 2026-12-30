@@ -24,7 +24,7 @@ export const sponsorSheet = (seed: number) =>
   canvasTexture(2048, 2000, (g) => {
     for (let i = 0; i < SPONSORS; i++) {
       const ad = steady(ADVERTS, seed * 7 + i * 5)
-      const [bg, fg] = PAINTS[(i + seed) % PAINTS.length]
+      const [bg = '', fg = ''] = PAINTS[(i + seed) % PAINTS.length]!
       const [x, y] = [(i % 2) * 1024, Math.floor(i / 2) * 400]
       g.fillStyle = bg
       g.fillRect(x, y, 1024, 400)
@@ -39,7 +39,9 @@ export const sponsorSheet = (seed: number) =>
 export const sponsorQuad = (i: number) => {
   const g = new PlaneGeometry(7.4, 2.9)
   const uv = g.getAttribute('uv')
-  for (let k = 0; k < 4; k++) uv.setXY(k, ((i % 2) + uv.getX(k)) / 2, 1 - (Math.floor(i / 2) + 1 - uv.getY(k)) / 5)
+  for (let k = 0; k < 4; k++) {
+    uv.setXY(k, ((i % 2) + uv.getX(k)) / 2, 1 - (Math.floor(i / 2) + 1 - uv.getY(k)) / 5)
+  }
   return g
 }
 
@@ -71,19 +73,20 @@ export const labels = (part: Part, track: Track, seed: number) => {
     )
     fit(g, steady(MUGS, seed), 40, 414, 944, 72, '800 $ "Arial Rounded MT Bold", system-ui')
     CANS.slice(0, 2).forEach((_, c) => {
-      const [name, line] = steady(CANS, seed + c)
+      const [name = '', line = ''] = steady(CANS, seed + c)
       fit(g, name, 60, 516 + c * 256, 904, 130, '900 $ "Arial Black", system-ui')
       fit(g, line, 60, 660 + c * 256, 904, 70, '700 $ system-ui')
     })
   })
   const crop = (g: BufferGeometry, x: number, y: number, w: number, h: number, twice = 1) => {
     const uv = g.getAttribute('uv')
-    for (let k = 0; k < uv.count; k++)
+    for (let k = 0; k < uv.count; k++) {
       uv.setXY(
         k,
         (x + (twice > 1 ? (uv.getX(k) * twice) % 1.0001 : uv.getX(k)) * w) / 1024,
         1 - (y + (1 - uv.getY(k)) * h) / 1024,
       )
+    }
     return g
   }
   /** Round something, once on each side. */
@@ -102,12 +105,14 @@ export const labels = (part: Part, track: Track, seed: number) => {
         : p.kind === 'can'
           ? wrap(33.3, 76, 79, 0, 500 + 256 * (cans++ % 2), 1024, 256)
           : p.kind === 'toolbox'
-            ? [
-                [0, 34],
-                [36, 34],
-                [72, 44],
-                [118, 60],
-              ].map(([z, h], r) =>
+            ? (
+                [
+                  [0, 34],
+                  [36, 34],
+                  [72, 44],
+                  [118, 60],
+                ] as const
+              ).map(([z, h], r) =>
                 crop(new PlaneGeometry(92, h * 0.48), ((boxes++ >> 2) % 2) * 512, (3 - r) * 100, 512, 100)
                   .rotateX(Math.PI / 2)
                   .translate(0, -95.4, z + 7 + h * 0.4),
@@ -120,7 +125,9 @@ export const labels = (part: Part, track: Track, seed: number) => {
     )
     return made.map((g) => g.applyMatrix4(m))
   })
-  if (!all.length) return null
+  if (all.length === 0) {
+    return null
+  }
   const mesh = new Mesh(
     mergeGeometries(all),
     new MeshStandardMaterial({ map: texture, roughness: 0.6, metalness: 0, envMapIntensity: 0.6 }),
@@ -140,8 +147,8 @@ export const backOf = (i: number) =>
     g.fillStyle = '#b08a1a'
     g.fillRect(0, 0, 512, 200)
     g.fillStyle = '#2a2006'
-    fit(g, BACKS[i][0], 30, 24, 452, 90, '900 $ "Arial Narrow", system-ui')
-    fit(g, BACKS[i][1], 30, 122, 452, 50, '700 $ ui-monospace, monospace')
+    fit(g, BACKS[i]![0]!, 30, 24, 452, 90, '900 $ "Arial Narrow", system-ui')
+    fit(g, BACKS[i]![1]!, 30, 122, 452, 50, '700 $ ui-monospace, monospace')
   })
 
 /** The yellow board with a heavy black edge that every sign here shares. */
@@ -165,8 +172,9 @@ export const turnArt = (dir: number) =>
         [-60, -110],
         [60, 0],
         [-60, 110],
-      ])
+      ] as const) {
         g[px === -60 && py < 0 ? 'moveTo' : 'lineTo'](256 + (x - 256 + px) * dir, 200 + py)
+      }
       g.stroke()
     }
   })
@@ -200,12 +208,14 @@ export const startArt = () =>
   canvasTexture(1024, 160, (g) => {
     g.fillStyle = '#15171f'
     g.fillRect(0, 0, 1024, 160)
-    for (const x0 of [0, 928])
-      for (let x = 0; x < 3; x++)
+    for (const x0 of [0, 928]) {
+      for (let x = 0; x < 3; x++) {
         for (let y = 0; y < 5; y++) {
-          g.fillStyle = (x + y) % 2 ? '#f4f6f8' : '#15171f'
-          g.fillRect(x0 + x * 32 - (x0 ? 0 : 0), y * 32, 32, 32)
+          g.fillStyle = (x + y) % 2 !== 0 ? '#f4f6f8' : '#15171f'
+          g.fillRect(x0 + x * 32 - (x0 !== 0 ? 0 : 0), y * 32, 32, 32)
         }
+      }
+    }
     g.fillStyle = '#f4f6f8'
     fit(g, 'START / FINISH', 130, 28, 764, 104, '900 $ "Arial Black", system-ui', 2)
   })
@@ -217,7 +227,7 @@ export const tagArt = (name: string, note: string) =>
     g.textBaseline = 'middle'
     g.font = '900 104px ui-rounded, system-ui'
     const notes = note.split('\n').filter(Boolean)
-    g.fillText(name.toUpperCase(), 384, [154, 116, 90][notes.length], 700)
+    g.fillText(name.toUpperCase(), 384, [154, 116, 90][notes.length]!, 700)
     g.font = `700 ${notes.length > 1 ? 54 : 58}px ui-monospace, monospace`
     notes.forEach((text, k) => g.fillText(text, 384, notes.length > 1 ? 174 + k * 62 : 218, 700))
   })

@@ -1,4 +1,5 @@
-import { bone, box, Clay, egg, type Field, half, mix, ring, type Shell, step, type V3 } from './clay.ts'
+import { or } from '../../../core/must'
+import { bone, Clay, egg, type Field, mix, type Shell, step, type V3 } from './clay.ts'
 import type { Frame } from './frame.ts'
 import type { Part } from './figure.ts'
 import { wire } from './wire.ts'
@@ -71,8 +72,8 @@ const brim = (h: Hat, out: (a: number) => number, droop: number, thick = 0.004, 
     const x = C[0] + r * c
     return [x, r * s, rim(h, x) + 0.006 - droop * max(0, far) ** 2 + side * thick * (1 - 0.5 * t)]
   }
-  for (const side of [1, -1])
-    for (let i = 0; i <= N; i++)
+  for (const side of [1, -1]) {
+    for (let i = 0; i <= N; i++) {
       for (let j = 0; j <= M; j++) {
         const a = -wide + (i / N) * 2 * wide
         const t = j / M
@@ -83,18 +84,21 @@ const brim = (h: Hat, out: (a: number) => number, droop: number, thick = 0.004, 
           [u[0] - o[0], u[1] - o[1], u[2] - o[2]],
           [v[0] - o[0], v[1] - o[1], v[2] - o[2]],
         ]
-        const n = [e[1] * d[2] - e[2] * d[1], e[2] * d[0] - e[0] * d[2], e[0] * d[1] - e[1] * d[0]]
-        const l = Math.hypot(n[0], n[1], n[2]) || 1
-        const w = n[2] / l > 0 === side > 0 ? 1 / l : -1 / l
+        const n = [e[1]! * d[2]! - e[2]! * d[1]!, e[2]! * d[0]! - e[0]! * d[2]!, e[0]! * d[1]! - e[1]! * d[0]!]
+        const l = or(Math.hypot(n[0]!, n[1]!, n[2]!), 1)
+        const w = n[2]! / l > 0 === side > 0 ? 1 / l : -1 / l
         p.push(...o)
-        q.push(n[0] * w, n[1] * w, n[2] * w)
+        q.push(n[0]! * w, n[1]! * w, n[2]! * w)
       }
+    }
+  }
   const K = (N + 1) * (M + 1)
-  for (let i = 0; i < N; i++)
+  for (let i = 0; i < N; i++) {
     for (let j = 0; j < M; j++) {
       const [a, b] = [i * (M + 1) + j, (i + 1) * (M + 1) + j]
       idx.push(a, a + 1, b, b, a + 1, b + 1, K + a, K + b, K + a + 1, K + b, K + b + 1, K + a + 1)
     }
+  }
   // The edge.
   for (let i = 0; i < N; i++) {
     const [a, b] = [i * (M + 1) + M, (i + 1) * (M + 1) + M]
@@ -112,8 +116,10 @@ const belt =
   }
 
 export const hat = (h: Hat): Array<Bit> => {
-  if (h === 'own') return []
-  if (h === 'cap')
+  if (h === 'own') {
+    return []
+  }
+  if (h === 'cap') {
     return [
       {
         slot: 'hat',
@@ -131,7 +137,8 @@ export const hat = (h: Hat): Array<Bit> => {
       },
       { slot: 'hat', tone: 0.72, stuff: 'cotton', shell: peak('cap', 0.088) },
     ]
-  if (h === 'beanie')
+  }
+  if (h === 'beanie') {
     return [
       {
         slot: 'hat',
@@ -157,7 +164,8 @@ export const hat = (h: Hat): Array<Bit> => {
         ),
       },
     ]
-  if (h === 'hard')
+  }
+  if (h === 'hard') {
     return [
       {
         slot: 'hat',
@@ -178,6 +186,7 @@ export const hat = (h: Hat): Array<Bit> => {
         shell: brim('hard', (a) => 0.026 + 0.03 * max(0, cos(a)) ** 3, 2.2, 0.0045),
       },
     ]
+  }
   if (h === 'chef') {
     const c = new Clay().add(bone([C[0] - 0.01, 0, 0.29], [C[0] - 0.014, 0, 0.36], 0.118, 0.122))
     for (let i = 0; i < 7; i++) {
@@ -205,7 +214,7 @@ export const hat = (h: Hat): Array<Bit> => {
       },
     ]
   }
-  if (h === 'top')
+  if (h === 'top') {
     return [
       {
         slot: 'hat',
@@ -239,7 +248,8 @@ export const hat = (h: Hat): Array<Bit> => {
         ),
       },
     ]
-  if (h === 'police')
+  }
+  if (h === 'police') {
     return [
       {
         slot: 'hat',
@@ -282,7 +292,8 @@ export const hat = (h: Hat): Array<Bit> => {
         },
       },
     ]
-  if (h === 'straw')
+  }
+  if (h === 'straw') {
     return [
       {
         slot: 'hat',
@@ -300,7 +311,8 @@ export const hat = (h: Hat): Array<Bit> => {
       { slot: 'hat', tone: 0.96, stuff: 'knit', shell: brim('straw', (a) => 0.105 + 0.006 * sin(a * 3), 1.5, 0.0035) },
       { slot: 'extra', stuff: 'silk', cloth: full(new Clay().add(belt('straw', 0.0225, 0.022, 0.013)), 0.0095) },
     ]
-  if (h === 'bucket')
+  }
+  if (h === 'bucket') {
     return [
       {
         slot: 'hat',
@@ -320,7 +332,8 @@ export const hat = (h: Hat): Array<Bit> => {
         ),
       },
     ]
-  if (h === 'helmet')
+  }
+  if (h === 'helmet') {
     return [
       {
         slot: 'hat',
@@ -340,7 +353,8 @@ export const hat = (h: Hat): Array<Bit> => {
         cloth: full(new Clay().add(dome(0.02, 0.01)).keep(above('helmet', 0.01))),
       },
     ]
-  if (h === 'flat')
+  }
+  if (h === 'flat') {
     return [
       {
         slot: 'hat',
@@ -356,7 +370,8 @@ export const hat = (h: Hat): Array<Bit> => {
       },
       { slot: 'hat', tone: 0.78, stuff: 'wool', shell: peak('flat', 0.05, 0.85) },
     ]
-  if (h === 'flyer')
+  }
+  if (h === 'flyer') {
     return [
       { slot: 'hat', stuff: 'leather', cloth: flyer() },
       {
@@ -374,6 +389,7 @@ export const hat = (h: Hat): Array<Bit> => {
         },
       },
     ]
+  }
   // A visor: a band, and a peak.
   return [
     {
@@ -433,8 +449,11 @@ const goggles = (f: Frame, up: boolean): Array<Bit> => {
     }
     for (let k = 0; k < 12; k++) {
       const q = (n + m) / 2
-      if (cap(...at(q)) < 0) n = q
-      else m = q
+      if (cap(...at(q)) < 0) {
+        n = q
+      } else {
+        m = q
+      }
     }
     return at(n + 0.003)
   })
@@ -461,7 +480,7 @@ const goggles = (f: Frame, up: boolean): Array<Bit> => {
     loop.forEach((_, k) => {
       const w = at((k / m) * 2 * PI, r, 0.004)
       p.push(...w)
-      q.push(...[0, 1, 2].map((e) => n[e] + (w[e] - o[e]) * 7))
+      q.push(...[0, 1, 2].map((e) => n[e]! + (w[e]! - o[e]!) * 7))
       i.push(0, k + 1, ((k + 1) % m) + 1)
     })
     l.push(
@@ -508,7 +527,9 @@ const goggles = (f: Frame, up: boolean): Array<Bit> => {
 }
 
 export const specs = (f: Frame, g: Glasses): Array<Bit> => {
-  if (g === 'goggles' || g === 'perched') return goggles(f, g === 'perched')
+  if (g === 'goggles' || g === 'perched') {
+    return goggles(f, g === 'perched')
+  }
   const r = f.eye * 1.36
   const flat = g === 'shades' || g === 'safety' ? 0.78 : g === 'square' ? 0.8 : 1
   const n = g === 'round' ? 1 : 0.5
@@ -516,10 +537,10 @@ export const specs = (f: Frame, g: Glasses): Array<Bit> => {
   const X = (y: number) => EYE[0] + f.eye + 0.0135 - y * y * 3.4
   const w = g === 'round' ? 0.0021 : g === 'safety' ? 0.0022 : 0.0034
   const l: Array<Bit> = []
-  const ink = {
-    tone: (g === 'round' ? [0.42, 0.31, 0.13] : g === 'safety' ? [0.5, 0.52, 0.55] : [0.02, 0.014, 0.012]) as V3,
-    stuff: g === 'round' ? ('metal' as const) : ('gloss' as const),
-    slot: 'white' as const,
+  const ink: Bit = {
+    tone: g === 'round' ? [0.42, 0.31, 0.13] : g === 'safety' ? [0.5, 0.52, 0.55] : [0.02, 0.014, 0.012],
+    stuff: g === 'round' ? 'metal' : 'gloss',
+    slot: 'white',
   }
   const m = 28
   for (const s of [1, -1]) {
@@ -552,8 +573,11 @@ export const specs = (f: Frame, g: Glasses): Array<Bit> => {
         p.push(...v)
         q.push(0.96, (v[1] - s * EYE[1]) * 6, (v[2] - EYE[2]) * 6)
         const [a, b] = [k + 1, ((k + 1) % m) + 1]
-        if (s > 0) i.push(0, a, b)
-        else i.push(0, b, a)
+        if (s > 0) {
+          i.push(0, a, b)
+        } else {
+          i.push(0, b, a)
+        }
       })
       l.push({
         slot: 'white',
@@ -577,6 +601,3 @@ export const specs = (f: Frame, g: Glasses): Array<Bit> => {
   })
   return l
 }
-void box
-void half
-void ring

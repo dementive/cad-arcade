@@ -44,7 +44,7 @@ float fbm(vec2 p, float n){ return n2(p * n, n) * .5 + n2(p * n * 2., n * 2.) * 
 
 export class Floor {
   /** All in one, for a material has only so many pictures: 0 the bottom, 1 froth, 2 ice, 3 the net of light. */
-  private to = new WebGLArrayRenderTarget(SIZE, SIZE, 4, {
+  private readonly to = new WebGLArrayRenderTarget(SIZE, SIZE, 4, {
     type: UnsignedByteType,
     format: RGBAFormat,
     wrapS: RepeatWrapping,
@@ -57,7 +57,7 @@ export class Floor {
   })
   readonly u = { uFloor: { value: this.to.texture as Texture } }
   private drawn = false
-  private stones = new ShaderMaterial({
+  private readonly stones = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -90,7 +90,7 @@ export class Floor {
       }`,
   })
   /** Bubbles in rafts and rows: the higher the number, the less foam it takes to show there. */
-  private froth = new ShaderMaterial({
+  private readonly froth = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -109,7 +109,7 @@ export class Floor {
       }`,
   })
   /** Cracks, bubbles, drifts of snow, and what skates have scratched. */
-  private ice = new ShaderMaterial({
+  private readonly ice = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -137,11 +137,11 @@ export class Floor {
         gl_FragColor = vec4(min(line, 1.), bub, clamp((drift - .5) * 1.9 + .5, 0., 1.), skate);
       }`,
   })
-  private light: ShaderMaterial
-  private quad = new FullScreenQuad(this.stones)
-  private stage = new Scene()
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private cloth: Mesh
+  private readonly light: ShaderMaterial
+  private readonly quad = new FullScreenQuad(this.stones)
+  private readonly stage = new Scene()
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly cloth: Mesh
 
   constructor(waves: Texture) {
     this.light = new ShaderMaterial({
@@ -164,13 +164,18 @@ export class Floor {
     const m = 13
     const at: Array<number> = []
     const index: Array<number> = []
-    for (let j = -m; j <= n + m; j++) for (let i = -m; i <= n + m; i++) at.push(i / n, j / n, 0)
+    for (let j = -m; j <= n + m; j++) {
+      for (let i = -m; i <= n + m; i++) {
+        at.push(i / n, j / n, 0)
+      }
+    }
     const w = n + 2 * m + 1
-    for (let j = 0; j < w - 1; j++)
+    for (let j = 0; j < w - 1; j++) {
       for (let i = 0; i < w - 1; i++) {
         const q = i + w * j
         index.push(q, q + 1, q + w + 1, q, q + w + 1, q + w)
       }
+    }
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3))
     g.setIndex(index)
@@ -184,7 +189,9 @@ export class Floor {
 
   /** `near`: somebody can see the bottom. */
   update(gl: WebGLRenderer, near: boolean) {
-    if (this.drawn && !near) return
+    if (this.drawn && !near) {
+      return
+    }
     const was = gl.getRenderTarget()
     // The last one to be drawn makes the small copies of all of them.
     if (!this.drawn) {
@@ -201,7 +208,8 @@ export class Floor {
     gl.setRenderTarget(was)
   }
   dispose() {
-    for (const q of [this.to, this.ice, this.froth, this.stones, this.light, this.quad, this.cloth.geometry])
+    for (const q of [this.to, this.ice, this.froth, this.stones, this.light, this.quad, this.cloth.geometry]) {
       q.dispose()
+    }
   }
 }

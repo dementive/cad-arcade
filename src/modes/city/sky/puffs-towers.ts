@@ -7,12 +7,14 @@ import {
   NoBlending,
   RGBAFormat,
   ShaderMaterial,
+  type Texture,
   UnsignedByteType,
   Vector2,
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three'
 import type { Steps } from '../plan/pace'
+import { Pass } from './pass'
 import { Stage, quads, target } from './puffs-bake'
 import { type Rng, rng } from './puffs-field'
 
@@ -31,7 +33,9 @@ type Ball = { x: number; y: number; z: number; rx: number; ry: number; rz: numbe
 const pile = (out: Array<Ball>, r: Rng, b: Ball, level: number, deepest: number, fan: number) => {
   out.push(b)
   const k0 = Math.min(b.rx, b.ry)
-  if (level >= deepest || k0 < 0.0006) return
+  if (level >= deepest || k0 < 0.0006) {
+    return
+  }
   const n = Math.round((level === 0 ? 5 + r() * 3 : level === 1 ? 4 + r() * 3 : 3 + r() * 2.5) * fan)
   for (let i = 0; i < n; i++) {
     // Toward whoever looks, and to the sides and up; not downward.
@@ -118,7 +122,7 @@ const tower = (r: Rng, h: number, w: number, tall: boolean): Array<Ball> => {
   // Shoulders: lower puffs to the sides, the base of the pile.
   const sh = 3 + Math.floor(r() * 3)
   for (let i = 0; i < sh; i++) {
-    const side = i % 2 ? 1 : -1,
+    const side = i % 2 !== 0 ? 1 : -1,
       rad = h * (0.15 + 0.12 * r())
     pile(
       out,
@@ -138,13 +142,16 @@ const tower = (r: Rng, h: number, w: number, tall: boolean): Array<Ball> => {
   }
   // Nothing higher than meant: squeeze.
   let top = 0
-  for (const b of out) top = Math.max(top, b.y + b.ry)
+  for (const b of out) {
+    top = Math.max(top, b.y + b.ry)
+  }
   const f = Math.min(1, (h * 1.04) / top)
-  if (f < 1)
+  if (f < 1) {
     for (const b of out) {
       b.y *= f
       b.ry *= f
     }
+  }
   return out
 }
 
@@ -162,7 +169,7 @@ const towerField = (seed: number): Float32Array => {
   const count = 30 + Math.floor(r() * 10)
   for (let c = 0; c < count; c++) {
     let pick = r() * total,
-      clump = clumps[0]
+      clump = clumps[0]!
     for (const q of clumps) {
       pick -= q.weight
       if (pick <= 0) {
@@ -183,7 +190,9 @@ const towerField = (seed: number): Float32Array => {
     for (const b of balls) {
       for (const sh of [-6.2831853, 0, 6.2831853]) {
         const cx = ox + b.x + sh
-        if (cx + b.rx < 0 || cx - b.rx > 6.2831853) continue
+        if (cx + b.rx < 0 || cx - b.rx > 6.2831853) {
+          continue
+        }
         flat.push(cx, base + b.y, b.z, b.rx, b.ry, b.rz, rank, dist, base, h)
       }
     }
@@ -305,10 +314,10 @@ export function* bakeTowers(gl: WebGLRenderer, seed: number): Steps<[WebGLRender
     depthFunc: LessDepth,
     blending: NoBlending,
   })
-  const blur = new ShaderMaterial({
+  const blur = new Pass({
     vertexShader: VERT,
     fragmentShader: BLUR,
-    uniforms: { uTex: { value: null }, uStep: { value: new Vector2() }, uFirst: { value: 1 } },
+    uniforms: { uTex: { value: null as Texture | null }, uStep: { value: new Vector2() }, uFirst: { value: 1 } },
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -353,8 +362,12 @@ export function* bakeTowers(gl: WebGLRenderer, seed: number): Steps<[WebGLRender
   stage.full(gl, compose, finalA)
   stage.full(gl, fill, finalB)
   yield
-  for (const m of [stamp, blur, compose, fill]) m.dispose()
-  for (const t of [norm, about, tmp, b1, b2]) t.dispose()
+  for (const m of [stamp, blur, compose, fill]) {
+    m.dispose()
+  }
+  for (const t of [norm, about, tmp, b1, b2]) {
+    t.dispose()
+  }
   geometry.dispose()
   stage.dispose()
   gl.setClearColor(was, alpha)

@@ -1,5 +1,6 @@
 // The look of the mode: its colors, the materials with their shader patches for each surface, and the graffiti painted on walls and floors.
 
+import { must } from '../../core/must'
 import {
   CanvasTexture,
   Data3DTexture,
@@ -195,7 +196,7 @@ const patch = (material: MeshStandardMaterial, uniforms: ParkUniforms, k: number
         'if (!(dot(outgoingLight, vec3(1.0)) < 60.0)) outgoingLight = vec3(0.5);\n// Sun on metal: bright, not a hole in the picture.\nfloat glare = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));\nif (glare > 0.85) outgoingLight *= (0.85 + (glare - 0.85) / (1.0 + (glare - 0.85) * 1.1)) / glare;\n#include <opaque_fragment>',
       )
   }
-  material.customProgramCacheKey = () => paint + k + cover
+  material.customProgramCacheKey = () => `${paint}${k}${String(cover)}`
   return material
 }
 const plain = (extra = {}) => new MeshStandardMaterial({ envMapIntensity: 1, ...extra })
@@ -334,7 +335,7 @@ const canvas = (w: number, h: number) => {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  return { c, g: c.getContext('2d')! }
+  return { c, g: must(c.getContext('2d')) }
 }
 
 /** A throw-up: fat leaning letters, double outline, highlight, drips. */
@@ -342,25 +343,27 @@ const piece = (word: string, palette: Array<string>, random: () => number) => {
   const w = 1024
   const h = 420
   const { c, g } = canvas(w, h)
-  const [top, bottom, line] = palette
-  for (let i = 0; i < 7; i++) spray(g, w * (0.1 + 0.8 * random()), h * (0.3 + 0.4 * random()), 130, bottom, 260, random)
+  const [top = '', bottom = '', line = ''] = palette
+  for (let i = 0; i < 7; i++) {
+    spray(g, w * (0.1 + 0.8 * random()), h * (0.3 + 0.4 * random()), 130, bottom, 260, random)
+  }
   g.font = '900 230px "Arial Rounded MT Bold", "Marker Felt", Impact, sans-serif'
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
-  const widths = [...word].map((ch) => g.measureText(ch).width * 0.86)
+  const widths = Array.from(word).map((ch) => g.measureText(ch).width * 0.86)
   const total = widths.reduce((t, x) => t + x, 0)
   const fit = Math.min(1, (w * 0.86) / total)
   const layout: Array<{ ch: string; x: number; y: number; r: number; s: number }> = []
   let x = w / 2 - (total * fit) / 2
-  ;[...word].forEach((ch, i) => {
+  Array.from(word).forEach((ch, i) => {
     layout.push({
       ch,
-      x: x + (widths[i] * fit) / 2,
-      y: h * 0.48 + (i % 2 ? -14 : 14) + random() * 10,
+      x: x + (widths[i]! * fit) / 2,
+      y: h * 0.48 + (i % 2 !== 0 ? -14 : 14) + random() * 10,
       r: (random() - 0.5) * 0.26,
       s: fit * (1.02 + random() * 0.16),
     })
-    x += widths[i] * fit
+    x += widths[i]! * fit
   })
   const each = (draw: (ch: string) => void) => {
     for (const l of layout) {
@@ -380,7 +383,9 @@ const piece = (word: string, palette: Array<string>, random: () => number) => {
   g.strokeStyle = line
   g.lineWidth = 40
   each((ch) => {
-    for (let s = 0; s < 22; s += 4) g.strokeText(ch, s, s)
+    for (let s = 0; s < 22; s += 4) {
+      g.strokeText(ch, s, s)
+    }
   })
   const fill = g.createLinearGradient(0, -120, 0, 110)
   fill.addColorStop(0, top)
@@ -510,8 +515,9 @@ const sticker = (lines: Array<string>, bg: string, fg: string) => {
   g.textBaseline = 'middle'
   lines.forEach((line, i) => {
     let size = lines.length > 1 ? 84 : 120
-    do g.font = `900 ${size}px Impact, "Arial Black", sans-serif`
-    while (g.measureText(line).width > 430 && (size -= 4) > 10)
+    do {
+      g.font = `900 ${size}px Impact, "Arial Black", sans-serif`
+    } while (g.measureText(line).width > 430 && (size -= 4) > 10)
     g.fillText(line, 256, 114 + (i - (lines.length - 1) / 2) * 82)
   })
   return c
@@ -536,8 +542,9 @@ const label = (name: string) => {
   g.fillText('INSPECTED BY BURR', 320, 73)
   g.fillStyle = INK
   let size = 92
-  do g.font = `900 ${size}px Impact, "Arial Black", sans-serif`
-  while (g.measureText(name.toUpperCase()).width > 570 && (size -= 4) > 16)
+  do {
+    g.font = `900 ${size}px Impact, "Arial Black", sans-serif`
+  } while (g.measureText(name.toUpperCase()).width > 570 && (size -= 4) > 16)
   g.fillText(name.toUpperCase(), 320, 170)
   const r = seeded(name.length * 7 + 3)
   for (let x = 60; x < 420;) {
@@ -552,9 +559,12 @@ const label = (name: string) => {
 }
 
 /** Paint for walls and floors. Every patch is measured first, so nothing ever wraps round a corner. */
+/** A picture stuck to the part: a plane with its own material. */
+export type Decal = Mesh<PlaneGeometry, MeshStandardMaterial>
+
 export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause) => {
   const random = seeded(23)
-  const meshes: Array<Mesh> = []
+  const meshes: Array<Decal> = []
   const { field } = park
   const t = new Vector3()
   const basis = (normal: Vector3, turn: number) => {
@@ -570,7 +580,9 @@ export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause)
         t.copy(at)
           .addScaledVector(b.x, (i / 6) * w)
           .addScaledVector(b.y, (j / 4) * h)
-        if (Math.abs(field.at(t)) > 0.16 || field.at(t.addScaledVector(b.z, 1.5)) < 1.2) return false
+        if (Math.abs(field.at(t)) > 0.16 || field.at(t.addScaledVector(b.z, 1.5)) < 1.2) {
+          return false
+        }
       }
     }
     return true
@@ -605,7 +617,9 @@ export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause)
     )
     const geometry = new PlaneGeometry(w, h)
     const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(b.x, b.y, b.z))
-    if (Math.abs(b.z.z) <= 0.9) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), turn))
+    if (Math.abs(b.z.z) <= 0.9) {
+      q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), turn))
+    }
     geometry.applyMatrix4(new Matrix4().compose(t.copy(at).addScaledVector(b.z, 0.035), q, new Vector3(1, 1, 1)))
     const mesh = new Mesh(geometry, material)
     mesh.receiveShadow = true
@@ -616,22 +630,28 @@ export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause)
   const wall = (image: HTMLCanvasElement, widths: Array<number>, tilt: number, glossy = false) => {
     let best: { p: Vector3; b: ReturnType<typeof basis>; w: number } | null = null
     let score = 0
-    for (let n = 0; n < 260 && park.walls.length; n++) {
-      const w = park.walls[(random() * park.walls.length) | 0]
-      if (Math.abs(w.normal.z) > 0.12) continue
+    for (let n = 0; n < 260 && park.walls.length !== 0; n++) {
+      const w = park.walls[(random() * park.walls.length) | 0]!
+      if (Math.abs(w.normal.z) > 0.12) {
+        continue
+      }
       const b = basis(w.normal, 0)
       const p = w.point.clone()
       p.z += random() * 10 - 6
       const room = Math.min(50, ...used.map((u) => u.p.distanceTo(p) - u.r))
       for (const width of widths) {
         const h = (width * image.height) / image.width
-        if (room < width / 2 + 2 || width + room * 0.3 <= score || !fits(p, b, width * 1.04, h * 1.04)) continue
+        if (room < width / 2 + 2 || width + room * 0.3 <= score || !fits(p, b, width * 1.04, h * 1.04)) {
+          continue
+        }
         score = width + room * 0.3
         best = { p, b, w: width }
         break
       }
     }
-    if (!best) return
+    if (!best) {
+      return
+    }
     used.push({ p: best.p, r: best.w / 2 })
     hang(image, best.p, best.b, best.w, (best.w * image.height) / image.width, (random() - 0.5) * tilt, glossy)
   }
@@ -639,19 +659,23 @@ export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause)
   const ground = (image: HTMLCanvasElement, widths: Array<number>, glossy = false) => {
     let best: { p: Vector3; b: ReturnType<typeof basis>; w: number } | null = null
     let score = 0
-    for (let n = 0; n < 240 && spots.length; n++) {
-      const p = spots[(random() * spots.length) | 0]
+    for (let n = 0; n < 240 && spots.length !== 0; n++) {
+      const p = spots[(random() * spots.length) | 0]!
       const b = basis(new Vector3(0, 0, 1), random() * 6.283)
       const room = Math.min(60, ...used.map((u) => u.p.distanceTo(p) - u.r))
       for (const width of widths) {
         const h = (width * image.height) / image.width
-        if (room < width / 2 + 3 || width + room * 0.3 <= score || !fits(p, b, width, h)) continue
+        if (room < width / 2 + 3 || width + room * 0.3 <= score || !fits(p, b, width, h)) {
+          continue
+        }
         score = width + room * 0.3
         best = { p, b, w: width }
         break
       }
     }
-    if (!best) return
+    if (!best) {
+      return
+    }
     used.push({ p: best.p, r: best.w / 2 })
     hang(image, best.p, best.b, best.w, (best.w * image.height) / image.width, 0, glossy)
   }
@@ -661,29 +685,32 @@ export const graffiti = async (park: Park, uniforms: ParkUniforms, pause: Pause)
   const stickers = [...stickersOf(talk), ...STICKERS.slice(3)]
   const art: Array<() => void> = [
     ...[...PIECES.slice(0, 6), steady(PIECES.slice(6), own(0)), steady(PIECES.slice(6), own(1))].map(
-      (word, i) => () => wall(piece(word, PALETTES[i % PALETTES.length], random), [36, 30, 24, 18, 13], 0.1),
+      (word, i) => () => wall(piece(word, PALETTES[i % PALETTES.length]!, random), [36, 30, 24, 18, 13], 0.1),
     ),
     () => wall(label(name), [15, 11, 8], 0.12, true),
     ...[
       ...GRAFFITI_TAGS.slice(0, 7),
       ...[0, 1, 2, 3].map((i) => steady([...tagsOf(talk), ...GRAFFITI_TAGS.slice(7)], own(i * 3))),
-    ].map((word, i) => () => wall(tag(word, [CORAL, TEAL, INK, PINK][i % 4], random), [12, 9, 6], 0.4)),
+    ].map((word, i) => () => wall(tag(word, [CORAL, TEAL, INK, PINK][i % 4]!, random), [12, 9, 6], 0.4)),
     () => ground(smiley(random), [20, 15, 11]),
-    () => ground(piece('BURR', PALETTES[0], random), [38, 28, 20]),
+    () => ground(piece('BURR', PALETTES[0]!, random), [38, 28, 20]),
     () => ground(label(name), [13, 9], true),
     () => ground(sticker(['DEBURR', 'OR DIE'], INK, LIME), [10, 7], true),
-    () => ground(piece('NO DWELL', PALETTES[1], random), [34, 26, 18]),
+    () => ground(piece('NO DWELL', PALETTES[1]!, random), [34, 26, 18]),
     () => ground(sticker(['I BRAKE FOR', 'TOLERANCES'], '#ff2e4d', '#fff'), [10, 7], true),
     () => ground(sticker(['THIS SIDE', 'UP (Z+)'], TEAL, CREAM), [10, 7], true),
     ...[0, 1, 2].map((i) => () => {
-      const [bg, fg] = [
+      const [bg = '', fg = ''] = [
         [SUNNY, INK],
         [CORAL, CREAM],
         [INK, SUNNY],
-      ][i]
+      ][i]!
       const image = sticker(steady(stickers, own(i * 4)), bg, fg)
-      if (i) ground(image, [10, 7], true)
-      else wall(image, [10, 7], 0.2, true)
+      if (i !== 0) {
+        ground(image, [10, 7], true)
+      } else {
+        wall(image, [10, 7], 0.2, true)
+      }
     }),
     () => {
       const { who, line } = steady(ADVERTS, own(3))

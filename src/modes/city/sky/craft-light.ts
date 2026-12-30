@@ -1,25 +1,8 @@
 /* Small aeroplanes, gliders, parachutes and the goose. */
 import { box, faces, merge, slab } from '../render/models'
 import { rows } from './craft-airliners'
-import {
-  DARK,
-  GLASS,
-  Geo,
-  Model,
-  P3,
-  STEEL,
-  WHITE,
-  ball,
-  both,
-  crew,
-  fin,
-  prop,
-  rod,
-  tips,
-  tube,
-  tire,
-  wing,
-} from './craft-parts'
+import type { Geo, Model, P3 } from './craft-parts'
+import { DARK, GLASS, STEEL, WHITE, ball, both, crew, fin, prop, rod, tips, tube, tire, wing } from './craft-parts'
 
 // ---------------------------------------------------------------- small aeroplanes
 
@@ -52,10 +35,10 @@ const biplaneWith = (hull: string, wings: string, extra: Array<Geo> = [], planes
       ),
       ...[0.95].flatMap((y) =>
         [0.12, 0.42].map((x) =>
-          rod([x, s * y, planes[0] + 0.05], [x + 0.08, s * y, planes[planes.length - 1] + 0.04], 0.013, '#7a5a3c'),
+          rod([x, s * y, planes[0]! + 0.05], [x + 0.08, s * y, planes[planes.length - 1]! + 0.04], 0.013, '#7a5a3c'),
         ),
       ),
-      rod([0.35, s * 0.14, 0.15], [0.35, s * 0.24, planes[planes.length - 1]], 0.013, '#7a5a3c'),
+      rod([0.35, s * 0.14, 0.15], [0.35, s * 0.24, planes[planes.length - 1]!], 0.013, '#7a5a3c'),
       wing(s, -1.35, [0.02, 0.5], [0.3, 0.2], 0.04, [0.04, 0.05], wings, 0.03),
       rod([0.45, s * 0.1, -0.14], [0.45, s * 0.3, -0.36], 0.018, STEEL),
       ...tire(0.45, s * 0.31, -0.36, 0.1, 0.05),
@@ -450,10 +433,12 @@ const canopy = (a: string, b: string, wide = 1.15, up = 1.25): Array<Geo> => {
           [4, 3, 2, 5],
           [0, 4, 5, 1],
         ],
-        i % 2 ? a : b,
+        i % 2 !== 0 ? a : b,
       ),
     )
-    if (i % 2 === 0) out.push(rod(p(u0, 0.1, 0), [0, u0 < 0 ? -0.07 : 0.07, 0.28], 0.005, '#d9dde0', 3))
+    if (i % 2 === 0) {
+      out.push(rod(p(u0, 0.1, 0), [0, u0 < 0 ? -0.07 : 0.07, 0.28], 0.005, '#d9dde0', 3))
+    }
   }
   out.push(rod(p1(wide, up), [0, 0.07, 0.28], 0.005, '#d9dde0', 3))
   return out
@@ -561,8 +546,8 @@ export const goose = (): Model => ({
     ),
   ]).map((geo, i) => ({
     geo,
-    at: [[0.02, i ? -0.04 : 0.04, 0.03]],
+    at: [[0.02, i !== 0 ? -0.04 : 0.04, 0.03]],
     axis: 'x' as const,
-    swing: (t: number, k: number) => (i ? -1 : 1) * (0.1 + Math.sin(t * 9 + k * 1.3) * 0.65),
+    swing: (t: number, k: number) => (i !== 0 ? -1 : 1) * (0.1 + Math.sin(t * 9 + k * 1.3) * 0.65),
   })),
 })

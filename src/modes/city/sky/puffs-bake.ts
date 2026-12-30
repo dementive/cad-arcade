@@ -18,11 +18,13 @@ import {
   RepeatWrapping,
   Scene,
   ShaderMaterial,
+  type Texture,
   Vector2,
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three'
 import type { Steps } from '../plan/pace'
+import { Pass } from './pass'
 import { FIELD, STRIDE, puffField } from './puffs-field'
 
 /** Texels along the edge of the picture of the small clouds. */
@@ -39,12 +41,14 @@ export const target = (w: number, h: number, mips = false, depth = false) => {
     depthBuffer: depth,
     generateMipmaps: mips,
   })
-  if (mips) t.texture.anisotropy = 8
+  if (mips) {
+    t.texture.anisotropy = 8
+  }
   return t
 }
 
 /** A placeholder to draw with until the real one is baked: nothing in it. */
-export const empty = () => new DataTexture(new Uint8Array(4), 1, 1)
+export const empty = (): Texture => new DataTexture(new Uint8Array(4), 1, 1)
 
 /** Draws one shader over a whole target, or a heap of instanced quads onto it. */
 export class Stage {
@@ -85,8 +89,11 @@ export const quads = (data: Float32Array, stride: number, names: Array<[string, 
   let at = 0
   for (const [name, size] of names) {
     const part = new Float32Array((data.length / stride) * size)
-    for (let i = 0; i < data.length / stride; i++)
-      for (let k = 0; k < size; k++) part[i * size + k] = data[i * stride + at + k]
+    for (let i = 0; i < data.length / stride; i++) {
+      for (let k = 0; k < size; k++) {
+        part[i * size + k] = data[i * stride + at + k]!
+      }
+    }
     g.setAttribute(name, new InstancedBufferAttribute(part, size))
     at += size
   }
@@ -194,10 +201,10 @@ export function* bakePuffs(gl: WebGLRenderer, seed: number): Steps<WebGLRenderTa
     blendSrcAlpha: OneFactor,
     blendDstAlpha: OneFactor,
   })
-  const blur = new ShaderMaterial({
+  const blur = new Pass({
     vertexShader: FULL_VERT,
     fragmentShader: BLUR,
-    uniforms: { uTex: { value: null }, uStep: { value: new Vector2() }, uCover: { value: 1 } },
+    uniforms: { uTex: { value: null as Texture | null }, uStep: { value: new Vector2() }, uCover: { value: 1 } },
     depthTest: false,
     depthWrite: false,
     blending: NoBlending,
@@ -234,8 +241,12 @@ export function* bakePuffs(gl: WebGLRenderer, seed: number): Steps<WebGLRenderTa
   yield
   stage.full(gl, done, final)
   yield
-  for (const m of [stamp, blur, done]) m.dispose()
-  for (const t of [stamped, tmp, b1, b2]) t.dispose()
+  for (const m of [stamp, blur, done]) {
+    m.dispose()
+  }
+  for (const t of [stamped, tmp, b1, b2]) {
+    t.dispose()
+  }
   geometry.dispose()
   stage.dispose()
   gl.setClearColor(was, alpha)

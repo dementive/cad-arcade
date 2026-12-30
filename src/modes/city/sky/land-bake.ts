@@ -12,7 +12,8 @@ import {
   OrthographicCamera,
   PlaneGeometry,
   RGBAFormat,
-  ShaderMaterial,
+  type IUniform,
+  type ShaderMaterial,
   type Texture,
   Vector2,
   Vector4,
@@ -20,6 +21,8 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import type { Steps } from '../plan/pace'
+import { must } from '../../../core/must'
+import { Pass } from './pass'
 
 /** How wide the sharp map and the wide map are, in units (one is five meters), and how many pixels each has. */
 export const NEAR = { span: 7000, size: 2048, octaves: 6 }
@@ -204,8 +207,8 @@ vec2 terrain(vec2 p, int oct){
 `
 
 const VERT = 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
-const pass = (frag: string, uniforms: Record<string, { value: unknown }>) =>
-  new ShaderMaterial({
+const pass = <U extends Record<string, IUniform>>(frag: string, uniforms: U) =>
+  new Pass({
     glslVersion: GLSL3,
     vertexShader: VERT,
     fragmentShader: `precision highp float; precision highp sampler2D; in vec2 vUv; layout(location = 0) out vec4 o; ${frag}`,
@@ -275,21 +278,22 @@ export const placeOf = (seed: number) => {
 
 /** The maps of the land and sea floor. */
 export class Terrain {
-  near!: WebGLRenderTarget
-  wide!: WebGLRenderTarget
-  bound!: WebGLRenderTarget
-  private quad = new Mesh(new PlaneGeometry(2, 2))
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  private mFill = pass(FILL, {
+  /** Once baked. */
+  near: WebGLRenderTarget | undefined
+  wide: WebGLRenderTarget | undefined
+  bound: WebGLRenderTarget | undefined
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2))
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly mFill = pass(FILL, {
     uC: { value: new Vector2() },
     uSpan: { value: 1 },
     uSeed: { value: 0 },
     uOct: { value: 6 },
     uFeat: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
   })
-  private mFinish = pass(FINISH, { uRaw: { value: null as Texture | null }, uTexel: { value: 1 } })
-  private mBound = pass(BOUNDS, { uWide: { value: null as Texture | null } })
-  private mProbe = pass(PROBE, { uNear: { value: null as Texture | null }, uLod: { value: 3 } })
+  private readonly mFinish = pass(FINISH, { uRaw: { value: null as Texture | null }, uTexel: { value: 1 } })
+  private readonly mBound = pass(BOUNDS, { uWide: { value: null as Texture | null } })
+  private readonly mProbe = pass(PROBE, { uNear: { value: null as Texture | null }, uLod: { value: 3 } })
   constructor() {
     this.quad.frustumCulled = false
   }
@@ -329,11 +333,11 @@ export class Terrain {
       magFilter: NearestFilter,
     })
     const u = this.mFill.uniforms
-    ;(u.uC.value as Vector2).copy(c)
+    u.uC.value.copy(c)
     u.uSpan.value = span
     u.uSeed.value = (seed % 997) * 1.37
     u.uOct.value = octaves
-    feat.forEach((f, i) => (u.uFeat.value as Array<Vector4>)[i].copy(f))
+    feat.forEach((f, i) => u.uFeat.value[i]!.copy(f))
     const bands = size / 256
     raw.scissorTest = true
     for (let i = 0; i < bands; i++) {
@@ -351,20 +355,23 @@ export class Terrain {
   }
   /** `feat`: islands that must be there, as x, y, half-length, height. */
   *bake(gl: WebGLRenderer, c: Vector2, seed: number, feat: Array<Vector4>): Steps {
-    this.near = this.map(NEAR.size, false, true)
-    this.wide = this.map(WIDE.size, true, true)
-    this.bound = this.map(BOUND, true, false)
-    for (const t of [this.near, this.wide]) {
+    const near = this.map(NEAR.size, false, true)
+    const wide = this.map(WIDE.size, true, true)
+    const bound = this.map(BOUND, true, false)
+    this.near = near
+    this.wide = wide
+    this.bound = bound
+    for (const t of [near, wide]) {
       t.texture.generateMipmaps = true
       t.texture.anisotropy = 8
     }
     this.quad.material = this.mFill
-    gl.setRenderTarget(this.wide)
+    gl.setRenderTarget(wide)
     yield gl.compileAsync(this.quad, this.eye)
-    yield* this.level(gl, this.wide, WIDE, c, seed, feat)
-    this.mBound.uniforms.uWide.value = this.wide.texture
-    this.draw(gl, this.mBound, this.bound)
-    yield* this.level(gl, this.near, NEAR, c, seed, feat)
+    yield* this.level(gl, wide, WIDE, c, seed, feat)
+    this.mBound.uniforms.uWide.value = wide.texture
+    this.draw(gl, this.mBound, bound)
+    yield* this.level(gl, near, NEAR, c, seed, feat)
     gl.setRenderTarget(null)
   }
   /** The near map, cell by cell: [height, dh/dx, dh/dy, water] for each of PROBE_SIZE squared places, rows from the south. */
@@ -377,7 +384,7 @@ export class Terrain {
       minFilter: NearestFilter,
       magFilter: NearestFilter,
     })
-    this.mProbe.uniforms.uNear.value = this.near.texture
+    this.mProbe.uniforms.uNear.value = must(this.near, 'near map').texture
     this.mProbe.uniforms.uLod.value = Math.log2(NEAR.size / PROBE_SIZE)
     this.draw(gl, this.mProbe, out)
     const data = new Float32Array(PROBE_SIZE * PROBE_SIZE * 4)
@@ -387,8 +394,12 @@ export class Terrain {
     return data
   }
   dispose() {
-    for (const t of [this.near, this.wide, this.bound]) t?.dispose()
-    for (const m of [this.mFill, this.mFinish, this.mBound, this.mProbe]) m.dispose()
+    for (const t of [this.near, this.wide, this.bound]) {
+      t?.dispose()
+    }
+    for (const m of [this.mFill, this.mFinish, this.mBound, this.mProbe]) {
+      m.dispose()
+    }
     this.quad.geometry.dispose()
   }
 }

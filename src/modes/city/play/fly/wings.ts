@@ -6,11 +6,11 @@ import type { Hit, Solid } from '../solid'
  * Heading, nose and lean are kept apart, so that nobody is ever upside down unless they asked for it.
  */
 const Z = new Vector3(0, 0, 1)
-const _v = new Vector3()
-const _w = new Vector3()
-const _s = new Vector3()
-const _q = new Quaternion()
-const _m = new Matrix4()
+const v_ = new Vector3()
+const w_ = new Vector3()
+const s_ = new Vector3()
+const q_ = new Quaternion()
+const m_ = new Matrix4()
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (a: number, b: number, v: number) => {
@@ -59,11 +59,14 @@ export class Body {
   /** How far off the nearest wall was, felt with a few whiskers, and how much room there is ahead. */
   close = 99
   ahead = 99
-  constructor(
-    readonly solid: Solid,
-    public r: number,
-    readonly least = 0.16,
-  ) {}
+  readonly solid: Solid
+  r: number
+  readonly least: number
+  constructor(solid: Solid, r: number, least = 0.16) {
+    this.solid = solid
+    this.r = r
+    this.least = least
+  }
   put(p: Vector3, yaw: number, pitch = 0, v = this.v) {
     this.p.copy(p)
     this.yaw = yaw
@@ -85,7 +88,7 @@ export class Body {
   }
   /** The model points along x, its left wing along y. */
   protected turn() {
-    this.q.setFromRotationMatrix(_m.makeBasis(this.fwd, _w.copy(this.right).negate(), this.up))
+    this.q.setFromRotationMatrix(m_.makeBasis(this.fwd, w_.copy(this.right).negate(), this.up))
   }
   /** Reads heading and nose off the way it points. */
   read() {
@@ -96,18 +99,18 @@ export class Body {
   /** How many seconds ahead it looks. */
   protected eyes = 0.75
   private whisk = 0
-  private pull = { yaw: 0, pitch: 0 }
+  private readonly pull = { yaw: 0, pitch: 0 }
   /** Feels for walls and turns the nose away from them, as much as `help`. Pointing somewhere on purpose is stronger. */
   protected feel(dt: number, help: number, stick: Stick) {
     const { solid, fwd, right, p, least } = this
     // Every other step will do.
     this.whisk ^= 1
-    if (this.whisk) {
+    if (this.whisk !== 0) {
       const reach = clamp(this.v * this.eyes, 3, 20)
-      const o = _w.copy(p)
+      const o = w_.copy(p)
       const far = (a: number, b: number, l: number) => {
-        _v.copy(fwd).addScaledVector(right, a).addScaledVector(Z, b).normalize()
-        return solid.ray(o, _v, l, least)
+        v_.copy(fwd).addScaledVector(right, a).addScaledVector(Z, b).normalize()
+        return solid.ray(o, v_, l, least)
       }
       const h = far(0, 0, reach)
       this.ahead = h ? h.d : 99
@@ -124,8 +127,11 @@ export class Body {
             far(0.9, 0, reach)?.d ?? reach,
             far(0, 0.8, reach)?.d ?? reach,
           ]
-          if (u > Math.max(a, b) * 1.15) pitch += c * 2.4
-          else yaw += (a > b ? 1 : -1) * c * 2.6
+          if (u > Math.max(a, b) * 1.15) {
+            pitch += c * 2.4
+          } else {
+            yaw += (a > b ? 1 : -1) * c * 2.6
+          }
         }
       }
       for (const [a, b] of [
@@ -133,14 +139,16 @@ export class Body {
         [0.55, 0],
         [0, 0.45],
         [0, -0.45],
-      ]) {
+      ] as const) {
         const l = reach * 0.42
         const d = far(a, b, l)?.d ?? 99
-        if (d > l) continue
+        if (d > l) {
+          continue
+        }
         close = Math.min(close, d * 0.5)
         const c = (1 - d / l) ** 1.5
-        yaw += Math.sign(a) * (a ? c * 1.3 : 0)
-        pitch -= Math.sign(b) * (b ? c * 1.1 : 0)
+        yaw += Math.sign(a) * (a !== 0 ? c * 1.3 : 0)
+        pitch -= Math.sign(b) * (b !== 0 ? c * 1.1 : 0)
       }
       this.close = close
       this.pull.yaw = yaw
@@ -180,15 +188,13 @@ export class Fighter extends Body {
   pullG = 0
   /** The weather and other planes push it about. */
   readonly wind = new Vector3()
-  protected eyes = 0.95
+  protected override eyes = 0.95
   /** How much tighter than usual it turns. */
   grip = 1
-  constructor(
-    solid: Solid,
-    public engine: Engine,
-    r = 0.36,
-  ) {
+  engine: Engine
+  constructor(solid: Solid, engine: Engine, r = 0.36) {
     super(solid, r)
+    this.engine = engine
     this.v = engine.cruise
   }
   /** Head on into something, and still flying: off it, somewhat surprised. */
@@ -207,7 +213,9 @@ export class Fighter extends Body {
   }
   /** Starts a trick if there is room for it. */
   trick(kind: Stunt, side = 1) {
-    if (this.stunt) return false
+    if (this.stunt) {
+      return false
+    }
     this.stunt = { kind, t: 0, side: side < 0 ? -1 : 1, from: this.bank }
     return true
   }
@@ -238,22 +246,24 @@ export class Fighter extends Body {
         this.pitch += stick.y * agile * 0.4 * dt
         this.pose()
         // And out of the way of whatever was coming.
-        _v.set(Math.sin(this.yaw), -Math.cos(this.yaw), 0)
-        this.knock.addScaledVector(_v, s.side * dt * 34 * Math.sin(k * Math.PI))
+        v_.set(Math.sin(this.yaw), -Math.cos(this.yaw), 0)
+        this.knock.addScaledVector(v_, s.side * dt * 34 * Math.sin(k * Math.PI))
       } else {
         // An arc in the plane of the wings' up, and half a roll before or after it.
         const arc =
           s.kind === 'loop' ? [0, 1, Math.PI * 2] : s.kind === 'immelmann' ? [0, 0.74, Math.PI] : [0.26, 1, Math.PI]
         const part = (from: number, to: number) =>
           e2(clamp((k - from) / (to - from))) - e2(clamp((was - from) / (to - from)))
-        const by = part(arc[0], arc[1]) * arc[2]
-        if (by) {
-          _q.setFromAxisAngle(this.right, by)
-          this.fwd.applyQuaternion(_q).normalize()
-          this.up.applyQuaternion(_q).normalize()
+        const by = part(arc[0]!, arc[1]!) * arc[2]!
+        if (by !== 0) {
+          q_.setFromAxisAngle(this.right, by)
+          this.fwd.applyQuaternion(q_).normalize()
+          this.up.applyQuaternion(q_).normalize()
         }
         const over = s.kind === 'immelmann' ? part(0.7, 1) : s.kind === 'split' ? part(0, 0.3) : 0
-        if (over) this.up.applyAxisAngle(this.fwd, over * Math.PI * s.side)
+        if (over !== 0) {
+          this.up.applyAxisAngle(this.fwd, over * Math.PI * s.side)
+        }
         this.right.crossVectors(this.fwd, this.up).normalize()
         this.turn()
         this.v = Math.max(this.v, e.cruise * 0.9)
@@ -264,7 +274,9 @@ export class Fighter extends Body {
         if (s.kind !== 'roll') {
           this.read()
           this.bank = 0
-        } else this.bank = 0
+        } else {
+          this.bank = 0
+        }
         this.wy = this.wp = 0
         this.pose()
       }
@@ -288,13 +300,15 @@ export class Fighter extends Body {
     }
     this.knock.multiplyScalar(Math.exp(-3.4 * dt))
     const h = this.go(
-      _s
+      s_
         .copy(this.fwd)
         .multiplyScalar(this.v * dt)
         .addScaledVector(this.knock, dt)
         .addScaledVector(this.wind, dt),
     )
-    if (!h) return null
+    if (!h) {
+      return null
+    }
     const head = -(this.fwd.x * h.nx + this.fwd.y * h.ny + this.fwd.z * h.nz)
     const b = this.bump
     Object.assign(b, {
@@ -312,7 +326,9 @@ export class Fighter extends Body {
       this.fwd.y += h.ny * (Math.max(0, head) + 0.12)
       this.fwd.z += h.nz * (Math.max(0, head) + 0.12)
       this.fwd.normalize()
-      if (this.stunt) this.stunt = null
+      if (this.stunt) {
+        this.stunt = null
+      }
       this.read()
       this.pitch = clamp(this.pitch, -1.2, 1.15)
       this.knock.x += h.nx * 2.4
@@ -359,16 +375,17 @@ export class Paper extends Body {
   low = 0
   /** Extra push, from a rubber band or a breath of wind. */
   thrust = 0
-  constructor(
-    solid: Solid,
-    public fold: Fold,
-  ) {
+  fold: Fold
+  constructor(solid: Solid, fold: Fold) {
     super(solid, 0.24, 0.1)
+    this.fold = fold
   }
   step(dt: number, stick: Stick): Bump | null {
     const { fold: f } = this
     this.phase += dt
-    if (this.crumpled || this.down) return this.fall(dt)
+    if (this.crumpled || this.down) {
+      return this.fall(dt)
+    }
     const v0 = f.speed * (1 + this.wet * 0.15)
     const share = this.v / v0
     // Too slow: the nose gets heavy, but it mushes down rather than falls.
@@ -405,7 +422,7 @@ export class Paper extends Body {
     this.thrust *= Math.exp(-1.6 * dt)
     const [cp, sp] = [Math.cos(path), Math.sin(path)]
     this.knock.multiplyScalar(Math.exp(-2.6 * dt))
-    const step = _s
+    const step = s_
       .set(
         Math.cos(this.yaw) * cp * this.v + this.air.x,
         Math.sin(this.yaw) * cp * this.v + this.air.y,
@@ -414,7 +431,9 @@ export class Paper extends Body {
       .add(this.knock)
       .multiplyScalar(dt)
     const h = this.go(step)
-    if (!h) return null
+    if (!h) {
+      return null
+    }
     const head = -(this.fwd.x * h.nx + this.fwd.y * h.ny + this.fwd.z * h.nz)
     const b = this.bump
     Object.assign(b, { nx: h.nx, ny: h.ny, nz: h.nz, what: h.what, speed: this.v, head, hard: false, skip: false })
@@ -471,7 +490,7 @@ export class Paper extends Body {
       this.pitch += 5 * dt * Math.min(1, this.knock.length() * 0.3)
       this.bank += 7 * dt * Math.min(1, this.knock.length() * 0.3)
       this.pose()
-      const h = this.go(_s.copy(this.knock).multiplyScalar(dt))
+      const h = this.go(s_.copy(this.knock).multiplyScalar(dt))
       if (h) {
         const k = this.knock
         const d = k.x * h.nx + k.y * h.ny + k.z * h.nz
@@ -489,12 +508,14 @@ export class Paper extends Body {
       return null
     }
     this.slide *= Math.exp(-2.4 * dt)
-    if (this.slide < 0.15) this.slide = 0
+    if (this.slide < 0.15) {
+      this.slide = 0
+    }
     this.v = this.slide
     this.pitch += (0.02 - this.pitch) * ease(8, dt)
-    this.bank += (0.1 * Math.sign(this.bank || 1) - this.bank) * ease(6, dt)
+    this.bank += (0.1 * Math.sign(this.bank !== 0 ? this.bank : 1) - this.bank) * ease(6, dt)
     this.pose()
-    this.go(_s.set(Math.cos(this.yaw) * this.slide * dt, Math.sin(this.yaw) * this.slide * dt, -2.2 * dt))
+    this.go(s_.set(Math.cos(this.yaw) * this.slide * dt, Math.sin(this.yaw) * this.slide * dt, -2.2 * dt))
     return null
   }
 }

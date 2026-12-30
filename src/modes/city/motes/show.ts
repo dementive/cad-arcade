@@ -6,14 +6,17 @@ import type { Motes } from './motes'
 type Kind = 'peony' | 'willow' | 'ring' | 'crackle' | 'heart' | 'nut' | 'palm' | 'double'
 const BURSTS: Array<Kind> = ['peony', 'willow', 'ring', 'crackle', 'heart', 'nut', 'palm', 'double', 'peony', 'willow']
 const HUES = ['#ff5a5a', '#ffb13d', '#ffe36b', '#6bff9a', '#59d8ff', '#7b8cff', '#d47bff', '#ff7bc4', '#ffffff']
-const pick = <T>(l: ReadonlyArray<T>) => l[Math.floor(Math.random() * l.length)]
+const pick = <T>(l: ReadonlyArray<T>) => l[Math.floor(Math.random() * l.length)]!
 const TAU = Math.PI * 2
 
 export class Show {
   private shells: Array<{ t: number; x: number; y: number; z: number; kind: Kind; big: number }> = []
   /** A shell has gone off. */
   onPop: () => void = () => {}
-  constructor(private m: Motes) {}
+  private readonly m: Motes
+  constructor(m: Motes) {
+    this.m = m
+  }
   /** So many a second, whatever the pictures do. */
   private dt = 0
   private some(rate: number) {
@@ -72,17 +75,28 @@ export class Show {
       this.rocket(x, y, low(x, y), top + up, after, kind, big)
     }
     const any = () => Math.random() * 2 - 1
-    for (let i = 0; i < 7; i++) go(i / 3 - 1, 0.3, 24 + 9 * Math.sin((i / 6) * Math.PI), i * 0.22, 'willow', 1.7)
+    for (let i = 0; i < 7; i++) {
+      go(i / 3 - 1, 0.3, 24 + 9 * Math.sin((i / 6) * Math.PI), i * 0.22, 'willow', 1.7)
+    }
     for (let i = 0; i < 9; i++) {
       const k = BURSTS[(i * 3) % BURSTS.length]
       const [u, h] = [0.25 + 0.75 * Math.random(), 20 + Math.random() * 26]
-      for (const s of [-1, 1]) go(s * u, any(), h, 4.5 + i * 0.95, k)
+      for (const s of [-1, 1]) {
+        go(s * u, any(), h, 4.5 + i * 0.95, k)
+      }
     }
-    for (let i = 0; i < 16; i++) go(any(), any(), 18 + Math.random() * 34, 13.6 + i * 0.5 + Math.random() * 0.2)
-    for (let i = 0; i < 3; i++) go(i * 0.7 - 0.7, 0, 34, 23, i === 1 ? 'nut' : 'heart', 2.2)
-    for (let i = 0; i < 22; i++)
-      go(any(), any(), 16 + Math.random() * 30, 26.5 + i * 0.19, i % 3 ? 'peony' : 'crackle', 1.6)
-    for (let i = 0; i < 5; i++) go(i / 2 - 1, 0, 40 + (i % 2) * 8, 31.6 + Math.abs(i - 2) * 0.12, 'willow', 3)
+    for (let i = 0; i < 16; i++) {
+      go(any(), any(), 18 + Math.random() * 34, 13.6 + i * 0.5 + Math.random() * 0.2)
+    }
+    for (let i = 0; i < 3; i++) {
+      go(i * 0.7 - 0.7, 0, 34, 23, i === 1 ? 'nut' : 'heart', 2.2)
+    }
+    for (let i = 0; i < 22; i++) {
+      go(any(), any(), 16 + Math.random() * 30, 26.5 + i * 0.19, i % 3 !== 0 ? 'peony' : 'crackle', 1.6)
+    }
+    for (let i = 0; i < 5; i++) {
+      go(i / 2 - 1, 0, 40 + (i % 2) * 8, 31.6 + Math.abs(i - 2) * 0.12, 'willow', 3)
+    }
   }
   private open({ x, y, z, kind, big }: { x: number; y: number; z: number; kind: Kind; big: number }) {
     // The same shell, only larger: further apart, faster and thicker.
@@ -144,8 +158,12 @@ export class Show {
       m.burst('peony', x, y, z, 90, { ...o, tint: b, after: 0.32, wide: 1.1 })
       this.shells.push({ t: 0.32, x, y, z, kind: 'crackle', big })
     }
-    if (kind === 'willow') for (let i = 0; i < 62; i++) m.train('willow', x, y, z, 3, { floor: -9999, lag: 0.17 })
-    if (kind === 'palm')
+    if (kind === 'willow') {
+      for (let i = 0; i < 62; i++) {
+        m.train('willow', x, y, z, 3, { floor: -9999, lag: 0.17 })
+      }
+    }
+    if (kind === 'palm') {
       for (let i = 0; i < 13; i++) {
         const q = (i / 13) * TAU
         m.train('willow', x, y, z, 11, {
@@ -157,6 +175,7 @@ export class Show {
           tint: a,
         })
       }
+    }
     if (kind === 'crackle') {
       m.burst('peony', x, y, z, 60, { ...o, wide: 0.8, tint: '#ffe2a0' })
       m.burst('crackle', x, y, z - 1, 80, { after: 0.85, over: 1.1 })
@@ -174,7 +193,7 @@ export class Show {
       }
       m.burst('peony', x, y, z, 60, { ...o, wide: 0.5 })
     }
-    if (kind === 'heart')
+    if (kind === 'heart') {
       for (let i = 0; i < 84; i++) {
         const q = (i / 84) * TAU
         draw(
@@ -184,6 +203,7 @@ export class Show {
           '#ff4d74',
         )
       }
+    }
     if (kind === 'nut') {
       for (let i = 0; i < 90; i++) {
         const q = (i / 90) * TAU
@@ -223,7 +243,9 @@ export class Show {
     off('shower', this.some(210), 15, 11)
     off('bead', this.some(120), 9, 8)
     off('jet', this.some(46), 6, 5)
-    if (this.some(13)) this.ring('billow', x, y, z + 0.5, 1, r + 0.5, 3, 2)
+    if (this.some(13) !== 0) {
+      this.ring('billow', x, y, z + 0.5, 1, r + 0.5, 3, 2)
+    }
   }
   /** Something has come down flat. `r`: how wide it is. */
   thud(x: number, y: number, z: number, r: number) {
@@ -237,11 +259,15 @@ export class Show {
     const { m } = this
     for (let i = this.some(40 + 60 * rising); i > 0; i--) {
       const p = at()
-      if (p) m.burst('foam', ...p, 1, { size: 0.7 + Math.random() * 0.8 })
+      if (p) {
+        m.burst('foam', ...p, 1, { size: 0.7 + Math.random() * 0.8 })
+      }
     }
     for (let i = this.some(26); i > 0; i--) {
       const p = at()
-      if (p) m.burst('suds', ...p, 2)
+      if (p) {
+        m.burst('suds', ...p, 2)
+      }
     }
     for (let i = this.some(16 * rising); i > 0; i--) {
       const p = at()
@@ -262,7 +288,9 @@ export class Show {
       m.burst('pass', x, y, z + 0.8, 5, { wide: 4 })
       m.burst('confetti', x, y, z + 0.5, 46, { tint: '#7ce0a8', size: 1.6, floor: z - 1 })
       m.burst('confetti', x, y, z + 0.5, 30, { size: 1.6, floor: z - 1 })
-    } else this.ring('dust', x, y, z, 18, 0.4, 3, 0.4, { size: 2.4 })
+    } else {
+      this.ring('dust', x, y, z, 18, 0.4, 3, 0.4, { size: 2.4 })
+    }
   }
   beam(x: number, y: number, z: number, high: number, wide: number) {
     this.m.burst('mote', x, y, z + 0.1, this.some(26 + wide * 9), {
@@ -270,18 +298,23 @@ export class Show {
       size: Math.sqrt(wide),
       v: [0, 0, high * 0.16],
     })
-    if (this.some(6)) this.ring('dust', x, y, z + 0.05, 2, wide * 0.8, 1, 0.3, { size: 1.6 })
+    if (this.some(6) !== 0) {
+      this.ring('dust', x, y, z + 0.05, 2, wide * 0.8, 1, 0.3, { size: 1.6 })
+    }
   }
   /** Under a rocket. `pad`: the ground there. */
   lift(p: Vector3, pad: number, x: number, y: number) {
     const { m } = this
     const high = p.z - pad
-    for (let i = this.some(110); i > 0; i--)
+    for (let i = this.some(110); i > 0; i--) {
       m.burst('flame', p.x, p.y, p.z - Math.random() * 0.4, 1, { v: [0, 0, -7 - Math.random() * 5] })
+    }
     m.burst('shower', p.x, p.y, p.z - 0.4, this.some(70), { v: [0, 0, -9], wide: 0.25, floor: pad, size: 0.6 })
-    if (high < 13)
-      for (let i = this.some(44 * (1 - high / 15)); i > 0; i--)
+    if (high < 13) {
+      for (let i = this.some(44 * (1 - high / 15)); i > 0; i--) {
         this.ring('pad', x, y, pad + 0.4, 1, 1 + Math.random() * 1.4, 7.5, 1.4)
+      }
+    }
     m.burst('trail', p.x, p.y, p.z - 1.2, this.some(Math.min(60, 24 + high)), {
       v: [0, 0, -2.5],
       size: Math.min(1.5, 0.75 + high / 60),
@@ -301,21 +334,27 @@ export class Show {
     }
   }
   balloons(x: number, y: number, z: number, n: number) {
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       this.m.burst('balloon', x, y, z, 1, {
         tint: pick(['#ef4e4e', '#f7b733', '#3fa7e0', '#58c26b', '#b56be0', '#ff86b0']),
         after: i * 0.12 * Math.random(),
       })
+    }
   }
   confetti(x: number, y: number, z: number, n: number, size = 1, floor = z - 0.6) {
-    for (const tint of ['#ff5d6c', '#ffc93c', '#3fc1f0', '#6ddf7b', '#c27bff', '#ffffff'])
+    for (const tint of ['#ff5d6c', '#ffc93c', '#3fc1f0', '#6ddf7b', '#c27bff', '#ffffff']) {
       this.m.burst('confetti', x, y, z, Math.ceil(n / 7), { tint, size, floor })
-    for (const tint of ['#ffcf4a', '#ff7bb0']) this.m.burst('streamer', x, y, z, Math.ceil(n / 24), { tint, size })
+    }
+    for (const tint of ['#ffcf4a', '#ff7bb0']) {
+      this.m.burst('streamer', x, y, z, Math.ceil(n / 24), { tint, size })
+    }
   }
 
   update(dt: number) {
     this.dt = dt
-    if (!this.shells.length) return
+    if (this.shells.length === 0) {
+      return
+    }
     const now: typeof this.shells = []
     this.shells = this.shells.filter((s) => (s.t -= dt) > 0 || (now.push(s), false))
     for (const s of now) {

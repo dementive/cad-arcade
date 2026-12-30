@@ -1,7 +1,6 @@
 import {
   AdditiveBlending,
   BackSide,
-  BufferAttribute,
   type BufferGeometry,
   Color,
   CylinderGeometry,
@@ -53,7 +52,7 @@ class Thing {
     return x
   }
   protected add(parts: Array<BufferGeometry>, m: Mesh['material'], to: Group = this.root, at: XYZ = [0, 0, 0]) {
-    const mesh = new Mesh(this.keep(parts.length > 1 ? weld(parts) : parts[0]), m)
+    const mesh = new Mesh(this.keep(parts.length > 1 ? weld(parts) : parts[0]!), m)
     mesh.position.set(...at)
     mesh.castShadow = m !== MAT.glow && !(m instanceof ShaderMaterial)
     to.add(mesh)
@@ -72,7 +71,9 @@ class Thing {
   }
   dispose() {
     this.root.removeFromParent()
-    for (const j of this.junk) j.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }
 
@@ -119,16 +120,16 @@ export class Tag extends Thing {
 
 /** Where they come down. It is parked badly. */
 export class Landing extends Thing {
-  private swirl: ShaderMaterial
-  private lights: Mesh
-  constructor(
-    readonly route: Route,
-    partName: string,
-  ) {
+  private readonly swirl: ShaderMaterial
+  private readonly swirlUniforms = { uOpen: { value: 0 }, uKick: { value: 0 } }
+  private readonly lights: Mesh
+  readonly route: Route
+  constructor(route: Route, partName: string) {
     super()
+    this.route = route
     const { u } = route
-    this.root.position.copy(route.p[0])
-    this.root.quaternion.copy(stand(route.n[0], route.t[0]))
+    this.root.position.copy(route.p[0]!)
+    this.root.quaternion.copy(stand(route.n[0]!, route.t[0]!))
     this.root.scale.setScalar(u)
     this.add(
       [
@@ -156,7 +157,7 @@ export class Landing extends Thing {
     )
     this.lights = this.add(
       Array.from({ length: 14 }, (_, i) =>
-        lump(ball(0.05, 8), i % 2 ? '#7dffb8' : '#ffffff', [
+        lump(ball(0.05, 8), i % 2 !== 0 ? '#7dffb8' : '#ffffff', [
           Math.cos((i / 14) * TAU) * 0.93,
           Math.sin((i / 14) * TAU) * 0.93,
           0.15,
@@ -166,7 +167,7 @@ export class Landing extends Thing {
     )
     this.swirl = this.keep(
       new ShaderMaterial({
-        uniforms: { uClock: clock, uOpen: { value: 0 }, uKick: { value: 0 } },
+        uniforms: { uClock: clock, ...this.swirlUniforms },
         vertexShader:
           'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform float uClock, uOpen, uKick; varying vec2 vU; void main(){ float r = length(vU); if (r > 1.) discard; float a = atan(vU.y, vU.x); float sp = uClock * (4. + uKick * 6.);
@@ -232,27 +233,30 @@ export class Landing extends Thing {
   }
   /** Somebody steps out: a flash. */
   kick(power = 1) {
-    this.swirl.uniforms.uKick.value = Math.min(1.6, this.swirl.uniforms.uKick.value + 0.5 * power)
+    this.swirlUniforms.uKick.value = Math.min(1.6, this.swirlUniforms.uKick.value + 0.5 * power)
   }
   update(open: number) {
-    this.swirl.uniforms.uKick.value *= 0.88
-    this.swirl.uniforms.uOpen.value += (open - this.swirl.uniforms.uOpen.value) * 0.1
+    this.swirlUniforms.uKick.value *= 0.88
+    this.swirlUniforms.uOpen.value += (open - this.swirlUniforms.uOpen.value) * 0.1
     this.lights.rotation.z = clock.value * 0.8
   }
 }
 
 /** Datum A. Everything is measured from here, so it had better stay where it is. */
 export class Base extends Thing {
-  private flag = new Group()
-  private dome: ShaderMaterial
+  private readonly flag = new Group()
+  private readonly dome: ShaderMaterial
+  private readonly domeUniforms = { uLife: { value: 1 }, uHit: { value: 0 } }
   private hurt = 0
   private life = 1
-  constructor(readonly route: Route) {
+  readonly route: Route
+  constructor(route: Route) {
     super()
+    this.route = route
     const { u, count } = route
     const k = count - 1
-    this.root.position.copy(route.p[k])
-    this.root.quaternion.copy(stand(route.n[k], route.t[k].clone().negate()))
+    this.root.position.copy(route.p[k]!)
+    this.root.quaternion.copy(stand(route.n[k]!, route.t[k]!.clone().negate()))
     this.root.scale.setScalar(u)
     this.add(
       [
@@ -328,18 +332,21 @@ export class Base extends Thing {
     const map = this.keep(canvasTexture(256, 256, face))
     const cube = new Mesh(this.keep(box(0.62, 0.62, 0.62)), this.keep(new MeshBasicMaterial({ map })))
     // The letter stands the right way up on every side.
-    const uv = cube.geometry.getAttribute('uv') as BufferAttribute
-    for (const f of [0, 1])
+    const uv = cube.geometry.getAttribute('uv')
+    for (const f of [0, 1]) {
       for (let i = 0; i < 4; i++) {
         const j = f * 4 + i
         const [a, b] = [uv.getX(j), uv.getY(j)]
-        uv.setXY(j, f ? b : 1 - b, f ? 1 - a : a)
+        uv.setXY(j, f !== 0 ? b : 1 - b, f !== 0 ? 1 - a : a)
       }
-    for (let i = 8; i < 12; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i))
+    }
+    for (let i = 8; i < 12; i++) {
+      uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i))
+    }
     this.flag.add(cube)
     this.dome = this.keep(
       new ShaderMaterial({
-        uniforms: { uClock: clock, uLife: { value: 1 }, uHit: { value: 0 } },
+        uniforms: { uClock: clock, ...this.domeUniforms },
         vertexShader:
           'varying vec3 vN, vV, vP; void main(){ vP = position; vec4 q = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -q.xyz; gl_Position = projectionMatrix * q; }',
         fragmentShader: `uniform float uClock, uLife, uHit; varying vec3 vN, vV, vP;
@@ -382,36 +389,39 @@ export class Base extends Thing {
   update(dt: number, lives: number) {
     this.hurt = Math.max(0, this.hurt - dt * 1.6)
     this.life += (lives - this.life) * Math.min(1, dt * 4)
-    this.dome.uniforms.uLife.value = this.life
-    this.dome.uniforms.uHit.value = this.hurt
+    this.domeUniforms.uLife.value = this.life
+    this.domeUniforms.uHit.value = this.hurt
     this.flag.rotation.z += dt * (0.5 + this.hurt * 7)
     this.flag.position.z = 1.95 + Math.sin(clock.value * 1.5) * 0.06
-    this.root.position.copy(this.route.p[this.route.count - 1])
-    if (this.hurt > 0)
+    this.root.position.copy(this.route.p[this.route.count - 1]!)
+    if (this.hurt > 0) {
       this.root.position.addScaledVector(
-        this.route.b[this.route.count - 1],
+        this.route.b[this.route.count - 1]!,
         Math.sin(clock.value * 60) * this.hurt * 0.07 * this.route.u,
       )
+    }
   }
 }
 
 /** Honest Uncle Clearance, and everything he had yesterday. */
 export class Van extends Thing {
-  private man = new Group()
-  private arms: Array<Group> = []
-  private hat: Mesh
-  private jaw: Mesh
-  private brow: Mesh
-  private shutter: Mesh
-  private float = new Group()
+  private readonly man = new Group()
+  private readonly arms: Array<Group> = []
+  private readonly hat: Mesh
+  private readonly jaw: Mesh
+  private readonly brow: Mesh
+  private readonly shutter: Mesh
+  private readonly float = new Group()
   private shut = 0
   /** Seconds he goes on talking, being offended, and waving. */
   talk = 0
   sulk = 0
   joy = 0
   readonly mouth = new Vector3()
-  constructor(readonly route: Route) {
+  readonly route: Route
+  constructor(route: Route) {
     super()
+    this.route = route
     const { u, van } = route
     this.root.position.copy(van.p)
     this.root.quaternion.copy(stand(van.n, van.f))
@@ -445,12 +455,14 @@ export class Van extends Thing {
     )
     this.add([lump(box(0.6, 1.2, 0.5), '#2b1c18', [-0.04, -0.24, 0.98])], MAT.velvet)
     this.add(
-      [
-        [-1, 0.58],
-        [1, 0.58],
-        [-1, -0.56],
-        [1, -0.56],
-      ].flatMap(([x, y]) => [
+      (
+        [
+          [-1, 0.58],
+          [1, 0.58],
+          [-1, -0.56],
+          [1, -0.56],
+        ] as const
+      ).flatMap(([x, y]) => [
         lump(rod(0.2, 0.14, 0.2, 22), '#1a1c28', [x * 0.36, y, 0.19], [0, Math.PI / 2, 0]),
         lump(rod(0.1, 0.16, 0.1, 12), '#d7dcea', [x * 0.365, y, 0.19], [0, Math.PI / 2, 0]),
       ]),
@@ -459,7 +471,12 @@ export class Van extends Thing {
     // An awning, striped, held up by optimism.
     this.add(
       Array.from({ length: 8 }, (_, i) =>
-        lump(box(0.3, 0.17, 0.03, 0.01), i % 2 ? '#e8dcc2' : '#d23a30', [0.58, -0.84 + i * 0.17, 1.24], [0, 0.4, 0]),
+        lump(
+          box(0.3, 0.17, 0.03, 0.01),
+          i % 2 !== 0 ? '#e8dcc2' : '#d23a30',
+          [0.58, -0.84 + i * 0.17, 1.24],
+          [0, 0.4, 0],
+        ),
       ),
       MAT.paint,
     )
@@ -502,7 +519,7 @@ export class Van extends Thing {
     )
     this.add(
       Array.from({ length: 9 }, (_, i) =>
-        lump(ball(0.035, 8), `#${HUES[i % 8].getHexString()}`, [
+        lump(ball(0.035, 8), `#${HUES[i % 8]!.getHexString()}`, [
           0.73,
           -0.86 + i * 0.155,
           1.15 - Math.sin((i / 8) * Math.PI) * 0.09,
@@ -654,13 +671,13 @@ export class Van extends Thing {
     this.man.position.set(
       -0.06,
       0.02,
-      1.24 - this.shut * 0.95 + Math.abs(Math.sin(t * (this.joy ? 9 : 1.6))) * (this.joy ? 0.1 : 0.015),
+      1.24 - this.shut * 0.95 + Math.abs(Math.sin(t * (this.joy !== 0 ? 9 : 1.6))) * (this.joy !== 0 ? 0.1 : 0.015),
     )
     this.man.visible = this.shut < 0.93
-    this.brow.position.z = on * 0.02 * Math.sin(t * 7) + (this.sulk ? -0.03 : 0)
+    this.brow.position.z = on * 0.02 * Math.sin(t * 7) + (this.sulk !== 0 ? -0.03 : 0)
     this.hat.position.z = 0.555 + clamp(this.joy, 0, 1) * 0.16 * Math.abs(Math.sin(t * 6))
     this.arms.forEach((a, i) => {
-      const s = i ? 1 : -1
+      const s = i !== 0 ? 1 : -1
       a.rotation.y = -0.2 - on * (0.5 + 0.5 * Math.sin(t * 5 + i * 2)) - this.joy * 0.9
       a.rotation.z = s * (0.25 + on * 0.4 * Math.sin(t * 4 + i))
     })

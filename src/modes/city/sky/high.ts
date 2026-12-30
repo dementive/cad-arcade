@@ -1,4 +1,4 @@
-import type { Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
+import type { WebGLRenderer, WebGLRenderTarget } from 'three'
 import type { Steps } from '../plan/pace'
 import { empty } from './puffs-bake'
 import { EMAX, bakeTowers } from './puffs-towers'
@@ -98,15 +98,17 @@ vec3 highClouds(vec3 d, vec3 c, float ign){
 
 /** A part of the far world that is worked out once, before the curtain goes up. */
 export class High {
-  readonly uniforms: Record<string, { value: unknown }> = { uTowA: { value: empty() }, uTowB: { value: empty() } }
+  readonly uniforms = { uTowA: { value: empty() }, uTowB: { value: empty() } }
   private pictures: Array<WebGLRenderTarget> = []
   dispose() {
-    for (const p of this.pictures) p.dispose()
+    for (const p of this.pictures) {
+      p.dispose()
+    }
   }
   *bake(gl: WebGLRenderer, seed: number): Steps {
     this.dispose()
     this.pictures = yield* bakeTowers(gl, seed)
-    this.uniforms.uTowA.value = this.pictures[0].texture as Texture
-    this.uniforms.uTowB.value = this.pictures[1].texture as Texture
+    this.uniforms.uTowA.value = this.pictures[0]!.texture
+    this.uniforms.uTowB.value = this.pictures[1]!.texture
   }
 }

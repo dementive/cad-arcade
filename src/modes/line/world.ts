@@ -1,4 +1,7 @@
+import { isMesh } from '../../core/surface'
+import { must } from '../../core/must'
 import {
+  type Vector3,
   type DirectionalLight,
   DoubleSide,
   Group,
@@ -8,11 +11,11 @@ import {
   PlaneGeometry,
   Ray,
   ShaderMaterial,
-  Vector3,
   Vector4,
   type Object3D,
 } from 'three'
 import type { Part } from '../../core/part'
+import { firstHit } from './base'
 import { Crowd, knitAll } from './aliens'
 import { giveBack, lend, type Model } from './arms'
 import type { LineAudio } from './audio'
@@ -21,7 +24,7 @@ import { along, Road, Spot } from './ground'
 import type { Hall } from './hall'
 import { box, clock, lump, MAT, stand, V, weld } from './kit'
 import type { Warp } from './post'
-import { blocked, FAR, type Route, type Site } from './route'
+import { blocked, FAR, type Route, type Site, siteOf } from './route'
 import { Base, Landing, Tag, Van } from './scenery'
 import { Living } from './living'
 import { type Arm, DT, type Event, type Perk, Sim } from './sim'
@@ -41,7 +44,7 @@ interface Placed {
   raised: boolean
   aim: Vector3
   aimed: number
-  block?: Mesh
+  block?: Mesh | undefined
   grow: number
 }
 
@@ -57,7 +60,7 @@ export class World {
   readonly living: Living
   readonly van: Van
   readonly base: Base
-  private landing: Landing
+  private readonly landing: Landing
   sim: Sim
   speed = 1
   /** Seconds of slow motion still to come. */
@@ -76,19 +79,20 @@ export class World {
   /** Which samples of the road the camera sees right now. */
   readonly seen: Uint8Array
   private seenNext = 0
-  private placed = new Map<Arm, Placed>()
+  private readonly placed = new Map<Arm, Placed>()
   /** Makes the shaders of a new weapon, so that it never stops a frame; it goes up when that is done. */
   prime: (o: Object3D) => Promise<unknown> = () => Promise.resolve()
-  private coming = new Map<Arm, { model: Model; key: string; ok: boolean }>()
-  private samples = new Map<ArmId, Model>()
-  private halo: Mesh
-  private red: ShaderMaterial
-  private skins = new Map<Mesh, Material | Array<Material>>()
-  private sun: DirectionalLight
-  private junk: Array<{ dispose: () => void }> = []
+  private readonly coming = new Map<Arm, { model: Model; key: string; ok: boolean }>()
+  private readonly samples = new Map<ArmId, Model>()
+  private readonly halo: Mesh
+  private readonly haloBad = { value: 0 }
+  private readonly red: ShaderMaterial
+  private readonly skins = new Map<Mesh, Material | Array<Material>>()
+  private readonly sun: DirectionalLight
+  private readonly junk: Array<{ dispose: () => void }> = []
   private left = 0
-  private spot = new Spot()
-  private tags: Array<Tag> = []
+  private readonly spot = new Spot()
+  private readonly tags: Array<Tag> = []
   /** Where the pointer is, on screen; whether it is over the picture at all, and turning it. */
   readonly pointer = { x: 0, y: 0, on: false, turning: false }
   steps = 0
@@ -114,11 +118,15 @@ export class World {
     return new World(hall, route, { root, road, crowd, fx, landing, base, van })
   }
 
+  readonly hall: Hall
+  readonly route: Route
   private constructor(
-    readonly hall: Hall,
-    readonly route: Route,
+    hall: Hall,
+    route: Route,
     made: { root: Group; road: Road; crowd: Crowd; fx: Fx; landing: Landing; base: Base; van: Van },
   ) {
+    this.hall = hall
+    this.route = route
     const { u } = route
     const keep = <T extends { dispose: () => void }>(x: T) => {
       this.junk.push(x)
@@ -141,8 +149,10 @@ export class World {
     scene.add(...this.road.meshes, this.living.root, this.fx.root, this.landing.root, this.base.root, this.van.root)
     this.fx.muzzle = (arm) => {
       const p = this.placed.get(arm)
-      const at = arm.site as Site
-      if (!p) return at.p.clone().addScaledVector(at.n, u)
+      const at = siteOf(arm.site)
+      if (!p) {
+        return at.p.clone().addScaledVector(at.n, u)
+      }
       return p.model.muzzle.getWorldPosition(V())
     }
     const last = route.count - 1
@@ -150,9 +160,8 @@ export class World {
       new Tag(
         'THEY LAND HERE',
         '#7dffb8',
-        route.p[0]
-          .clone()
-          .addScaledVector(route.n[0], 1.5 * u)
+        route.p[0]!.clone()
+          .addScaledVector(route.n[0]!, 1.5 * u)
           .addScaledVector(route.up, 0.7 * u),
         u,
         0.85,
@@ -160,9 +169,8 @@ export class World {
       new Tag(
         'YOUR BASE',
         '#ffd34d',
-        route.p[last]
-          .clone()
-          .addScaledVector(route.n[last], 2 * u)
+        route.p[last]!.clone()
+          .addScaledVector(route.n[last]!, 2 * u)
           .addScaledVector(route.up, 0.75 * u),
         u,
         0.85,
@@ -175,7 +183,7 @@ export class World {
       keep(new PlaneGeometry(2, 2)),
       keep(
         new ShaderMaterial({
-          uniforms: { clockK: clock, uBad: { value: 0 } },
+          uniforms: { clockK: clock, uBad: this.haloBad },
           vertexShader:
             'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader: `varying vec2 vU; uniform float clockK, uBad;
@@ -216,7 +224,9 @@ export class World {
 
   /** A new game on the same map. */
   reset(perks: ReadonlySet<Perk>, seed: number) {
-    for (const p of this.placed.values()) this.remove(p)
+    for (const p of this.placed.values()) {
+      this.remove(p)
+    }
     this.placed.clear()
     this.fx.clear()
     this.sim = new Sim(this.route, perks, seed, this.kind)
@@ -234,24 +244,33 @@ export class World {
   private fetch(arm: Arm) {
     const key = `${arm.id}${arm.tier}`
     let c = this.coming.get(arm)
-    if (c && c.key !== key) (giveBack(c.model), (c = undefined))
+    if (c && c.key !== key) {
+      giveBack(c.model)
+      c = undefined
+    }
     if (!c) {
       const it = { model: lend(arm.id, arm.tier), key, ok: false }
-      if (primed.has(it.model)) return it.model
+      if (primed.has(it.model)) {
+        return it.model
+      }
       this.coming.set(arm, (c = it))
       void this.prime(it.model.root)
         .catch(() => {})
         .then(() => (primed.add(it.model), (it.ok = true)))
     }
-    if (!c.ok) return null
+    if (!c.ok) {
+      return null
+    }
     this.coming.delete(arm)
     return c.model
   }
   private put(arm: Arm, model: Model) {
-    const at = arm.site as Site
+    const at = siteOf(arm.site)
     const { u } = this.route
     let p = this.placed.get(arm)
-    if (p) this.remove(p)
+    if (p) {
+      this.remove(p)
+    }
     const root = new Group()
     root.add(model.root)
     root.position.copy(at.p)
@@ -293,7 +312,7 @@ export class World {
     const { u } = this.route
     const p = V()
     for (const arm of this.sim.arms) {
-      const at = arm.site as Site
+      const at = siteOf(arm.site)
       p.copy(at.p).addScaledVector(at.n, 0.6 * u)
       const far = p.distanceTo(camera.position)
       const wide = Math.max(
@@ -307,13 +326,15 @@ export class World {
         .addScaledVector(camera.position.clone().sub(p).normalize(), 0.7 * u)
       p.project(camera)
       const d = Math.hypot((p.x * 0.5 + 0.5) * w - x, (0.5 - p.y * 0.5) * h - y) / wide
-      if (p.z > 1 || d > near || blocked(this.part, eye, camera.position)) continue
+      if (p.z > 1 || d > near || blocked(this.part, eye, camera.position)) {
+        continue
+      }
       near = d
       best = arm
     }
     return best
   }
-  private ray = new Ray()
+  private readonly ray = new Ray()
   private asked = ''
   /** Lays the weapon in hand on the metal under the mouse. */
   aim(camera: PerspectiveCamera) {
@@ -324,7 +345,9 @@ export class World {
       return
     }
     // While the part turns it stays where it was.
-    if (pointer.turning) return
+    if (pointer.turning) {
+      return
+    }
     ray.origin.setFromMatrixPosition(camera.matrixWorld)
     ray.direction.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(ray.origin).normalize()
     const ask = [
@@ -333,14 +356,20 @@ export class World {
       ...ray.origin.toArray().map((x) => x.toFixed(2)),
       ...ray.direction.toArray().map((x) => x.toFixed(5)),
     ].join()
-    if (ask === this.asked) return
+    if (ask === this.asked) {
+      return
+    }
     this.asked = ask
-    const metal = part.bvh.raycastFirst(ray, DoubleSide)
-    const built = route.built?.raycastFirst(ray, DoubleSide, 0, metal?.distance)
+    const metal = firstHit(part.bvh, ray, DoubleSide)
+    const built = firstHit(route.built, ray, DoubleSide, 0, metal?.distance)
     const hit = built ?? metal
-    if (!hit?.face) return void (this.ghost = null)
+    if (!hit?.face) {
+      return void (this.ghost = null)
+    }
     const n = hit.face.normal.clone()
-    if (n.dot(ray.direction) > 0) n.negate()
+    if (n.dot(ray.direction) > 0) {
+      n.negate()
+    }
     // A bridge is road, and what holds it has no room for a weapon.
     const at = built
       ? {
@@ -349,22 +378,25 @@ export class World {
           f: V()
             .crossVectors(n, Math.abs(n.z) > 0.9 ? V(1, 0, 0) : V(0, 0, 1))
             .normalize(),
-          why: hit.faceIndex! < route.works.decks / 3 ? 'on the road' : 'no room',
+          why: (hit.faceIndex ?? NaN) < route.works.decks / 3 ? 'on the road' : 'no room',
         }
       : route.fit(
           hit.point,
           n,
-          sim.arms.map((a) => a.site as Site),
+          sim.arms.map((a) => siteOf(a.site)),
         )
     this.ghost = { ...route.survey(at, this.hand === 'needle' ? 10 : 6), why: at.why }
   }
   /** Puts down what is in hand, if it fits. */
   place(camera: PerspectiveCamera) {
     this.aim(camera)
-    if (!this.hand || !this.ghost || this.ghost.why) return null
-    const { p, n, f } = this.ghost
+    const { hand, ghost } = this
+    if (!hand || ghost?.why !== null) {
+      return null
+    }
+    const { p, n, f } = ghost
     this.asked = ''
-    return this.sim.build(this.hand, this.route.survey({ p, n, f }, FAR))
+    return this.sim.build(hand, this.route.survey({ p, n, f }, FAR))
   }
   /** The road under the mouse, as a sample, or -1: for looking at a place on it. */
   whereIs(s: number) {
@@ -376,7 +408,7 @@ export class World {
     const { sim, route, hand, ghost } = this
     const arm = this.picked ?? this.over
     const id = hand ?? arm?.id
-    const at = hand ? (ghost?.why ? null : ghost) : (arm?.site as Site | undefined)
+    const at = hand ? (ghost?.why ? null : ghost) : arm ? siteOf(arm.site) : undefined
     const { uRing, uRingOn } = this.road.uniforms
     if (!id || !at) {
       uRingOn.value *= 0.8
@@ -387,7 +419,11 @@ export class World {
       this.reachKey = ''
       return
     }
-    const range = hand ? sim.rangeOf(hand, 0, at) : arm!.id === 'needle' && arm!.tier === 4 ? 999 : sim.range(arm!)
+    const range = hand
+      ? sim.rangeOf(hand, 0, at)
+      : must(arm, 'arm').id === 'needle' && must(arm, 'arm').tier === 4
+        ? 999
+        : sim.range(must(arm, 'arm'))
     uRing.value = new Vector4(
       ...at.p
         .clone()
@@ -396,11 +432,16 @@ export class World {
       Math.min(range, 60) * route.u,
     )
     uRingOn.value += (1 - uRingOn.value) * 0.3
-    const key = `${id}|${range.toFixed(2)}|${at.p.toArray().map((x) => x.toFixed(2))}`
-    if (key === this.reachKey) return
+    const key = `${id}|${range.toFixed(2)}|${at.p
+      .toArray()
+      .map((x) => x.toFixed(2))
+      .join(',')}`
+    if (key === this.reachKey) {
+      return
+    }
     this.reachKey = key
     const d = id === 'needle' || id === 'choir' ? at.air : at.dist
-    this.road.show((i) => range > 900 || d[i] <= range || at.dist[i] <= range)
+    this.road.show((i) => range > 900 || d[i]! <= range || at.dist[i]! <= range)
   }
   private reachKey = ''
 
@@ -414,7 +455,7 @@ export class World {
     const slowK =
       this.slow > 0 ? 1 - 0.7 * Math.sin(Math.PI * Math.min(1, this.slow / (this.speed > 1 ? 0.5 : 0.95))) : 1
     const run = this.paused || sim.state !== 'play' ? 0 : this.speed * slowK
-    clock.value += dt * (run || (this.paused ? 0 : 1))
+    clock.value += dt * (run !== 0 ? run : this.paused ? 0 : 1)
     // Whole steps, so it plays the same at any speed.
     this.left += dt * run
     while (this.left >= DT) {
@@ -423,7 +464,9 @@ export class World {
       this.steps++
     }
     const events = sim.events.splice(0)
-    for (const e of events) this.happen(e)
+    for (const e of events) {
+      this.happen(e)
+    }
     if (!this.paused) {
       const t = dt * Math.max(1, this.speed) * slowK
       this.crowd.update(sim, t, (a, at) => this.fx.dress(a, at))
@@ -436,10 +479,16 @@ export class World {
       let p = this.placed.get(arm)
       if (!p || p.tier !== arm.tier || p.twin !== arm.twin || p.raised !== arm.raised) {
         // Building one takes a moment: when many come at once, a few each frame.
-        if (performance.now() - t0 > 9) continue
+        if (performance.now() - t0 > 9) {
+          continue
+        }
         const model = this.fetch(arm)
-        if (model) p = this.put(arm, model)
-        if (!p) continue
+        if (model) {
+          p = this.put(arm, model)
+        }
+        if (!p) {
+          continue
+        }
       }
       p.grow = Math.min(1, p.grow + dt * 3.4)
       // Down it comes, a little too big, and squashes when it lands.
@@ -452,50 +501,62 @@ export class World {
       p.root.scale.setScalar(Math.max(0.05, pop) * u * 1.06)
       this.animate(p.model, p.root, p.aim, sim.time - arm.fired, arm.jam > 0, dt * Math.max(run, 0.3), arm.cool)
     }
-    for (const [arm, c] of this.coming)
+    for (const [arm, c] of this.coming) {
       if (!sim.arms.includes(arm)) {
         giveBack(c.model)
         this.coming.delete(arm)
       }
-    for (const [arm, p] of this.placed)
+    }
+    for (const [arm, p] of this.placed) {
       if (!sim.arms.includes(arm)) {
         this.remove(p)
         this.placed.delete(arm)
         this.sun.shadow.needsUpdate = true
       }
+    }
     this.aim(camera)
     this.drawGhost(dt)
     this.drawReach()
     this.landing.update(sim.busy && sim.time > 0 ? 0.7 : 0)
     this.base.update(dt, sim.lives / LIVES)
     this.van.update(dt)
-    for (const t of this.tags) t.root.visible = sim.wave < 1
+    for (const t of this.tags) {
+      t.root.visible = sim.wave < 1
+    }
     const near = sim.aliens.some((a) => a.s > route.length - 14)
     this.road.uniforms.uAlarm.value += ((near ? 1 : 0) - this.road.uniforms.uAlarm.value) * Math.min(1, dt * 4)
-    this.hall.look.uniforms.uTime.value = clock.value
+    must(this.hall.look.uniforms.uTime, 'uTime').value = clock.value
 
     // A few looks per frame are enough to know what is hidden.
     const e = V()
     for (let k = 0; k < 8; k++) {
       this.seenNext = (this.seenNext + 4) % route.count
       const i = this.seenNext
-      e.copy(route.c[i])
+      e.copy(route.c[i]!)
       const to = V().copy(camera.position).sub(e)
-      let ok = to.dot(route.n[i]) > 0 && !blocked(this.part, e, camera.position) ? 1 : 0
-      if (ok) {
+      let ok = to.dot(route.n[i]!) > 0 && !blocked(this.part, e, camera.position) ? 1 : 0
+      if (ok !== 0) {
         e.project(camera)
-        if (Math.abs(e.x) > 1.02 || Math.abs(e.y) > 1.02) ok = 0
+        if (Math.abs(e.x) > 1.02 || Math.abs(e.y) > 1.02) {
+          ok = 0
+        }
       }
-      for (let j = i; j < Math.min(route.count, i + 4); j++) this.seen[j] = ok
+      for (let j = i; j < Math.min(route.count, i + 4); j++) {
+        this.seen[j] = ok
+      }
     }
   }
   /** The one in your hand, where it would go: the real thing, or red. */
   private drawGhost(dt: number) {
     const { ghost, hand } = this
     const { u } = this.route
-    for (const [id, m] of this.samples) m.root.parent!.visible = hand === id && !!ghost
+    for (const [id, m] of this.samples) {
+      must(m.root.parent, 'parent').visible = hand === id && !!ghost
+    }
     this.halo.visible = !!hand && !!ghost
-    if (!hand || !ghost) return
+    if (!hand || !ghost) {
+      return
+    }
     let m = this.samples.get(hand)
     if (!m) {
       m = lend(hand, 0)
@@ -504,7 +565,7 @@ export class World {
       this.scene.add(g)
       this.samples.set(hand, m)
     }
-    const g = m.root.parent!
+    const g = must(m.root.parent, 'parent')
     const to = ghost.p.clone().addScaledVector(ghost.n, 0.05 * u)
     const q = stand(ghost.n, ghost.f)
     // It glides there, but never lags behind a quick hand.
@@ -518,20 +579,25 @@ export class World {
     g.scale.setScalar(u * 1.06)
     m.live({ since: 99, aim: V(1, 0.2, 0), dt, jam: false })
     m.root.traverse((o) => {
-      if (!(o instanceof Mesh)) return
-      if (!this.skins.has(o)) this.skins.set(o, o.material)
+      if (!isMesh(o)) {
+        return
+      }
+      if (!this.skins.has(o)) {
+        this.skins.set(o, o.material)
+      }
       o.castShadow = false
-      o.material = ghost.why ? this.red : this.skins.get(o)!
+      o.material = ghost.why ? this.red : must(this.skins.get(o))
     })
     this.halo.position.copy(g.position).addScaledVector(ghost.n, 0.02 * u)
     this.halo.quaternion.copy(q)
     this.halo.scale.setScalar(0.74 * u)
-    ;(this.halo.material as ShaderMaterial).uniforms.uBad.value = ghost.why ? 1 : 0
+    this.haloBad.value = ghost.why ? 1 : 0
   }
   private animate(model: Model, root: Group, aim: Vector3, since: number, jam: boolean, dt: number, until: number) {
     const local = root.worldToLocal(aim.clone())
-    if (since > 2.5)
+    if (since > 2.5) {
       local.set(Math.cos(clock.value * 0.3 + root.position.x), Math.sin(clock.value * 0.3 + root.position.x), 0)
+    }
     model.live({ since, aim: local, dt, jam, until })
   }
 
@@ -542,29 +608,54 @@ export class World {
     this.sound?.handle(e, this.sim)
     const aim = (arm: Arm, s: number, side = 0) => {
       const p = this.placed.get(arm)
-      if (p) p.aim.copy(along(route, s, side, this.spot).p)
+      if (p) {
+        p.aim.copy(along(route, s, side, this.spot).p)
+      }
     }
-    if (e.type === 'lob' || e.type === 'burst') aim(e.arm, e.s, e.side)
-    else if (e.type === 'hop' || e.type === 'fold') aim(e.arm, e.type === 'hop' ? e.to.s : e.a.s)
-    else if (e.type === 'project' && e.targets[0]) aim(e.arm, e.targets[0].from)
-    else if (e.type === 'dot') aim(e.arm, e.dot.s)
-    else if (e.type === 'swell') aim(e.arm, e.swell.s)
-    else if (e.type === 'leak') this.base.hit()
-    else if (e.type === 'land') this.landing.kick(e.a.k.boss ? 2.4 : 1)
-    else if (e.type === 'die' && this.sim.canCall && this.sim.aliens.every((a) => a.dead || a === e.a) && !e.a.k.boss)
+    if (e.type === 'lob' || e.type === 'burst') {
+      aim(e.arm, e.s, e.side)
+    } else if (e.type === 'hop' || e.type === 'fold') {
+      aim(e.arm, e.type === 'hop' ? e.to.s : e.a.s)
+    } else if (e.type === 'project' && e.targets[0]) {
+      aim(e.arm, e.targets[0].from)
+    } else if (e.type === 'dot') {
+      aim(e.arm, e.dot.s)
+    } else if (e.type === 'swell') {
+      aim(e.arm, e.swell.s)
+    } else if (e.type === 'leak') {
+      this.base.hit()
+    } else if (e.type === 'land') {
+      this.landing.kick(e.a.k.boss ? 2.4 : 1)
+    } else if (
+      e.type === 'die' &&
+      this.sim.canCall &&
+      this.sim.aliens.every((a) => a.dead || a === e.a) &&
+      !e.a.k.boss
+    ) {
       this.slow = this.speed > 1 ? 0.5 : 0.95
+    }
     this.onEvent(e)
   }
 
   dispose() {
     this.hall.scene.remove(this.scene)
-    for (const p of this.placed.values()) this.remove(p)
-    for (const c of this.coming.values()) giveBack(c.model)
+    for (const p of this.placed.values()) {
+      this.remove(p)
+    }
+    for (const c of this.coming.values()) {
+      giveBack(c.model)
+    }
     for (const m of this.samples.values()) {
-      m.root.traverse((o) => void (o instanceof Mesh && this.skins.has(o) && (o.material = this.skins.get(o)!)))
+      m.root.traverse((o) => {
+        if (isMesh(o) && this.skins.has(o)) {
+          o.material = must(this.skins.get(o))
+        }
+      })
       giveBack(m)
     }
-    for (const t of this.tags) t.dispose()
+    for (const t of this.tags) {
+      t.dispose()
+    }
     this.crowd.dispose()
     this.fx.dispose()
     this.living.dispose()
@@ -572,6 +663,8 @@ export class World {
     this.landing.dispose()
     this.base.dispose()
     this.van.dispose()
-    for (const j of this.junk) j.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }

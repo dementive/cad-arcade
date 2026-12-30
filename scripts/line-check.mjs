@@ -81,13 +81,17 @@ if (!isMainThread) {
     })
   }
   parentPort.on('message', ({ id, name, road, kind, plan, seed }) => {
-    if (name) return parentPort.postMessage({ id, out: look(name) })
+    if (name) {
+      return parentPort.postMessage({ id, out: look(name) })
+    }
     roads ??= read()
     const r = roads[road]
     parentPort.postMessage({ id, out: plan ? play(r, plan, seed, { kind }) : tune(r, r.level) })
   })
   parentPort.postMessage({ id: -1 })
-} else await main()
+} else {
+  await main()
+}
 
 /** Workers that take the next job when they are done with one. */
 function team() {
@@ -105,11 +109,15 @@ function team() {
         w.on('message', ({ id, out: x }) => {
           if (id >= 0) {
             out[id] = x
-            if (!--left) return go(out)
+            if (!--left) {
+              return go(out)
+            }
           }
           give(w)
         })
-        if (w.ready) give(w)
+        if (w.ready) {
+          give(w)
+        }
         w.ready = true
       }
     })
@@ -119,8 +127,12 @@ function team() {
 async function main() {
   const [what = '', arg = '', arg2 = ''] = process.argv.slice(2)
   const t0 = performance.now()
-  if (what === 'roads') return roads()
-  if (!existsSync(FILE)) throw new Error('Run with "roads" first.')
+  if (what === 'roads') {
+    return roads()
+  }
+  if (!existsSync(FILE)) {
+    throw new Error('Run with "roads" first.')
+  }
   const all = read()
   const { server, play, SENSIBLE, ONLY, CARELESS, ARMS } = await load()
   /** How strong the aliens are stands with each road. */
@@ -157,7 +169,7 @@ async function main() {
         .filter((r) => r.level === l)
         .map((r) => r.kind)
         .sort((a, b) => a - b)
-      if (k.length)
+      if (k.length) {
         console.log(
           l.padEnd(7),
           'aliens',
@@ -167,6 +179,7 @@ async function main() {
           'middle',
           k[k.length >> 1].toFixed(2),
         )
+      }
     }
   }
   /** Sensible bots, each with its own way. */
@@ -185,7 +198,9 @@ async function main() {
   }
   const ends = (g) => {
     const e = {}
-    for (const x of g) e[x.won ? 'won' : x.wave] = (e[x.won ? 'won' : x.wave] ?? 0) + 1
+    for (const x of g) {
+      e[x.won ? 'won' : x.wave] = (e[x.won ? 'won' : x.wave] ?? 0) + 1
+    }
     return JSON.stringify(e)
   }
   if (what === 'tune') {
@@ -209,7 +224,9 @@ async function main() {
     const g = await run()
     for (const l of ['easy', 'medium', 'hard']) {
       const at = g.filter((x) => x.r.level === l)
-      if (!at.length) continue
+      if (!at.length) {
+        continue
+      }
       const by = pick
         .filter((r) => r.level === l)
         .map((r) => at.filter((x) => x.r === r).filter((x) => x.won).length / N)
@@ -226,8 +243,8 @@ async function main() {
         `worst map ${pct(by[0], 1)}, best ${pct(by.at(-1), 1)}`,
       )
     }
-    if (what === 'maps')
-      for (const r of pick)
+    if (what === 'maps') {
+      for (const r of pick) {
         console.log(
           r.name.padEnd(44),
           r.kind.toFixed(2),
@@ -235,6 +252,8 @@ async function main() {
           r.notes.cover,
           r.length,
         )
+      }
+    }
     console.log(
       'damage per $',
       ARMS.map(

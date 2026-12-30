@@ -1,9 +1,9 @@
 /** What every pirate job needs: the big ships, waiting, rings, picking friends and foes, and finding room in the sky. */
 
 import * as H from './hangar'
-import { type Pirates } from './pirates'
-import { type Friend } from './pirates-kept'
-import { type Wing } from './wing'
+import type { Pirates } from './pirates'
+import type { Friend } from './pirates-kept'
+import type { Wing } from './wing'
 import { Vector3 } from 'three'
 
 /** Built once, then kept. */
@@ -21,12 +21,16 @@ export const Z = new Vector3(0, 0, 1)
 export const DOWN = new Vector3(0, 0, -1)
 
 export function* wait(p: Pirates, seconds: number): Generator<void, void> {
-  for (let t = seconds; t > 0; t -= p.dt) yield
+  for (let t = seconds; t > 0; t -= p.dt) {
+    yield
+  }
 }
 /** Until something is so. False: time ran out. */
 export function* until(p: Pirates, test: () => boolean, seconds = Infinity): Generator<void, boolean> {
   for (let t = seconds; t > 0; t -= p.dt) {
-    if (test()) return true
+    if (test()) {
+      return true
+    }
     yield
   }
   return false
@@ -34,9 +38,11 @@ export function* until(p: Pirates, test: () => boolean, seconds = Infinity): Gen
 /** Through all the rings that are up. */
 export function* rings(p: Pirates, title: string, each?: (n: number) => void): Generator<void, boolean> {
   while (p.next < p.hoops.length) {
-    p.aim = { p: p.hoops[p.next].p, text: '', kind: 'fly' }
+    p.aim = { p: p.hoops[p.next]!.p, text: '', kind: 'fly' }
     p.title = `${title} ${p.next} of ${p.hoops.length}`
-    if (p.down <= 0 && p.ringed()) each?.(p.next)
+    if (p.down <= 0 && p.ringed()) {
+      each?.(p.next)
+    }
     if (p.clock !== null && p.clock <= 0) {
       p.why = 'Out of time'
       return false
@@ -57,12 +63,12 @@ export function* clear(
 ): Generator<void, boolean> {
   for (;;) {
     const left = alive(foes)
-    if (!left.length) {
+    if (left.length === 0) {
       p.aim = null
       return true
     }
     left.sort((a, b) => p.handy(a.p) - p.handy(b.p))
-    p.aim = { p: left[0].p, text: '', kind: 'shoot' }
+    p.aim = { p: left[0]!.p, text: '', kind: 'shoot' }
     p.title = title(left.length)
     const why = lose?.()
     if (why) {
@@ -83,7 +89,7 @@ export const sky = (p: Pirates, a: number, out: number, up: number, room = 3) =>
   )
 }
 export const friendOf = (
-  at: { p: Vector3; vel?: Vector3 },
+  at: { p: Vector3; vel?: Vector3 | undefined },
   r: number,
   hp: number,
 ): Friend & { hp: number; max: number } => ({
@@ -95,7 +101,9 @@ export const friendOf = (
   max: hp,
   hurt(n) {
     this.hp -= n
-    if (this.hp <= 0) this.alive = false
+    if (this.hp <= 0) {
+      this.alive = false
+    }
   },
 })
 export const share = (f: { hp: number; max: number }) => `${Math.max(0, Math.round((f.hp / f.max) * 100))}%`

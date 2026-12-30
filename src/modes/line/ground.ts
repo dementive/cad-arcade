@@ -8,6 +8,7 @@ import {
   DoubleSide,
   FrontSide,
   GreaterDepth,
+  type InterleavedBufferAttribute,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
@@ -23,6 +24,7 @@ import {
   Vector4,
 } from 'three'
 import type { Part } from '../../core/part'
+import { firstHit } from './base'
 import type { Look } from '../kart/look'
 import { clamp, clock, SPECTRUM } from './kit'
 import { DECK, INSIDE, METAL as ON_METAL, WALL } from './lay'
@@ -64,16 +66,17 @@ export const roadUniforms = () => ({
 export class Road {
   readonly meshes: Array<Mesh> = []
   private reach: Uint8Array
-  private tex: DataTexture
-  private junk: Array<{ dispose: () => void }> = []
-  private rim: BufferAttribute
+  private readonly tex: DataTexture
+  private readonly junk: Array<{ dispose: () => void }> = []
+  private readonly rim: BufferAttribute | InterleavedBufferAttribute
 
-  constructor(
-    readonly part: Part,
-    readonly route: Route,
-    look: Look,
-    readonly uniforms: ReturnType<typeof roadUniforms>,
-  ) {
+  readonly part: Part
+  readonly route: Route
+  readonly uniforms: ReturnType<typeof roadUniforms>
+  constructor(part: Part, route: Route, look: Look, uniforms: ReturnType<typeof roadUniforms>) {
+    this.part = part
+    this.route = route
+    this.uniforms = uniforms
     this.reach = new Uint8Array(route.count)
     const tex = (this.tex = new DataTexture(this.reach, route.count, 1, RedFormat, UnsignedByteType))
     tex.minFilter = tex.magFilter = LinearFilter
@@ -86,7 +89,7 @@ export class Road {
       true,
     )
     // Only the side that faces us is drawn, or the road on the far side shows as crumbs along the edge.
-    const facing = new Vector3().crossVectors(route.b[0], route.t[0]).dot(route.n[0]) > 0 ? FrontSide : BackSide
+    const facing = new Vector3().crossVectors(route.b[0]!, route.t[0]!).dot(route.n[0]!) > 0 ? FrontSide : BackSide
     const road = look.lit(
       {
         color: '#ffffff',
@@ -100,7 +103,7 @@ export class Road {
       },
       { key: 'line-road', more: (f, v) => [this.roadFragment(f), this.lift(v, true)] },
     )
-    this.rim = top.getAttribute('position') as BufferAttribute
+    this.rim = top.getAttribute('position')
     this.add(top, road, 1)
     // Through the metal it is a dotted line.
     const ghost = new ShaderMaterial({
@@ -159,7 +162,7 @@ export class Road {
       g.computeVertexNormals()
       return g
     }
-    if (decks) {
+    if (decks !== 0) {
       const g = shape(solid.subarray(0, decks * 3))
       const along = new Float32Array(decks * 3)
       at.forEach((s, i) => (along[i * 3] = s))
@@ -171,14 +174,16 @@ export class Road {
         1,
       ).castShadow = true
     }
-    if (solid.length > decks * 3)
+    if (solid.length > decks * 3) {
       this.add(
         shape(solid.subarray(decks * 3)),
         look.lit({ ...STEEL, side: DoubleSide }, { key: 'line-steel' }),
         1,
       ).castShadow = true
-    if (holes.length)
+    }
+    if (holes.length !== 0) {
       this.add(shape(holes), new MeshBasicMaterial({ color: '#05070f', side: DoubleSide }), 1).receiveShadow = false
+    }
   }
 
   /** From now on this is the road that is drawn. */
@@ -188,15 +193,17 @@ export class Road {
     uLen.value = this.route.length
     uReach.value = this.tex
     uReachOn.value = uAlarm.value = uRingOn.value = 0
-    for (const w of uSw.value) w.set(-99, 0, 1, 0)
+    for (const w of uSw.value) {
+      w.set(-99, 0, 1, 0)
+    }
   }
 
   private add(g: BufferGeometry, m: MeshStandardMaterial | MeshBasicMaterial | ShaderMaterial, order: number) {
     if (!(m instanceof ShaderMaterial || m instanceof MeshBasicMaterial)) {
-      const base = m.onBeforeCompile
+      const base = m.onBeforeCompile.bind(m)
       m.onBeforeCompile = (s, r) => {
         Object.assign(s.uniforms, this.uniforms)
-        base.call(m, s, r)
+        base(s, r)
       }
     }
     const mesh = new Mesh(g, m)
@@ -224,59 +231,69 @@ export class Road {
     const p = new Vector3()
     const near = { point: new Vector3(), distance: 0, faceIndex: 0 }
     for (let i = 0; i < count; i++) {
-      const n = route.n[i]
+      const n = route.n[i]!
       const on = route.bed[i]
       const edge = route.bed.subarray(Math.max(0, i - 4), i + 5).includes(WALL)
       across.forEach((x, k) => {
         const o = (i * w + k) * 3
         if (painted) {
-          q.copy(route.p[i]).addScaledVector(route.b[i], x * u)
+          q.copy(route.p[i]!).addScaledVector(route.b[i]!, x * u)
           p.copy(q)
           if (edge && on !== DECK) {
             // The nearest metal: over an edge the road bends, it never cuts the corner.
-            if (part.bvh.closestPointToPoint(q.addScaledVector(n, 0.5 * u), near, 0, u)) p.copy(near.point)
+            if (part.bvh.closestPointToPoint(q.addScaledVector(n, 0.5 * u), near, 0, u)) {
+              p.copy(near.point)
+            }
           } else if (on === ON_METAL) {
             ray.origin.copy(q).addScaledVector(n, 0.3 * u)
             ray.direction.copy(n).negate()
-            const hit = part.bvh.raycastFirst(ray, DoubleSide, 0, 0.6 * u)
-            if (hit) p.copy(hit.point)
+            const hit = firstHit(part.bvh, ray, DoubleSide, 0, 0.6 * u)
+            if (hit) {
+              p.copy(hit.point)
+            }
           }
           p.addScaledVector(n, lift * u).toArray(pos, o)
           n.toArray(nor, o)
-          route.t[i].toArray(tan, o)
+          route.t[i]!.toArray(tan, o)
           at.set([i * STEP, x, 0], o)
           return
         }
-        q.copy(route.c[i]).addScaledVector(route.b[i], x * u)
+        q.copy(route.c[i]!).addScaledVector(route.b[i]!, x * u)
         let air = on === DECK || on === INSIDE ? 1 : 0
         // A wall beside the road.
-        if (!air && Math.abs(x) > 0.2) {
-          ray.origin.copy(route.c[i])
-          ray.direction.copy(route.b[i]).multiplyScalar(Math.sign(x))
-          if (part.bvh.raycastFirst(ray, DoubleSide, 0, Math.abs(x) * u)) air = 1
+        if (air === 0 && Math.abs(x) > 0.2) {
+          ray.origin.copy(route.c[i]!)
+          ray.direction.copy(route.b[i]!).multiplyScalar(Math.sign(x))
+          if (firstHit(part.bvh, ray, DoubleSide, 0, Math.abs(x) * u) !== null) {
+            air = 1
+          }
         }
         ray.origin.copy(q)
         ray.direction.copy(n).negate()
-        const hit = part.bvh.raycastFirst(ray, DoubleSide, 0, r * 2)
+        const hit = firstHit(part.bvh, ray, DoubleSide, 0, r * 2)
         const deep = hit ? hit.distance : 1e9
-        if (deep < r * 1.45) p.copy(hit!.point)
-        else {
+        if (hit && deep < r * 1.45) {
+          p.copy(hit.point)
+        } else {
           p.copy(q).addScaledVector(n, -r)
-          if (deep > r * 1.45 && Math.abs(x) > HALF) air = 1
+          if (deep > r * 1.45 && Math.abs(x) > HALF) {
+            air = 1
+          }
         }
         p.addScaledVector(n, lift * u)
         p.toArray(pos, o)
         n.toArray(nor, o)
-        route.t[i].toArray(tan, o)
+        route.t[i]!.toArray(tan, o)
         at.set([i * STEP, x, air], o)
       })
     }
     const index: Array<number> = []
-    for (let i = 0; i + 1 < count; i++)
+    for (let i = 0; i + 1 < count; i++) {
       for (let k = 0; k + 1 < w; k++) {
         const a = i * w + k
         index.push(a, a + 1, a + w, a + w, a + 1, a + w + 1)
       }
+    }
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(pos, 3))
     g.setAttribute('normal', new BufferAttribute(nor, 3))
@@ -330,8 +347,12 @@ export class Road {
   /** Which part of the road a place covers, or null for none. */
   show(reach: ((i: number) => boolean) | null) {
     this.uniforms.uReachOn.value = reach ? 1 : 0
-    if (!reach) return
-    for (let i = 0; i < this.reach.length; i++) this.reach[i] = reach(i) ? 255 : 0
+    if (!reach) {
+      return
+    }
+    for (let i = 0; i < this.reach.length; i++) {
+      this.reach[i] = reach(i) ? 255 : 0
+    }
     this.tex.needsUpdate = true
   }
 
@@ -339,7 +360,9 @@ export class Road {
   swell(s: number) {
     let h = 0
     for (const w of this.uniforms.uSw.value) {
-      if (w.y < 0.01) continue
+      if (w.y < 0.01) {
+        continue
+      }
       let d = (s - w.x) / w.z
       d *= d > 0 ? 0.55 : 1.25
       h += w.y * Math.exp(-d * d)
@@ -349,7 +372,9 @@ export class Road {
 
   dispose() {
     this.tex.dispose()
-    for (const j of this.junk) j.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }
 
@@ -365,11 +390,11 @@ export const along = (route: Route, s: number, side: number, out: Spot) => {
   const f = clamp(s / STEP, 0, route.count - 1.001)
   const i = Math.floor(f)
   const k = f - i
-  out.n.lerpVectors(route.n[i], route.n[i + 1], k).normalize()
-  out.t.lerpVectors(route.t[i], route.t[i + 1], k).normalize()
+  out.n.lerpVectors(route.n[i]!, route.n[i + 1]!, k).normalize()
+  out.t.lerpVectors(route.t[i]!, route.t[i + 1]!, k).normalize()
   out.b.crossVectors(out.t, out.n).normalize()
   out.p
-    .lerpVectors(route.p[i], route.p[i + 1], k)
+    .lerpVectors(route.p[i]!, route.p[i + 1]!, k)
     .addScaledVector(out.b, side * route.u)
     .addScaledVector(out.n, 0.05 * route.u)
   return out

@@ -1,5 +1,6 @@
 /** The big things in the sky: airships, balloons, and small props like rings, crates, magnets and rockets. */
 
+import { or } from '../../../../core/must'
 import { paint } from '../../render/kit'
 import { faces, box, merge, slab } from '../../render/models'
 import { type Geo, type P3, ball, both, tube, wing, fin, rod, GLASS, screw, DARK, WHITE, STEEL } from './hangar-parts'
@@ -27,7 +28,9 @@ const bag = (long: number, r: number, colors: Array<string>, o: { y?: number; z?
     const pos: Array<P3> = []
     const f: Array<Array<number>> = []
     for (let i = 0; i < n; i++) {
-      if (i % colors.length !== k) continue
+      if (i % colors.length !== k) {
+        continue
+      }
       for (let j = 0; j < rows; j++) {
         const at = (a: number, b: number): P3 => {
           const [q, t] = [(a / n) * Math.PI * 2, 1 - (1 - b / rows) ** 1.1]
@@ -39,12 +42,12 @@ const bag = (long: number, r: number, colors: Array<string>, o: { y?: number; z?
         f.push([m, m + 1, m + 2, m + 3])
       }
     }
-    const g = faces(pos, f, colors[k])
+    const g = faces(pos, f, colors[k]!)
     // Smooth across the seams: it is a bag, not a lantern.
     const [p, v] = [g.getAttribute('position'), g.getAttribute('normal')]
     for (let i = 0; i < p.count; i++) {
       const [y, z] = [p.getY(i) - (o.y ?? 0), p.getZ(i) - (o.z ?? 0)]
-      const l = Math.hypot(y, z) || 1
+      const l = or(Math.hypot(y, z), 1)
       const x = p.getX(i) / long
       const s = Math.sign(x) * Math.abs(x * 2) ** 5
       const q = Math.hypot(1, s)
@@ -155,7 +158,7 @@ export const freighter = (): Big => ({
     box(0, 0, -1, 4.4, 1.5, 0.95, '#a5764f'),
     box(0, 0, -0.1, 4.6, 1.7, 0.1, '#6e4a30'),
     ...[-1.5, 0, 1.5].flatMap((x) => [
-      box(x, 0, -1.6, 1.1, 1.1, 0.6, ['#c9a05a', '#8fbfc4', '#d9553f'][Math.round(x / 1.5) + 1]),
+      box(x, 0, -1.6, 1.1, 1.1, 0.6, ['#c9a05a', '#8fbfc4', '#d9553f'][Math.round(x / 1.5) + 1]!),
       rod([x, 0, -1], [x, 0, -0.9], 0.05, DARK),
     ]),
     slab(2.6, 0, -0.8, 0.8, 1.1, 0.4, 0.9, 0.7, '#f3e7cf'),
@@ -203,7 +206,7 @@ export const warship = (
   for (let k = 0; k < n; k++) {
     const l = long * (1 - k * 0.17)
     const z = top + 0.5 + r + k * r * 1.62
-    out.push(...bag(l, r * (1 - k * 0.1), k % 2 ? [b, a] : [a, a, b, a], { z }))
+    out.push(...bag(l, r * (1 - k * 0.1), k % 2 !== 0 ? [b, a] : [a, a, b, a], { z }))
     out.push(
       tube(
         [
@@ -216,7 +219,7 @@ export const warship = (
         { z },
       ),
     )
-    for (const x of [-0.3, 0, 0.3])
+    for (const x of [-0.3, 0, 0.3]) {
       out.push(
         paint(
           new TorusGeometry(
@@ -230,6 +233,7 @@ export const warship = (
           DARK,
         ),
       )
+    }
   }
   const zt = top + 0.5 + r
   out.push(
@@ -262,7 +266,7 @@ export const warship = (
       box(0, s * (w + 0.26), -h / 2 + 0.2, hull * 0.98, 0.05, 0.14, b),
     ]),
   )
-  for (const x of [-hull / 2, hull / 2])
+  for (const x of [-hull / 2, hull / 2]) {
     out.push(
       paint(
         new TorusGeometry(1, 0.1, 4, 4)
@@ -275,15 +279,21 @@ export const warship = (
         2.2,
       ),
     )
-  for (const s of [1, -1])
-    for (const x of n > 1 ? [-0.36, -0.12, 0.12, 0.36] : [-0.3, 0.3])
+  }
+  for (const s of [1, -1]) {
+    for (const x of n > 1 ? [-0.36, -0.12, 0.12, 0.36] : [-0.3, 0.3]) {
       gunsAt.push([x * hull, s * (w + 0.55), n > 1 ? 0.15 : 0])
-  if (n > 1) gunsAt.push([0, 0, top + 0.55 + r * 2 + (n - 1) * r * 1.6], [hull * 0.1, 0, -h / 2 - 0.45])
-  for (const s of [1, -1])
+    }
+  }
+  if (n > 1) {
+    gunsAt.push([0, 0, top + 0.55 + r * 2 + (n - 1) * r * 1.6], [hull * 0.1, 0, -h / 2 - 0.45])
+  }
+  for (const s of [1, -1]) {
     for (const x of n > 1 ? [-0.4, 0.05] : [-0.25]) {
       engines.push([x * long * 0.62, s * (w + 1.9), top + 0.25])
       out.push(rod([x * long * 0.62, s * w, top], [x * long * 0.62, s * (w + 1.6), top + 0.25], 0.09, DARK))
     }
+  }
   out.push(lamp(hull / 2, 0, h / 2 + 0.4, '#ff5a3a', 0.12), lamp(-long * 0.48, 0, zt, '#ff5a3a', 0.12))
   return {
     body: merge(out),
@@ -367,12 +377,14 @@ export const balloon = () => {
   }
   return merge([
     ...Array.from({ length: 16 }, (_, k) => half(k, k % 4 < 2 ? WHITE : '#f5ecd8')),
-    ...[
-      [0.2, 0.2],
-      [0.2, -0.2],
-      [-0.2, 0.2],
-      [-0.2, -0.2],
-    ].map(([x, y]) => rod([x, y, -0.5], [x * 1.3, y * 1.3, 0.05], 0.012, '#5b4a3c')),
+    ...(
+      [
+        [0.2, 0.2],
+        [0.2, -0.2],
+        [-0.2, 0.2],
+        [-0.2, -0.2],
+      ] as const
+    ).map(([x, y]) => rod([x, y, -0.5], [x * 1.3, y * 1.3, 0.05], 0.012, '#5b4a3c')),
     box(0, 0, -0.86, 0.46, 0.46, 0.36, '#9a6b3f'),
     box(0, 0, -0.52, 0.52, 0.52, 0.05, '#6e4a30'),
     ball(0, 0, -0.2, 0.08, '#ffb52e', { n: 8, glow: 2.4 }),

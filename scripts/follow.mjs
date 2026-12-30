@@ -9,7 +9,9 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
 const part = await partOf(which)
 await page.goto(`${base}/?mode=city${part ? `&part=${encodeURIComponent(part)}` : ''}`)
-for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__city?.run)); i++) await page.waitForTimeout(1000)
+for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__city?.run)); i++) {
+  await page.waitForTimeout(1000)
+}
 await page.waitForTimeout(1500)
 await page.evaluate((h) => window.__city.run(+h, 1), from)
 await page.waitForTimeout(1500)
@@ -34,7 +36,9 @@ const id = await page.evaluate((k) => {
                 return d(q) - d(p)
               },
             )[k === 'train' ? 1 : 0]
-  if (!a) return -1
+  if (!a) {
+    return -1
+  }
   world.someone = () => world.meet(a, world.towns[0].position(a, world.alpha, world.towns[0].group.position.clone()))
   return a.id
 }, kind)

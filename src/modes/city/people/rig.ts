@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import { armward, footing } from './body.ts'
 import { step, type V3 } from './clay.ts'
 import { APART, type Frame, joints, OUT } from './frame.ts'
@@ -49,7 +50,7 @@ export const binder = (f: Frame, how: Hang) => {
   const feet = [footing(f, 1), footing(f, -1)]
   const along = f.upper + f.fore
   const add = (b: number, v: number) => {
-    w[b] += v
+    w[b]! += v
   }
   const leg = (y: number, z: number, m: number, skirt: boolean, x: number) => {
     const wide = skirt ? 0.11 : 0.022
@@ -58,7 +59,9 @@ export const binder = (f: Frame, how: Hang) => {
       [0, left],
       [1, 1 - left],
     ] as const) {
-      if (q <= 0) continue
+      if (q <= 0) {
+        continue
+      }
       const v = m * q
       const up = step(f.knee + 0.06 * k, f.knee - 0.005, z)
       const low = step(f.knee + 0.005, f.knee - 0.06 * k, z)
@@ -70,16 +73,16 @@ export const binder = (f: Frame, how: Hang) => {
       add(THIGH + i, v * (1 - up))
       add(KNEE + i, v * (up - low))
       if (how === 'shoe') {
-        const s = i ? -1 : 1
-        const q2 = feet[i]
+        const q2 = feet[i]!
         const on = step(f.ankle + 0.075 * k, f.ankle - 0.01, z)
         const l = ((x - q2.x) * cos(q2.a) + (y - q2.y) * sin(q2.a)) / f.foot
         const t = step(0.07, 0.112, l)
-        void s
         add(SHIN + i, v * low * (1 - on))
         add(FOOT + i, v * low * on * (1 - t))
         add(TOE + i, v * low * on * t)
-      } else add(SHIN + i, v * low)
+      } else {
+        add(SHIN + i, v * low)
+      }
     }
   }
   const body = (x: number, y: number, z: number, as: Hang = how) => {
@@ -90,14 +93,19 @@ export const binder = (f: Frame, how: Hang) => {
       const s = step(f.hip + 0.03 * k, f.waist + 0.02 * k, z)
       add(PELVIS, (1 - on) * (1 - s))
       add(SPINE, (1 - on) * s)
-      if (on > 0) leg(y, z, on, as === 'skirt', x)
+      if (on > 0) {
+        leg(y, z, on, as === 'skirt', x)
+      }
       return
     }
     const i = y > 0 ? 0 : 1
-    const [a, b, d] = arms[i](x, y, z)
+    const [a, b, d] = arms[i]!(x, y, z)
     const r = sqrt(b * b + d * d)
     const on = step(-0.05 * k, 0.075 * k, a) * (1 - step(0.09 * k, 0.13 * k, r))
-    if (how === 'coat' && on <= 0 && z < f.hip + 0.06 * k) return body(x, y, z, 'skirt')
+    if (how === 'coat' && on <= 0 && z < f.hip + 0.06 * k) {
+      body(x, y, z, 'skirt')
+      return
+    }
     if (on < 1) {
       const m = 1 - on
       const [t1, t2, t3, t4] = [
@@ -134,7 +142,7 @@ export const binder = (f: Frame, how: Hang) => {
       add(FORE + i, on * q2 * (1 - q3))
       if (q3 > 0) {
         const H = f.hand
-        const [u, v] = [(a - along) / H, d / H]
+        const u = (a - along) / H
         const c = b / H
         // The thumb is what is nearer to its own bones than to the first finger.
         const near = (p: [number, number], q: [number, number]) => {
@@ -149,7 +157,6 @@ export const binder = (f: Frame, how: Hang) => {
               step(0.022, 0.034, c)
             : 0
         const [f1, f2] = [step(0.07, 0.09, u) * (1 - th), step(0.104, 0.122, u) * (1 - th)]
-        void v
         add(THUMB + i, on * q3 * th)
         add(HAND + i, on * q3 * (1 - th - f1))
         add(FINGERS + i, on * q3 * (f1 - f2))
@@ -160,23 +167,40 @@ export const binder = (f: Frame, how: Hang) => {
   const head = (x: number, y: number, z: number) => {
     const [a, b, c] = [(x - h.o[0]) / h.s, abs(y - h.o[1]) / h.s, (z - h.o[2]) / h.s]
     const i = y > 0 ? 0 : 1
-    if (how === 'skull') return add(HEAD, 1)
-    if (how === 'eye') return add(EYES + i, 1)
-    if (how === 'lid') return add(LIDS + i, 1)
-    if (how === 'brow') return add(BROWS + i, 1)
+    if (how === 'skull') {
+      add(HEAD, 1)
+      return
+    }
+    if (how === 'eye') {
+      add(EYES + i, 1)
+      return
+    }
+    if (how === 'lid') {
+      add(LIDS + i, 1)
+      return
+    }
+    if (how === 'brow') {
+      add(BROWS + i, 1)
+      return
+    }
     if (how === 'hair') {
       const t = step(0.07, -0.08, c) * 0.9
       add(HEAD, 1 - t)
-      return add(SWING, t)
+      add(SWING, t)
+      return
     }
     const up = step(-0.045, 0.05, c + a * 0.42)
     const low = step(-0.045, -0.1, c)
     add(CHEST, (1 - up) * low)
     add(NECK, (1 - up) * (1 - low))
-    if (up <= 0) return
+    if (up <= 0) {
+      return
+    }
     const wide = 0.0026 + 0.03 * step(0.026, 0.058, b)
     let jaw = step(MOUTH[2] + wide * 0.6, MOUTH[2] - wide, c) * step(0.0, 0.075, a)
-    if (a < 0.1) jaw = max(jaw, step(MOUTH[2] + 0.001, MOUTH[2] - 0.003, c) * step(0.05, 0.075, a) * (b < 0.03 ? 1 : 0))
+    if (a < 0.1) {
+      jaw = max(jaw, step(MOUTH[2] + 0.001, MOUTH[2] - 0.003, c) * step(0.05, 0.075, a) * (b < 0.03 ? 1 : 0))
+    }
     const near = Math.exp(-(((a - 0.1) ** 2 + (b - 0.032) ** 2 + (c - MOUTH[2]) ** 2) / 0.0005)) * 0.85
     const br = Math.exp(-(((b - 0.045) / 0.034) ** 2 + ((c - 0.176) / 0.018) ** 2)) * step(0.05, 0.09, a) * 0.6
     add(CORNERS + i, up * near)
@@ -191,17 +215,20 @@ export const binder = (f: Frame, how: Hang) => {
     let sum = 0
     for (let q = 0; q < 4; q++) {
       let [b, v] = [0, 0]
-      for (let i = 0; i < BONES; i++)
-        if (w[i] > v) {
-          v = w[i]
+      for (let i = 0; i < BONES; i++) {
+        if (w[i]! > v) {
+          v = w[i]!
           b = i
         }
+      }
       ids[at + q] = b
       ws[at + q] = v
       sum += v
       w[b] = 0
     }
-    for (let q = 0; q < 4; q++) ws[at + q] /= sum || 1
+    for (let q = 0; q < 4; q++) {
+      ws[at + q]! /= sum !== 0 ? sum : 1
+    }
   }
 }
 
@@ -273,10 +300,10 @@ const on = (a: M, v: V3): V3 => [
   a[3] * v[0] + a[4] * v[1] + a[5] * v[2],
   a[6] * v[0] + a[7] * v[1] + a[8] * v[2],
 ]
-const ypr = (s: Stance, i: number): M => mul(mul(rz(s[i]), ry(s[i + 1])), rx(s[i + 2]))
+const ypr = (s: Stance, i: number): M => mul(mul(rz(s[i]!), ry(s[i + 1]!)), rx(s[i + 2]!))
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = (v: V3): V3 => {
-  const l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1
+  const l = or(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1)
   return [v[0] / l, v[1] / l, v[2] / l]
 }
 const cols = (a: V3, b: V3, c: V3): M => [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]]
@@ -298,7 +325,7 @@ const quat = (m: M): [number, number, number, number] => {
   return [(m[2] + m[6]) / s, (m[5] + m[7]) / s, s / 4, (m[3] - m[1]) / s]
 }
 const unquat = (x: number, y: number, z: number, w: number): M => {
-  const l = sqrt(x * x + y * y + z * z + w * w) || 1
+  const l = or(sqrt(x * x + y * y + z * z + w * w), 1)
   x /= l
   y /= l
   z /= l
@@ -340,13 +367,13 @@ export class Rig {
   }
   /** An arm by its angles: forward, out, turned in. */
   arm(s: Stance, i: number, ahead: number, out: number, turn = 0, elbow = 0.2) {
-    const w = i ? -1 : 1
+    const w = i !== 0 ? -1 : 1
     s.set(quat(mul(mul(ry(-ahead), rx(w * out)), rz(-w * turn))), S.arm + i * 4)
     s[S.elbow + i] = elbow
   }
   /** A foot on the ground: `y` out from the middle on its own side, `heel` how far the heel is up, `toe` how far the toes bend back. */
   plant(s: Stance, i: number, x: number, y: number, z: number, heel = 0, yaw = 0.12, toe = 0) {
-    s.set([x, i ? -y : y, z, heel, i ? -yaw : yaw, toe], S.foot + i * 6)
+    s.set([x, i !== 0 ? -y : y, z, heel, i !== 0 ? -yaw : yaw, toe], S.foot + i * 6)
   }
   private root: M = [1, 0, 0, 0, 1, 0, 0, 0, 1]
   private R: Array<M> = []
@@ -354,22 +381,22 @@ export class Rig {
   private trunk(s: Stance, b: Build) {
     const { f, R, P } = this
     const k = f.chest / 1.19
-    this.root = ry(s[S.root])
+    this.root = ry(s[S.root]!)
     const seat: V3 = [0, 0, f.hip + 0.03 * k]
-    const o = on(this.root, [s[S.px], s[S.py], seat[2] + s[S.pz]])
-    P[PELVIS] = [o[0] + s[S.rootX], o[1], o[2] + s[S.rootZ]]
+    const o = on(this.root, [s[S.px]!, s[S.py]!, seat[2] + s[S.pz]!])
+    P[PELVIS] = [o[0] + s[S.rootX]!, o[1], o[2] + s[S.rootZ]!]
     R[PELVIS] = mul(this.root, ypr(s, S.pelvis))
     this.child(SPINE, PELVIS, ypr(s, S.spine))
     this.child(CHEST, SPINE, ypr(s, S.chest))
     this.child(NECK, CHEST, ypr(s, S.neck))
     this.child(HEAD, NECK, ypr(s, S.head))
     for (const i of [0, 1]) {
-      const w = i ? -1 : 1
-      this.child(CLAV + i, CHEST, mul(rx(w * s[S.up + i]), rz(-w * s[S.fwd + i])))
+      const w = i !== 0 ? -1 : 1
+      this.child(CLAV + i, CHEST, mul(rx(w * s[S.up + i]!), rz(-w * s[S.fwd + i]!)))
       if (b.wide !== 1) {
         const o = w * (b.wide - 1) * f.shoulderY * 0.9
-        const m = R[CHEST]
-        const p = P[CLAV + i]
+        const m = R[CHEST]!
+        const p = P[CLAV + i]!
         P[CLAV + i] = [p[0] + m[1] * o, p[1] + m[4] * o, p[2] + m[7] * o]
       }
     }
@@ -378,47 +405,87 @@ export class Rig {
   joint(b: number): V3 {
     const { f, h } = this
     const k = f.chest / 1.19
-    if (b === PELVIS) return [0, 0, f.hip + 0.03 * k]
-    if (b === SPINE) return [-0.012, 0, f.hip + 0.1 * k]
-    if (b === CHEST) return [-0.016, 0, f.waist + 0.055 * k]
-    if (b === NECK) return [-0.018, 0, f.neck - 0.004]
-    if (b === HEAD) return h.to([-0.014, 0, 0.058])
-    if (b === JAW) return h.to([-0.004, 0, 0.078])
-    if (b === SWING) return h.to([-0.03, 0, 0.11])
+    if (b === PELVIS) {
+      return [0, 0, f.hip + 0.03 * k]
+    }
+    if (b === SPINE) {
+      return [-0.012, 0, f.hip + 0.1 * k]
+    }
+    if (b === CHEST) {
+      return [-0.016, 0, f.waist + 0.055 * k]
+    }
+    if (b === NECK) {
+      return [-0.018, 0, f.neck - 0.004]
+    }
+    if (b === HEAD) {
+      return h.to([-0.014, 0, 0.058])
+    }
+    if (b === JAW) {
+      return h.to([-0.004, 0, 0.078])
+    }
+    if (b === SWING) {
+      return h.to([-0.03, 0, 0.11])
+    }
     const i = b % 2
-    const s = i ? -1 : 1
-    const j = this.j[i]
-    if (b < LIDS + 2) return h.to([EYE[0], s * EYE[1], EYE[2]])
-    if (b < CORNERS) return h.to([0.1, s * 0.05, 0.176])
-    if (b < CLAV) return h.to([0.1, s * 0.032, MOUTH[2]])
-    if (b < ARM) return [0.002, s * 0.022, f.shoulder + 0.004]
-    if (b < ELBOW) return j.shoulder
-    if (b < HAND) return j.elbow
+    const s = i !== 0 ? -1 : 1
+    const j = this.j[i]!
+    if (b < LIDS + 2) {
+      return h.to([EYE[0], s * EYE[1], EYE[2]])
+    }
+    if (b < CORNERS) {
+      return h.to([0.1, s * 0.05, 0.176])
+    }
+    if (b < CLAV) {
+      return h.to([0.1, s * 0.032, MOUTH[2]])
+    }
+    if (b < ARM) {
+      return [0.002, s * 0.022, f.shoulder + 0.004]
+    }
+    if (b < ELBOW) {
+      return j.shoulder
+    }
+    if (b < HAND) {
+      return j.elbow
+    }
     const at = (a: number, x: number, o: number): V3 => [
       j.wrist[0] + x * f.hand,
       j.wrist[1] + (j.along[1] * a + j.back[1] * o) * f.hand,
       j.wrist[2] + (j.along[2] * a + j.back[2] * o) * f.hand,
     ]
-    if (b < FINGERS) return j.wrist
-    if (b < TIPS) return at(0.078, 0, 0.001)
-    if (b < THUMB) return at(0.11, 0, -0.007)
-    if (b < THIGH) return at(0.028, 0.03, -0.01)
-    if (b < KNEE) return j.hip
-    if (b < FOOT) return j.knee
-    if (b < TOE) return j.ankle
+    if (b < FINGERS) {
+      return j.wrist
+    }
+    if (b < TIPS) {
+      return at(0.078, 0, 0.001)
+    }
+    if (b < THUMB) {
+      return at(0.11, 0, -0.007)
+    }
+    if (b < THIGH) {
+      return at(0.028, 0.03, -0.01)
+    }
+    if (b < KNEE) {
+      return j.hip
+    }
+    if (b < FOOT) {
+      return j.knee
+    }
+    if (b < TOE) {
+      return j.ankle
+    }
     const q = footing(f, s)
     return q.at(0.09, 0, 0.018)
   }
-  private js: Array<V3> = []
+  private readonly js: Array<V3> = []
   private jo(b: number) {
     return (this.js[b] ??= this.joint(b))
   }
   private child(b: number, from: number, r: M) {
     const [p, q] = [this.jo(b), this.jo(from)]
-    const d = on(this.R[from], [p[0] - q[0], p[1] - q[1], p[2] - q[2]])
-    const o = this.P[from]
+    const d = on(this.R[from]!, [p[0] - q[0], p[1] - q[1], p[2] - q[2]])
+    const o = this.P[from]!
     this.P[b] = [o[0] + d[0], o[1] + d[1], o[2] + d[2]]
-    this.R[b] = mul(this.R[from], r)
+    this.R[b] = mul(this.R[from]!, r)
   }
   /** Brings a hand to a spot, as seen from the feet: `pole` is where the elbow points. After the trunk has been set. */
   reach(s: Stance, i: number, to: V3, pole: V3, b: Build = PLAIN) {
@@ -426,8 +493,8 @@ export class Rig {
     const { f, R } = this
     const c = CLAV + i
     const [p, q] = [this.jo(ARM + i), this.jo(c)]
-    const o = on(R[c], [p[0] - q[0], p[1] - q[1], p[2] - q[2]])
-    const from: V3 = [this.P[c][0] + o[0], this.P[c][1] + o[1], this.P[c][2] + o[2]]
+    const o = on(R[c]!, [p[0] - q[0], p[1] - q[1], p[2] - q[2]])
+    const from: V3 = [this.P[c]![0] + o[0], this.P[c]![1] + o[1], this.P[c]![2] + o[2]]
     const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
     const [u, v] = [f.upper, f.fore]
     const l = min(u + v - 0.004, max(0.09, sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2)))
@@ -439,7 +506,7 @@ export class Rig {
       return cols(x, y, cross(x, y))
     }
     const m = mul(frame(d, pole), flip(frame([sin(e) * v, 0, -u - cos(e) * v], [0, 0, -1])))
-    s.set(quat(mul(flip(R[c]), m)), S.arm + i * 4)
+    s.set(quat(mul(flip(R[c]!), m)), S.arm + i * 4)
     s[S.elbow + i] = e
   }
   /** One matrix for every bone, column by column. */
@@ -448,21 +515,21 @@ export class Rig {
     this.trunk(s, b)
     const { h } = this
     // The mouth was made open: shut is a little up.
-    this.child(JAW, HEAD, ry(-0.122 + s[S.open] * 0.3))
-    this.child(SWING, HEAD, mul(ry(s[S.swing]), rx(s[S.sway])))
-    const open = max(0, s[S.open])
+    this.child(JAW, HEAD, ry(-0.122 + s[S.open]! * 0.3))
+    this.child(SWING, HEAD, mul(ry(s[S.swing]!), rx(s[S.sway]!)))
+    const open = max(0, s[S.open]!)
     for (const i of [0, 1]) {
-      const w = i ? -1 : 1
-      this.child(EYES + i, HEAD, mul(rz(s[S.look]), ry(-s[S.gaze])))
-      this.child(LIDS + i, HEAD, ry(s[S.lid] * 1.16 - s[S.gaze] * 0.35))
-      this.child(BROWS + i, HEAD, rx(w * -s[S.frown] * 0.42))
+      const w = i !== 0 ? -1 : 1
+      this.child(EYES + i, HEAD, mul(rz(s[S.look]!), ry(-s[S.gaze]!)))
+      this.child(LIDS + i, HEAD, ry(s[S.lid]! * 1.16 - s[S.gaze]! * 0.35))
+      this.child(BROWS + i, HEAD, rx(w * -s[S.frown]! * 0.42))
       this.child(CORNERS + i, HEAD, rz(0))
       const mv = (n: number, v: V3) => {
-        const d = on(R[HEAD], [v[0] * h.s, v[1] * h.s, v[2] * h.s])
-        P[n] = [P[n][0] + d[0], P[n][1] + d[1], P[n][2] + d[2]]
+        const d = on(R[HEAD]!, [v[0] * h.s, v[1] * h.s, v[2] * h.s])
+        P[n] = [P[n]![0] + d[0], P[n]![1] + d[1], P[n]![2] + d[2]]
       }
-      mv(BROWS + i, [0, -w * 0.003 * max(0, s[S.frown]), s[S.brow] * 0.011 - 0.003 * max(0, s[S.frown])])
-      const m = s[S.smile]
+      mv(BROWS + i, [0, -w * 0.003 * max(0, s[S.frown]!), s[S.brow]! * 0.011 - 0.003 * max(0, s[S.frown]!)])
+      const m = s[S.smile]!
       mv(CORNERS + i, [
         -0.0045 * max(0, m),
         w * (0.008 * m - 0.005 * open * (1 - max(0, m))),
@@ -471,27 +538,27 @@ export class Rig {
       this.child(
         ARM + i,
         CLAV + i,
-        unquat(s[S.arm + i * 4], s[S.arm + i * 4 + 1], s[S.arm + i * 4 + 2], s[S.arm + i * 4 + 3]),
+        unquat(s[S.arm + i * 4]!, s[S.arm + i * 4 + 1]!, s[S.arm + i * 4 + 2]!, s[S.arm + i * 4 + 3]!),
       )
       // Down the arm in the frame of an arm that hangs.
       const tilt = rx(-w * OUT)
-      const F = R[ARM + i]
+      const F = R[ARM + i]!
       const go = (n: number, from: number, F0: M) => {
         const [p, q] = [this.jo(n), this.jo(from)]
         const d = on(F0, on(tilt, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]))
-        const o = P[from]
+        const o = P[from]!
         P[n] = [o[0] + d[0], o[1] + d[1], o[2] + d[2]]
       }
-      const el = s[S.elbow + i]
-      const tw = s[S.twist + i] * w
+      const el = s[S.elbow + i]!
+      const tw = s[S.twist + i]! * w
       const [E, G] = [mul(F, mul(ry(-el * 0.5), rz(tw * 0.15))), mul(F, mul(ry(-el), rz(tw * 0.55)))]
       go(ELBOW + i, ARM + i, F)
-      P[FORE + i] = P[ELBOW + i]
+      P[FORE + i] = P[ELBOW + i]!
       go(HAND + i, FORE + i, G)
-      const H = mul(mul(F, ry(-el)), mul(rz(tw), mul(rx(-w * s[S.bend + i]), ry(-s[S.side + i]))))
+      const H = mul(mul(F, ry(-el)), mul(rz(tw), mul(rx(-w * s[S.bend + i]!), ry(-s[S.side + i]!))))
       go(FINGERS + i, HAND + i, H)
       go(THUMB + i, HAND + i, H)
-      const c = s[S.curl + i]
+      const c = s[S.curl + i]!
       const N = mul(H, rx(-w * c * 0.95))
       go(TIPS + i, FINGERS + i, N)
       const set = (n: number, m2: M) => {
@@ -503,18 +570,18 @@ export class Rig {
       set(HAND + i, H)
       set(FINGERS + i, N)
       set(TIPS + i, mul(N, rx(-w * c * 1.25)))
-      set(THUMB + i, mul(H, mul(rx(-w * s[S.thumb + i] * 0.7), ry(s[S.thumb + i] * 0.45))))
+      set(THUMB + i, mul(H, mul(rx(-w * s[S.thumb + i]! * 0.7), ry(s[S.thumb + i]! * 0.45))))
       // Legs go from the hip to where the foot stands.
       this.child(THIGH + i, PELVIS, IDENTITY)
       const q = S.foot + i * 6
-      const foot = mul(this.root, mul(rz(s[q + 4]), ry(s[q + 3])))
-      const g = on(this.root, [s[q], s[q + 1], s[q + 2]])
+      const foot = mul(this.root, mul(rz(s[q + 4]!), ry(s[q + 3]!)))
+      const g = on(this.root, [s[q]!, s[q + 1]!, s[q + 2]!])
       const lift = on(foot, [0, 0, f.ankle])
-      const A: V3 = [g[0] + lift[0] + s[S.rootX], g[1] + lift[1], g[2] + lift[2] + s[S.rootZ]]
-      const hip = P[THIGH + i]
+      const A: V3 = [g[0] + lift[0] + s[S.rootX]!, g[1] + lift[1], g[2] + lift[2] + s[S.rootZ]!]
+      const hip = P[THIGH + i]!
       if (b.wide !== 1) {
         const o = w * (b.wide - 1) * f.hipY * 0.9
-        const m = R[PELVIS]
+        const m = R[PELVIS]!
         hip[0] += m[1] * o
         hip[1] += m[4] * o
         hip[2] += m[7] * o
@@ -525,7 +592,7 @@ export class Rig {
       const l = min(u + v - 0.0015, max(0.12, long))
       d = unit(d)
       const a1 = acos(max(-1, min(1, (u * u + l * l - v * v) / (2 * u * l))))
-      const way = s[q + 4] * 0.7 + s[S.pelvis] * 0.3 + w * s[S.knee + i]
+      const way = s[q + 4]! * 0.7 + s[S.pelvis]! * 0.3 + w * s[S.knee + i]!
       let ahead = on(this.root, [cos(way), sin(way), 0])
       // With the leg up in front the knee points up.
       const up = on(this.root, [0, 0, 1])
@@ -555,14 +622,16 @@ export class Rig {
       const own = rz(-w * 0.13)
       R[FOOT + i] = mul(foot, own)
       this.child(TOE + i, FOOT + i, IDENTITY)
-      R[TOE + i] = mul(mul(foot, ry(-s[q + 5])), own)
+      R[TOE + i] = mul(mul(foot, ry(-s[q + 5]!)), own)
     }
     const fat = b.wide
     for (let n = 0; n < BONES; n++) {
-      let m = R[n]
+      let m = R[n]!
       const p = this.jo(n)
-      const o = P[n]
-      if (fat !== 1 || b.belly) m = this.widen(m, n, fat, b.belly)
+      const o = P[n]!
+      if (fat !== 1 || b.belly !== 0) {
+        m = this.widen(m, n, fat, b.belly)
+      }
       const q = at + n * 16
       out[q] = m[0]
       out[q + 1] = m[3]
@@ -584,13 +653,13 @@ export class Rig {
   }
   /** Where a bone is now. */
   spot(b: number): V3 {
-    return this.P[b]
+    return this.P[b]!
   }
   /** For something that goes with a hand (x ahead, -z along the fingers) or with the head: where it is, column by column. */
   hold(m: { elements: ArrayLike<number> & { [i: number]: number } }, b: number) {
-    const w = b % 2 ? -1 : 1
-    const r = b >= HAND && b < HAND + 2 ? mul(this.R[b], rx(w * OUT)) : this.R[b]
-    const p = this.P[b]
+    const w = b % 2 !== 0 ? -1 : 1
+    const r = b >= HAND && b < HAND + 2 ? mul(this.R[b]!, rx(w * OUT)) : this.R[b]!
+    const p = this.P[b]!
     const e = m.elements
     e[0] = r[0]
     e[1] = r[3]
@@ -608,7 +677,9 @@ export class Rig {
   }
   /** Broader across the bone, not along it. */
   private widen(m: M, n: number, fat: number, belly: number): M {
-    if (n === HEAD || (n > HEAD && n < CLAV) || n === SWING || n >= FOOT) return m
+    if (n === HEAD || (n > HEAD && n < CLAV) || n === SWING || n >= FOOT) {
+      return m
+    }
     const g =
       n <= CHEST
         ? fat
@@ -627,7 +698,7 @@ export class Rig {
       return [m[0] * x, m[1] * y, m[2], m[3] * x, m[4] * y, m[5], m[6] * x, m[7] * y, m[8]]
     }
     const i = n % 2
-    const u = n < THIGH ? this.j[i].along : this.j[i].down
+    const u = n < THIGH ? this.j[i]!.along : this.j[i]!.down
     const e = 1 - g
     const S0: M = [
       g + e * u[0] * u[0],
@@ -647,10 +718,16 @@ const IDENTITY: M = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 export const PLAIN: Build = { wide: 1, belly: 0 }
 /** From one stance to another. */
 export const blend = (a: Stance, b: Stance, t: number, out: Stance) => {
-  for (let i = 0; i < S.count; i++) out[i] = a[i] + (b[i] - a[i]) * t
+  for (let i = 0; i < S.count; i++) {
+    out[i] = a[i]! + (b[i]! - a[i]!) * t
+  }
   for (const q of [S.arm, S.arm + 4]) {
-    const d = a[q] * b[q] + a[q + 1] * b[q + 1] + a[q + 2] * b[q + 2] + a[q + 3] * b[q + 3]
-    if (d < 0) for (let i = 0; i < 4; i++) out[q + i] = a[q + i] - (b[q + i] + a[q + i]) * t
+    const d = a[q]! * b[q]! + a[q + 1]! * b[q + 1]! + a[q + 2]! * b[q + 2]! + a[q + 3]! * b[q + 3]!
+    if (d < 0) {
+      for (let i = 0; i < 4; i++) {
+        out[q + i] = a[q + i]! - (b[q + i]! + a[q + i]!) * t
+      }
+    }
   }
   return out
 }

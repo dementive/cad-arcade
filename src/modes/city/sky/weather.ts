@@ -1,4 +1,6 @@
-import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three'
+import { mapRecord, must, or } from '../../../core/must'
+import type { Vector3 } from 'three'
+import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector2, Vector4 } from 'three'
 import type { Biome } from '../biomes/biome'
 import type { World } from '../biomes/map'
 import { Rng } from '../streets/grid'
@@ -32,6 +34,7 @@ export const KINDS = [
   'mist',
 ] as const
 export type Kind = (typeof KINDS)[number]
+const isKind = (k: string): k is Kind => KINDS.some((q) => q === k)
 
 /** What the air is like at one place. Everything from 0 to 1, but for the way the wind blows, which is a direction. */
 export interface Air {
@@ -57,6 +60,27 @@ export interface Air {
   sand: number
   swarf: number
 }
+
+/** An air with nothing in it, for whoever asks `Weather.at` to fill one in. */
+export const blankAir = (): Air => ({
+  rain: 0,
+  snow: 0,
+  hail: 0,
+  chips: 0,
+  dust: 0,
+  fog: 0,
+  mist: 0,
+  cloud: 0,
+  storm: 0,
+  heat: 0,
+  wind: 0,
+  dx: 1,
+  dy: 0,
+  wet: 0,
+  white: 0,
+  sand: 0,
+  swarf: 0,
+})
 
 interface Spell {
   /** How much of the sky is cloud, how dark they are and how high they pile up. */
@@ -162,10 +186,15 @@ const AFTER: Record<Kind, Partial<Record<Kind, number>>> = {
 const CALM = new Set<Kind>(['clear', 'fair', 'rainbow', 'aurora', 'meteors'])
 /** The hour to go to for weather that cannot be seen at this one: some needs the night, and a rainbow a sun that stands low. Null: it is fine as it is. */
 export const hourFor = (kind: Kind, hour: number) => {
-  if (kind === 'aurora' || kind === 'meteors') return hour < 4.6 || hour > 20.6 ? null : 22.4
-  if (kind === 'rainbow')
+  if (kind === 'aurora' || kind === 'meteors') {
+    return hour < 4.6 || hour > 20.6 ? null : 22.4
+  }
+  if (kind === 'rainbow') {
     return (hour > 7 && hour < 8.8) || (hour > 16.4 && hour < 18.3) ? null : hour < 12 && hour > 4 ? 8 : 17
-  if (kind === 'heat') return hour > 8 && hour < 17 ? null : 13
+  }
+  if (kind === 'heat') {
+    return hour > 8 && hour < 17 ? null : 13
+  }
   return null
 }
 
@@ -199,30 +228,49 @@ const spread = (a: Float32Array, n: number, q: number, rx: number, ry: number) =
   for (const [step, next, r] of [
     [q, n * q, Math.max(1, Math.round(rx))],
     [n * q, q, Math.max(1, Math.round(ry))],
-  ])
-    for (let pass = 0; pass < 2; pass++)
-      for (let j = 0; j < n; j++)
+  ] as const) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < n; j++) {
         for (let k = 0; k < q; k++) {
           let sum = 0
-          const read = (i: number) => a[j * next + Math.min(n - 1, Math.max(0, i)) * step + k]
-          for (let i = -r; i <= r; i++) sum += read(i)
+          const read = (i: number) => a[j * next + Math.min(n - 1, Math.max(0, i)) * step + k]!
+          for (let i = -r; i <= r; i++) {
+            sum += read(i)
+          }
           for (let i = 0; i < n; i++) {
             row[i] = sum / (2 * r + 1)
             sum += read(i + r + 1) - read(i - r)
           }
-          for (let i = 0; i < n; i++) a[j * next + i * step + k] = row[i]
+          for (let i = 0; i < n; i++) {
+            a[j * next + i * step + k] = row[i]!
+          }
         }
+      }
+    }
+  }
 }
 
 /** Cells across the air round the part, and what is kept for each. */
 const N = 64
-const [COVER, DARK, TALL, RAIN, SNOW, HAIL, CHIPS, DUST, FOG, MIST, HEAT, WIND, F] = Array.from(
-  { length: 13 },
-  (_, i) => i,
-)
+const [
+  COVER = 0,
+  DARK = 0,
+  TALL = 0,
+  RAIN = 0,
+  SNOW = 0,
+  HAIL = 0,
+  CHIPS = 0,
+  DUST = 0,
+  FOG = 0,
+  MIST = 0,
+  HEAT = 0,
+  WIND = 0,
+  F = 0,
+] = Array.from({ length: 13 }, (_, i) => i)
 /** Cells across the ground, for what lies on it: water, snow, sand, chips. */
 const G = 96
-const KEYS = Object.keys(NONE) as Array<keyof Spell>
+/** The bytes of a texture made of bytes. */
+const bytesOf = (t: DataTexture) => must(t.image.data instanceof Uint8Array ? t.image.data : undefined, 'texture bytes')
 
 const map = (n: number) => {
   const t = new DataTexture(new Uint8Array(n * n * 4), n, n, RGBAFormat, UnsignedByteType)
@@ -259,10 +307,10 @@ export class Weather {
   /** Where the maps are: corner, and one over their size. */
   readonly box: Vector4
   readonly ground: Vector4
-  private cells = new Float32Array(N * N * F)
-  private lying = new Float32Array(G * G * 4)
-  private climate = new Float32Array(N * N * C)
-  private soil = new Float32Array(G * G * C)
+  private readonly cells = new Float32Array(N * N * F)
+  private readonly lying = new Float32Array(G * G * 4)
+  private readonly climate = new Float32Array(N * N * C)
+  private readonly soil = new Float32Array(G * G * C)
   private wobble = new Float32Array(N * N)
   private front: {
     from: Spell
@@ -278,23 +326,31 @@ export class Weather {
   private left = 0
   private row = 0
   private line = 0
-  private sum = new Float64Array(12)
-  private rng: Rng
+  private readonly sum = new Float64Array(12)
+  private readonly rng: Rng
   private way: number
   private gust = 0
   private busy = 9
   /** Seconds until the rows are gone through again although no front is passing. */
   private idle = 0
   private hour = 12
-  private span: number
+  private readonly span: number
   private dt = 0
+  readonly min: Vector3
+  readonly max: Vector3
+  readonly biomes: Pick<World, 'zones' | 'shares'>
+  readonly height: (x: number, y: number) => number
   constructor(
-    readonly min: Vector3,
-    readonly max: Vector3,
-    readonly biomes: Pick<World, 'zones' | 'shares'>,
-    readonly height: (x: number, y: number) => number,
+    min: Vector3,
+    max: Vector3,
+    biomes: Pick<World, 'zones' | 'shares'>,
+    height: (x: number, y: number) => number,
     seed: number,
   ) {
+    this.min = min
+    this.max = max
+    this.biomes = biomes
+    this.height = height
     this.rng = new Rng(seed ^ 4711)
     this.way = this.rng.range(-0.7, 0.7) + (this.rng.chance(0.5) ? Math.PI : 0)
     const [w, d] = [max.x - min.x, max.y - min.y]
@@ -313,7 +369,9 @@ export class Weather {
     const { min, max, biomes, height, climate, soil, box, ground } = this
     const mid = (min.z + max.z) / 2
     for (let j = 0; j < G; j++) {
-      if (j % 8 === 7) yield
+      if (j % 8 === 7) {
+        yield
+      }
       for (let i = 0; i < G; i++) {
         const [x, y] = [ground.x + (i + 0.5) / G / ground.z, ground.y + (j + 0.5) / G / ground.w]
         const [u, v] = [Math.min(max.x - 1, Math.max(min.x + 1, x)), Math.min(max.y - 1, Math.max(min.y + 1, y))]
@@ -322,7 +380,11 @@ export class Weather {
         const o = (i + G * j) * C
         soil.fill(0, o, o + C)
         biomes.zones.forEach((q, b) => {
-          if (own[b] > 0) for (let k = 0; k < C; k++) soil[o + k] += (CLIMATE[q.biome][k] ?? 0) * own[b]
+          if (own[b]! > 0) {
+            for (let k = 0; k < C; k++) {
+              soil[o + k]! += (CLIMATE[q.biome][k] ?? 0) * own[b]!
+            }
+          }
         })
       }
     }
@@ -341,16 +403,19 @@ export class Weather {
       const [f, g] = [smooth(0, 1, x - i), smooth(0, 1, y - j)]
       return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g
     }
-    for (let j = 0; j < N; j++)
+    for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         const [x, y] = [box.x + ((i + 0.5) / N) * this.span, box.y + ((j + 0.5) / N) * this.span]
         const [u, v] = [
           Math.min(G - 1, Math.max(0, Math.floor((x - ground.x) / cx))),
           Math.min(G - 1, Math.max(0, Math.floor((y - ground.y) / cy))),
         ]
-        for (let k = 0; k < C; k++) climate[(i + N * j) * C + k] = wide[(u + G * v) * C + k]
+        for (let k = 0; k < C; k++) {
+          climate[(i + N * j) * C + k] = wide[(u + G * v) * C + k]!
+        }
         this.wobble[i + N * j] = n(i / 7, j / 7) - 0.5 + (n(i / 3, j / 3 + 40) - 0.5) * 0.45
       }
+    }
     yield
     yield* this.every()
   }
@@ -358,12 +423,16 @@ export class Weather {
   private *every(): Steps {
     for (let j = 0; j < N; j++) {
       this.fill(j, 1)
-      if (j % 4 === 3) yield
+      if (j % 4 === 3) {
+        yield
+      }
     }
     this.publish()
     for (let j = 0; j < G; j++) {
       this.settleRow(j, 0)
-      if (j % 8 === 7) yield
+      if (j % 8 === 7) {
+        yield
+      }
     }
     this.lay.needsUpdate = true
     this.average()
@@ -373,8 +442,12 @@ export class Weather {
   pick(kind: Kind | null) {
     this.picked = kind
     if (kind) {
-      if (kind !== this.now || this.front === null) this.send(kind, true)
-    } else this.left = Math.min(this.left, 1.2)
+      if (kind !== this.now || this.front === null) {
+        this.send(kind, true)
+      }
+    } else {
+      this.left = Math.min(this.left, 1.2)
+    }
   }
   /** This is what it is like, as if it had been so all day. */
   begin(kind: Kind) {
@@ -382,7 +455,9 @@ export class Weather {
     this.front = null
     this.old = SPELLS[kind]
     this.left = this.rng.range(LASTS[kind][0], LASTS[kind][1])
-    for (const _ of this.every()) void _
+    for (const step of this.every()) {
+      void step
+    }
   }
   /** A new front, from where the wind comes. */
   private send(kind: Kind, soon = false) {
@@ -392,7 +467,9 @@ export class Weather {
     this.now = kind
     this.round++
     const reach = (this.max.x - this.min.x) / 2 + (this.max.y - this.min.y) / 2
-    if (!this.front) this.way += this.rng.range(-0.5, 0.5)
+    if (!this.front) {
+      this.way += this.rng.range(-0.5, 0.5)
+    }
     const dir = new Vector2(Math.cos(this.way), Math.sin(this.way))
     const across = (Math.abs(dir.x) * (this.max.x - this.min.x) + Math.abs(dir.y) * (this.max.y - this.min.y)) / 2
     const end = this.span * 0.72
@@ -418,7 +495,9 @@ export class Weather {
     this.front = null
     this.old = SPELLS[this.now]
     atOnce(this.every())
-    for (let j = 0; j < G; j++) this.settleRow(j, seconds)
+    for (let j = 0; j < G; j++) {
+      this.settleRow(j, seconds)
+    }
     this.lay.needsUpdate = true
     this.average()
   }
@@ -430,7 +509,7 @@ export class Weather {
   }
   private blend(k: number): Spell {
     const [a, b] = [this.front?.from ?? this.old, SPELLS[this.now]]
-    return Object.fromEntries(KEYS.map((q) => [q, a[q] + (b[q] - a[q]) * k])) as unknown as Spell
+    return mapRecord(NONE, (_, q) => a[q] + (b[q] - a[q]) * k)
   }
 
   private next(): Kind {
@@ -439,28 +518,51 @@ export class Weather {
     let [cold, dry, swarf] = [0, 0, 0]
     const c = N * N
     for (let i = 0; i < c; i++) {
-      cold += climate[i * C] < -0.4 ? 1 : 0
-      dry += climate[i * C + 1] < 0.12 ? 1 : 0
-      swarf += climate[i * C + 2]
+      cold += climate[i * C]! < -0.4 ? 1 : 0
+      dry += climate[i * C + 1]! < 0.12 ? 1 : 0
+      swarf += climate[i * C + 2]!
     }
     const winter = [10, 11, 0, 1, 2].includes(new Date().getMonth()) ? 1 : 0
     const often = (k: Kind, w: number) => {
-      if ((k === 'aurora' || k === 'meteors') && !night) return 0
-      if (k === 'heat' && (this.hour < 7.5 || this.hour > 17)) return 0
-      if (k === 'rainbow')
+      if ((k === 'aurora' || k === 'meteors') && !night) {
+        return 0
+      }
+      if (k === 'heat' && (this.hour < 7.5 || this.hour > 17)) {
+        return 0
+      }
+      if (k === 'rainbow') {
         return (this.hour > 6.8 && this.hour < 9) || (this.hour > 15.9 && this.hour < 18.2) ? w * 1.6 : 0
-      if (k === 'snow' || k === 'blizzard') return w * (0.25 + (cold / c) * 4 + winter)
-      if (k === 'aurora') return w * (0.4 + (cold / c) * 5)
-      if (k === 'sand') return w * (dry / c) * 6
-      if (k === 'heat') return w * (this.hour > 9 && this.hour < 15 ? 1 : 0.1) * (1 - winter * 0.5)
-      if (k === 'fog') return w * (this.hour > 1 && this.hour < 9 ? 3 : 0.2)
-      if (k === 'thunder') return w * (this.hour > 12 && this.hour < 23 ? 1.4 : 0.6)
-      if (k === 'chips' || k === 'mist') return w * (0.6 + (swarf / c) * 5)
+      }
+      if (k === 'snow' || k === 'blizzard') {
+        return w * (0.25 + (cold / c) * 4 + winter)
+      }
+      if (k === 'aurora') {
+        return w * (0.4 + (cold / c) * 5)
+      }
+      if (k === 'sand') {
+        return w * (dry / c) * 6
+      }
+      if (k === 'heat') {
+        return w * (this.hour > 9 && this.hour < 15 ? 1 : 0.1) * (1 - winter * 0.5)
+      }
+      if (k === 'fog') {
+        return w * (this.hour > 1 && this.hour < 9 ? 3 : 0.2)
+      }
+      if (k === 'thunder') {
+        return w * (this.hour > 12 && this.hour < 23 ? 1.4 : 0.6)
+      }
+      if (k === 'chips' || k === 'mist') {
+        return w * (0.6 + (swarf / c) * 5)
+      }
       return w
     }
-    const list = Object.entries(AFTER[this.now]).map(([k, w]) => [k as Kind, often(k as Kind, w)] as const)
+    const list = Object.entries(AFTER[this.now]).flatMap(([k, w]) => (isKind(k) ? [[k, often(k, w)] as const] : []))
     let at = this.rng.next() * list.reduce((n, [, w]) => n + w, 0)
-    for (const [k, w] of list) if ((at -= w) <= 0) return k
+    for (const [k, w] of list) {
+      if ((at -= w) <= 0) {
+        return k
+      }
+    }
     return CALM.has(this.now) ? 'fair' : 'clear'
   }
 
@@ -483,7 +585,9 @@ export class Weather {
       }
     } else if (!this.picked) {
       this.left -= dt / 60
-      if (this.left < 0) this.send(this.next())
+      if (this.left < 0) {
+        this.send(this.next())
+      }
     }
     if ((this.idle -= dt) < 0) {
       this.idle = 5
@@ -491,7 +595,9 @@ export class Weather {
     }
     // A few rows a frame; nobody sees a cloud thicken in steps this small.
     if (this.busy > 0) {
-      for (let k = 0; k < 8; k++) this.fill(this.row + k)
+      for (let k = 0; k < 8; k++) {
+        this.fill(this.row + k)
+      }
       this.row += 8
       if (this.row >= N) {
         this.row = 0
@@ -499,7 +605,9 @@ export class Weather {
         this.publish()
       }
     }
-    for (let k = 0; k < 8; k++) this.settleRow(this.line + k, this.dt)
+    for (let k = 0; k < 8; k++) {
+      this.settleRow(this.line + k, this.dt)
+    }
     this.line += 8
     if (this.line >= G) {
       this.line = 0
@@ -519,16 +627,18 @@ export class Weather {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * ease * 0.5
     const [c, s] = [Math.cos(turn), Math.sin(turn)]
     w.set(w.x * c - w.y * s, w.x * s + w.y * c, w.z, w.w + dt * (0.6 + w.z * 2.6))
-    const l = Math.hypot(w.x, w.y) || 1
+    const l = or(Math.hypot(w.x, w.y), 1)
     w.x /= l
     w.y /= l
   }
 
   /** One row of the air: which weather, and what this place makes of it. */
   private fill(j: number, ease = 0.3) {
-    if (j >= N) return
+    if (j >= N) {
+      return
+    }
     const set = (o: number, v: number) => {
-      cells[o] += (v - cells[o]) * ease
+      cells[o]! += (v - cells[o]!) * ease
     }
     const { cells, climate, wobble, front: f, old, box } = this
     const to = SPELLS[this.now]
@@ -548,18 +658,18 @@ export class Weather {
       let edge = 0
       if (f) {
         const x = box.x + ((i + 0.5) / N) * this.span
-        const s = f.pos - (x - cx) * f.dir.x - (y - cy) * f.dir.y - wobble[n] * reach * 2.2
+        const s = f.pos - (x - cx) * f.dir.x - (y - cy) * f.dir.y - wobble[n]! * reach * 2.2
         k = smooth(-0.5, 0.5, s / reach) * f.ramp
         // The front itself: a shelf of dark cloud with a gust under it.
         edge = Math.exp(-((s / (reach * 0.7)) ** 2)) * worse * f.ramp
       }
       const mix = (q: keyof Spell) => from[q] + (to[q] - from[q]) * k
       const [warm, damp, swarf, haze, more] = [
-        climate[n * C] + mix('temp'),
-        climate[n * C + 1],
-        climate[n * C + 2],
-        climate[n * C + 3],
-        climate[n * C + 4],
+        climate[n * C]! + mix('temp'),
+        climate[n * C + 1]!,
+        climate[n * C + 2]!,
+        climate[n * C + 3]!,
+        climate[n * C + 4]!,
       ]
       const cold = 1 - smooth(-0.45, -0.12, warm)
       const dry = 1 - smooth(0.02, 0.24, damp)
@@ -598,22 +708,18 @@ export class Weather {
   /** The rows are all there: hand them to the graphics chip. */
   private publish() {
     const { cells } = this
-    const [a, b, c] = [
-      this.air.image.data as Uint8Array,
-      this.more.image.data as Uint8Array,
-      this.falls.image.data as Uint8Array,
-    ]
+    const [a, b, c] = [bytesOf(this.air), bytesOf(this.more), bytesOf(this.falls)]
     for (let n = 0, o = 0; n < N * N * 4; n += 4, o += F) {
-      const [rain, snow, hail, chips] = [cells[o + RAIN], cells[o + SNOW], cells[o + HAIL], cells[o + CHIPS]]
+      const [rain, snow, hail, chips] = [cells[o + RAIN]!, cells[o + SNOW]!, cells[o + HAIL]!, cells[o + CHIPS]!]
       const all = clamp(rain + snow + hail * 0.6 + chips * 0.5)
-      a[n] = cells[o + COVER] * 255
-      a[n + 1] = cells[o + DARK] * 255
+      a[n] = cells[o + COVER]! * 255
+      a[n + 1] = cells[o + DARK]! * 255
       a[n + 2] = all * 255
-      a[n + 3] = cells[o + DUST] * 255
-      b[n] = cells[o + FOG] * 255
-      b[n + 1] = cells[o + MIST] * 255
+      a[n + 3] = cells[o + DUST]! * 255
+      b[n] = cells[o + FOG]! * 255
+      b[n + 1] = cells[o + MIST]! * 255
       this.white[n / 4] = all > 0.01 ? (snow + hail * 0.5 + chips * 0.35) / (rain + snow + hail + chips) : 0
-      b[n + 3] = cells[o + TALL] * 255
+      b[n + 3] = cells[o + TALL]! * 255
       c[n] = rain * 255
       c[n + 1] = snow * 255
       c[n + 2] = hail * 255
@@ -621,23 +727,31 @@ export class Weather {
     }
     // High up snow turns into rain over a long way, not along the line where one kind of ground ends.
     const { white } = this
-    for (const step of [1, N])
+    for (const step of [1, N]) {
       for (let line = 0; line < N; line++) {
         const first = step === 1 ? line * N : line
-        const at = (i: number) => white[first + Math.min(N - 1, Math.max(0, i)) * step]
-        for (let i = 0; i < N; i++)
+        const at = (i: number) => white[first + Math.min(N - 1, Math.max(0, i)) * step]!
+        for (let i = 0; i < N; i++) {
           this.strip[i] =
             (at(i - 4) + at(i - 3) + at(i - 2) + at(i - 1) + at(i) + at(i + 1) + at(i + 2) + at(i + 3) + at(i + 4)) / 9
-        for (let i = 0; i < N; i++) white[first + i * step] = this.strip[i]
+        }
+        for (let i = 0; i < N; i++) {
+          white[first + i * step] = this.strip[i]!
+        }
       }
-    for (let i = 0; i < N * N; i++) b[i * 4 + 2] = white[i] * 255
+    }
+    for (let i = 0; i < N * N; i++) {
+      b[i * 4 + 2] = white[i]! * 255
+    }
     this.air.needsUpdate = this.more.needsUpdate = this.falls.needsUpdate = true
   }
   /** One row of the ground, `dt` later. */
   private settleRow(j: number, dt: number) {
-    if (j >= G) return
+    if (j >= G) {
+      return
+    }
     const { lying, soil, cells, ground, box } = this
-    const d = this.lay.image.data as Uint8Array
+    const d = bytesOf(this.lay)
     const day = smooth(6.5, 9, this.hour) * (1 - smooth(17, 19, this.hour))
     const temp = this.mean.temp
     // A cold front leaves snow everywhere for a while. After any other it stays only where there is ice all year, and not deep.
@@ -652,10 +766,10 @@ export class Weather {
       const a = Math.floor(u)
       const o = (a + N * b) * F
       const read = (q: number) =>
-        (cells[o + q] * (1 - u + a) + cells[o + F + q] * (u - a)) * (1 - v + b) +
-        (cells[o + N * F + q] * (1 - u + a) + cells[o + N * F + F + q] * (u - a)) * (v - b)
+        (cells[o + q]! * (1 - u + a) + cells[o + F + q]! * (u - a)) * (1 - v + b) +
+        (cells[o + N * F + q]! * (1 - u + a) + cells[o + N * F + F + q]! * (u - a)) * (v - b)
       const s = (i + G * j) * C
-      const warm = soil[s] + temp
+      const warm = soil[s]! + temp
       const [hail, chips, dust] = [read(HAIL), read(CHIPS), read(DUST)]
       // The air says how much comes down, the ground how much of it stays white.
       const [wet, ice] = [read(RAIN), read(SNOW)]
@@ -664,7 +778,7 @@ export class Weather {
       const rain = wet + ice - snow
       const sun = day * (1 - read(COVER))
       if (dt > 0) {
-        const white = lying[n + 1]
+        const white = lying[n + 1]!
         // It goes slowly where it is cold, and leaves puddles where it is not.
         // Hot wind and sand take it away in no time.
         const melt =
@@ -673,63 +787,68 @@ export class Weather {
         // Where it is half rain it never lies deep, so one place runs into the next.
         const most = Math.max(
           smooth(0.02, 0.5, snow) * (0.45 + 0.55 * chill),
-          smooth(0.1, 0.9, hail) * 0.5 * (1 - smooth(0.05, 0.28, soil[s])),
+          smooth(0.1, 0.9, hail) * 0.5 * (1 - smooth(0.05, 0.28, soil[s]!)),
         )
         lying[n + 1] =
           white < most
             ? Math.min(most, white + (snow / 26 + (most > 0 ? hail / 48 : 0)) * dt)
             : Math.max(most, white - melt)
         lying[n] = to(
-          lying[n],
-          clamp(rain * 1.7 + read(FOG) * 0.22 + (white > 0.04 && lying[n + 1] < white ? 0.5 : 0)),
+          lying[n]!,
+          clamp(rain * 1.7 + read(FOG) * 0.22 + (white > 0.04 && lying[n + 1]! < white ? 0.5 : 0)),
           5,
           30 - 16 * sun,
         )
         // Green places shake most of it off.
-        const sand = smooth(0.08, 0.7, dust) * (1 - 0.5 * smooth(0.1, 0.4, soil[s + 1]))
+        const sand = smooth(0.08, 0.7, dust) * (1 - 0.5 * smooth(0.1, 0.4, soil[s + 1]!))
         lying[n + 2] =
-          lying[n + 2] < sand
-            ? Math.min(sand, lying[n + 2] + (dust / 34) * dt)
-            : Math.max(sand, lying[n + 2] - dt / (rain > 0.1 ? 8 : 60))
-        lying[n + 3] = clamp(lying[n + 3] + (chips / 22) * dt - (chips > 0.05 ? 0 : dt / 40))
+          lying[n + 2]! < sand
+            ? Math.min(sand, lying[n + 2]! + (dust / 34) * dt)
+            : Math.max(sand, lying[n + 2]! - dt / (rain > 0.1 ? 8 : 60))
+        lying[n + 3] = clamp(lying[n + 3]! + (chips / 22) * dt - (chips > 0.05 ? 0 : dt / 40))
       }
-      for (let k = 0; k < 4; k++) d[n + k] = lying[n + k] * 255
+      for (let k = 0; k < 4; k++) {
+        d[n + k] = lying[n + k]! * 255
+      }
     }
   }
   private average() {
     const { cells, box, lying, part, sum } = this
     sum.fill(0)
     let n = 0
-    const [i0, i1] = [this.min.x, this.max.x].map((x) => Math.floor((x - box.x) * box.z * N))
-    const [j0, j1] = [this.min.y, this.max.y].map((y) => Math.floor((y - box.y) * box.w * N))
-    for (let j = j0; j <= j1; j++)
+    const [i0 = 0, i1 = 0] = [this.min.x, this.max.x].map((x) => Math.floor((x - box.x) * box.z * N))
+    const [j0 = 0, j1 = 0] = [this.min.y, this.max.y].map((y) => Math.floor((y - box.y) * box.w * N))
+    for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++, n++) {
         const o = (i + N * j) * F
-        for (const [k, q] of [RAIN, SNOW, CHIPS, COVER, DARK, DUST, FOG, WIND, HEAT].entries()) sum[k] += cells[o + q]
+        for (const [k, q = 0] of [RAIN, SNOW, CHIPS, COVER, DARK, DUST, FOG, WIND, HEAT].entries()) {
+          sum[k]! += cells[o + q]!
+        }
       }
+    }
     let [wet, white] = [0, 0]
     for (let i = 0; i < lying.length; i += 4) {
-      wet += lying[i]
-      white += lying[i + 1]
+      wet += lying[i]!
+      white += lying[i + 1]!
     }
     const g = G * G
     Object.assign(part, {
-      rain: sum[0] / n,
-      snow: sum[1] / n,
-      chips: sum[2] / n,
-      cover: sum[3] / n,
-      dark: sum[4] / n,
-      dust: sum[5] / n,
-      fog: sum[6] / n,
-      wind: sum[7] / n,
-      heat: sum[8] / n,
+      rain: sum[0]! / n,
+      snow: sum[1]! / n,
+      chips: sum[2]! / n,
+      cover: sum[3]! / n,
+      dark: sum[4]! / n,
+      dust: sum[5]! / n,
+      fog: sum[6]! / n,
+      wind: sum[7]! / n,
+      heat: sum[8]! / n,
       wet: wet / g,
       white: white / g,
     })
     Object.assign(this.mean, this.blend(this.passed))
   }
 
-  private pair: [number, number] = [0, 0]
+  private readonly pair: [number, number] = [0, 0]
   /** How much cloud there is over a place and how high it piles up. The same two every time. */
   over(x: number, y: number): readonly [number, number] {
     const { box, cells, pair } = this
@@ -737,30 +856,12 @@ export class Weather {
       (Math.min(N - 1, Math.max(0, Math.floor((x - box.x) * box.z * N))) +
         N * Math.min(N - 1, Math.max(0, Math.floor((y - box.y) * box.w * N)))) *
       F
-    pair[0] = cells[o + COVER]
-    pair[1] = cells[o + TALL]
+    pair[0] = cells[o + COVER]!
+    pair[1] = cells[o + TALL]!
     return pair
   }
 
-  private out: Air = {
-    rain: 0,
-    snow: 0,
-    hail: 0,
-    chips: 0,
-    dust: 0,
-    fog: 0,
-    mist: 0,
-    cloud: 0,
-    storm: 0,
-    heat: 0,
-    wind: 0,
-    dx: 1,
-    dy: 0,
-    wet: 0,
-    white: 0,
-    sand: 0,
-    swarf: 0,
-  }
+  private readonly out = blankAir()
   /** What the air is like at a place. Cheap: ask as often as you like. Without `out` you get the same object every time, so do not keep it. */
   at(x: number, y: number, out: Air = this.out): Air {
     const { cells, box, ground, lying, gale } = this
@@ -772,8 +873,8 @@ export class Weather {
     const [f, g] = [u - i, v - j]
     const o = (i + N * j) * F
     const read = (q: number) =>
-      (cells[o + q] * (1 - f) + cells[o + F + q] * f) * (1 - g) +
-      (cells[o + N * F + q] * (1 - f) + cells[o + N * F + F + q] * f) * g
+      (cells[o + q]! * (1 - f) + cells[o + F + q]! * f) * (1 - g) +
+      (cells[o + N * F + q]! * (1 - f) + cells[o + N * F + F + q]! * f) * g
     out.rain = read(RAIN)
     out.snow = read(SNOW)
     out.hail = read(HAIL)
@@ -791,13 +892,15 @@ export class Weather {
       (Math.min(G - 1, Math.max(0, Math.floor((x - ground.x) * ground.z * G))) +
         G * Math.min(G - 1, Math.max(0, Math.floor((y - ground.y) * ground.w * G)))) *
       4
-    out.wet = lying[n]
-    out.white = lying[n + 1]
-    out.sand = lying[n + 2]
-    out.swarf = lying[n + 3]
+    out.wet = lying[n]!
+    out.white = lying[n + 1]!
+    out.sand = lying[n + 2]!
+    out.swarf = lying[n + 3]!
     return out
   }
   dispose() {
-    for (const t of [this.air, this.more, this.falls, this.lay]) t.dispose()
+    for (const t of [this.air, this.more, this.falls, this.lay]) {
+      t.dispose()
+    }
   }
 }

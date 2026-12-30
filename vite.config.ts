@@ -1,53 +1,78 @@
 import { createReadStream, existsSync, realpathSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
-import react from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
+import { reactCompilerGuard, reactCompilerOptions } from '@toolpath/dev-config/react-compiler'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { type Plugin, defineConfig, loadEnv } from 'vite'
 import { toolpath } from './server/toolpath.ts'
 
 /** Lets the page list and read the CAD files in one local folder. Dev server only, on 127.0.0.1. */
-const localParts = (FOLDER: string): Plugin => ({
-  name: 'local-parts',
-  configureServer(server) {
-    server.middlewares.use('/parts', async (req, res, next) => {
-      const url = new URL(req.url ?? '/', 'http://localhost')
-      // /parts/<name>/... are the built-in parts in public/.
-      if (url.pathname !== '/') return next()
-      const file = url.searchParams.get('file')
-      if (!existsSync(FOLDER)) return void res.end(JSON.stringify({ folder: FOLDER, files: [] }))
-      const root = realpathSync(FOLDER)
-      if (!file) {
-        const entries = await readdir(root, { recursive: true, withFileTypes: true })
-        const files = entries
-          .filter((e) => e.isFile() && /\.(step|stp|iges|igs|brep|stl|glb)$/i.test(e.name))
-          .map((e) => relative(root, join(e.parentPath, e.name)))
-          .sort((a, b) => a.localeCompare(b))
-        res.setHeader('content-type', 'application/json')
-        return void res.end(JSON.stringify({ folder: FOLDER, files }))
-      }
-      const path = join(root, file)
-      if (!existsSync(path) || !realpathSync(path).startsWith(root + sep)) {
-        res.statusCode = 404
-        return void res.end()
-      }
-      createReadStream(path).pipe(res)
-    })
-  },
-})
+const localParts = (FOLDER: string): Plugin => {
+  const answer = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    // /parts/<name>/... are the built-in parts in public/.
+    if (url.pathname !== '/') {
+      next()
+      return
+    }
+    const file = url.searchParams.get('file')
+    if (!existsSync(FOLDER)) {
+      res.end(JSON.stringify({ folder: FOLDER, files: [] }))
+      return
+    }
+    const root = realpathSync(FOLDER)
+    if (file === null || file === '') {
+      const entries = await readdir(root, { recursive: true, withFileTypes: true })
+      const files = entries
+        .filter((e) => e.isFile() && /\.(step|stp|iges|igs|brep|stl|glb)$/i.test(e.name))
+        .map((e) => relative(root, join(e.parentPath, e.name)))
+        .sort((a, b) => a.localeCompare(b))
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ folder: FOLDER, files }))
+      return
+    }
+    const path = join(root, file)
+    if (!existsSync(path) || !realpathSync(path).startsWith(root + sep)) {
+      res.statusCode = 404
+      res.end()
+      return
+    }
+    createReadStream(path).pipe(res)
+  }
+  return {
+    name: 'local-parts',
+    configureServer(server) {
+      server.middlewares.use('/parts', (req, res, next) => {
+        void answer(req, res, next)
+      })
+    },
+  }
+}
 
 export default defineConfig(({ mode }) => {
   // Everything in .env.local and the environment. Only variables starting with VITE_ ever reach the page; these do not.
   const env = loadEnv(mode, process.cwd(), '')
-  const folder = env.PARTS_DIR?.trim().replace(/^~(?=\/)/, homedir()) || 'parts'
+  const read = (name: string): string | undefined => env[name]
+  const given = read('PARTS_DIR')
+    ?.trim()
+    .replace(/^~(?=\/)/, homedir())
+  const folder = given !== undefined && given !== '' ? given : 'parts'
+  const at = process.argv.indexOf('--port')
+  const arg = (i: number): string | undefined => process.argv[i]
+  const port = (at === -1 ? undefined : arg(at + 1)) ?? process.env.PORT ?? '5330'
   return {
     plugins: [
       react(),
+      babel({ presets: [reactCompilerPreset(reactCompilerOptions())] }),
+      reactCompilerGuard(),
       localParts(resolve(folder)),
-      toolpath({ key: env.TOOLPATH_API_KEY?.trim() ?? '', root: process.cwd() }),
+      toolpath({ key: read('TOOLPATH_API_KEY')?.trim() ?? '', root: process.cwd() }),
     ],
     // Each server keeps its libraries for itself: a second one in this folder must not pull them out from under the first.
-    cacheDir: `node_modules/.vite-${process.argv[process.argv.indexOf('--port') + 1 || process.argv.length] ?? process.env.PORT ?? 5330}`,
+    cacheDir: `node_modules/.vite-${port}`,
     // No CORS: no other web page may read an answer of this server.
     server: { port: Number(process.env.PORT ?? 5330), strictPort: true, host: '127.0.0.1', cors: false },
     resolve: { dedupe: ['three', 'react', 'react-dom', '@react-three/fiber'] },

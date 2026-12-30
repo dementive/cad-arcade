@@ -1,5 +1,6 @@
 // Fixed-step time: turns real frames into physics steps, and records and replays inputs so a run can be played back exactly.
 
+import { isRecord } from '../../core/must'
 import { BUTTONS, type Input, noInput } from './sim'
 import { HZ } from './tune'
 
@@ -17,16 +18,28 @@ export class Timeline {
   push(at: number, input: Input) {
     this.queue.push({ at, input: { ...input } })
     // Nobody is reading: keep the newest.
-    if (this.queue.length > 400) this.queue.splice(0, 200)
+    if (this.queue.length > 400) {
+      this.queue.splice(0, 200)
+    }
   }
   /** What to feed the step that ends at `at`. */
   read(at: number): Input {
     const fresh = new Set<string>()
-    while (this.queue.length && this.queue[0].at <= at) {
-      const { input } = this.queue[0]
+    for (;;) {
+      const next = this.queue[0]
+      if (next === undefined || next.at > at) {
+        break
+      }
+      const { input } = next
       // Let go within the step it was pressed in: let go in the next one instead.
-      if (BUTTONS.some((b) => fresh.has(b) && !input[b])) break
-      for (const b of BUTTONS) if (input[b] && !this.now[b]) fresh.add(b)
+      if (BUTTONS.some((b) => fresh.has(b) && !input[b])) {
+        break
+      }
+      for (const b of BUTTONS) {
+        if (input[b] && !this.now[b]) {
+          fresh.add(b)
+        }
+      }
       this.now = input
       this.queue.shift()
     }
@@ -50,7 +63,9 @@ export class Clock {
     this.debt += real * slow
     const n = Math.floor(this.debt / STEP + 1e-9)
     this.debt = Math.max(0, this.debt - n * STEP)
-    for (let i = 1; i <= n; i++) step(end - (this.debt + (n - i) * STEP) / Math.max(slow, 1e-3))
+    for (let i = 1; i <= n; i++) {
+      step(end - (this.debt + (n - i) * STEP) / Math.max(slow, 1e-3))
+    }
     this.alpha = Math.min(1, this.debt / STEP)
     return n
   }
@@ -59,7 +74,7 @@ export class Clock {
 /** Every step's input, run-length packed. With the same park, tune and seed it plays back to the same place, exactly. */
 export class Tape {
   readonly seed: number
-  private runs: Array<{ n: number; input: Input }> = []
+  private readonly runs: Array<{ n: number; input: Input }> = []
   steps = 0
   constructor(seed = 1) {
     this.seed = seed
@@ -67,11 +82,18 @@ export class Tape {
   push(input: Input) {
     this.steps++
     const last = this.runs[this.runs.length - 1]
-    if (last && same(last.input, input)) last.n++
-    else this.runs.push({ n: 1, input: { ...input } })
+    if (last && same(last.input, input)) {
+      last.n++
+    } else {
+      this.runs.push({ n: 1, input: { ...input } })
+    }
   }
   *[Symbol.iterator]() {
-    for (const { n, input } of this.runs) for (let i = 0; i < n; i++) yield input
+    for (const { n, input } of this.runs) {
+      for (let i = 0; i < n; i++) {
+        yield input
+      }
+    }
   }
   toJSON() {
     return {
@@ -85,11 +107,22 @@ export class Tape {
       ]),
     }
   }
+  /** A tape as `JSON.stringify` wrote it. */
+  static parse(text: string) {
+    const data: unknown = JSON.parse(text)
+    if (!isRecord(data) || typeof data.seed !== 'number' || !Array.isArray(data.runs)) {
+      throw new Error('not a tape')
+    }
+    const runs = data.runs.map((run: unknown) =>
+      Array.isArray(run) ? run.map((n: unknown) => (typeof n === 'number' ? n : 0)) : [],
+    )
+    return Tape.from({ seed: data.seed, runs })
+  }
   static from({ seed, runs }: ReturnType<Tape['toJSON']>) {
     const tape = new Tape(seed)
-    for (const [n, x, y, spin, bits] of runs) {
+    for (const [n = 0, x = 0, y = 0, spin = 0, bits = 0] of runs) {
       const input = { ...noInput(), x, y, spin }
-      BUTTONS.forEach((b, k) => (input[b] = !!(bits & (1 << k))))
+      BUTTONS.forEach((b, k) => (input[b] = !((bits & (1 << k)) === 0)))
       tape.runs.push({ n, input })
       tape.steps += n
     }

@@ -1,3 +1,4 @@
+import { keysOf, must } from '../../../core/must'
 import { Rng } from '../streets/grid'
 import type { Cell } from './sprout'
 
@@ -28,12 +29,16 @@ const serrate = (w: number, at: number, n = 9): Half => {
 }
 
 class Pen {
-  constructor(
-    readonly a: OffscreenCanvasRenderingContext2D,
-    readonly n: OffscreenCanvasRenderingContext2D,
-    readonly rng: Rng,
-    readonly asp: number,
-  ) {}
+  readonly a: OffscreenCanvasRenderingContext2D
+  readonly n: OffscreenCanvasRenderingContext2D
+  readonly rng: Rng
+  readonly asp: number
+  constructor(a: OffscreenCanvasRenderingContext2D, n: OffscreenCanvasRenderingContext2D, rng: Rng, asp: number) {
+    this.a = a
+    this.n = n
+    this.rng = rng
+    this.asp = asp
+  }
   private both(
     path: (c: OffscreenCanvasRenderingContext2D) => void,
     color: string | ((c: OffscreenCanvasRenderingContext2D) => CanvasGradient),
@@ -47,7 +52,7 @@ class Pen {
       c.beginPath()
       path(c)
       const style = typeof s === 'string' ? s : s(c)
-      if (line) {
+      if (line !== 0) {
         c.lineWidth = line
         c.strokeStyle = style
         c.stroke()
@@ -71,7 +76,13 @@ class Pen {
     x1: number,
     y1: number,
     w: number,
-    o: { bow?: number; lum?: number; wood?: number; second?: number; thin?: number } = {},
+    o: {
+      bow?: number | undefined
+      lum?: number | undefined
+      wood?: number | undefined
+      second?: number | undefined
+      thin?: number | undefined
+    } = {},
   ) {
     const [mx, my] = [(x0 + x1) / 2 - (y1 - y0) * (o.bow ?? 0), (y0 + y1) / 2 + (x1 - x0) * (o.bow ?? 0)]
     const l = o.lum ?? 0.62
@@ -102,14 +113,14 @@ class Pen {
     l: number,
     half: Half,
     o: {
-      lum?: number
-      second?: number
-      tilt?: number
-      steps?: number
-      rib?: number
-      bend?: number
-      thin?: number
-      wood?: number
+      lum?: number | undefined
+      second?: number | undefined
+      tilt?: number | undefined
+      steps?: number | undefined
+      rib?: number | undefined
+      bend?: number | undefined
+      thin?: number | undefined
+      wood?: number | undefined
     } = {},
   ) {
     const [c, s] = [Math.cos(a), Math.sin(a)]
@@ -124,9 +135,13 @@ class Pen {
     for (const e of [-1, 1]) {
       const path = (g: OffscreenCanvasRenderingContext2D) => {
         g.moveTo(...at(0, 0))
-        for (let i = 1; i <= n; i++) g.lineTo(...at(i / n, e * half(i / n)))
+        for (let i = 1; i <= n; i++) {
+          g.lineTo(...at(i / n, e * half(i / n)))
+        }
         g.lineTo(...at(1, 0))
-        for (let i = n - 1; i >= 0; i--) g.lineTo(...at(i / n, -e * 0.004))
+        for (let i = n - 1; i >= 0; i--) {
+          g.lineTo(...at(i / n, -e * 0.004))
+        }
       }
       const k = e * 0.42 + tilt
       this.both(
@@ -153,7 +168,7 @@ class Pen {
         Pen.lie(0, 0, 0.45),
         w * l,
       )
-      for (let i = 1; i < 5; i++)
+      for (let i = 1; i < 5; i++) {
         for (const e of [-1, 1]) {
           const t = i / 5.6
           const h = half(Math.min(1, t + 0.16)) * 0.84
@@ -167,6 +182,7 @@ class Pen {
             w * l * 0.4,
           )
         }
+      }
     }
   }
   /** An outline of points from the foot, for leaves with fingers. */
@@ -186,7 +202,7 @@ class Pen {
       const k = e * 0.36 + tilt
       this.both(
         (g) => {
-          pts.forEach(([u, v], i) => (i ? g.lineTo(...at(u, v * e)) : g.moveTo(...at(u, v * e))))
+          pts.forEach(([u, v], i) => (i !== 0 ? g.lineTo(...at(u, v * e)) : g.moveTo(...at(u, v * e))))
           g.closePath()
         },
         (g) => {
@@ -198,7 +214,7 @@ class Pen {
         Pen.lie(-s * k + c * 0.12, c * k + s * 0.12, 0.9),
       )
     }
-    for (const [u, v] of o.veins ?? [])
+    for (const [u, v] of o.veins ?? []) {
       this.both(
         (g) => {
           g.moveTo(...at(0.1, 0))
@@ -208,6 +224,7 @@ class Pen {
         Pen.lie(0, 0, 0.5),
         0.022 * l,
       )
+    }
   }
   /** A flower of `n` petals, seen from the front or a little from the side. */
   flower(
@@ -284,14 +301,14 @@ class Pen {
     const a = Math.atan2(dy, dx)
     const n = Math.max(3, Math.round(long / (o.step ?? 0.022)))
     const lum = o.lum ?? 0.7
-    for (let pass = 0; pass < 2; pass++)
+    for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i <= n; i++) {
         const t = i / n
         for (const e of [-1, 1]) {
-          const b = a + e * (o.open ?? 0.85) * (1 - 0.55 * t) * this.rng.range(0.7, 1.15) * (pass ? 0.55 : 1)
+          const b = a + e * (o.open ?? 0.85) * (1 - 0.55 * t) * this.rng.range(0.7, 1.15) * (pass !== 0 ? 0.55 : 1)
           const q = l * this.rng.range(0.75, 1.1) * (1 - (o.tip ?? 0.35) * t)
           const [x, y] = [x0 + dx * t, y0 + dy * t]
-          const li = lum * (pass ? 1.16 : 0.72) * this.rng.range(0.82, 1.15) * (0.86 + 0.24 * t)
+          const li = lum * (pass !== 0 ? 1.16 : 0.72) * this.rng.range(0.82, 1.15) * (0.86 + 0.24 * t)
           this.both(
             (g) => {
               g.moveTo(x, y)
@@ -303,6 +320,7 @@ class Pen {
           )
         }
       }
+    }
   }
 }
 
@@ -330,17 +348,19 @@ const HANDS: Array<[number, number]> = (() => {
     [1.55, 0.78],
     [0.78, 0.95],
     [0, 1],
-  ]) {
+  ] as const) {
     const [c, s] = [Math.cos(a), Math.sin(a)]
     const w = 0.09
-    if (a > 0)
+    if (a > 0) {
       out.push(
         [c * l * 0.45 - s * w * 1.2, s * l * 0.45 + c * w * 1.2],
         [c * l, s * l],
         [c * l * 0.45 + s * w, s * l * 0.45 - c * w],
         [Math.cos(a - 0.39) * 0.18, Math.sin(a - 0.39) * 0.18],
       )
-    else out.push([0.5, w * 1.2], [1, 0])
+    } else {
+      out.push([0.5, w * 1.2], [1, 0])
+    }
   }
   return out
 })()
@@ -374,23 +394,26 @@ const spray = (
   const w = o.w ?? 0.036
   const forks: Array<[number, number, number, number]> = [[0, -1, 0.04, top]]
   for (const [i, t] of [0.12, 0.27, 0.42, 0.57, 0.72, 0.86].entries()) {
-    const e = i % 2 ? 1 : -1
+    const e = i % 2 !== 0 ? 1 : -1
     const y = -1 + (top + 1) * t
     const [x1, y1] = [e * rng.range(0.56, 0.74) * (1.12 - t * 0.55), y + rng.range(0.2, 0.42)]
     forks.push([0.02, y, x1, y1])
-    if (t < 0.7) forks.push([x1 * 0.45, y + (y1 - y) * 0.45, x1 * 0.62, y + (y1 - y) + rng.range(0.14, 0.26)])
+    if (t < 0.7) {
+      forks.push([x1 * 0.45, y + (y1 - y) * 0.45, x1 * 0.62, y + (y1 - y) + rng.range(0.14, 0.26)])
+    }
   }
-  for (const [i, [x0, y0, x1, y1]] of forks.entries())
-    p.twig(x0, y0, x1, y1, i ? w * 0.55 : w, { bow: rng.range(-0.08, 0.08), lum: o.twig })
+  for (const [i, [x0, y0, x1, y1]] of forks.entries()) {
+    p.twig(x0, y0, x1, y1, i !== 0 ? w * 0.55 : w, { bow: rng.range(-0.08, 0.08), lum: o.twig })
+  }
   const all: Array<[number, number, number, number]> = []
   for (let i = 0; i < o.n; i++) {
-    const f = forks[i % forks.length]
+    const f = forks[i % forks.length]!
     // At the tip, then back along the twig, left and right in turn.
     const k = Math.floor(i / forks.length)
-    const t = k ? 1 - k * (0.8 / Math.ceil(o.n / forks.length)) + rng.range(-0.06, 0.06) : 1
+    const t = k !== 0 ? 1 - k * (0.8 / Math.ceil(o.n / forks.length)) + rng.range(-0.06, 0.06) : 1
     const a =
       Math.atan2(f[3] - f[1], f[2] - f[0]) +
-      (k ? ((k + i) % 2 ? 1 : -1) * rng.range(0.55, 1.15) * (o.spread ?? 1) : rng.range(-0.25, 0.25)) -
+      (k !== 0 ? ((k + i) % 2 !== 0 ? 1 : -1) * rng.range(0.55, 1.15) * (o.spread ?? 1) : rng.range(-0.25, 0.25)) -
       (o.droop ?? 0) * rng.next()
     all.push([f[0] + (f[2] - f[0]) * t, f[1] + (f[3] - f[1]) * t, a, o.l * rng.range(0.74, 1.14)])
   }
@@ -398,7 +421,9 @@ const spray = (
   all.forEach(([x, y, a, l], i) => {
     // None of them reaches over the edge of its cell.
     const m = p.asp * 0.97
-    for (let k = 0; k < 6 && (Math.abs(x + Math.cos(a) * l) > m || Math.abs(y + Math.sin(a) * l) > 0.97); k++) l *= 0.86
+    for (let k = 0; k < 6 && (Math.abs(x + Math.cos(a) * l) > m || Math.abs(y + Math.sin(a) * l) > 0.97); k++) {
+      l *= 0.86
+    }
     o.one(x, y, a, l, 0.56 + 0.3 * (i / all.length) + rng.range(-0.12, 0.14))
   })
 }
@@ -428,11 +453,13 @@ const feather =
   (p) => {
     const from = o.from ?? 0.06
     const at = (t: number): [number, number] => [0, -1 + 1.94 * t]
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       for (const e of [-1, 1]) {
         const t = from + (1 - from) * ((i + (e > 0 ? 0.3 : 0)) / n)
         const l = long(t) * p.rng.range(0.9, 1.06)
-        if (l < 0.02 || p.rng.chance(o.gap ?? 0)) continue
+        if (l < 0.02 || p.rng.chance(o.gap ?? 0)) {
+          continue
+        }
         const a = Math.PI / 2 - e * ((o.fall ?? 1.1) * (1 - 0.55 * t) + p.rng.range(-0.05, 0.05))
         p.leaf(...at(t), a, l, half, {
           lum: (o.lum ?? 0.72) * p.rng.range(0.84, 1.12),
@@ -442,6 +469,7 @@ const feather =
           steps: o.steps ?? 6,
         })
       }
+    }
     p.twig(0, -1, 0, 0.94, o.w ?? 0.035, { lum: 0.72, wood: 0.35 })
   }
 /** One blade of grass, its foot below. */
@@ -462,12 +490,13 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = -20; i <= 20; i++)
+      for (let i = -20; i <= 20; i++) {
         p.twig(i / 19, -1.1, i / 19, 1.1, 0.07, {
           lum: 0.72 + 0.2 * p.rng.next() - 0.16 * Math.abs(i / 20),
           wood: 0,
           thin: 0.5,
         })
+      }
     },
   ],
   oak: [1, 1, leafy(oakish, 48, 0.37, { steps: 22 })],
@@ -486,11 +515,11 @@ const CELLS = {
         [-0.24, 0.05],
         [0.2, -0.06],
         [0, 0.03],
-      ]) {
+      ] as const) {
         p.twig(x * 0.4, -1, x, 0.8, 0.018, { bow: b, lum: 0.7, wood: 0.5 })
         for (let i = 0; i < 26; i++) {
           const t = (i + 1) / 27
-          const e = i % 2 ? 1 : -1
+          const e = i % 2 !== 0 ? 1 : -1
           p.leaf(
             x * 0.4 + x * 0.6 * t - b * 0.7 * Math.sin(Math.PI * t),
             -1 + 1.8 * t,
@@ -553,14 +582,16 @@ const CELLS = {
         [2.05, 1.2],
         [1.1, 1.2],
         [1.57, 1.55],
-      ]) {
+      ] as const) {
         const [c, s] = [Math.cos(a), Math.sin(a)]
-        for (let i = 1; i < 8; i++)
-          for (const e of [-1, 1])
+        for (let i = 1; i < 8; i++) {
+          for (const e of [-1, 1]) {
             p.leaf(c * l * (i / 7.4), -0.86 + s * l * (i / 7.4), a + e * 0.95, 0.24, serrate(0.19, 0.45), {
               lum: p.rng.range(0.62, 0.95),
               steps: 7,
             })
+          }
+        }
         p.leaf(c * l * 0.95, -0.86 + s * l * 0.95, a, 0.22, serrate(0.19, 0.45), { lum: 0.9, steps: 7 })
         p.twig(0, -1, c * l, -0.86 + s * l, 0.02, { lum: 0.7, wood: 0.4 })
       }
@@ -577,11 +608,13 @@ const CELLS = {
         const [x1, y1] = [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]
         const m = Math.min(1, 0.94 / Math.max(Math.abs(x1), Math.abs(y1), 1e-3))
         twigs.push([x0, y0, x1 * m, y1 * m, deep])
-        if (deep > 1 || l < 0.26) return
+        if (deep > 1 || l < 0.26) {
+          return
+        }
         const n = Math.round(l / 0.17)
         for (let i = 1; i <= n; i++) {
           const t = (i - 0.35) / n
-          const e = (i + deep) % 2 ? 1 : -1
+          const e = (i + deep) % 2 !== 0 ? 1 : -1
           add(
             x0 + (x1 - x0) * t * m,
             y0 + (y1 - y0) * t * m,
@@ -593,7 +626,7 @@ const CELLS = {
       }
       const lean = rng.range(-0.05, 0.05)
       for (let i = 0; i < 11; i++) {
-        const e = i % 2 ? 1 : -1
+        const e = i % 2 !== 0 ? 1 : -1
         const t = 0.02 + (i / 11) * 0.86 + rng.range(-0.02, 0.02)
         add(
           lean * t,
@@ -605,8 +638,8 @@ const CELLS = {
       }
       twigs.sort((a, b) => b[4] - a[4] + rng.range(-1.2, 1.2))
       twigs.forEach(([x0, y0, x1, y1, deep], i) => {
-        p.twig(x0, y0, x1, y1, deep ? 0.012 : 0.02, { lum: 0.45 })
-        p.needles(x0, y0, x1, y1, deep ? 0.05 : 0.058, {
+        p.twig(x0, y0, x1, y1, deep !== 0 ? 0.012 : 0.02, { lum: 0.45 })
+        p.needles(x0, y0, x1, y1, deep !== 0 ? 0.05 : 0.058, {
           lum: 0.46 + 0.36 * (i / twigs.length) + rng.range(-0.08, 0.08),
           step: 0.02,
           w: 0.0125,
@@ -625,22 +658,25 @@ const CELLS = {
       const { rng } = p
       const rods: Array<[number, number, number, number]> = [[0, -1, 0.04, 0.84]]
       for (let i = 0; i < 9; i++) {
-        const e = i % 2 ? 1 : -1
+        const e = i % 2 !== 0 ? 1 : -1
         const y = -0.92 + i * 0.17
         const l = (0.95 - i * 0.07) * rng.range(0.5, 1.08)
         const a = Math.PI / 2 - e * rng.range(0.55, 1.35)
         const [x1, y1] = [Math.cos(a) * l, y + Math.sin(a) * l]
         const m = Math.min(1, 0.86 / Math.max(Math.abs(x1), Math.abs(y1)))
         rods.push([0, y, x1 * m, y1 * m])
-        if (l > 0.5)
+        if (l > 0.5) {
           rods.push([
             x1 * 0.5 * m,
             y + (y1 - y) * 0.5 * m,
             x1 * 0.5 * m + Math.cos(a + e * 0.8) * l * 0.34,
             Math.min(0.86, y + (y1 - y) * 0.5 * m + Math.sin(a + e * 0.8) * l * 0.34),
           ])
+        }
       }
-      for (const r of rods) p.twig(...r, 0.018, { lum: 0.42, bow: rng.range(-0.08, 0.08) })
+      for (const r of rods) {
+        p.twig(...r, 0.018, { lum: 0.42, bow: rng.range(-0.08, 0.08) })
+      }
       for (const [x0, y0, x1, y1] of rods) {
         const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.085))
         for (let q = 1; q <= n; q++) {
@@ -681,10 +717,10 @@ const CELLS = {
         p.twig(u, v, x, y, 0.03, { lum: 0.5 })
       }
       p.twig(0, -1, 0, 0.4, 0.042, { lum: 0.5 })
-      for (const [q, [x, y, a, l]] of ends.entries())
+      for (const [q, [x, y, a, l]] of ends.entries()) {
         for (let i = 0; i < 64; i++) {
           const t = i / 64
-          const b = a + (i % 2 ? 1 : -1) * rng.range(0.4, 1.25) * (1.1 - 0.72 * t)
+          const b = a + (i % 2 !== 0 ? 1 : -1) * rng.range(0.4, 1.25) * (1.1 - 0.72 * t)
           const [x0, y0] = [x - Math.cos(a) * l * (1 - t), y - Math.sin(a) * l * (1 - t)]
           const n = rng.range(0.17, 0.29)
           const [u, v] = [x0 + Math.cos(b) * n, y0 + Math.sin(b) * n]
@@ -696,6 +732,7 @@ const CELLS = {
             thin: 0.4,
           })
         }
+      }
     },
   ],
   bare: [
@@ -705,12 +742,16 @@ const CELLS = {
       const { rng } = p
       const grow = (x: number, y: number, a: number, l: number, w: number, n: number) => {
         const [u, v] = [x + Math.cos(a) * l, y + Math.sin(a) * l]
-        if (Math.abs(u) > 0.96 || v > 0.97 || v < -0.99) return
+        if (Math.abs(u) > 0.96 || v > 0.97 || v < -0.99) {
+          return
+        }
         p.twig(x, y, u, v, w, { lum: rng.range(0.55, 0.8), bow: rng.range(-0.1, 0.1) })
-        if (!n) return
+        if (n === 0) {
+          return
+        }
         grow(u, v, a + rng.range(-0.25, 0.25), l * 0.8, w * 0.7, n - 1)
-        for (const e of [-1, 1])
-          if (rng.chance(0.86))
+        for (const e of [-1, 1]) {
+          if (rng.chance(0.86)) {
             grow(
               x + (u - x) * rng.range(0.4, 0.9),
               y + (v - y) * rng.range(0.4, 0.9),
@@ -719,6 +760,8 @@ const CELLS = {
               w * 0.55,
               n - 1,
             )
+          }
+        }
       }
       grow(0, -1, 1.57, 0.5, 0.05, 5)
     },
@@ -740,13 +783,17 @@ const CELLS = {
         [-0.3, -0.56],
         [0.34, -0.52],
       ]
-      for (const [x, y] of ends) p.twig(0, Math.max(-1, y - 0.62), x, y, 0.028, { lum: 0.5, bow: x * 0.15 })
+      for (const [x, y] of ends) {
+        p.twig(0, Math.max(-1, y - 0.62), x, y, 0.028, { lum: 0.5, bow: x * 0.15 })
+      }
       p.twig(0, -1, 0, 0.6, 0.036, { lum: 0.5 })
-      for (const [x, y] of ends)
+      for (const [x, y] of ends) {
         for (let i = 0; i < 11; i++) {
           const q = 0.2 * Math.sqrt((i + 0.3) / 11)
           const a = i * 2.4 + x * 9
-          if (i === 3 && rng.chance(0.4)) p.leaf(x, y, rng.range(0, 6), 0.3, oval(0.2, 0.45), { lum: 0.7 })
+          if (i === 3 && rng.chance(0.4)) {
+            p.leaf(x, y, rng.range(0, 6), 0.3, oval(0.2, 0.45), { lum: 0.7 })
+          }
           p.flower(x + Math.cos(a) * q, y + Math.sin(a) * q, 0.115 * rng.range(0.85, 1.12), 5, {
             squash: rng.range(0.55, 1),
             lum: 0.62 + 0.032 * i + rng.range(-0.08, 0.08),
@@ -754,6 +801,7 @@ const CELLS = {
             heart: 0.12,
           })
         }
+      }
     },
   ],
   drops: [
@@ -764,7 +812,7 @@ const CELLS = {
         [-0.32, 0.05],
         [0.3, -0.05],
         [0, 0.02],
-      ]) {
+      ] as const) {
         p.twig(x * 0.5, -1, x, 0.86, 0.018, { bow: b, lum: 0.5 })
         for (let i = 0; i < 24; i++) {
           const t = (i + 0.7) / 24
@@ -829,14 +877,14 @@ const CELLS = {
     (p: Pen) => {
       // Leaflets that are little feathers themselves.
       const { rng } = p
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 20; i++) {
         for (const e of [-1, 1]) {
           const t = 0.1 + (i / 20) * 0.88
           const l = 0.47 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.8)) ** 0.9
           const a = Math.PI / 2 - e * (1.32 - 0.5 * t)
           const y = -1 + 1.94 * t
           const lum = rng.range(0.6, 0.92)
-          for (let k = 1; k < 9; k++)
+          for (let k = 1; k < 9; k++) {
             for (const s of [-1, 1]) {
               const q = k / 9
               p.leaf(
@@ -848,8 +896,10 @@ const CELLS = {
                 { lum: lum * rng.range(0.9, 1.1), rib: 0, steps: 4, tilt: s * 0.2 },
               )
             }
+          }
           p.twig(0, y, Math.cos(a) * l, y + Math.sin(a) * l, 0.012, { lum: 0.8, wood: 0.2 })
         }
+      }
       p.twig(0, -1, 0, 0.92, 0.026, { lum: 0.6, wood: 0.4 })
     },
   ],
@@ -861,7 +911,7 @@ const CELLS = {
       // One great leaf, torn from the edge to the rib.
       const { rng } = p
       const w = (t: number) => 0.44 * Math.sin(Math.PI * Math.min(1, 0.09 + t * 0.95)) ** 0.62
-      for (const e of [-1, 1])
+      for (const e of [-1, 1]) {
         for (let t = 0.03; t < 0.98;) {
           const n = Math.min(0.99, t + rng.range(0.05, 0.17))
           const lum = rng.range(0.68, 0.94)
@@ -881,10 +931,12 @@ const CELLS = {
             c.fillStyle = s
             c.fill()
           }
-          for (let y = y0; y < y1; y += 0.03)
+          for (let y = y0; y < y1; y += 0.03) {
             p.twig(0, y, e * w(t) * 0.94, y + 0.12, 0.007, { lum: lum * rng.range(0.82, 1.14), wood: 0, thin: 0.9 })
+          }
           t = n
         }
+      }
       p.twig(0, -1, 0, 0.94, 0.045, { lum: 1, wood: 0, thin: 0.3 })
     },
   ],
@@ -909,7 +961,7 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = 0; i < 44; i++)
+      for (let i = 0; i < 44; i++) {
         blade(
           p,
           p.rng.range(-0.5, 0.5),
@@ -919,13 +971,14 @@ const CELLS = {
           p.rng.range(-0.22, 0.22),
           0.46 + 0.5 * (i / 44),
         )
+      }
     },
   ],
   seeds: [
     1,
     2,
     (p: Pen) => {
-      for (let i = 0; i < 24; i++)
+      for (let i = 0; i < 24; i++) {
         blade(
           p,
           p.rng.range(-0.14, 0.14),
@@ -935,6 +988,7 @@ const CELLS = {
           p.rng.range(-0.1, 0.1),
           0.45 + 0.4 * (i / 24),
         )
+      }
       for (let i = 0; i < 6; i++) {
         const [x, a] = [p.rng.range(-0.1, 0.1), 1.57 + (i / 5 - 0.5) * 0.36]
         const l = p.rng.range(1.25, 1.9)
@@ -942,13 +996,14 @@ const CELLS = {
         p.twig(x, -1, u, v, 0.012, { lum: 0.8, wood: 0, second: 0.6 })
         for (let k = 0; k < 16; k++) {
           const t = 1 - k * 0.018
-          for (const e of [-1, 1])
+          for (const e of [-1, 1]) {
             p.leaf(x + (u - x) * t, -1 + (v + 1) * t, a + e * 0.4, 0.052, oval(0.2, 0.5), {
               lum: p.rng.range(0.7, 1),
               second: 1,
               rib: 0,
               steps: 4,
             })
+          }
         }
       }
     },
@@ -957,7 +1012,7 @@ const CELLS = {
     1,
     2,
     (p: Pen) => {
-      for (let i = 0; i < 24; i++)
+      for (let i = 0; i < 24; i++) {
         blade(
           p,
           p.rng.range(-0.1, 0.1),
@@ -967,8 +1022,9 @@ const CELLS = {
           p.rng.range(-0.12, 0.12),
           0.45 + 0.4 * (i / 24),
         )
+      }
       for (let i = 0; i < 7; i++) {
-        const e = i % 2 ? 1 : -1
+        const e = i % 2 !== 0 ? 1 : -1
         const x = p.rng.range(0, 0.08) * e
         const top = p.rng.range(0.4, 0.8)
         p.twig(x, -1, x + e * 0.1, top, 0.013, { lum: 0.8, wood: 0, second: 0.5 })
@@ -989,7 +1045,7 @@ const CELLS = {
     1,
     2,
     (p: Pen) => {
-      for (let i = 0; i < 18; i++)
+      for (let i = 0; i < 18; i++) {
         blade(
           p,
           p.rng.range(-0.16, 0.16),
@@ -999,14 +1055,17 @@ const CELLS = {
           p.rng.range(-0.08, 0.08),
           0.5 + 0.4 * (i / 18),
         )
+      }
       for (const [x, y] of [
         [-0.12, 0.56],
         [0.07, 0.7],
         [0.19, 0.44],
         [-0.02, 0.36],
-      ]) {
+      ] as const) {
         p.twig(x * 0.5, -1, x, y + 0.2, 0.014, { lum: 0.75, wood: 0 })
-        for (let q = 0; q <= 1; q += 0.06) p.dab(x, y - 0.32 + q * 0.32, 0.036, 0.6, 1, 0, 0.1)
+        for (let q = 0; q <= 1; q += 0.06) {
+          p.dab(x, y - 0.32 + q * 0.32, 0.036, 0.6, 1, 0, 0.1)
+        }
       }
     },
   ],
@@ -1039,7 +1098,7 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = 0; i < 26; i++)
+      for (let i = 0; i < 26; i++) {
         blade(
           p,
           p.rng.range(-0.5, 0.5),
@@ -1049,6 +1108,7 @@ const CELLS = {
           p.rng.range(-0.2, 0.2),
           0.5 + 0.4 * (i / 26),
         )
+      }
       for (let i = 0; i < 10; i++) {
         const [x, y] = [-0.76 + ((i * 7) % 10) * 0.168, p.rng.range(-0.15, 0.7)]
         p.twig(x * 0.6, -1, x, y, 0.02, { lum: 0.7, wood: 0 })
@@ -1060,7 +1120,7 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = 0; i < 22; i++)
+      for (let i = 0; i < 22; i++) {
         blade(
           p,
           p.rng.range(-0.5, 0.5),
@@ -1070,6 +1130,7 @@ const CELLS = {
           p.rng.range(-0.15, 0.15),
           0.5 + 0.4 * (i / 22),
         )
+      }
       for (let i = 0; i < 8; i++) {
         const [x, y] = [-0.7 + ((i * 5) % 8) * 0.2, p.rng.range(-0.05, 0.66)]
         p.twig(x * 0.65, -1, x, y, 0.024, { lum: 0.7, wood: 0 })
@@ -1079,8 +1140,9 @@ const CELLS = {
           [-0.2, 0.86],
           [0.2, 0.92],
           [0, 1],
-        ])
+        ] as const) {
           p.leaf(x, y - 0.03, 1.57 + q, 0.26, oval(0.32, 0.5), { lum: d, second: 1, steps: 8 })
+        }
       }
     },
   ],
@@ -1088,7 +1150,7 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 20; i++) {
         blade(
           p,
           p.rng.range(-0.4, 0.4),
@@ -1098,6 +1160,7 @@ const CELLS = {
           p.rng.range(-0.2, 0.2),
           0.5 + 0.35 * (i / 20),
         )
+      }
       for (let i = 0; i < 11; i++) {
         const a = 1.57 + (i / 10 - 0.5) * 1.1
         const l = p.rng.range(1.3, 1.85)
@@ -1122,7 +1185,7 @@ const CELLS = {
     1,
     1,
     (p: Pen) => {
-      for (let i = 0; i < 26; i++)
+      for (let i = 0; i < 26; i++) {
         blade(
           p,
           p.rng.range(-0.3, 0.3),
@@ -1132,6 +1195,7 @@ const CELLS = {
           p.rng.range(-0.15, 0.15),
           0.5 + 0.35 * (i / 26),
         )
+      }
       for (let i = 0; i < 9; i++) {
         const [x, y] = [-0.72 + ((i * 5) % 9) * 0.18, p.rng.range(0.1, 0.72)]
         p.twig(x * 0.4, -1, x, y, 0.014, { lum: 0.7, wood: 0 })
@@ -1156,7 +1220,7 @@ const CELLS = {
         const [x, y] = [p.rng.range(-0.72, 0.72), p.rng.range(-0.7, 0.7)]
         const lum = 0.5 + 0.42 * (i / 30)
         const a = p.rng.range(0, 6.3)
-        for (let k = 0; k < 3; k++)
+        for (let k = 0; k < 3; k++) {
           p.leaf(
             x,
             y,
@@ -1165,6 +1229,7 @@ const CELLS = {
             (t) => 0.5 * Math.sin(Math.PI * Math.min(1, t * 0.62)) * (t > 0.92 ? 0.7 : 1),
             { lum, steps: 8, tilt: 0 },
           )
+        }
       }
     },
   ],
@@ -1177,11 +1242,12 @@ const CELLS = {
         [-0.42, 0.1],
         [0.36, 0.34],
         [0.12, -0.3],
-      ])
+      ] as const) {
         for (let i = 0; i < 15; i++) {
           const q = 0.21 * Math.sqrt((i + 0.4) / 15)
           p.dab(x + Math.cos(i * 2.4) * q, y + Math.sin(i * 2.4) * q * 0.8, 0.058, 0.55 + 0.4 * (i / 15), 1, 0, 0.15)
         }
+      }
     },
   ],
   apples: [
@@ -1193,7 +1259,7 @@ const CELLS = {
         [-0.4, -0.05],
         [0.34, 0.2],
         [0.02, -0.42],
-      ]) {
+      ] as const) {
         p.dab(x, y, 0.135, 0.72, 1, 0, 0.15)
         p.dab(x - 0.04, y + 0.045, 0.04, 0.95, 0.9, 0, 0.15)
       }
@@ -1211,13 +1277,13 @@ export interface Leafage {
 }
 /** One twig, not yet on the sheet. */
 export type Twig = [color: Uint8Array<ArrayBuffer>, lie: Uint8Array<ArrayBuffer>]
-export const CELL_NAMES = Object.keys(CELLS) as Array<CellName>
+export const CELL_NAMES = keysOf(CELLS)
 
 export const drawTwig = (name: CellName): Twig => {
   const [w, h, draw] = CELLS[name] as [number, number, Draw]
   const [W, H] = [w * SIDE, h * SIDE]
   const both = [0, 1].map(() => {
-    const c = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true })!
+    const c = must(new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }))
     // A little room to the next one, or the small sizes of the picture would run into each other.
     const k = H / 2 - 7
     c.setTransform(k, 0, 0, -k, W / 2, H / 2)
@@ -1225,55 +1291,77 @@ export const drawTwig = (name: CellName): Twig => {
     c.lineJoin = 'round'
     return c
   })
-  draw(new Pen(both[0], both[1], new Rng(CELL_NAMES.indexOf(name) * 131 + name.length * 977 + 5), w / h))
-  return both.map((c) => {
+  draw(new Pen(both[0]!, both[1]!, new Rng(CELL_NAMES.indexOf(name) * 131 + name.length * 977 + 5), w / h))
+  const flip = (c: (typeof both)[number]): Uint8Array<ArrayBuffer> => {
     const { data } = c.getImageData(0, 0, W, H)
     const out = new Uint8Array(data.length)
-    for (let y = 0; y < H; y++)
+    for (let y = 0; y < H; y++) {
       for (let from = y * W * 4, to = (H - 1 - y) * W * 4, x = 0; x < W; x++, from += 4, to += 4) {
-        const a = data[from + 3]
-        if (!a) continue
-        out[to] = (data[from] * a + 127) / 255
-        out[to + 1] = (data[from + 1] * a + 127) / 255
-        out[to + 2] = (data[from + 2] * a + 127) / 255
+        const a = data[from + 3] ?? 0
+        if (a === 0) {
+          continue
+        }
+        out[to] = (data[from]! * a + 127) / 255
+        out[to + 1] = (data[from + 1]! * a + 127) / 255
+        out[to + 2] = (data[from + 2]! * a + 127) / 255
         out[to + 3] = a
       }
+    }
     return out
-  }) as Twig
+  }
+  return [flip(both[0]!), flip(both[1]!)]
 }
 
 /** Lays them all on one sheet, and says where each of them is. */
 export const layTwigs = (twigs: ReadonlyMap<CellName, Twig>): { sheet: Leafage; cells: Map<CellName, Cell> } => {
-  const list = [...twigs.keys()].sort(
-    (a, b) => CELLS[b][1] - CELLS[a][1] || CELL_NAMES.indexOf(a) - CELL_NAMES.indexOf(b),
+  const list = [...twigs.keys()].sort((a, b) =>
+    CELLS[b][1] - CELLS[a][1] !== 0 ? CELLS[b][1] - CELLS[a][1] : CELL_NAMES.indexOf(a) - CELL_NAMES.indexOf(b),
   )
   // Tall ones first, then the rest in what is left.
   const taken: Array<Array<boolean>> = []
   const spot = (w: number, h: number): [number, number] => {
     for (let y = 0; ; y++) {
-      for (let i = y; i < y + h; i++) taken[i] ??= Array(COLS).fill(false)
+      for (let i = y; i < y + h; i++) {
+        taken[i] ??= Array(COLS).fill(false)
+      }
       for (let x = 0; x + w <= COLS; x++) {
         let free = true
-        for (let i = 0; i < h && free; i++) for (let j = 0; j < w; j++) if (taken[y + i][x + j]) free = false
-        if (!free) continue
-        for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) taken[y + i][x + j] = true
+        for (let i = 0; i < h && free; i++) {
+          for (let j = 0; j < w; j++) {
+            if (taken[y + i]![x + j]) {
+              free = false
+            }
+          }
+        }
+        if (!free) {
+          continue
+        }
+        for (let i = 0; i < h; i++) {
+          for (let j = 0; j < w; j++) {
+            taken[y + i]![x + j] = true
+          }
+        }
         return [x, y]
       }
     }
   }
   const at = list.map((n) => spot(CELLS[n][0], CELLS[n][1]))
   let rows = 1
-  while (rows < taken.length) rows *= 2
+  while (rows < taken.length) {
+    rows *= 2
+  }
   const [wide, high] = [COLS * SIDE, rows * SIDE]
   const sheet: Leafage = { color: new Uint8Array(wide * high * 4), lie: new Uint8Array(wide * high * 4), wide, high }
   const cells = new Map<CellName, Cell>()
   for (const [i, name] of list.entries()) {
     const [w, h] = CELLS[name]
-    const [x, y] = at[i]
-    const twig = twigs.get(name)!
-    for (const [k, to] of [sheet.color, sheet.lie].entries())
-      for (let r = 0; r < h * SIDE; r++)
-        to.set(twig[k].subarray(r * w * SIDE * 4, (r + 1) * w * SIDE * 4), ((y * SIDE + r) * wide + x * SIDE) * 4)
+    const [x, y] = at[i]!
+    const twig = must(twigs.get(name))
+    for (const [k, to] of [sheet.color, sheet.lie].entries()) {
+      for (let r = 0; r < h * SIDE; r++) {
+        to.set(twig[k]!.subarray(r * w * SIDE * 4, (r + 1) * w * SIDE * 4), ((y * SIDE + r) * wide + x * SIDE) * 4)
+      }
+    }
     const e = (name === 'solid' ? 48 : 4) / SIDE
     cells.set(name, [(x + e) / COLS, (y + e) / rows, (w - 2 * e) / COLS, (h - 2 * e) / rows])
   }

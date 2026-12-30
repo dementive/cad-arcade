@@ -36,7 +36,10 @@ export abstract class Game {
   blur = true
   /** The lens never cuts off further out than this. */
   clip = 2
-  constructor(readonly stage: Stage) {}
+  readonly stage: Stage
+  constructor(stage: Stage) {
+    this.stage = stage
+  }
   /** True while it draws the whole picture itself, with `paint`: indoors, say. The city waits outside. */
   inside = false
   paint(_dt: number) {}
@@ -64,14 +67,17 @@ export abstract class Game {
   end() {}
 
   private told = 0
-  private ears = new Set<() => void>()
+  private readonly ears = new Set<() => void>()
   /** Something on the display changed. */
   tell = () => {
     this.told++
-    for (const f of this.ears) f()
+    for (const f of this.ears) {
+      f()
+    }
   }
   /** In the display: draws it again after `tell()`. */
   use = () =>
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- a hook the game offers its display: only components call `game.use()`
     useSyncExternalStore(
       (f) => {
         this.ears.add(f)
@@ -84,7 +90,7 @@ export abstract class Game {
 export interface Play {
   /** Wants the part as it is, with land, water and weather but nobody living there. */
   bare?: boolean
-  start(stage: Stage): Game | Promise<Game>
+  start: (stage: Stage) => Game | Promise<Game>
 }
 
 /** Loaded when chosen. How they are called and look on the switch is in ../hud.tsx. */

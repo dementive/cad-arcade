@@ -1,4 +1,5 @@
 /** Trouble in the town: a mill that grinds, a flood, flying saucers, a rocket, fireworks and the rest, from the first warning to the clean-up. */
+import { must, or } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -17,13 +18,13 @@ import {
 } from 'three'
 import { shine } from '../render/resolve'
 import { raycast } from '../../../core/surface'
-import { type P2 } from '../streets/grid'
+import type { P2 } from '../streets/grid'
 import { Mug, Probe } from './visits'
 import type { World, Disaster } from './world'
 import { disposeTree } from './raising'
 
-const _p = new Vector3()
-const _v = new Vector3()
+const p_ = new Vector3()
+const v_ = new Vector3()
 
 export const start = (sim: World, kind: Disaster): { target: Vector3; distance: number } | null => {
   sim.stories.after(kind)
@@ -34,13 +35,13 @@ export const start = (sim: World, kind: Disaster): { target: Vector3; distance: 
       sim.say('Launch scrubbed: this city has no launch pad. It has a man with a ladder.')
       return null
     }
-    sim.machines[0].launch()
+    sim.machines[0]!.launch()
     return { target: new Vector3(pad.x, pad.y, pad.z + 6), distance: 38 }
   }
   if (kind === 'fireworks') {
     sim.say('Fireworks approved. Coolant mist: “probably fine”.')
     const { center: c, size: q, max } = sim.part
-    sim.live.show.display(c, q, max.z, (x, y) => Math.max(sim.top.field.heightAt(x, y) || 0, max.z - 30))
+    sim.live.show.display(c, q, max.z, (x, y) => Math.max(or(sim.top.field.heightAt(x, y), 0), max.z - 30))
   }
   if (kind === 'flood' && !sim.floodState) {
     sim.floodState = { t: 0 }
@@ -78,7 +79,9 @@ export const start = (sim: World, kind: Disaster): { target: Vector3; distance: 
   }
   if (kind === 'mug' || kind === 'probe') {
     const here = sim.visits[kind]
-    if (here) return here.see
+    if (here) {
+      return here.see
+    }
     const c = landing(sim, kind === 'mug' ? 7 : 5)
     const at = new Vector3(c.p[0], c.p[1], c.z)
     const stage = {
@@ -113,17 +116,21 @@ export const start = (sim: World, kind: Disaster): { target: Vector3; distance: 
 const peak = (sim: World) => {
   const spots = guestSpots(sim)
   const { min, max, size } = sim.part
-  let best = { p: [sim.part.center.x, sim.part.center.y] as P2, z: max.z, turn: 0.5, score: -Infinity }
+  let best = { p: [sim.part.center.x, sim.part.center.y] satisfies P2, z: max.z, turn: 0.5, score: -Infinity }
   for (let i = 0; i < 500; i++) {
     const from = new Vector3(min.x + Math.random() * size.x, min.y + Math.random() * size.y, max.z + 5)
     const hit = raycast(sim.part, from, new Vector3(0, 0, -1))
-    if (!hit) continue
+    if (!hit) {
+      continue
+    }
     const score =
       hit.normal.z * 40 +
-      ((hit.point.z - min.z) / (size.z || 1)) * 30 -
+      ((hit.point.z - min.z) / (size.z !== 0 ? size.z : 1)) * 30 -
       Math.hypot(from.x - sim.part.center.x, from.y - sim.part.center.y) * 0.2 -
       spots.reduce((n, g) => n + Math.max(0, 24 - Math.hypot(g.x - from.x, g.y - from.y)), 0)
-    if (score > best.score) best = { p: [from.x, from.y], z: hit.point.z, turn: Math.random() * 3, score }
+    if (score > best.score) {
+      best = { p: [from.x, from.y], z: hit.point.z, turn: Math.random() * 3, score }
+    }
   }
   return best
 }
@@ -137,29 +144,39 @@ const guestSpots = (sim: World) => {
 const landing = (sim: World, half: number): { p: P2; z: number; turn: number; score: number } => {
   const f = sim.top.field
   const main = sim.top.main
-  if (main.area < 260) return peak(sim)
+  if (main.area < 260) {
+    return peak(sim)
+  }
   const bridges = sim.top.high.edges.filter((e) => e.bridge).flatMap((e) => e.path)
   const spots = guestSpots(sim)
-  let best = { p: [main.spot[0], main.spot[1]] as P2, z: main.z, turn: 0.5, score: -Infinity }
+  let best = { p: [main.spot[0], main.spot[1]] satisfies P2, z: main.z, turn: 0.5, score: -Infinity }
   for (let i = 0; i < 1500; i++) {
     const p = quietSpotFast(sim)
-    if (!p) continue
+    if (!p) {
+      continue
+    }
     const turn = Math.random() * Math.PI
     let score = Infinity
     for (const k of [-1, -0.5, 0, 0.5, 1]) {
       const x = p[0] + Math.cos(turn) * half * k
       const y = p[1] + Math.sin(turn) * half * k
       const n = f.at(x, y)
-      score = Math.min(score, n < 0 || f.comp[n] !== main.id + 1 ? 0 : f.dist[n])
-      for (const [bx, by] of bridges) score = Math.min(score, Math.hypot(bx - x, by - y))
+      score = Math.min(score, n < 0 || f.comp[n] !== main.id + 1 ? 0 : f.dist[n]!)
+      for (const [bx, by] of bridges) {
+        score = Math.min(score, Math.hypot(bx - x, by - y))
+      }
     }
-    for (const i of sim.top.islands) score = Math.min(score, Math.hypot(i.x - p[0], i.y - p[1]) - i.r)
+    for (const i of sim.top.islands) {
+      score = Math.min(score, Math.hypot(i.x - p[0], i.y - p[1]) - i.r)
+    }
     // Room enough is enough: not always in the same place, and not on top of the last thing.
     score =
       Math.min(score, half + 3) +
       Math.random() * 1.5 -
       spots.reduce((n, g) => n + Math.max(0, 20 - Math.hypot(g.x - p[0], g.y - p[1])), 0)
-    if (score > best.score) best = { p, z: main.z, turn, score }
+    if (score > best.score) {
+      best = { p, z: main.z, turn, score }
+    }
   }
   return best
 }
@@ -171,7 +188,9 @@ const callMill = (sim: World) => {
   let best: { a: P2; b: P2; score: number } | null = null
   for (let i = 0; i < 2600; i++) {
     const s = quietSpotFast(sim)
-    if (!s) continue
+    if (!s) {
+      continue
+    }
     const a = Math.random() * 6.283
     const len = 9 + Math.random() * 16
     let clear = Infinity
@@ -179,19 +198,24 @@ const callMill = (sim: World) => {
       const x = s[0] + Math.cos(a) * len * t
       const y = s[1] + Math.sin(a) * len * t
       const n = f.at(x, y)
-      clear = Math.min(clear, n < 0 || f.comp[n] !== main.id + 1 ? 0 : f.dist[n])
-      for (const [bx, by] of bridges) clear = Math.min(clear, Math.hypot(bx - x, by - y) - 0.5)
+      clear = Math.min(clear, n < 0 || f.comp[n] !== main.id + 1 ? 0 : f.dist[n]!)
+      for (const [bx, by] of bridges) {
+        clear = Math.min(clear, Math.hypot(bx - x, by - y) - 0.5)
+      }
     }
     const score = Math.min(clear, 5.2) * 5 + len
-    if (clear > 3.4 && (!best || score > best.score))
+    if (clear > 3.4 && (!best || score > best.score)) {
       best = { a: s, b: [s[0] + Math.cos(a) * len, s[1] + Math.sin(a) * len], score }
+    }
   }
   if (!best) {
     // No room for a proper cut: just a plunge.
     const l = landing(sim, 2)
     best = { a: l.p, b: [l.p[0] + 0.5, l.p[1] + 0.5], score: 0 }
     sim.millZ = l.z
-  } else sim.millZ = main.z
+  } else {
+    sim.millZ = main.z
+  }
   const g = new Group()
   const r = 3.4
   const flutes = new BufferGeometry()
@@ -207,14 +231,21 @@ const callMill = (sim: World) => {
     return [Math.cos(a + tw) * q, Math.sin(a + tw) * q, (j / rows) * h]
   }
   const index: Array<number> = []
-  for (let j = 0; j <= rows; j++) for (let i = 0; i < ringN; i++) pos.push(...at(i, j))
-  for (let j = 0; j < rows; j++)
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i < ringN; i++) {
+      pos.push(...at(i, j))
+    }
+  }
+  for (let j = 0; j < rows; j++) {
     for (let i = 0; i < ringN; i++) {
       const [a, b] = [j * ringN + i, j * ringN + ((i + 1) % ringN)]
       index.push(a, b, b + ringN, a, b + ringN, a + ringN)
     }
+  }
   pos.push(0, 0, 0.7)
-  for (let i = 0; i < ringN; i++) index.push(pos.length / 3 - 1, (i + 1) % ringN, i)
+  for (let i = 0; i < ringN; i++) {
+    index.push(pos.length / 3 - 1, (i + 1) % ringN, i)
+  }
   flutes.setIndex(index)
   flutes.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
   flutes.computeVertexNormals()
@@ -250,11 +281,13 @@ const quietSpotFast = (sim: World): P2 | null => {
   const x = f.px(main.x0) + Math.random() * (f.px(main.x1) - f.px(main.x0))
   const y = f.py(main.y0) + Math.random() * (f.py(main.y1) - f.py(main.y0))
   const n = f.at(x, y)
-  return n >= 0 && f.comp[n] === main.id + 1 && f.dist[n] > Math.min(3.5, main.inradius * 0.7) ? [x, y] : null
+  return n >= 0 && f.comp[n] === main.id + 1 && f.dist[n]! > Math.min(3.5, main.inradius * 0.7) ? [x, y] : null
 }
 
 const callUfo = (sim: World, job: 'cow' | 'banana') => {
-  if (sim.ufo && sim.ufo.state !== 'away') return
+  if (sim.ufo && sim.ufo.state !== 'away') {
+    return
+  }
   if (!sim.ufo) {
     const g = new Group()
     const metal = new MeshStandardMaterial({ color: '#b9c4cf', metalness: 0.8, roughness: 0.42 })
@@ -283,11 +316,12 @@ const callUfo = (sim: World, job: 'cow' | 'banana') => {
     for (let i = 0; i < 14; i++) {
       const b = new Mesh(
         new SphereGeometry(0.24, 10, 8),
-        new MeshBasicMaterial({ color: new Color().setHSL(i % 2 ? 0.42 : 0.9, 1, 0.6).multiplyScalar(4) }),
+        new MeshBasicMaterial({ color: new Color().setHSL(i % 2 !== 0 ? 0.42 : 0.9, 1, 0.6).multiplyScalar(4) }),
       )
       b.position.set(Math.cos((i / 14) * 6.2832) * 3.7, Math.sin((i / 14) * 6.2832) * 3.7, -0.36)
       ring.add(b)
     }
+    const on = { value: 0 }
     const beam = new Mesh(
       new CylinderGeometry(0.9, 1, 1, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.5),
       shine(
@@ -295,7 +329,7 @@ const callUfo = (sim: World, job: 'cow' | 'banana') => {
           transparent: true,
           depthWrite: false,
           side: DoubleSide,
-          uniforms: { uTime: sim.u.uTime, on: { value: 0 } },
+          uniforms: { uTime: sim.u.uTime, on },
           vertexShader:
             'varying float vZ; void main(){ vZ = -position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader:
@@ -306,22 +340,24 @@ const callUfo = (sim: World, job: 'cow' | 'banana') => {
     beam.name = 'beam'
     g.add(disc, dome, ring, beam)
     sim.root.add(g)
-    sim.ufo = { g, state: 'away', t: 0, at: new Vector3(), job, cow: -1 }
+    sim.ufo = { g, on, state: 'away', t: 0, at: new Vector3(), job, cow: -1 }
   }
   const f = sim.ufo
   f.job = job
-  if (job === 'banana' && sim.banana) f.at.copy(sim.banana.at)
-  else {
-    const cows = sim.wilds[0].cows
-    const free = cows.filter((c) => !c.held)
-    if (free.length) {
-      const c = free[Math.floor(Math.random() * free.length)]
+  if (job === 'banana' && sim.banana) {
+    f.at.copy(sim.banana.at)
+  } else {
+    const cows = sim.wilds[0]!.cows
+    const free = cows.filter((c) => c.held === 0)
+    if (free.length !== 0) {
+      const c = free[Math.floor(Math.random() * free.length)]!
       f.cow = cows.indexOf(c)
       // It has seen the light, and stands still.
       c.held = 0.0001
       f.at.set(c.x, c.y, c.z)
-    } else
+    } else {
       f.at.set(sim.top.core[0]?.[0] ?? sim.part.center.x, sim.top.core[0]?.[1] ?? sim.part.center.y, sim.top.main.z)
+    }
   }
   f.state = 'come'
   f.t = 0
@@ -331,12 +367,21 @@ const callUfo = (sim: World, job: 'cow' | 'banana') => {
 
 export const runDisasters = (sim: World, dt: number) => {
   const { u } = sim
-  for (const [m, k] of sim.lit) m.emissiveIntensity = k * u.uNight.value
+  for (const [m, k] of sim.lit) {
+    m.emissiveIntensity = k * u.uNight.value
+  }
   u.uHit.value.forEach((h, i) => {
-    if (h.w < 0) return
-    if (sim.banana && sim.banana.slot === i && !sim.banana.gone) h.w = Math.min(h.w + dt, 8)
-    else h.w += dt
-    if (h.w > 34) h.w = -1
+    if (h.w < 0) {
+      return
+    }
+    if (sim.banana?.slot === i && !sim.banana.gone) {
+      h.w = Math.min(h.w + dt, 8)
+    } else {
+      h.w += dt
+    }
+    if (h.w > 34) {
+      h.w = -1
+    }
   })
   // The sky opens and a tool comes down.
   const m = sim.mill
@@ -360,12 +405,15 @@ export const runDisasters = (sim: World, dt: number) => {
         const at = 4 + (i / steps) * 5.5
         if (before < at && t >= at) {
           sim.hit(m.a[0] + ((m.b[0] - m.a[0]) * i) / steps, m.a[1] + ((m.b[1] - m.a[1]) * i) / steps, sim.millZ, 5)
-          if (!i) sim.sound.boom(1)
+          if (i === 0) {
+            sim.sound.boom(1)
+          }
         }
       }
       sim.live.show.cut(x, y, sim.millZ, 3.4, before <= 3.95)
-      if (Math.random() < dt * 26)
-        sim.debris(_p.set(x, y, floor + 1).clone(), 2, 20, ['#c9c4b8', '#d98f74', '#e6c79c', '#8fa3b5'], 0.4)
+      if (Math.random() < dt * 26) {
+        sim.debris(p_.set(x, y, floor + 1).clone(), 2, 20, ['#c9c4b8', '#d98f74', '#e6c79c', '#8fa3b5'], 0.4)
+      }
     }
     if (t > 17) {
       sim.root.remove(m.g)
@@ -416,7 +464,9 @@ export const runDisasters = (sim: World, dt: number) => {
           model.visible = false
           sim.say('Banana abducted. Zoning board relieved, scale lost for ever.')
         }
-        if (s > 9 && (!sim.ufo || sim.ufo.state === 'away')) callUfo(sim, 'banana')
+        if (s > 9 && (!sim.ufo || sim.ufo.state === 'away')) {
+          callUfo(sim, 'banana')
+        }
       } else if (s > 30) {
         sim.root.remove(model)
         model.scale.setScalar(1)
@@ -445,15 +495,20 @@ export const runDisasters = (sim: World, dt: number) => {
   sim.flood.position.z = sim.floodLevel
   u.uFlood.value = sim.floodLevel
   sim.duck.visible = !!fl && fl.t > 2 && sim.top.main.area > 200
-  for (const k of ['mug', 'probe'] as const)
-    if (sim.visits[k] && !sim.visits[k].v.update(dt, sim.time)) delete sim.visits[k]
+  for (const k of ['mug', 'probe'] as const) {
+    const visit = sim.visits[k]
+    if (visit && !visit.v.update(dt, sim.time)) {
+      // oxlint-disable-next-line typescript/no-dynamic-delete -- k is one of two fixed keys
+      delete sim.visits[k]
+    }
+  }
   if (sim.duck.visible) {
     const c = sim.top.core[1] ?? sim.top.core[0] ?? sim.top.main.spot
     const road = sim.top.net.edges.filter((e) => e.plateau === sim.top.main.id).sort((a, q) => q.length - a.length)[0]
-    const at = road ? road.path[Math.floor((0.5 + 0.5 * Math.sin(sim.time * 0.09)) * (road.path.length - 1))] : c
+    const at = road ? road.path[Math.floor((0.5 + 0.5 * Math.sin(sim.time * 0.09)) * (road.path.length - 1))]! : c
     sim.duck.position.lerp(
-      _p.set(at[0], at[1], sim.floodLevel - 0.2 + Math.sin(sim.time * 1.7) * 0.14),
-      fl!.t < 2.2 ? 1 : Math.min(1, dt * 0.8),
+      p_.set(at[0], at[1], sim.floodLevel - 0.2 + Math.sin(sim.time * 1.7) * 0.14),
+      must(fl, 'fl').t < 2.2 ? 1 : Math.min(1, dt * 0.8),
     )
     sim.duck.rotation.set(
       Math.sin(sim.time * 1.3) * 0.1,
@@ -465,16 +520,18 @@ export const runDisasters = (sim: World, dt: number) => {
   sim.ufoClock -= dt
   if (sim.ufoClock < 0) {
     sim.ufoClock = 95
-    if (u.uNight.value > 0.6) callUfo(sim, 'cow')
+    if (u.uNight.value > 0.6) {
+      callUfo(sim, 'cow')
+    }
   }
   const f = sim.ufo
   if (f && f.state !== 'away') {
     f.t += dt
     const over = f.job === 'banana' ? 24 : 9
-    const beam = f.g.getObjectByName('beam') as Mesh
-    const on = (beam.material as ShaderMaterial).uniforms.on
-    const home = _p.copy(f.at).setZ(f.at.z + over)
-    f.g.getObjectByName('ring')!.rotation.z += dt * 2.4
+    const beam = must(f.g.getObjectByName('beam'), 'beam')
+    const { on } = f
+    const home = p_.copy(f.at).setZ(f.at.z + over)
+    must(f.g.getObjectByName('ring')).rotation.z += dt * 2.4
     f.g.rotation.set(Math.sin(sim.time * 2) * 0.1, Math.cos(sim.time * 1.6) * 0.1, 0)
     if (f.state === 'come') {
       const t = Math.min(1, f.t / 3.2)
@@ -491,15 +548,17 @@ export const runDisasters = (sim: World, dt: number) => {
         sim.sound.wobble()
       }
     } else if (f.state === 'beam') {
-      f.g.position.copy(home).add(_v.set(Math.sin(sim.time * 3) * 0.12, 0, Math.sin(sim.time * 2.2) * 0.2))
+      f.g.position.copy(home).add(v_.set(Math.sin(sim.time * 3) * 0.12, 0, Math.sin(sim.time * 2.2) * 0.2))
       on.value = Math.min(1, f.t * 2)
       sim.live.show.beam(f.at.x, f.at.y, f.at.z, over, f.job === 'banana' ? 7 : 1.4)
-      if (f.job === 'cow' && f.cow >= 0) sim.wilds[0].cows[f.cow].held = Math.max(0.001, (f.t - 0.8) * 1.9)
+      if (f.job === 'cow' && f.cow >= 0) {
+        sim.wilds[0]!.cows[f.cow]!.held = Math.max(0.001, (f.t - 0.8) * 1.9)
+      }
       if (f.t > (f.job === 'banana' ? 4.4 : 5)) {
         f.state = 'leave'
         f.t = 0
         if (f.job === 'cow' && f.cow >= 0) {
-          const cow = sim.wilds[0].cows[f.cow]
+          const cow = sim.wilds[0]!.cows[f.cow]!
           cow.held = 999
           sim.later.push({
             t: 30,
@@ -521,7 +580,11 @@ export const runDisasters = (sim: World, dt: number) => {
     const wide = f.job === 'banana' ? 8 : 1.6
     beam.scale.set(wide, wide, over)
   }
-  for (const l of sim.later) l.t -= dt
-  for (const l of sim.later.filter((q) => q.t <= 0)) l.run()
+  for (const l of sim.later) {
+    l.t -= dt
+  }
+  for (const l of sim.later.filter((q) => q.t <= 0)) {
+    l.run()
+  }
   sim.later = sim.later.filter((q) => q.t > 0)
 }

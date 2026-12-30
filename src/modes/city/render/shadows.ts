@@ -4,6 +4,8 @@
  * There are two such pairs, a sharp one round what you look at and one for the whole part. What moves has a map of its own,
  * drawn every frame, so nobody walks ahead of their shadow.
  */
+import { isMesh } from '../../../core/surface'
+import { must } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import {
   BackSide,
@@ -15,7 +17,6 @@ import {
   InstancedMesh,
   LessEqualCompare,
   LinearFilter,
-  type Material,
   Matrix4,
   Mesh,
   type Object3D,
@@ -33,10 +34,10 @@ import {
   WebGLRenderTarget,
 } from 'three'
 import type { Uniforms } from './shaders'
-const _x = new Vector3()
-const _y = new Vector3()
-const _p = new Vector3()
-const _c = new Vector3()
+const x_ = new Vector3()
+const y_ = new Vector3()
+const p_ = new Vector3()
+const c_ = new Vector3()
 const HALF = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
 
 /** One picture of depth, seen from the sun. */
@@ -50,10 +51,9 @@ class Plate {
   readonly at = new Vector3()
   half = 0
   /** `fine`: steps small enough for the sharpest. The others are half the memory to go through. */
-  constructor(
-    readonly size: number,
-    fine = false,
-  ) {
+  readonly size: number
+  constructor(size: number, fine = false) {
+    this.size = size
     const depth = new DepthTexture(size, size, fine ? UnsignedIntType : UnsignedShortType)
     depth.compareFunction = LessEqualCompare
     depth.minFilter = depth.magFilter = LinearFilter
@@ -71,23 +71,23 @@ class Plate {
     c.near = 0.5
     c.far = back * 2
     c.updateProjectionMatrix()
-    _x.crossVectors(Math.abs(dir.y) > 0.99 ? _y.set(1, 0, 0) : _y.set(0, 1, 0), dir).normalize()
-    _y.crossVectors(dir, _x)
+    x_.crossVectors(Math.abs(dir.y) > 0.99 ? y_.set(1, 0, 0) : y_.set(0, 1, 0), dir).normalize()
+    y_.crossVectors(dir, x_)
     const texel = (half * 2) / this.size
     const snap = (v: number) => Math.round(v / texel) * texel
-    const [a, b, d] = [snap(at.dot(_x)), snap(at.dot(_y)), at.dot(dir) + back]
+    const [a, b, d] = [snap(at.dot(x_)), snap(at.dot(y_)), at.dot(dir) + back]
     c.matrixAutoUpdate = false
     c.matrix
-      .makeBasis(_x, _y, dir)
-      .setPosition(_p.set(0, 0, 0).addScaledVector(_x, a).addScaledVector(_y, b).addScaledVector(dir, d))
+      .makeBasis(x_, y_, dir)
+      .setPosition(p_.set(0, 0, 0).addScaledVector(x_, a).addScaledVector(y_, b).addScaledVector(dir, d))
     c.updateMatrixWorld(true)
     this.matrix.copy(HALF).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse)
     this.k.set(texel * 1.7, (texel * 0.9) / (back * 2), 1.35 / this.size, 0)
   }
   /** Is any of this ball on it, or between it and the sun? */
   sees(center: Vector3, radius: number) {
-    _p.copy(center).applyMatrix4(this.camera.matrixWorldInverse)
-    return Math.abs(_p.x) < this.half + radius && Math.abs(_p.y) < this.half + radius
+    p_.copy(center).applyMatrix4(this.camera.matrixWorldInverse)
+    return Math.abs(p_.x) < this.half + radius && Math.abs(p_.y) < this.half + radius
   }
   dispose() {
     this.target.depthTexture?.dispose()
@@ -149,8 +149,8 @@ class Pair {
   get idle() {
     return !this.drawing
   }
-  get shown() {
-    return this.plates[this.front]
+  get shown(): Plate {
+    return must(this.plates[this.front], 'plate')
   }
   hurry() {
     this.slow = false
@@ -162,29 +162,39 @@ class Pair {
   }
   start(list: Array<Caster>, dir: Vector3, at: Vector3, half: number, back: number, slow: boolean) {
     this.slow = slow
-    const p = this.plates[1 - this.front]
+    const p = this.plates[1 - this.front]!
     p.aim(dir, at, half, back)
     this.queue = list.filter((c) => p.sees(c.center, c.radius))
     this.drawing = this.clean = true
   }
   /** A few tiles more. `corners` is what this frame can afford. */
   step(gl: WebGLRenderer, scene: Scene, corners: number) {
-    if (!this.drawing) return
-    const p = this.plates[1 - this.front]
+    if (!this.drawing) {
+      return
+    }
+    const p = this.plates[1 - this.front]!
     let left = corners
     const now: Array<Caster> = []
-    while (this.queue.length && (left > 0 || !now.length)) {
-      const c = this.queue.pop()!
+    while (this.queue.length !== 0 && (left > 0 || now.length === 0)) {
+      const c = must(this.queue.pop())
       now.push(c)
       left -= c.corners
     }
-    for (const c of now) c.mesh.visible = true
+    for (const c of now) {
+      c.mesh.visible = true
+    }
     gl.setRenderTarget(p.target)
-    if (this.clean) gl.clear()
+    if (this.clean) {
+      gl.clear()
+    }
     this.clean = false
     gl.render(scene, p.camera)
-    for (const c of now) c.mesh.visible = false
-    if (this.queue.length) return
+    for (const c of now) {
+      c.mesh.visible = false
+    }
+    if (this.queue.length !== 0) {
+      return
+    }
     this.drawing = false
     this.front = 1 - this.front
     this.fade = this.ready ? 0 : 1
@@ -193,7 +203,9 @@ class Pair {
     this.ready = true
   }
   dispose() {
-    for (const p of this.plates) p.dispose()
+    for (const p of this.plates) {
+      p.dispose()
+    }
   }
 }
 
@@ -205,40 +217,48 @@ const BUDGET = 240000
 
 export class Shades {
   readonly scene = new Scene()
-  private near = new Pair(2560, true)
-  private wide = new Pair(3072)
-  private live = new Plate(1536)
+  private readonly near = new Pair(2560, true)
+  private readonly wide = new Pair(3072)
+  private readonly live = new Plate(1536)
   private turn = false
   private lit = false
-  private sun = new Vector3()
+  private readonly sun = new Vector3()
   private pace = 0
   private some = false
   private close: Array<Caster> = []
   private all: Array<Caster> = []
-  private open = plain(DoubleSide)
-  private shut = plain(BackSide)
+  private readonly open = plain(DoubleSide)
+  private readonly shut = plain(BackSide)
   /** Looks at the real thing, without taking it out of the picture. */
-  private moving = new Scene()
+  private readonly moving = new Scene()
   /** Those that know best how they stand: they bring a material of their own for this. */
-  private apart = new Scene()
+  private readonly apart = new Scene()
+  /** What is drawn apart, with a depth material of its own: the children of `apart`, as meshes. */
+  private readonly owned: Array<Mesh> = []
   private begun = false
   /** Everything that stands still has its shadow. */
   get done() {
     return this.wide.ready && this.near.idle && this.begun
   }
-  constructor(
-    readonly u: Uniforms,
-    readonly center: Vector3,
-    readonly size: Vector3,
-  ) {
+  readonly u: Uniforms
+  readonly center: Vector3
+  readonly size: Vector3
+  constructor(u: Uniforms, center: Vector3, size: Vector3) {
+    this.u = u
+    this.center = center
+    this.size = size
     this.scene.matrixWorldAutoUpdate = this.moving.matrixWorldAutoUpdate = this.apart.matrixWorldAutoUpdate = false
     this.moving.overrideMaterial = this.open
+    this.apart.children = this.owned
   }
   /** One of everything there is to draw in them, and where to. */
   *materials() {
     const seen = new Set<string>()
-    for (const o of this.scene.children as Array<Mesh>) {
-      const k = `${(o.material as Material).uuid} ${o instanceof InstancedMesh}`
+    for (const o of this.scene.children) {
+      if (!isMesh(o)) {
+        continue
+      }
+      const k = `${Array.isArray(o.material) ? '' : o.material.uuid} ${String(o instanceof InstancedMesh)}`
       if (!seen.has(k)) {
         seen.add(k)
         yield o
@@ -257,7 +277,7 @@ export class Shades {
       gl.clear()
     }
     ;[near.plates[0], near.plates[1], wide.plates[0], wide.plates[1], live].forEach((p, i) => {
-      ;[u.uNearA, u.uNearB, u.uWideA, u.uWideB, u.uLive][i].value = p.target.depthTexture
+      ;[u.uNearA, u.uNearB, u.uWideA, u.uWideB, u.uLive][i]!.value = p.target.depthTexture
     })
   }
   /** Something that stands still. `wide`: only for the map of the whole part, or only for the sharp one. */
@@ -270,15 +290,22 @@ export class Shades {
     const g = mesh.geometry
     const n = (g.index?.count ?? g.getAttribute('position').count) * (mesh instanceof InstancedMesh ? mesh.count : 1)
     const c: Caster = { mesh, center, radius, size, corners: n }
-    if (wide !== true) this.close.push(c)
-    if (wide !== false) this.all.push(c)
+    if (wide !== true) {
+      this.close.push(c)
+    }
+    if (wide !== false) {
+      this.all.push(c)
+    }
   }
   /** The shadow of something that has come to rest where it is now. Take it away again with `drop` and `stir`. */
   twin(o: Mesh, ball: Sphere): Mesh {
-    const i = o as InstancedMesh
-    const t = i.isInstancedMesh
-      ? Object.assign(new InstancedMesh(o.geometry, this.open, 0), { instanceMatrix: i.instanceMatrix, count: i.count })
-      : new Mesh(o.geometry, this.open)
+    const t =
+      o instanceof InstancedMesh
+        ? Object.assign(new InstancedMesh(o.geometry, this.open, 0), {
+            instanceMatrix: o.instanceMatrix,
+            count: o.count,
+          })
+        : new Mesh(o.geometry, this.open)
     t.matrixAutoUpdate = false
     t.matrix.copy(o.matrixWorld)
     this.add(
@@ -291,7 +318,7 @@ export class Shades {
     return t
   }
   /** Something was put up or taken away: both maps are drawn again, a few tiles a frame. */
-  private stale = { near: false, wide: false }
+  private readonly stale = { near: false, wide: false }
   stir() {
     this.stale.near = this.stale.wide = true
   }
@@ -307,31 +334,40 @@ export class Shades {
     tall?: (low: number, high: number, corner: number) => boolean,
     block = 60,
   ): Steps {
-    const p = from.getAttribute('position').array as Float32Array
+    const p = from.getAttribute('position').array
     const index = from.index?.array
     const cells = new Map<number, Array<number>>()
     const n = index?.length ?? p.length / 3
     const cell = (v: number) => Math.floor(v / 3 / block) + 512
     for (let i = 0; i < n; i += 3) {
-      const [a, b, c] = index ? [index[i], index[i + 1], index[i + 2]] : [i, i + 1, i + 2]
+      const [a = 0, b = 0, c = 0] = index ? [index[i], index[i + 1], index[i + 2]] : [i, i + 1, i + 2]
       if (tall) {
-        const [u, v, w] = [p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]]
-        if (!tall(Math.min(u, v, w), Math.max(u, v, w), a)) continue
+        const [u, v, w] = [p[a * 3 + 2]!, p[b * 3 + 2]!, p[c * 3 + 2]!]
+        if (!tall(Math.min(u, v, w), Math.max(u, v, w), a)) {
+          continue
+        }
       }
       const key =
-        (cell(p[a * 3] + p[b * 3] + p[c * 3]) * 1024 + cell(p[a * 3 + 1] + p[b * 3 + 1] + p[c * 3 + 1])) * 1024 +
-        cell(p[a * 3 + 2] + p[b * 3 + 2] + p[c * 3 + 2])
+        (cell(p[a * 3]! + p[b * 3]! + p[c * 3]!) * 1024 + cell(p[a * 3 + 1]! + p[b * 3 + 1]! + p[c * 3 + 1]!)) * 1024 +
+        cell(p[a * 3 + 2]! + p[b * 3 + 2]! + p[c * 3 + 2]!)
       const list = cells.get(key)
-      if (list) list.push(a, b, c)
-      else cells.set(key, [a, b, c])
-      if (i % 9000 === 0) yield
+      if (list) {
+        list.push(a, b, c)
+      } else {
+        cells.set(key, [a, b, c])
+      }
+      if (i % 9000 === 0) {
+        yield
+      }
     }
     for (const list of cells.values()) {
       const g = new BufferGeometry()
       g.setAttribute('position', from.getAttribute('position'))
       g.setIndex(new BufferAttribute(new Uint32Array(list), 1))
       const box = new Box3()
-      for (const i of list) box.expandByPoint(_p.fromArray(p, i * 3))
+      for (const i of list) {
+        box.expandByPoint(p_.fromArray(p, i * 3))
+      }
       const s = box.getBoundingSphere(new Sphere())
       this.add(new Mesh(g, open ? this.open : this.shut), s.center, s.radius, 2)
       yield
@@ -371,7 +407,9 @@ export class Shades {
       const half = !near.ready || reach > p.half * 0.84 || reach < p.half * 0.62 ? reach * 1.3 : p.half
       const moved = !near.ready || busy || this.stale.near || half !== p.half || p.at.distanceTo(mid) > half * 0.14
       // The view does not wait for the sun.
-      if (moved) near.hurry()
+      if (moved) {
+        near.hurry()
+      }
       if (near.free && (moved || turned(p, 0.0016 * Math.min(2, Math.max(1, half / 20))))) {
         this.stale.near = false
         near.start(
@@ -385,13 +423,20 @@ export class Shades {
       }
     }
     // A few tiles a frame, one map at a time, unless there is nothing yet.
-    if (first) this.begin(gl)
+    if (first) {
+      this.begin(gl)
+    }
     // How fast the sun goes, in radians a second. At its own pace there is time enough, so no frame has to carry much.
-    if (dt > 0) this.pace += (Math.min(0.1, this.sun.angleTo(dir) / dt) - this.pace) * Math.min(1, dt * 3)
+    if (dt > 0) {
+      this.pace += (Math.min(0.1, this.sun.angleTo(dir) / dt) - this.pace) * Math.min(1, dt * 3)
+    }
     this.sun.copy(dir)
     const some = (p: Pair) => (p.slow ? BUDGET * Math.min(1, Math.max(0.3, this.pace / 0.012)) : BUDGET)
-    if (!near.idle) near.step(gl, this.scene, some(near))
-    else wide.step(gl, this.scene, some(wide))
+    if (!near.idle) {
+      near.step(gl, this.scene, some(near))
+    } else {
+      wide.step(gl, this.scene, some(wide))
+    }
 
     // Everything that moves. From afar every other frame will do. On the way there its map grows from what you look at to the whole part, a little every frame: no shadow jumps.
     const all = close <= 0
@@ -401,43 +446,66 @@ export class Shades {
     if (!all || this.turn || !this.lit) {
       this.lit = true
       const cast = this.moving.children
-      const own = this.apart.children as Array<Mesh>
+      const own = this.owned
       cast.length = own.length = 0
       const look = (o: Object3D) => {
-        if (!o.visible || o.name === STILL) return
+        if (!o.visible || o.name === STILL) {
+          return
+        }
         // What hangs under it is drawn with it.
-        if (o.castShadow && (o as Mesh).isMesh) (o.customDepthMaterial ? own : cast).push(o as Mesh)
-        else for (const c of o.children) look(c)
+        if (o.castShadow && isMesh(o)) {
+          if (o.customDepthMaterial) {
+            own.push(o)
+          } else {
+            cast.push(o)
+          }
+        } else {
+          for (const c of o.children) {
+            look(c)
+          }
+        }
       }
       look(root)
       this.some = cast.length + own.length > 0
       const wide_ = Math.min(48, reach * 1.1)
       live.aim(
         dir,
-        _c.lerpVectors(mid, this.center, grown * grown),
+        c_.lerpVectors(mid, this.center, grown * grown),
         wide_ + (span * 0.5 + 6 - wide_) * grown,
         all ? span + 40 : reach + span * 0.9,
       )
       // From afar one look will do.
-      if (all) live.k.z = 0
+      if (all) {
+        live.k.z = 0
+      }
       gl.setRenderTarget(live.target)
       gl.clear()
-      if (cast.length) gl.render(this.moving, live.camera)
-      if (own.length) {
+      if (cast.length !== 0) {
+        gl.render(this.moving, live.camera)
+      }
+      if (own.length !== 0) {
         const worn = own.map((o) => o.material)
-        for (const o of own) o.material = o.customDepthMaterial!
+        for (const o of own) {
+          o.material = must(o.customDepthMaterial, 'customDepthMaterial')
+        }
         gl.render(this.apart, live.camera)
         own.forEach((o, i) => {
-          o.material = worn[i]
+          o.material = worn[i]!
         })
       }
       // Only borrowed: they belong to the city.
       cast.length = own.length = 0
     }
 
-    const maps = [near.plates[1 - near.front], near.shown, wide.plates[1 - wide.front], wide.shown, live]
+    const maps = [
+      must(near.plates[1 - near.front], 'plate'),
+      near.shown,
+      must(wide.plates[1 - wide.front], 'plate'),
+      wide.shown,
+      live,
+    ]
     ;[u.uNearA, u.uNearB, u.uWideA, u.uWideB, u.uLive].forEach((q, i) => {
-      q.value = maps[i].target.depthTexture
+      q.value = maps[i]!.target.depthTexture
     })
     const apart = ({ plates: [a, b] }: Pair, by: number) =>
       !(a.dir.angleTo(b.dir) < by) || Math.abs(a.half / b.half - 1) > 0.02
@@ -446,8 +514,8 @@ export class Shades {
     const on = near.ready ? close : 0
     const w = [on * (1 - near.fade), on * near.fade, 1 - wide.fade, wide.fade, this.some ? 1 : 0]
     maps.forEach((p, i) => {
-      u.uShadeM.value[i].copy(p.matrix)
-      u.uShadeK.value[i].copy(p.k).setW(w[i])
+      u.uShadeM.value[i]!.copy(p.matrix)
+      u.uShadeK.value[i]!.copy(p.k).setW(w[i]!)
     })
     gl.setRenderTarget(was.target)
     gl.autoClear = was.auto
@@ -459,6 +527,8 @@ export class Shades {
     this.open.dispose()
     this.shut.dispose()
     // What stands in the city goes with it; only the blocks are ours.
-    for (const c of new Set([...this.close, ...this.all])) c.mesh.geometry.dispose()
+    for (const c of new Set([...this.close, ...this.all])) {
+      c.mesh.geometry.dispose()
+    }
   }
 }

@@ -456,10 +456,12 @@ export class Cast {
     Role,
     { mesh: InstancedMesh; gait: InstancedBufferAttribute; hue: InstancedBufferAttribute; n: number }
   >()
-  constructor(
-    readonly group: Group,
-    readonly material: MeshStandardMaterial,
-  ) {}
+  readonly group: Group
+  readonly material: MeshStandardMaterial
+  constructor(group: Group, material: MeshStandardMaterial) {
+    this.group = group
+    this.material = material
+  }
   begin() {
     for (const l of this.lots.values()) l.n = 0
   }

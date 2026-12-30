@@ -2,13 +2,15 @@
  * The frame of the city and of everything one can do in it: what to do on top in the middle, one dock at the bottom, and what a button of the dock opens right above it.
  * Nothing else is on the edges for good. Measures and colors are in city.css.
  */
-import type { CSSProperties, FC, MouseEvent, ReactNode } from 'react'
+import type { FC, MouseEvent, ReactNode } from 'react'
 /** A press takes no keys away from a game: Space stays the handbrake. */
 const still = (e: MouseEvent) => {
-  if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+  if (!(e.target instanceof HTMLInputElement)) {
+    e.preventDefault()
+  }
 }
-export const Dock: FC<{ children: ReactNode; label?: string }> = ({ children, label }) => (
-  <div className="dock" role="toolbar" aria-label={label} onMouseDown={still}>
+export const Dock: FC<{ children: ReactNode; label?: string | undefined }> = ({ children, label }) => (
+  <div className="dock" role="toolbar" aria-label={label} tabIndex={-1} onMouseDown={still}>
     {children}
   </div>
 )
@@ -17,30 +19,42 @@ export const Gap: FC = () => <i className="dock-gap" />
 export const DockButton: FC<{
   icon: ReactNode
   label: ReactNode
-  on?: boolean
-  open?: boolean
-  badge?: ReactNode
-  hot?: string
-  title?: string
-  disabled?: boolean
+  on?: boolean | undefined
+  open?: boolean | undefined
+  badge?: ReactNode | undefined
+  hot?: string | undefined
+  title?: string | undefined
+  disabled?: boolean | undefined
   onClick: () => void
 }> = ({ icon, label, on, open, badge, hot, title, disabled, onClick }) => (
-  <button className="dock-b" data-on={!!on} aria-expanded={open} title={title} disabled={disabled} onClick={onClick}>
+  <button
+    type="button"
+    className="dock-b"
+    data-on={!!on}
+    aria-expanded={open}
+    title={title}
+    disabled={disabled}
+    onClick={onClick}
+  >
     {icon}
     <b>{label}</b>
     {badge !== undefined && <i>{badge}</i>}
     {hot && <kbd>{hot}</kbd>}
   </button>
 )
-export const Tray: FC<{ children: ReactNode; title?: ReactNode; wide?: number; name: string }> = ({
-  children,
-  title,
-  wide,
-  name,
-}) => (
+export const Tray: FC<{
+  children: ReactNode
+  title?: ReactNode | undefined
+  wide?: number | undefined
+  name: string
+}> = ({ children, title, wide, name }) => (
+  // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the press only keeps the focus where it is, so a game keeps its keys; there is nothing to operate
   <section className="tray" key={name} aria-label={name} onMouseDown={still}>
-    {title && <header>{title}</header>}
-    <div className={wide ? 'tiles rows' : 'tiles'} style={wide ? ({ '--wide': wide } as CSSProperties) : undefined}>
+    {title !== undefined && title !== null && title !== false && title !== '' && <header>{title}</header>}
+    <div
+      className={(wide ?? 0) !== 0 ? 'tiles rows' : 'tiles'}
+      style={(wide ?? 0) !== 0 ? { '--wide': wide } : undefined}
+    >
       {children}
     </div>
   </section>
@@ -48,16 +62,17 @@ export const Tray: FC<{ children: ReactNode; title?: ReactNode; wide?: number; n
 export const Tile: FC<{
   icon: ReactNode
   label: ReactNode
-  note?: ReactNode
-  on?: boolean
-  now?: boolean
-  title?: string
-  onClick?: () => void
+  note?: ReactNode | undefined
+  on?: boolean | undefined
+  now?: boolean | undefined
+  title?: string | undefined
+  onClick?: (() => void) | undefined
 }> = ({ icon, label, note, on, now, title, onClick }) => (
   <button
+    type="button"
     className="tile"
     data-on={!!on}
-    data-now={now || undefined}
+    data-now={now === true ? true : undefined}
     aria-pressed={!!on}
     title={title}
     onClick={onClick}
@@ -81,7 +96,7 @@ export const Choice = <T extends string | number>({
 }) => (
   <div className="choice" role="group" aria-label={label}>
     {of.map(([v, name]) => (
-      <button key={v} data-on={now === v} aria-pressed={now === v} onClick={() => pick(v)}>
+      <button type="button" key={v} data-on={now === v} aria-pressed={now === v} onClick={() => pick(v)}>
         {name}
       </button>
     ))}

@@ -1,5 +1,6 @@
+import { must, or } from '../../../core/must'
 import {
-  type BufferAttribute,
+  BufferAttribute,
   DoubleSide,
   DynamicDrawUsage,
   Group,
@@ -23,11 +24,11 @@ import type { Smoke } from './smoke'
 import type { Ways } from './ways'
 import type { Air, Weather } from './weather'
 
-const _m = new Matrix4()
-const _p = new Vector3()
-const _q = new Quaternion()
-const _q2 = new Quaternion()
-const _s = new Vector3()
+const m_ = new Matrix4()
+const p_ = new Vector3()
+const q_ = new Quaternion()
+const q2_ = new Quaternion()
+const s_ = new Vector3()
 const Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
 const PLOWS = 14
@@ -45,10 +46,10 @@ const blade = () =>
         0.05,
         0.1,
         0.15,
-        i % 2 ? '#23262b' : '#f08a24',
+        i % 2 !== 0 ? '#23262b' : '#f08a24',
         0,
         0.03,
-      ).applyQuaternion(_q.setFromAxisAngle(Z, 0.32)),
+      ).applyQuaternion(q_.setFromAxisAngle(Z, 0.32)),
     ),
     slab(-0.04, 0, 0.05, 0.16, 0.05, 0.16, 0.05, 0.04, '#23262b'),
   ])
@@ -56,7 +57,7 @@ const blade = () =>
 const sock = () =>
   merge(
     [0, 1, 2, 3, 4].map((i) =>
-      slab(0, 0, 0, 1, 1, 1, 1, 1, i % 2 ? '#f7f4ea' : '#e2553a')
+      slab(0, 0, 0, 1, 1, 1, 1, 1, i % 2 !== 0 ? '#f7f4ea' : '#e2553a')
         .scale(0.24, 0.27 - i * 0.03, 0.27 - i * 0.03)
         .translate(0.12 + i * 0.24, 0, -(0.27 - i * 0.03) / 2),
     ),
@@ -65,47 +66,60 @@ const sock = () =>
 /** Cloth on poles, all of it in one mesh: it hangs when it is calm, and stands and beats when it blows. `rest`: along the cloth and across it. */
 const flagCloth = (colors: Array<string>) => {
   const all = colors.map((c) => mergeVertices(paint(new PlaneGeometry(1.1, 0.7, 12, 3), c)))
-  const at = all[0].getAttribute('position')
-  return { g: mergeGeometries(all)!, rest: Float32Array.from(at.array), n: at.count }
+  const at = all[0]!.getAttribute('position')
+  return { g: mergeGeometries(all), rest: Float32Array.from(at.array), n: at.count }
 }
 
 /** What people, trucks, flags do about the weather where they are. */
 export class Streets {
   group = new Group()
-  private blades: InstancedMesh
-  private flags: Mesh | null = null
-  private cloth: ReturnType<typeof flagCloth> | null = null
-  private poles: Array<{ x: number; y: number; z: number; beat: number }> = []
-  private sock: InstancedMesh | null = null
-  private pole: InstancedMesh | null = null
-  private at = { x: 0, y: 0, z: 0 }
+  private readonly blades: InstancedMesh
+  private readonly flags: Mesh | null = null
+  private readonly cloth: ReturnType<typeof flagCloth> | null = null
+  private readonly poles: Array<{ x: number; y: number; z: number; beat: number }> = []
+  private readonly sock: InstancedMesh | null = null
+  private readonly pole: InstancedMesh | null = null
+  private readonly at = { x: 0, y: 0, z: 0 }
   private frame = 0
   private sway = 0
   private air: Air | undefined
+  private readonly weather: Weather
+  private readonly smoke: Smoke
+  private readonly cars: Array<Cars>
+  private readonly crowds: Array<{ list: Array<Walker> }>
+  private readonly ways: Ways
   constructor(
     level: Level,
     material: Material,
     u: Uniforms,
-    private weather: Weather,
-    private smoke: Smoke,
-    private cars: Array<Cars>,
-    private crowds: Array<{ list: Array<Walker> }>,
-    private ways: Ways,
+    weather: Weather,
+    smoke: Smoke,
+    cars: Array<Cars>,
+    crowds: Array<{ list: Array<Walker> }>,
+    ways: Ways,
   ) {
+    this.weather = weather
+    this.smoke = smoke
+    this.cars = cars
+    this.crowds = crowds
+    this.ways = ways
     this.blades = new InstancedMesh(blade(), material, PLOWS)
     const flying = level.places.filter((p) => p.flag)
-    if (flying.length) {
+    if (flying.length !== 0) {
       const cloth = moverMaterial(u)
       cloth.side = DoubleSide
-      this.cloth = flagCloth(flying.map((p) => p.flag![1]))
-      ;(this.cloth.g.getAttribute('position') as BufferAttribute).setUsage(DynamicDrawUsage)
+      this.cloth = flagCloth(flying.map((p) => must(p.flag, 'flag')[1]))
+      const cloth_ = this.cloth.g.getAttribute('position')
+      if (cloth_ instanceof BufferAttribute) {
+        cloth_.setUsage(DynamicDrawUsage)
+      }
       this.flags = new Mesh(this.cloth.g, cloth)
-      this.poles = flying.map((p, i) => ({ x: p.x, y: p.y, z: p.flag![0] - 0.45, beat: i * 2.399 }))
+      this.poles = flying.map((p, i) => ({ x: p.x, y: p.y, z: must(p.flag, 'flag')[0] - 0.45, beat: i * 2.399 }))
     }
     if (level.runway) {
       const { a, b, z, side } = level.runway
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
-      const l = Math.hypot(dx, dy) || 1
+      const l = or(Math.hypot(dx, dy), 1)
       // Beside the runway, on the terminal's side, near the end where they come in.
       this.at = { x: a[0] + (dx / l) * 9 + side[0] * 2.1, y: a[1] + (dy / l) * 9 + side[1] * 2.1, z: z + 1.7 }
       this.sock = new InstancedMesh(sock(), material, 1)
@@ -114,17 +128,20 @@ export class Streets {
         material,
         1,
       )
-      this.pole.setMatrixAt(0, _m.makeTranslation(this.at.x, this.at.y, this.at.z))
+      this.pole.setMatrixAt(0, m_.makeTranslation(this.at.x, this.at.y, this.at.z))
       this.group.add(this.pole)
     }
-    for (const m of [this.blades, this.flags, this.sock])
+    for (const m of [this.blades, this.flags, this.sock]) {
       if (m) {
-        if (m instanceof InstancedMesh) m.instanceMatrix.setUsage(DynamicDrawUsage)
+        if (m instanceof InstancedMesh) {
+          m.instanceMatrix.setUsage(DynamicDrawUsage)
+        }
         m.frustumCulled = false
         m.castShadow = true
         m.receiveShadow = true
         this.group.add(m)
       }
+    }
     this.blades.count = 0
   }
   /** `alpha`: how far between two steps of the traffic we are. */
@@ -136,7 +153,7 @@ export class Streets {
     const wet = part.rain + part.snow + part.chips > 0.01
     this.crowds.forEach(({ list }) => {
       for (let i = this.frame % 24; i < list.length; i += 24) {
-        const w = list[i]
+        const w = list[i]!
         if (!wet) {
           w.brolly = false
           continue
@@ -149,33 +166,43 @@ export class Streets {
     // Trucks put a blade on where there is something to push.
     let n = 0
     const lying = part.white > 0.04 || part.dust > 0.05 || part.chips > 0.02
-    if (lying)
-      for (const { list } of this.cars)
+    if (lying) {
+      for (const { list } of this.cars) {
         for (const v of list) {
-          if (n >= PLOWS) break
-          if (v.kind !== 'lorry' || v.state === 'off' || v.state === 'parked' || v.z < -900) continue
+          if (n >= PLOWS) {
+            break
+          }
+          if (v.kind !== 'lorry' || v.state === 'off' || v.state === 'parked' || v.z < -900) {
+            continue
+          }
           const a = (this.air = weather.at(v.x, v.y, this.air))
-          if (Math.max(a.white, a.sand, a.swarf) < 0.22) continue
-          const o = Wheels.at(v, alpha, _o)
+          if (Math.max(a.white, a.sand, a.swarf) < 0.22) {
+            continue
+          }
+          const o = Wheels.at(v, alpha, o_)
           const [c, s] = [Math.cos(o.h), Math.sin(o.h)]
           const front = v.len / 2 + 0.05
-          _q.setFromAxisAngle(Z, o.h)
-          if (Math.abs(o.p) > 0.004) _q.multiply(_q2.setFromAxisAngle(Y, -o.p))
+          q_.setFromAxisAngle(Z, o.h)
+          if (Math.abs(o.p) > 0.004) {
+            q_.multiply(q2_.setFromAxisAngle(Y, -o.p))
+          }
           this.blades.setMatrixAt(
             n++,
-            _m.compose(
-              _p.set(o.x + c * front, o.y + s * front, o.z + 0.03 + Math.sin(o.p) * front),
-              _q,
-              _s.setScalar(1),
+            m_.compose(
+              p_.set(o.x + c * front, o.y + s * front, o.z + 0.03 + Math.sin(o.p) * front),
+              q_,
+              s_.setScalar(1),
             ),
           )
-          if (dt && v.v > 0.05 && (this.frame + v.id) % 3 === 0 && a.white > 0.1) this.ways.plow(_p.x, _p.y)
-          if (dt && v.v > 0.15 && (this.frame + v.id) % 5 === 0 && eye.distanceTo(_p) < 70) {
+          if (dt !== 0 && v.v > 0.05 && (this.frame + v.id) % 3 === 0 && a.white > 0.1) {
+            this.ways.plow(p_.x, p_.y)
+          }
+          if (dt !== 0 && v.v > 0.15 && (this.frame + v.id) % 5 === 0 && eye.distanceTo(p_) < 70) {
             const color = a.white >= a.sand && a.white >= a.swarf ? '#f4f8fc' : a.sand > a.swarf ? '#d9b27c' : '#c9d3da'
             smoke.puff(
-              _p.x + s * 0.2,
-              _p.y - c * 0.2,
-              _p.z + 0.06,
+              p_.x + s * 0.2,
+              p_.y - c * 0.2,
+              p_.z + 0.06,
               color,
               0.2,
               0.9,
@@ -185,16 +212,22 @@ export class Streets {
             )
           }
         }
-    if (n || this.blades.count) this.blades.instanceMatrix.needsUpdate = true
+      }
+    }
+    if (n !== 0 || this.blades.count !== 0) {
+      this.blades.instanceMatrix.needsUpdate = true
+    }
     this.blades.count = n
     this.blades.visible = n > 0
-    if (!this.flags && !this.sock) return
+    if (!this.flags && !this.sock) {
+      return
+    }
     this.sway += dt * (1.5 + gale.z * 9)
     const heading = Math.atan2(gale.y, gale.x)
     const lift = 1 - Math.exp(-gale.z * 5)
     if (this.cloth) {
       const { g, rest, n } = this.cloth
-      const p = g.getAttribute('position') as BufferAttribute
+      const p = g.getAttribute('position')
       this.poles.forEach((o, f) => {
         // Every one catches its own gusts, a little sooner or later than the next.
         const gust = Math.sin(this.sway * 0.23 + o.beat * 1.7) * Math.sin(this.sway * 0.11 + o.beat)
@@ -203,7 +236,7 @@ export class Streets {
         const [c, s] = [Math.cos(way), Math.sin(way)]
         const time = this.sway * (0.92 + (f % 5) * 0.04) + o.beat
         for (let i = 0; i < n; i++) {
-          const [u, v] = [rest[i * 3] + 0.55, rest[i * 3 + 1]]
+          const [u, v] = [rest[i * 3]! + 0.55, rest[i * 3 + 1]!]
           const k = u / 1.1
           const beat = Math.sin(k * 5.4 - time + v * 1.2)
           // The upper corner holds on; the rest gives way.
@@ -222,12 +255,12 @@ export class Streets {
       g.computeVertexNormals()
     }
     if (this.sock) {
-      _q.setFromAxisAngle(Z, heading + Math.sin(this.sway * 0.4) * 0.1).multiply(
-        _q2.setFromAxisAngle(Y, 1.3 * (1 - lift) + Math.sin(this.sway * 0.9) * 0.06),
+      q_.setFromAxisAngle(Z, heading + Math.sin(this.sway * 0.4) * 0.1).multiply(
+        q2_.setFromAxisAngle(Y, 1.3 * (1 - lift) + Math.sin(this.sway * 0.9) * 0.06),
       )
-      this.sock.setMatrixAt(0, _m.compose(_p.set(this.at.x, this.at.y, this.at.z), _q, _s.setScalar(1)))
+      this.sock.setMatrixAt(0, m_.compose(p_.set(this.at.x, this.at.y, this.at.z), q_, s_.setScalar(1)))
       this.sock.instanceMatrix.needsUpdate = true
     }
   }
 }
-const _o = { x: 0, y: 0, z: 0, h: 0, p: 0 }
+const o_ = { x: 0, y: 0, z: 0, h: 0, p: 0 }

@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import { arm, armward, foot, front, hand, leg, trunk } from './body.ts'
 import { bone, Clay, egg, type Field, half, mix, type Shell, skin, step, type V3 } from './clay.ts'
 import { type Frame, FRAMES, joints, type Sort } from './frame.ts'
@@ -70,23 +71,23 @@ export const SLOTS = {
 } as const
 export type Slot = keyof typeof SLOTS
 export type Palette = Record<Exclude<Slot, 'white'>, string>
-type Tint = (p: V3, n: V3, c: [number, number, number]) => void | number
+type Tint = (p: V3, n: V3, c: [number, number, number]) => number | undefined
 export interface Part {
   slot: Slot
   stuff: Stuff
-  tone?: number | [number, number, number]
-  tint?: Tint
-  cloth?: Cloth
-  hair?: Hair & { cell?: number }
-  shell?: Shell
-  inHead?: boolean
-  hang?: Hang
+  tone?: number | [number, number, number] | undefined
+  tint?: Tint | undefined
+  cloth?: Cloth | undefined
+  hair?: (Hair & { cell?: number | undefined }) | undefined
+  shell?: Shell | undefined
+  inHead?: boolean | undefined
+  hang?: Hang | undefined
   /** What lies over it: nothing is made where it cannot be seen. */
-  under?: Array<Clay | undefined | null>
-  hide?: (x: number, y: number, z: number) => boolean
-  fine?: { from: V3; to: V3; cell: number }
+  under?: Array<Clay | undefined | null> | undefined
+  hide?: ((x: number, y: number, z: number) => boolean) | undefined
+  fine?: { from: V3; to: V3; cell: number } | undefined
   /** Not worth it from further away. */
-  small?: boolean
+  small?: boolean | undefined
 }
 export interface Piece {
   key: string
@@ -101,20 +102,20 @@ type Over =
 export interface Shape {
   sort: Sort
   face: number
-  old?: boolean
+  old?: boolean | undefined
   cut: number
-  beard?: Whiskers
+  beard?: Whiskers | undefined
   upper: Upper
   lower: Lower
   feet: ShoeKind
-  over?: Over
-  hat?: Hat
-  glasses?: Glasses
-  tie?: boolean
-  scarf?: boolean
-  bag?: 'pack' | 'side'
-  rings?: boolean
-  /** Gloves of the kind boxers have. */ boxes?: boolean
+  over?: Over | undefined
+  hat?: Hat | undefined
+  glasses?: Glasses | undefined
+  tie?: boolean | undefined
+  scarf?: boolean | undefined
+  bag?: 'pack' | 'side' | undefined
+  rings?: boolean | undefined
+  /** Gloves of the kind boxers have. */ boxes?: boolean | undefined
 }
 
 export const rgb = (s: string): [number, number, number] => {
@@ -138,11 +139,12 @@ const globe = (at: V3, r: number, rings: Array<[number, number]>, n = 24): { she
       k.push(j)
     }
   })
-  for (let j = 0; j < rings.length - 1; j++)
+  for (let j = 0; j < rings.length - 1; j++) {
     for (let s = 0; s < n; s++) {
       const [a, b] = [j * n + s, j * n + ((s + 1) % n)]
       i.push(a, a + n, b, b, a + n, b + n)
     }
+  }
   return { shell: { p: new Float32Array(p), n: new Float32Array(q), i: new Uint32Array(i) }, ring: new Uint8Array(k) }
 }
 const near = (p: V3, c: V3, r: number) =>
@@ -153,7 +155,7 @@ const blush =
   (o: Shape, rough = 0): Tint =>
   (p, _, c) => {
     const she = o.sort === 'she'
-    const face = FACES[o.sort][o.face % FACES[o.sort].length]
+    const face = FACES[o.sort][o.face % FACES[o.sort].length]!
     const q: V3 = [p[0], Math.abs(p[1]), p[2]]
     const red =
       0.6 * near(q, [0.09, 0.06, 0.084], 0.034) +
@@ -175,7 +177,9 @@ const blush =
     c[1] = mix(c[1], c[1] * 0.42, m)
     c[2] = mix(c[2], c[2] * 0.48, m)
     // Too small for the roughest: a shade of the lips has to do.
-    if (rough > 1) return
+    if (rough > 1) {
+      return undefined
+    }
     if ((q[1] / wide) ** 2 + ((p[2] - mz) / 0.0072) ** 2 < 1 && p[0] < 0.1132 - 8.6 * p[1] * p[1]) {
       c[0] = 0.09
       c[1] = 0.011
@@ -184,13 +188,16 @@ const blush =
     }
     const n = face.nose * (she ? 0.78 : 0.94)
     const pit2 = Math.min(1, 1.5 * near(q, [0.104 + 0.034 * n, 0.0098, 0.0775 + 0.012 * face.up], 0.0062))
-    for (let i = 0; i < 3; i++) c[i] *= 1 - 0.75 * pit2
+    for (let i = 0; i < 3; i++) {
+      c[i]! *= 1 - 0.75 * pit2
+    }
     if (o.beard && o.beard !== 'stache') {
       const s = step(0.075, 0.045, p[2]) * step(-0.01, 0.03, p[0]) * step(-0.05, 0.0, p[2]) * 0.4 * (1 - lip)
       c[0] *= 1 - s
       c[1] *= 1 - 0.92 * s
       c[2] *= 1 - 0.85 * s
     }
+    return undefined
   }
 
 const lazy = <T>(f: () => T) => {
@@ -211,20 +218,24 @@ export const compose = (o: Shape): Array<Piece> => {
   const she = o.sort === 'she'
   const k = f.chest / 1.19
   const T = lazy(() => trunk(f).field)
-  const face = FACES[o.sort][o.face % FACES[o.sort].length]
+  const face = FACES[o.sort][o.face % FACES[o.sort].length]!
   const looks = { ...face, age: o.old ? 0.85 : face.age, cheek: o.old ? face.cheek * 0.92 : face.cheek }
   const head = lazy(() => bust(f, looks))
   const inHead = true
   const covered = o.hat === 'shawl'
   const hairs = [0, 1, 2].map((rough) =>
     lazy(() => {
-      if (covered) return null
+      if (covered) {
+        return null
+      }
       const h = CUTS[o.cut]?.(7, rough) ?? null
-      if (h && o.hat) h.clay.cut(hatline(o.hat), 0.006)
+      if (h && o.hat) {
+        h.clay.cut(hatline(o.hat), 0.006)
+      }
       return h
     }),
   )
-  const hair = (rough: number) => hairs[rough]()
+  const hair = (rough: number) => hairs[rough]!()
 
   // ---------------------------------------------------------------- the head
   piece(
@@ -281,12 +292,13 @@ export const compose = (o: Shape): Array<Piece> => {
       },
     },
   ])
-  if (!covered && CUTS[o.cut])
+  if (!covered && CUTS[o.cut]) {
     piece(`hair ${o.cut} ${o.hat ?? ''}`, (rough) => [
-      { slot: 'hair', stuff: 'hair', hang: 'hair', inHead, hair: hair(rough)! },
+      { slot: 'hair', stuff: 'hair', hang: 'hair', inHead, hair: must(hair(rough)) },
     ])
+  }
   const jaw = face.jaw * (she ? 0.9 : 1)
-  if (o.beard && o.beard !== 'stubble')
+  if (o.beard && o.beard !== 'stubble') {
     piece(`beard ${o.beard} ${jaw}`, () => [
       {
         slot: 'hair',
@@ -294,14 +306,21 @@ export const compose = (o: Shape): Array<Piece> => {
         hang: 'head',
         inHead,
         tone: by(0.94),
-        hair: { ...whiskers(o.beard!, jaw)!, cell: 0.0075 },
+        hair: { ...must(whiskers(must(o.beard, 'beard'), jaw)), cell: 0.0075 },
       },
     ])
-  if (covered) piece('shawl', () => [{ slot: 'hat', stuff: 'silk', hang: 'head', inHead, cloth: shawl(f) }])
-  else if (o.hat) piece(`hat ${o.hat}`, () => hat(o.hat!).map((q): Part => ({ ...q, hang: 'skull', inHead })))
-  if (o.glasses)
-    piece(`glasses ${o.glasses}`, () => specs(f, o.glasses!).map((q): Part => ({ ...q, hang: 'skull', inHead })))
-  if (o.rings)
+  }
+  if (covered) {
+    piece('shawl', () => [{ slot: 'hat', stuff: 'silk', hang: 'head', inHead, cloth: shawl(f) }])
+  } else if (o.hat) {
+    piece(`hat ${o.hat}`, () => hat(must(o.hat, 'hat')).map((q): Part => ({ ...q, hang: 'skull', inHead })))
+  }
+  if (o.glasses) {
+    piece(`glasses ${o.glasses}`, () =>
+      specs(f, must(o.glasses, 'glasses')).map((q): Part => ({ ...q, hang: 'skull', inHead })),
+    )
+  }
+  if (o.rings) {
     piece('rings', () =>
       [1, -1].map((s): Part => ({
         slot: 'white',
@@ -320,6 +339,7 @@ export const compose = (o: Shape): Array<Piece> => {
         ),
       })),
     )
+  }
 
   // ---------------------------------------------------------------- on top
   const over = o.over
@@ -382,45 +402,43 @@ export const compose = (o: Shape): Array<Piece> => {
               : over === 'hivis'
                 ? f.hip
                 : f.waist + 0.015 * k
-  const J = lazy(
-    (): Parameters<typeof top>[1] =>
-      (
-        ({
-          jacket: {
-            thick: 0.0165,
-            loose: 0.007,
-            sleeve: 0.965,
-            hem: f.hip - 0.055 * k,
-            neck: 'none' as const,
-            folds: 0.9,
-          },
-          suit: { thick: 0.0155, loose: 0.005, sleeve: 0.95, hem: f.hip - 0.07 * k, neck: 'none' as const, folds: 0.6 },
-          coat: { thick: 0.0205, loose: 0.01, sleeve: 0.97, hem: f.knee + 0.05 * k, neck: 'none' as const, folds: 0.9 },
-          cardigan: {
-            thick: 0.0175,
-            loose: 0.012,
-            sleeve: 0.95,
-            cuff: 0.93,
-            hem: f.hip - 0.04 * k,
-            neck: 'none' as const,
-            folds: 1.2,
-          },
-          puffer: {
-            thick: 0.028,
-            loose: 0.012,
-            sleeve: 0.95,
-            cuff: 0.92,
-            hem: f.hip + 0.0 * k,
-            neck: 'none' as const,
-            folds: 0,
-          },
-          rain: { thick: 0.019, loose: 0.014, sleeve: 0.96, hem: f.hip - 0.18 * k, neck: 'none' as const, folds: 0.8 },
-          vest: { thick: 0.0135, loose: 0.001, sleeve: 0, hem: f.hip + 0.035 * k, neck: 'none' as const, folds: 0.3 },
-          gilet: { thick: 0.025, loose: 0.01, sleeve: 0, hem: f.hip + 0.0 * k, neck: 'none' as const, folds: 0 },
-          hivis: { thick: 0.0165, loose: 0.013, sleeve: 0, hem: f.hip - 0.01 * k, neck: 'none' as const, folds: 0.6 },
-        }) as Record<string, Parameters<typeof top>[1]>
-      )[over ?? ''],
-  )
+  const J = lazy((): Parameters<typeof top>[1] => {
+    const cuts: Record<string, Parameters<typeof top>[1]> = {
+      jacket: {
+        thick: 0.0165,
+        loose: 0.007,
+        sleeve: 0.965,
+        hem: f.hip - 0.055 * k,
+        neck: 'none' as const,
+        folds: 0.9,
+      },
+      suit: { thick: 0.0155, loose: 0.005, sleeve: 0.95, hem: f.hip - 0.07 * k, neck: 'none' as const, folds: 0.6 },
+      coat: { thick: 0.0205, loose: 0.01, sleeve: 0.97, hem: f.knee + 0.05 * k, neck: 'none' as const, folds: 0.9 },
+      cardigan: {
+        thick: 0.0175,
+        loose: 0.012,
+        sleeve: 0.95,
+        cuff: 0.93,
+        hem: f.hip - 0.04 * k,
+        neck: 'none' as const,
+        folds: 1.2,
+      },
+      puffer: {
+        thick: 0.028,
+        loose: 0.012,
+        sleeve: 0.95,
+        cuff: 0.92,
+        hem: f.hip + 0.0 * k,
+        neck: 'none' as const,
+        folds: 0,
+      },
+      rain: { thick: 0.019, loose: 0.014, sleeve: 0.96, hem: f.hip - 0.18 * k, neck: 'none' as const, folds: 0.8 },
+      vest: { thick: 0.0135, loose: 0.001, sleeve: 0, hem: f.hip + 0.035 * k, neck: 'none' as const, folds: 0.3 },
+      gilet: { thick: 0.025, loose: 0.01, sleeve: 0, hem: f.hip + 0.0 * k, neck: 'none' as const, folds: 0 },
+      hivis: { thick: 0.0165, loose: 0.013, sleeve: 0, hem: f.hip - 0.01 * k, neck: 'none' as const, folds: 0.6 },
+    }
+    return cuts[over ?? '']!
+  })
   const solid = lazy(() =>
     coat(
       f,
@@ -441,12 +459,20 @@ export const compose = (o: Shape): Array<Piece> => {
   const lost =
     jacket || bare
       ? (x: number, y: number, z: number) => {
-          if (x > 0.015 && Math.abs(y) < gap()(z) + 0.022 && z > J().hem - 0.02) return false
-          if (z > f.neck - 0.012 * k && Math.hypot(x, y) < 0.075) return false
-          const [a, b, e] = arms()[y > 0 ? 0 : 1](x, y, z)
+          if (x > 0.015 && Math.abs(y) < gap()(z) + 0.022 && z > J().hem - 0.02) {
+            return false
+          }
+          if (z > f.neck - 0.012 * k && Math.hypot(x, y) < 0.075) {
+            return false
+          }
+          const [a, b, e] = arms()[y > 0 ? 0 : 1]!(x, y, z)
           const r = Math.hypot(b, e)
-          if (a > 0.06 && r < 0.09) return bare ? a < 0.02 : a < (f.upper + f.fore) * (J().sleeve - 0.05)
-          if (bare) return solid().field(x, y, z) < -0.004
+          if (a > 0.06 && r < 0.09) {
+            return bare ? a < 0.02 : a < (f.upper + f.fore) * (J().sleeve - 0.05)
+          }
+          if (bare) {
+            return solid().field(x, y, z) < -0.004
+          }
           return z > J().hem + 0.03
         }
       : undefined
@@ -472,8 +498,8 @@ export const compose = (o: Shape): Array<Piece> => {
               .add(bone(at(-0.03, 0, 0), at(0.02, 0, 0), 0.04, 0.044))
               .add(egg(at(0.085, 0, 0.0), [0.062, 0.062, 0.066]), 0.03)
               .add(egg(at(0.06, 0.052, -0.02), [0.026, 0.026, 0.034]), 0.012),
-            from: [c[0] - 0.11, c[1] - 0.15, c[2] - 0.15],
-            to: [c[0] + 0.12, c[1] + 0.15, c[2] + 0.15],
+            from: [c[0]! - 0.11, c[1]! - 0.15, c[2]! - 0.15],
+            to: [c[0]! + 0.12, c[1]! + 0.15, c[2]! + 0.15],
             cell: 0.0095,
           },
         }
@@ -484,18 +510,18 @@ export const compose = (o: Shape): Array<Piece> => {
         tone: FLESH,
         hide:
           sleeve > 0.5
-            ? (x, y, z) => arms()[s > 0 ? 0 : 1](x, y, z)[0] < (f.upper + f.fore) * 0.985 - 0.012
+            ? (x, y, z) => arms()[s > 0 ? 0 : 1]!(x, y, z)[0] < (f.upper + f.fore) * 0.985 - 0.012
             : undefined,
         cloth: {
           clay: hand(f, s),
-          from: [c[0] - 0.075, c[1] - 0.13, c[2] - 0.13],
-          to: [c[0] + 0.09, c[1] + 0.12, c[2] + 0.12],
+          from: [c[0]! - 0.075, c[1]! - 0.13, c[2]! - 0.13],
+          to: [c[0]! + 0.09, c[1]! + 0.12, c[2]! + 0.12],
           cell: 0.0064,
         },
       }
     }),
   )
-  if (sleeve < 0.5 && !jacket)
+  if (sleeve < 0.5 && !jacket) {
     piece(`arms ${o.upper} ${wrap}`, () =>
       [1, -1].map((s): Part => {
         const j = joints(f, s)
@@ -516,6 +542,7 @@ export const compose = (o: Shape): Array<Piece> => {
         }
       }),
     )
+  }
   piece(`top ${o.upper} ${sleeve} ${tucked ? 1 : 0} ${jacket || bare ? wrap : ''} ${cloth}`, () => {
     const p: Array<Part> = [
       { slot: cloth, stuff: wool, cloth: { ...topCloth(f, O), ...(jacket ? { cell: 0.0135 } : {}) }, hide: lost },
@@ -542,7 +569,7 @@ export const compose = (o: Shape): Array<Piece> => {
         cloth: strip(f, B, 0, O.hem + 0.004, f.neck + 0.016 * k, 0.0125, 0.0022),
         hide: lost,
       })
-      if (!jacket && !bare)
+      if (!jacket && !bare) {
         p.push({
           slot: 'white',
           tone: [0.8, 0.75, 0.64],
@@ -554,7 +581,8 @@ export const compose = (o: Shape): Array<Piece> => {
             [0, 1, 2, 3, 4].map((i): [number, number] => [0, f.neck - 0.03 * k - i * 0.082 * k]),
           ),
         })
-      if (!over)
+      }
+      if (!over) {
         p.push({
           slot: cloth,
           tone: by(0.95),
@@ -562,8 +590,10 @@ export const compose = (o: Shape): Array<Piece> => {
           small: true,
           cloth: pocket(f, B, 0, 0.066 * k, f.chest + 0.032 * k, 0.03 * k, 0.034 * k),
         })
-    } else if (o.upper === 'tee' || o.upper === 'sweater')
+      }
+    } else if (o.upper === 'tee' || o.upper === 'sweater') {
       p.push({ slot: cloth, tone: by(0.86), stuff: wool, cloth: crewEdge(f) })
+    }
     if (o.upper === 'hoodie' && !jacket) {
       p.push(
         { slot: cloth, tone: by(0.98), stuff: 'cotton', cloth: hood(f, B) },
@@ -575,7 +605,7 @@ export const compose = (o: Shape): Array<Piece> => {
           cloth: pocket(f, B, 0, 0, f.waist - 0.075 * k, 0.085 * k, 0.05 * k),
         },
       )
-      for (const s of [1, -1])
+      for (const s of [1, -1]) {
         p.push({
           slot: 'white',
           tone: [0.8, 0.77, 0.7],
@@ -589,8 +619,9 @@ export const compose = (o: Shape): Array<Piece> => {
             0.0028,
           ),
         })
+      }
     }
-    if ((o.upper === 'sweater' || o.upper === 'hoodie') && !tucked && !jacket)
+    if ((o.upper === 'sweater' || o.upper === 'hoodie') && !tucked && !jacket) {
       p.push({
         slot: cloth,
         tone: by(0.88),
@@ -598,9 +629,10 @@ export const compose = (o: Shape): Array<Piece> => {
         cloth: band(f, B, 0, O.hem + 0.02, 0.019, 0.003),
         hide: lost,
       })
+    }
     return p
   })
-  if (o.tie)
+  if (o.tie) {
     piece(`tie ${wrap} ${tucked ? 1 : 0}`, () => [
       {
         slot: 'extra',
@@ -609,8 +641,10 @@ export const compose = (o: Shape): Array<Piece> => {
         hide: jacket || bare ? (_, y, z) => Math.abs(y) > gap()(Math.min(z, f.neck - 0.005)) + 0.003 : lost,
       },
     ])
-  if (o.scarf)
+  }
+  if (o.scarf) {
     piece('scarf', () => [{ slot: 'extra', stuff: 'knit', cloth: scarf(f, jacket ? solid().field : shirt()) }])
+  }
 
   // ---------------------------------------------------------------- legs
   const long = o.lower === 'trousers' || o.lower === 'jeans' || o.lower === 'slim' || over === 'overall'
@@ -622,7 +656,9 @@ export const compose = (o: Shape): Array<Piece> => {
     folds: o.lower === 'shorts' ? 0.6 : 1,
     roll: o.lower === 'jeans' && over !== 'overall' ? 0.03 * k : 0,
   }
-  if (o.lower === 'shorts') c.flare = -0.002
+  if (o.lower === 'shorts') {
+    c.flare = -0.002
+  }
   const denim: Stuff = o.lower === 'jeans' || over === 'overall' ? 'denim' : 'cotton'
   const cover = [jacket ? wrap : tucked ? 'in' : o.upper, o.feet === 'boot' ? 'boot' : ''].join(' ')
   const P = lazy(() => legs(f, { ...c, folds: 0 }).field)
@@ -641,7 +677,7 @@ export const compose = (o: Shape): Array<Piece> => {
               : undefined,
         },
       ]
-      if (tucked && over !== 'overall' && over !== 'suit')
+      if (tucked && over !== 'overall' && over !== 'suit') {
         p.push(
           {
             slot: 'white',
@@ -659,8 +695,9 @@ export const compose = (o: Shape): Array<Piece> => {
             cloth: buckle(T(), 0.016, f.waist - 0.042 * k, k),
           },
         )
-      for (const s of [1, -1])
-        if (!jacket)
+      }
+      for (const s of [1, -1]) {
+        if (!jacket) {
           p.push({
             slot: 'legs',
             tone: by(0.94),
@@ -669,9 +706,11 @@ export const compose = (o: Shape): Array<Piece> => {
             small: true,
             cloth: pocket(f, P(), 0, s * 0.062 * k, f.hip - 0.01, 0.036 * k, 0.04 * k, -1),
           })
+        }
+      }
       return p
     })
-    if (over === 'overall')
+    if (over === 'overall') {
       piece(`bib ${o.upper}`, () => {
         const B = least(shirt(), P())
         const p: Array<Part> = [
@@ -741,9 +780,10 @@ export const compose = (o: Shape): Array<Piece> => {
         }
         return p
       })
+    }
   }
   const hemOf = () => (o.lower === 'gown' ? f.ankle + 0.06 : f.knee + (robe ? -0.035 : 0.0) * k)
-  if (skirts)
+  if (skirts) {
     piece(`skirt ${o.lower} ${robe ? o.upper : ''}`, (rough) => {
       const low = hemOf()
       const g = skirt(f, {
@@ -753,7 +793,7 @@ export const compose = (o: Shape): Array<Piece> => {
         wide: (o.lower === 'gown' ? 0.085 : 0.05) * k,
         flutes: 9,
         deep: 0.016 * k,
-        wall: [0.036, 0.068, 0.085][rough],
+        wall: [0.036, 0.068, 0.085][rough]!,
       })
       return [
         {
@@ -771,7 +811,8 @@ export const compose = (o: Shape): Array<Piece> => {
         },
       ]
     })
-  if (!long && o.lower !== 'gown')
+  }
+  if (!long && o.lower !== 'gown') {
     piece(`shins ${o.lower === 'shorts' ? 1 : robe ? 2 : 0} ${o.feet}`, () =>
       [1, -1].map((s): Part => ({
         slot: 'skin',
@@ -788,9 +829,10 @@ export const compose = (o: Shape): Array<Piece> => {
         },
       })),
     )
+  }
 
   // ---------------------------------------------------------------- over it
-  if (jacket || bare)
+  if (jacket || bare) {
     piece(`over ${wrap} ${o.upper === 'hoodie' ? 1 : 0}`, () => {
       const w = gap()
       const c = coat(
@@ -822,6 +864,7 @@ export const compose = (o: Shape): Array<Piece> => {
           c[2] = 0.76
           return 0
         }
+        return undefined
       }
       const p: Array<Part> = [
         {
@@ -832,15 +875,16 @@ export const compose = (o: Shape): Array<Piece> => {
           tint: over === 'hivis' ? bright : undefined,
         },
       ]
-      if (over === 'jacket' || over === 'suit' || over === 'coat')
+      if (over === 'jacket' || over === 'suit' || over === 'coat') {
         p.push({
           slot: 'over',
           tone: by(0.94),
           stuff,
           cloth: lapels(f, base, 0, button, w, (over === 'coat' ? 0.056 : over === 'suit' ? 0.038 : 0.045) * k),
         })
-      if (over === 'cardigan')
-        for (const s of [1, -1])
+      }
+      if (over === 'cardigan') {
+        for (const s of [1, -1]) {
           p.push({
             slot: 'over',
             tone: by(0.86),
@@ -863,7 +907,9 @@ export const compose = (o: Shape): Array<Piece> => {
               cell: 0.0098,
             },
           })
-      if (over === 'puffer' || over === 'gilet' || over === 'rain')
+        }
+      }
+      if (over === 'puffer' || over === 'gilet' || over === 'rain') {
         p.push({
           slot: 'over',
           tone: by(0.92),
@@ -881,7 +927,8 @@ export const compose = (o: Shape): Array<Piece> => {
                   cell: 0.0095,
                 },
         })
-      if (over === 'puffer' || over === 'gilet' || over === 'rain')
+      }
+      if (over === 'puffer' || over === 'gilet' || over === 'rain') {
         p.push({
           slot: 'over',
           tone: by(0.55),
@@ -889,7 +936,8 @@ export const compose = (o: Shape): Array<Piece> => {
           small: true,
           cloth: strip(f, base, 0, J().hem + 0.01, button + 0.03, 0.006, 0.002),
         })
-      if (over === 'jacket' || over === 'suit' || over === 'coat' || over === 'vest' || over === 'cardigan')
+      }
+      if (over === 'jacket' || over === 'suit' || over === 'coat' || over === 'vest' || over === 'cardigan') {
         p.push({
           slot: 'white',
           tone: over === 'coat' ? [0.08, 0.05, 0.03] : [0.03, 0.022, 0.02],
@@ -908,12 +956,13 @@ export const compose = (o: Shape): Array<Piece> => {
                 : ([
                     [0.016, button + 0.004],
                     [0.022, button - 0.075 * k],
-                  ] as Array<[number, number]>),
+                  ] satisfies Array<[number, number]>),
             over === 'coat' ? 0.0105 : 0.0085,
           ),
         })
-      if (over === 'jacket' || over === 'suit' || over === 'coat')
-        for (const s of [1, -1])
+      }
+      if (over === 'jacket' || over === 'suit' || over === 'coat') {
+        for (const s of [1, -1]) {
           p.push({
             slot: 'over',
             tone: by(0.93),
@@ -922,9 +971,12 @@ export const compose = (o: Shape): Array<Piece> => {
             small: true,
             cloth: pocket(f, base, 0, s * 0.093 * k, f.hip + 0.05 * k, 0.034 * k, 0.0115 * k),
           })
+        }
+      }
       return p
     })
-  if (over === 'apron')
+  }
+  if (over === 'apron') {
     piece(`apron ${o.upper} ${skirts ? 1 : 0}`, () => {
       const q = apron(f, shirt(), skirts)
       return [
@@ -934,10 +986,12 @@ export const compose = (o: Shape): Array<Piece> => {
         { slot: 'over', tone: by(0.9), stuff: 'cotton', small: true, hang: 'skirt', cloth: q.pocket },
       ]
     })
-  if (o.bag)
+  }
+  if (o.bag) {
     piece(`bag ${o.bag} ${jacket ? 1 : 0}`, () =>
-      pack(f, o.bag!, jacket ? solid().field : shirt()).map((q): Part => ({ ...q, slot: q.slot ?? 'bag' })),
+      pack(f, must(o.bag, 'bag'), jacket ? solid().field : shirt()).map((q): Part => ({ ...q, slot: q.slot ?? 'bag' })),
     )
+  }
   piece(`shoes ${o.feet} ${long ? 1 : 0}`, (rough) =>
     [1, -1].flatMap((s): Array<Part> => {
       const q: Shoe = shoe(f, s, o.feet)
@@ -947,7 +1001,7 @@ export const compose = (o: Shape): Array<Piece> => {
           stuff: o.feet === 'sneaker' ? 'cotton' : 'leather',
           hang: 'shoe',
           cloth: q.upper,
-          hide: rough && long ? (_, __, z) => z > f.ankle + 0.012 : undefined,
+          hide: rough !== 0 && long ? (_, __, z) => z > f.ankle + 0.012 : undefined,
           under: long && o.feet !== 'boot' ? [legs(f, c)] : [],
         },
         {
@@ -958,7 +1012,7 @@ export const compose = (o: Shape): Array<Piece> => {
           cloth: q.sole,
         },
       ]
-      if (o.feet === 'flat')
+      if (o.feet === 'flat') {
         p.push({
           slot: 'skin',
           stuff: 'skin',
@@ -972,6 +1026,7 @@ export const compose = (o: Shape): Array<Piece> => {
             cell: 0.0105,
           },
         })
+      }
       return p
     }),
   )
@@ -997,7 +1052,7 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
       [1, 1],
       [1.5, 1],
     ],
-    rough ? 9 : 24,
+    rough !== 0 ? 9 : 24,
   )
   l.push({
     slot: 'white',
@@ -1035,7 +1090,7 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
       [0.7, 1],
       [1.5, 1],
     ],
-    rough ? 5 : 12,
+    rough !== 0 ? 5 : 12,
   )
   const o: V3 = [
     at[0] + R * 0.985 * Math.cos(0.32),
@@ -1043,14 +1098,14 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
     at[2] + R * 0.985 * Math.sin(0.3),
   ]
   for (let i = 0; i < w.shell.p.length; i += 3) {
-    w.shell.p[i] = w.shell.p[i] * 0.4 + o[0]
-    w.shell.p[i + 1] += o[1]
-    w.shell.p[i + 2] += o[2]
+    w.shell.p[i] = w.shell.p[i]! * 0.4 + o[0]
+    w.shell.p[i + 1]! += o[1]
+    w.shell.p[i + 2]! += o[2]
   }
   l.push({ slot: 'white', hang: 'skull', stuff: 'glow', inHead: true, small: rough > 1, shell: w.shell })
   // The upper lid is a shell of its own that turns down over the eye, with the lashes on its rim.
   const [lp, ln, li]: [Array<number>, Array<number>, Array<number>] = [[], [], []]
-  const [U, W] = rough ? [7, 2] : [18, 7]
+  const [U, W] = rough !== 0 ? [7, 2] : [18, 7]
   for (let i = 0; i <= U; i++) {
     const v = mix(-0.955, 0.955, i / U)
     const edge = Math.asin(lidTop(f, v))
@@ -1059,17 +1114,21 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
       const q = Math.sqrt(1 - v * v * 0.97)
       const n: V3 = [Math.cos(e) * q, v * s, Math.sin(e) * q]
       const g = Math.hypot(...n)
-      const r = R + (j ? 0.0031 : 0.0012)
+      const r = R + (j !== 0 ? 0.0031 : 0.0012)
       lp.push(at[0] + (n[0] / g) * r, at[1] + (n[1] / g) * r, at[2] + (n[2] / g) * r)
       ln.push(n[0] / g, n[1] / g, n[2] / g)
     }
   }
-  for (let i = 0; i < U; i++)
+  for (let i = 0; i < U; i++) {
     for (let j = 0; j < W; j++) {
       const [a, b] = [i * (W + 1) + j, (i + 1) * (W + 1) + j]
-      if (s > 0) li.push(a, b, a + 1, b, b + 1, a + 1)
-      else li.push(a, a + 1, b, b, a + 1, b + 1)
+      if (s > 0) {
+        li.push(a, b, a + 1, b, b + 1, a + 1)
+      } else {
+        li.push(a, a + 1, b, b, a + 1, b + 1)
+      }
     }
+  }
   l.push({
     slot: 'skin',
     hang: 'lid',
@@ -1079,7 +1138,7 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
     shell: { p: new Float32Array(lp), n: new Float32Array(ln), i: new Uint32Array(li) },
   })
   const e: Array<V3> = []
-  const n = rough ? 5 : 12
+  const n = rough !== 0 ? 5 : 12
   for (let i = 0; i <= n; i++) {
     const v = mix(-0.93, 0.95, i / n)
     const q = Math.asin(lidTop(f, v))
@@ -1088,14 +1147,16 @@ const eye = (f: Frame, s: number, she: boolean, rough: number): Array<Part> => {
     const g = Math.hypot(Math.cos(q) * c, v, Math.sin(q) * c)
     e.push([at[0] + ((Math.cos(q) * c) / g) * r, at[1] + ((v * s) / g) * r, at[2] + ((Math.sin(q) * c) / g) * r])
   }
-  if (she) e.push([e[n][0] - 0.004, e[n][1] + s * 0.006, e[n][2] + 0.0042])
+  if (she) {
+    e.push([e[n]![0] - 0.004, e[n]![1] + s * 0.006, e[n]![2] + 0.0042])
+  }
   l.push({
     slot: 'white',
     tone: [0.012, 0.007, 0.006],
     hang: 'lid',
     stuff: 'rubber',
     inHead: true,
-    shell: wire(e, (she ? 0.0023 : 0.0015) * (rough ? 1.3 : 1), false, rough ? 4 : 6),
+    shell: wire(e, (she ? 0.0023 : 0.0015) * (rough !== 0 ? 1.3 : 1), false, rough !== 0 ? 4 : 6),
   })
   return l
 }
@@ -1121,7 +1182,7 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
   const arms = [armward(f, 1), armward(f, -1)]
   const parts = piece
     .parts(rough)
-    .filter((q) => !(rough && q.small))
+    .filter((q) => !(rough !== 0 && q.small))
     .flatMap((q) => {
       const o =
         q.cloth ?? (q.hair && { clay: q.hair.clay, from: q.hair.from, to: q.hair.to, cell: q.hair.cell ?? 0.0098 })
@@ -1130,8 +1191,8 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
         // Hands, lapels and ties need every corner they can get, a trouser leg does not.
         const cell =
           o.cell *
-          (rough
-            ? (q.inHead ? HEAD : CELL)[rough]
+          (rough !== 0
+            ? (q.inHead ? HEAD : CELL)[rough]!
             : q.hair
               ? 1.15
               : q.inHead
@@ -1141,11 +1202,11 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
                   : 1)
         // Cloth thinner than the corners are apart would tear: it gets thicker, and what lies on top of something else a little more so.
         const fat =
-          rough && !q.inHead && ['cotton', 'knit', 'denim', 'wool', 'silk'].includes(q.stuff)
+          rough !== 0 && !q.inHead && ['cotton', 'knit', 'denim', 'wool', 'silk'].includes(q.stuff)
             ? (/\|(bib|apron|scarf)/.test(piece.key) ? 0.013 : 0.006) * (rough > 1 ? 1 : 0.6)
             : 0
         const g = skin(
-          fat ? new Clay().add(o.clay).push(() => fat) : o.clay,
+          fat !== 0 ? new Clay().add(o.clay).push(() => fat) : o.clay,
           o.from,
           o.to,
           cell,
@@ -1153,24 +1214,29 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
         )
         const drop = (gone: (v: number) => boolean) => {
           const keep: Array<number> = []
-          for (let i = 0; i < g.i.length; i += 3)
-            if (!(gone(g.i[i]) && gone(g.i[i + 1]) && gone(g.i[i + 2]))) keep.push(g.i[i], g.i[i + 1], g.i[i + 2])
+          for (let i = 0; i < g.i.length; i += 3) {
+            if (!(gone(g.i[i]!) && gone(g.i[i + 1]!) && gone(g.i[i + 2]!))) {
+              keep.push(g.i[i]!, g.i[i + 1]!, g.i[i + 2]!)
+            }
+          }
           g.i = new Uint32Array(keep)
         }
-        if (q.hide) drop((v) => q.hide!(g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]))
+        if (q.hide) {
+          drop((v) => must(q.hide, 'hide')(g.p[v * 3]!, g.p[v * 3 + 1]!, g.p[v * 3 + 2]!))
+        }
         if (q.fine && rough < 2) {
           // Fine where it matters, and nothing rough under it.
           const { from: a, to: b } = q.fine
           const m = cell * 1.1
           drop(
             (v) =>
-              g.p[v * 3] > a[0] + m &&
-              g.p[v * 3] < b[0] - m &&
-              Math.abs(g.p[v * 3 + 1]) < b[1] - m &&
-              g.p[v * 3 + 2] > a[2] + m &&
-              g.p[v * 3 + 2] < b[2] - m,
+              g.p[v * 3]! > a[0] + m &&
+              g.p[v * 3]! < b[0] - m &&
+              Math.abs(g.p[v * 3 + 1]!) < b[1] - m &&
+              g.p[v * 3 + 2]! > a[2] + m &&
+              g.p[v * 3 + 2]! < b[2] - m,
           )
-          list.push(skin(o.clay, a, b, q.fine.cell * (rough ? 2.1 : 1.1)))
+          list.push(skin(o.clay, a, b, q.fine.cell * (rough !== 0 ? 2.1 : 1.1)))
         }
         list.push(tidy(g))
       }
@@ -1197,14 +1263,14 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
     const bind = binder(f, q.hang ?? 'body')
     const wear = ['cotton', 'knit', 'denim', 'wool', 'silk'].includes(q.stuff)
     for (let i = 0; i < g.p.length / 3; i++) {
-      const p: V3 = [g.p[i * 3], g.p[i * 3 + 1], g.p[i * 3 + 2]]
-      c[0] = base[0]
-      c[1] = base[1]
-      c[2] = base[2]
-      const slot = q.tint?.(p, [g.n[i * 3], g.n[i * 3 + 1], g.n[i * 3 + 2]], c)
+      const p: V3 = [g.p[i * 3]!, g.p[i * 3 + 1]!, g.p[i * 3 + 2]!]
+      c[0] = base[0]!
+      c[1] = base[1]!
+      c[2] = base[2]!
+      const slot = q.tint?.(p, [g.n[i * 3]!, g.n[i * 3 + 1]!, g.n[i * 3 + 2]!], c)
       for (let k = 0; k < 3; k++) {
-        m.tone[(v + i) * 4 + k] = byte(c[k] * 159.375)
-        m.n[(v + i) * 4 + k] = Math.round(Math.max(-1, Math.min(1, g.n[i * 3 + k])) * 127)
+        m.tone[(v + i) * 4 + k] = byte(c[k]! * 159.375)
+        m.n[(v + i) * 4 + k] = Math.round(Math.max(-1, Math.min(1, g.n[i * 3 + k]!)) * 127)
       }
       m.tone[(v + i) * 4 + 3] = typeof slot === 'number' ? slot : SLOTS[q.slot]
       m.stuff[(v + i) * 4] = STUFF[q.stuff]
@@ -1213,22 +1279,27 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
       bind(P[0], P[1], P[2], m.ids, hold, (v + i) * 4)
       if (wear) {
         // How far round and how far along, for the weave: the same on both sides, so there is no seam to jump.
-        const [a, b, e] = arms[P[1] > 0 ? 0 : 1](P[0], P[1], P[2])
-        if (q.inHead) m.flow.set([Math.abs(Math.atan2(P[1], P[0])) * 0.13, P[2], 0], (v + i) * 3)
-        else if (a > 0.07 && b * b + e * e < 0.011 && q.hang !== 'legs')
+        const [a, b, e] = arms[P[1] > 0 ? 0 : 1]!(P[0], P[1], P[2])
+        if (q.inHead) {
+          m.flow.set([Math.abs(Math.atan2(P[1], P[0])) * 0.13, P[2], 0], (v + i) * 3)
+        } else if (a > 0.07 && b * b + e * e < 0.011 && q.hang !== 'legs') {
           m.flow.set([Math.abs(Math.atan2(b, e)) * 0.048, a, 0], (v + i) * 3)
-        else if (q.hang === 'legs' && P[2] < f.hip - 0.06)
+        } else if (q.hang === 'legs' && P[2] < f.hip - 0.06) {
           m.flow.set([Math.abs(Math.atan2(P[1] - Math.sign(P[1]) * f.hipY * 1.25, P[0])) * 0.07, P[2], 0], (v + i) * 3)
-        else m.flow.set([Math.abs(Math.atan2(P[1], P[0])) * 0.125, P[2], 0], (v + i) * 3)
+        } else {
+          m.flow.set([Math.abs(Math.atan2(P[1], P[0])) * 0.125, P[2], 0], (v + i) * 3)
+        }
       }
       if (segs) {
         // The way of the locks near by, the nearest most of all.
         let [fx, fy, fz] = [0, 0, 0]
         for (let k = 0; k < segs.length; k++) {
-          const [a, b] = segs[k]
+          const [a, b] = segs[k]!
           const [x, y, z] = [p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2, p[2] - (a[2] + b[2]) / 2]
           const w = x * x + y * y + z * z
-          if (w > 0.0024) continue
+          if (w > 0.0024) {
+            continue
+          }
           const g = (a[2] - b[2] + (a[0] - b[0]) * 0.4 < 0 ? -1 : 1) / (w * w + 1e-8)
           fx += (b[0] - a[0]) * g
           fy += (b[1] - a[1]) * g
@@ -1238,25 +1309,34 @@ export const cut = (sort: Sort, piece: Piece, rough: number): Cutout => {
         m.flow.set(s > 0 ? [fx / s, fy / s, fz / s] : [0, 0, -1], (v + i) * 3)
       }
     }
-    for (let i = 0; i < g.i.length; i++) m.i[e + i] = g.i[i] + v
+    for (let i = 0; i < g.i.length; i++) {
+      m.i[e + i] = g.i[i]! + v
+    }
     v += g.p.length / 3
     e += g.i.length
   }
-  for (let i = 0; i < hold.length; i++) m.ws[i] = byte(hold[i] * 255)
+  for (let i = 0; i < hold.length; i++) {
+    m.ws[i] = byte(hold[i]! * 255)
+  }
   return m
 }
 /** Leaves out corners nothing uses. */
 const tidy = (g: Shell): Shell => {
   const to = new Int32Array(g.p.length / 3).fill(-1)
   let n = 0
-  for (const v of g.i) if (to[v] < 0) to[v] = n++
+  for (const v of g.i) {
+    if (to[v]! < 0) {
+      to[v] = n++
+    }
+  }
   const [p, q] = [new Float32Array(n * 3), new Float32Array(n * 3)]
   to.forEach((t, v) => {
-    if (t >= 0)
+    if (t >= 0) {
       for (let k = 0; k < 3; k++) {
-        p[t * 3 + k] = g.p[v * 3 + k]
-        q[t * 3 + k] = g.n[v * 3 + k]
+        p[t * 3 + k] = g.p[v * 3 + k]!
+        q[t * 3 + k] = g.n[v * 3 + k]!
       }
+    }
   })
-  return { p, n: q, i: g.i.map((v) => to[v]) }
+  return { p, n: q, i: g.i.map((v) => to[v]!) }
 }

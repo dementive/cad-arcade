@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { InstancedMesh, Vector3, type Mesh } from 'three'
 import type { Biome } from '../../biomes/biome'
 import type { Feature } from '../../plan/features'
@@ -35,7 +36,9 @@ export class Ground {
   readonly spots: Array<Spot> = []
   readonly min: Vector3
   readonly max: Vector3
-  constructor(readonly world: World) {
+  readonly world: World
+  constructor(world: World) {
+    this.world = world
     const { field: f, land, waters, moats } = world.top
     this.nx = f.nx
     this.ny = f.ny
@@ -46,13 +49,13 @@ export class Ground {
     this.z = new Float32Array(n)
     this.wet = new Float32Array(n).fill(NaN)
     for (let i = 0; i < n; i++) {
-      const t = land.top[i]
-      this.z[i] = t === t ? t : f.comp[i] ? f.height[i] + 0.08 : f.height[i]
+      const t = land.top[i]!
+      this.z[i] = t === t ? t : f.comp[i] ? f.height[i]! + 0.08 : f.height[i]!
     }
     // The hills and the meadows as they are drawn: every triangle of them.
     const lay = (pos: ArrayLike<number>, ia: number, ib: number, id: number) => {
       const [a, b, d] = [ia * 3, ib * 3, id * 3]
-      const [x0, y0, x1, y1, x2, y2] = [pos[a], pos[a + 1], pos[b], pos[b + 1], pos[d], pos[d + 1]]
+      const [x0, y0, x1, y1, x2, y2] = [pos[a]!, pos[a + 1]!, pos[b]!, pos[b + 1]!, pos[d]!, pos[d + 1]!]
       const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
       if (area < 1e-7) return
       const j1 = Math.min(f.ny - 1, Math.floor((Math.max(y0, y1, y2) - f.oy) / f.c - 0.5 + 1e-6))
@@ -64,7 +67,7 @@ export class Ground {
           [x0, y0, x1, y1],
           [x1, y1, x2, y2],
           [x2, y2, x0, y0],
-        ]) {
+        ] as const) {
           const e = qy - py
           if (Math.abs(e) < 1e-9) {
             if ((qx - px) * (y - py) < -1e-9) {
@@ -83,24 +86,24 @@ export class Ground {
             ((x - x0) * (y2 - y0) - (x2 - x0) * (y - y0)) / area,
             ((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)) / area,
           ]
-          const h = pos[a + 2] * (1 - v - w) + pos[b + 2] * v + pos[d + 2] * w
+          const h = pos[a + 2]! * (1 - v - w) + pos[b + 2]! * v + pos[d + 2]! * w
           const q = i + f.nx * j
-          if (h > this.z[q] && h < this.z[q] + 1.2) this.z[q] = h
+          if (h > this.z[q]! && h < this.z[q]! + 1.2) this.z[q] = h
         }
       }
     }
     for (const s of land.sheets)
-      for (let t = 0; t < s.index.length; t += 3) lay(s.pos, s.index[t], s.index[t + 1], s.index[t + 2])
+      for (let t = 0; t < s.index.length; t += 3) lay(s.pos, s.index[t]!, s.index[t + 1]!, s.index[t + 2]!)
     world.root.traverse((o) => {
       const g = 'isMesh' in o && !('isInstancedMesh' in o) && !o.name ? (o as Mesh).geometry : null
       if (!g || !g.getAttribute('aKind') || !g.getAttribute('color') || !g.index) return
       const [pos, nor, index] = [g.getAttribute('position').array, g.getAttribute('normal').array, g.index.array]
       for (let t = 0; t < index.length; t += 3)
-        if (nor[index[t] * 3 + 2] > 0.7) lay(pos, index[t], index[t + 1], index[t + 2])
+        if (nor[index[t]! * 3 + 2]! > 0.7) lay(pos, index[t]!, index[t + 1]!, index[t + 2]!)
     })
     for (const w of [...waters, ...moats]) this.fill(w.loops, w.z)
     // Where the sheet of water is, the ground is under it.
-    for (let i = 0; i < n; i++) if (this.wet[i] === this.wet[i]) this.z[i] = Math.min(this.z[i], this.wet[i] - 0.45)
+    for (let i = 0; i < n; i++) if (this.wet[i] === this.wet[i]) this.z[i] = Math.min(this.z[i]!, this.wet[i]! - 0.45)
     const f2 = world.top.field
     const cells = (x: number, y: number, r: number, fn: (n: number, x: number, y: number) => void) => {
       for (let j = Math.max(0, Math.floor((y - r - f2.oy) / f2.c)); j < Math.min(f2.ny, (y + r - f2.oy) / f2.c); j++)
@@ -109,16 +112,16 @@ export class Ground {
     }
     for (const p of land.ponds)
       cells(p.x, p.y, p.r * p.long * 1.3 + 1, (q, x, y) => {
-        if (shoreOf(p, x, y) < 0.3 && this.z[q] < p.z) this.wet[q] = p.z
+        if (shoreOf(p, x, y) < 0.3 && this.z[q]! < p.z) this.wet[q] = p.z
       })
     for (const s of land.streams)
       for (const [i, [x, y, h]] of s.path.entries())
-        cells(x, y, s.half[i] + 0.3, (q, a, b) => {
-          if (Math.hypot(a - x, b - y) < s.half[i] && Math.abs(this.z[q] - h) < 1.5)
-            this.wet[q] = Math.max(h, this.z[q] + 0.02)
+        cells(x, y, s.half[i]! + 0.3, (q, a, b) => {
+          if (Math.hypot(a - x, b - y) < s.half[i]! && Math.abs(this.z[q]! - h) < 1.5)
+            this.wet[q] = Math.max(h, this.z[q]! + 0.02)
         })
     // A pond in the country reaches under its banks: only where the ground is really lower is it wet.
-    for (let i = 0; i < n; i++) if (this.wet[i] === this.wet[i] && this.z[i] > this.wet[i] + 0.02) this.wet[i] = NaN
+    for (let i = 0; i < n; i++) if (this.wet[i] === this.wet[i] && this.z[i]! > this.wet[i]! + 0.02) this.wet[i] = NaN
     this.brink = new Float32Array(n)
     this.wall = new Float32Array(n)
     this.shore = new Float32Array(n)
@@ -141,13 +144,13 @@ export class Ground {
       const cross: Array<number> = []
       for (const l of loops)
         for (let k = 0, p = l.length - 1; k < l.length; p = k++)
-          if (l[k][1] > y !== l[p][1] > y)
-            cross.push(((l[p][0] - l[k][0]) * (y - l[k][1])) / (l[p][1] - l[k][1]) + l[k][0])
+          if (l[k]![1] > y !== l[p]![1] > y)
+            cross.push(((l[p]![0] - l[k]![0]) * (y - l[k]![1])) / (l[p]![1] - l[k]![1]) + l[k]![0])
       cross.sort((a, b) => a - b)
       for (let k = 0; k + 1 < cross.length; k += 2)
         for (
-          let i = Math.max(0, Math.ceil((cross[k] - ox) / c - 0.5));
-          i < Math.min(nx, (cross[k + 1] - ox) / c - 0.5);
+          let i = Math.max(0, Math.ceil((cross[k]! - ox) / c - 0.5));
+          i < Math.min(nx, (cross[k + 1]! - ox) / c - 0.5);
           i++
         )
           this.wet[i + nx * j] = Math.max(z, this.wet[i + nx * j] || -Infinity)
@@ -161,7 +164,7 @@ export class Ground {
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         const q = i + nx * j
-        if (!(z[q] > -Infinity)) {
+        if (!(z[q]! > -Infinity)) {
           a[q] = 0
           b[q] = 0
           continue
@@ -171,8 +174,8 @@ export class Ground {
         for (const d of [2, -2, 2 * nx, -2 * nx]) {
           const h = z[q + d]
           if (h === undefined) continue
-          if (h < z[q] - DROP) a[q] = 0
-          else if (h > z[q] + DROP) b[q] = 0
+          if (h < z[q]! - DROP) a[q] = 0
+          else if (h > z[q]! + DROP) b[q] = 0
         }
       }
     for (const [from, to] of [
@@ -181,7 +184,7 @@ export class Ground {
       [w, this.shore],
     ] as Array<[Uint8Array, Float32Array]>) {
       const d = edt(from, nx, ny)
-      for (let q = 0; q < n; q++) to[q] = Math.min(60, d[q] * c)
+      for (let q = 0; q < n; q++) to[q] = Math.min(60, d[q]! * c)
     }
   }
   private features(list: Array<Feature>) {
@@ -218,11 +221,11 @@ export class Ground {
   rank(z: number) {
     if (!this.levels) {
       const l: Array<number> = []
-      for (let i = 0; i < this.z.length; i += 5) if (this.z[i] > -Infinity) l.push(this.z[i])
+      for (let i = 0; i < this.z.length; i += 5) if (this.z[i]! > -Infinity) l.push(this.z[i]!)
       this.levels = new Float32Array(l).sort()
     }
     const a = this.levels
-    const [lo, hi] = [a[Math.floor(a.length * 0.02)], a[Math.floor(a.length * 0.995)]]
+    const [lo, hi] = [a[Math.floor(a.length * 0.02)]!, a[Math.floor(a.length * 0.995)]!]
     // A flat part has no heights to speak of.
     if (hi - lo < 1.2) return 0
     return Math.max(0, Math.min(1, (z - lo + 0.2) / (hi - lo)))
@@ -231,7 +234,7 @@ export class Ground {
     return this.world.top.field.at(x, y)
   }
   /** How high it is there. Between two cells on the level, their mean; at a brink, the one it is in. */
-  at(x: number, y: number) {
+  at(x: number, y: number): number {
     const { ox, oy } = this.world.top.field
     const { nx, ny, c, z } = this
     const [u, v] = [(x - ox) / c - 0.5, (y - oy) / c - 0.5]
@@ -239,24 +242,24 @@ export class Ground {
     if (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1) return -Infinity
     const n = i + nx * j
     const [a, b] = [u - i, v - j]
-    const [p, q, r, s] = [z[n], z[n + 1], z[n + nx], z[n + nx + 1]]
+    const [p, q, r, s] = [z[n]!, z[n + 1]!, z[n + nx]!, z[n + nx + 1]!]
     const [lo, hi] = [Math.min(p, q, r, s), Math.max(p, q, r, s)]
-    if (!(hi - lo < 0.7)) return z[(a < 0.5 ? n : n + 1) + (b < 0.5 ? 0 : nx)]
+    if (!(hi - lo < 0.7)) return z[(a < 0.5 ? n : n + 1) + (b < 0.5 ? 0 : nx)]!
     return (p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b
   }
   /** The water there, or NaN. */
-  water(x: number, y: number) {
+  water(x: number, y: number): number {
     const n = this.cell(x, y)
-    return n < 0 ? NaN : this.wet[n]
+    return n < 0 ? NaN : this.wet[n]!
   }
   /** Ground or water, whichever is higher. */
   over(x: number, y: number) {
     const [g, w] = [this.at(x, y), this.water(x, y)]
-    return w === w ? Math.max(g, w) : g
+    return !Number.isNaN(w) ? Math.max(g, w) : g
   }
-  of(a: Float32Array, x: number, y: number) {
+  of(a: Float32Array, x: number, y: number): number {
     const n = this.cell(x, y)
-    return n < 0 ? 0 : a[n]
+    return n < 0 ? 0 : a[n]!
   }
   /** Rise over run. */
   steep(x: number, y: number, e = 0.5) {
@@ -286,7 +289,9 @@ export class Nature {
   }> = []
   /** Who wants to know what went, for a puff of leaves. */
   onGone?: (x: number, y: number, z: number, r: number) => void
-  constructor(readonly world: World) {
+  readonly world: World
+  constructor(world: World) {
+    this.world = world
     world.forest.feet.forEach((t, i) =>
       this.add({
         x: t.x,
@@ -316,7 +321,7 @@ export class Nature {
         const o = i * 16
         const r = Math.min(
           1.5,
-          Math.hypot(a[o], a[o + 1]) / 2 + Math.hypot(a[o + 12] - base.getX(i), a[o + 13] - base.getY(i)),
+          Math.hypot(a[o]!, a[o + 1]!) / 2 + Math.hypot(a[o + 12]! - base.getX(i), a[o + 13]! - base.getY(i)),
         )
         let n = by.get(key)
         if (n === undefined)
@@ -327,14 +332,14 @@ export class Nature {
               y: base.getY(i),
               z: base.getZ(i),
               r,
-              h: Math.abs(a[o + 10]),
+              h: Math.abs(a[o + 10]!),
               tree: -1,
               at: [],
               held: 0,
               was: [],
             })),
           )
-        const t = this.things[n]
+        const t = this.things[n]!
         t.r = Math.max(t.r, r)
         t.at.push([m, i])
       }
@@ -355,24 +360,24 @@ export class Nature {
     for (let i = Math.floor((x - far) / 4); i <= Math.floor((x + far) / 4); i++)
       for (let j = Math.floor((y - far) / 4); j <= Math.floor((y + far) / 4); j++)
         for (const n of this.cells.get(i * 4096 + j) ?? [])
-          if (Math.hypot(this.things[n].x - x, this.things[n].y - y) < far) out.push(n)
+          if (Math.hypot(this.things[n]!.x - x, this.things[n]!.y - y) < far) out.push(n)
     return out
   }
   trees(x: number, y: number, far: number, z: number) {
     let n = 0
     for (const i of this.near(x, y, far)) {
-      const t = this.things[i]
+      const t = this.things[i]!
       if (t.tree >= 0 && !t.held && Math.abs(t.z - z) < 5) n++
     }
     return n
   }
   get(n: number) {
-    return this.things[n]
+    return must(this.things[n], 'thing')
   }
   /** Is this place in a trunk or among the leaves? */
   leafy(x: number, y: number, z: number) {
     for (const n of this.near(x, y, 5)) {
-      const t = this.things[n]
+      const t = this.things[n]!
       if (t.tree < 0 || t.held || z < t.z - 0.5 || z > t.z + t.h) continue
       const d = Math.hypot(t.x - x, t.y - y)
       if (d < (z > t.z + t.h * 0.35 ? 0.72 : 0.16) * (t.wide ?? 1)) return true
@@ -380,11 +385,11 @@ export class Nature {
     return false
   }
   gone(n: number) {
-    return this.things[n].held > 0
+    return this.things[n]!.held > 0
   }
   /** One more, or one less, that stands on it. Says whether anything changed. */
   hold(n: number, by: 1 | -1, quiet = false) {
-    const t = this.things[n]
+    const t = this.things[n]!
     const was = t.held > 0
     t.held += by
     if (t.held > 0 === was) return false
@@ -394,7 +399,7 @@ export class Nature {
       if (!was) {
         t.was[k] = a.slice(i * 16, i * 16 + 16)
         for (const e of [0, 1, 2, 4, 5, 6, 8, 9, 10]) a[i * 16 + e] = 0
-      } else a.set(t.was[k], i * 16)
+      } else a.set(t.was[k]!, i * 16)
       m.instanceMatrix.needsUpdate = true
     }
     if (!was && !quiet) this.onGone?.(t.x, t.y, t.z, Math.max(t.r, t.h * 0.3))

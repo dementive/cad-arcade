@@ -33,48 +33,60 @@ export interface Patch {
 }
 
 /** Eigenvectors of a symmetric 3x3, smallest value first (Jacobi). */
-const eigen = (m: Array<Array<number>>): Array<{ value: number; vector: Vector3 }> => {
+interface Eigen {
+  value: number
+  vector: Vector3
+}
+const eigen = (m: Array<Array<number>>): [Eigen, Eigen, Eigen] => {
   const a = m.map((r) => [...r])
   const v = [
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
   ]
-  for (let sweep = 0; sweep < 12; sweep++)
+  for (let sweep = 0; sweep < 12; sweep++) {
     for (const [p, q] of [
       [0, 1],
       [0, 2],
       [1, 2],
-    ]) {
-      if (Math.abs(a[p][q]) < 1e-14) continue
-      const t0 = (a[q][q] - a[p][p]) / (2 * a[p][q])
-      const t = Math.sign(t0 || 1) / (Math.abs(t0) + Math.sqrt(t0 * t0 + 1))
+    ] as const) {
+      if (Math.abs(a[p]![q]!) < 1e-14) {
+        continue
+      }
+      const t0 = (a[q]![q]! - a[p]![p]!) / (2 * a[p]![q]!)
+      const t = Math.sign(t0 !== 0 ? t0 : 1) / (Math.abs(t0) + Math.sqrt(t0 * t0 + 1))
       const c = 1 / Math.sqrt(t * t + 1)
       const s = t * c
       for (let k = 0; k < 3; k++) {
-        const [x, y] = [a[k][p], a[k][q]]
-        a[k][p] = c * x - s * y
-        a[k][q] = s * x + c * y
+        const [x, y] = [a[k]![p]!, a[k]![q]!]
+        a[k]![p] = c * x - s * y
+        a[k]![q] = s * x + c * y
       }
       for (let k = 0; k < 3; k++) {
-        const [x, y] = [a[p][k], a[q][k]]
-        a[p][k] = c * x - s * y
-        a[q][k] = s * x + c * y
+        const [x, y] = [a[p]![k]!, a[q]![k]!]
+        a[p]![k] = c * x - s * y
+        a[q]![k] = s * x + c * y
       }
       for (let k = 0; k < 3; k++) {
-        const [x, y] = [v[k][p], v[k][q]]
-        v[k][p] = c * x - s * y
-        v[k][q] = s * x + c * y
+        const [x, y] = [v[k]![p]!, v[k]![q]!]
+        v[k]![p] = c * x - s * y
+        v[k]![q] = s * x + c * y
       }
     }
-  return [0, 1, 2]
-    .map((i) => ({ value: a[i][i], vector: new Vector3(v[0][i], v[1][i], v[2][i]).normalize() }))
+  }
+  const sorted = [0, 1, 2]
+    .map((i) => ({ value: a[i]![i]!, vector: new Vector3(v[0]![i], v[1]![i], v[2]![i]).normalize() }))
     .sort((x, y) => x.value - y.value)
+  return [sorted[0]!, sorted[1]!, sorted[2]!]
 }
 
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
 const snap = (v: Vector3) => {
-  for (const a of AXES) if (Math.abs(a.dot(v)) > 0.996) return a.clone()
+  for (const a of AXES) {
+    if (Math.abs(a.dot(v)) > 0.996) {
+      return a.clone()
+    }
+  }
   return v.z < -1e-6 || (Math.abs(v.z) < 1e-6 && v.x < 0) ? v.negate() : v
 }
 
@@ -109,23 +121,37 @@ export function* survey(part: Part): Steps<Array<Patch>> {
       hi.max(a).max(b).max(c)
       const w = n.crossVectors(b.sub(a), c.sub(a)).length() / 2
       weights.push(Number.isFinite(w) ? w : 0)
-      if (!(w > 1e-9)) continue
+      if (!(w > 1e-9)) {
+        continue
+      }
       area += w
       for (let k = 0; k < 3; k++) {
         n.fromArray(nor, i + k * 3)
-        if (!Number.isFinite(n.x + n.y + n.z)) continue
+        if (!Number.isFinite(n.x + n.y + n.z)) {
+          continue
+        }
         mean.addScaledVector(n, w / 3)
         up[0] = Math.min(up[0], n.z)
         up[1] = Math.max(up[1], n.z)
         const v = [n.x, n.y, n.z]
-        for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) co[p][q] += (v[p] * v[q] * w) / 3
+        for (let p = 0; p < 3; p++) {
+          for (let q = 0; q < 3; q++) {
+            co[p]![q]! += (v[p]! * v[q]! * w) / 3
+          }
+        }
       }
     }
     const reach = hi.distanceTo(lo)
-    if (!(area > 1.5) || !Number.isFinite(reach)) continue
+    if (!(area > 1.5) || !Number.isFinite(reach)) {
+      continue
+    }
     mean.divideScalar(area)
     const mv = [mean.x, mean.y, mean.z]
-    for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) co[p][q] = co[p][q] / area - mv[p] * mv[q]
+    for (let p = 0; p < 3; p++) {
+      for (let q = 0; q < 3; q++) {
+        co[p]![q] = co[p]![q]! / area - mv[p]! * mv[q]!
+      }
+    }
     const [e0, e1, e2] = eigen(co)
     const base = {
       start,
@@ -144,19 +170,22 @@ export function* survey(part: Part): Steps<Array<Patch>> {
       let low = Infinity
       let high = -Infinity
       let lean = 0
-      for (let t = start; t < end; t++)
+      for (let t = start; t < end; t++) {
         for (let k = 0; k < 3; k++) {
           const s = axis.dot(a.fromArray(pos, t * 9 + k * 3))
           low = Math.min(low, s)
           high = Math.max(high, s)
-          lean += (Math.abs(axis.dot(n.fromArray(nor, t * 9 + k * 3))) * weights[t - start]) / 3
+          lean += (Math.abs(axis.dot(n.fromArray(nor, t * 9 + k * 3))) * weights[t - start]!) / 3
         }
+      }
       return { low, high, lean: lean / area }
     }
     /** Streets stacked up z on anything steep, across the longer way on anything flat. */
     const stacked = (): Vector3 => {
-      if (Math.abs(base.normal.z) < 0.93 && !(e2.value > 0.05 && Math.abs(base.normal.z) > 0.8)) return AXES[2].clone()
-      return hi.x - lo.x > hi.y - lo.y ? AXES[1].clone() : AXES[0].clone()
+      if (Math.abs(base.normal.z) < 0.93 && !(e2.value > 0.05 && Math.abs(base.normal.z) > 0.8)) {
+        return AXES[2]!.clone()
+      }
+      return hi.x - lo.x > hi.y - lo.y ? AXES[1]!.clone() : AXES[0]!.clone()
     }
     if (e2.value < 2e-4) {
       const axis = stacked()
@@ -165,11 +194,14 @@ export function* survey(part: Part): Steps<Array<Patch>> {
     }
     // Normals on a circle: their thinnest direction is what the face turns round.
     let axis: Vector3 | null = null
-    if (e1.value < 0.03 * e2.value) axis = mean.clone().normalize().cross(e2.vector).normalize()
-    else if (e0.value < 0.012) axis = e0.vector.clone()
+    if (e1.value < 0.03 * e2.value) {
+      axis = mean.clone().normalize().cross(e2.vector).normalize()
+    } else if (e0.value < 0.012) {
+      axis = e0.vector.clone()
+    }
     if (axis && Number.isFinite(axis.x)) {
       axis = snap(axis)
-      const u = new Vector3().crossVectors(Math.abs(axis.z) > 0.9 ? AXES[0] : AXES[2], axis).normalize()
+      const u = new Vector3().crossVectors(Math.abs(axis.z) > 0.9 ? AXES[0]! : AXES[2]!, axis).normalize()
       const v = new Vector3().crossVectors(axis, u)
       let m00 = 0,
         m01 = 0,
@@ -177,17 +209,19 @@ export function* survey(part: Part): Steps<Array<Patch>> {
         r0 = 0,
         r1 = 0
       const list: Array<[number, number, number, number, number]> = []
-      for (let t = start; t < end; t++)
+      for (let t = start; t < end; t++) {
         for (let k = 0; k < 3; k++) {
           a.fromArray(pos, t * 9 + k * 3)
           n.fromArray(nor, t * 9 + k * 3)
           let nx = n.dot(u)
           let ny = n.dot(v)
           const l = Math.hypot(nx, ny)
-          if (!(l > 0.05)) continue
+          if (!(l > 0.05)) {
+            continue
+          }
           nx /= l
           ny /= l
-          const w = weights[t - start]
+          const w = weights[t - start]!
           const [x, y] = [a.dot(u), a.dot(v)]
           list.push([x, y, nx, ny, w])
           m00 += w * (1 - nx * nx)
@@ -196,6 +230,7 @@ export function* survey(part: Part): Steps<Array<Patch>> {
           r0 += w * ((1 - nx * nx) * x - nx * ny * y)
           r1 += w * (-nx * ny * x + (1 - ny * ny) * y)
         }
+      }
       const det = m00 * m11 - m01 * m01
       if (list.length > 5 && det > 1e-9) {
         const cx = (r0 * m11 - r1 * m01) / det
@@ -219,8 +254,10 @@ export function* survey(part: Part): Steps<Array<Patch>> {
           angles.push(Math.atan2(dy, dx))
         }
         angles.sort((x, y) => x - y)
-        let gap = angles[0] + Math.PI * 2 - angles[angles.length - 1]
-        for (let i = 1; i < angles.length; i++) gap = Math.max(gap, angles[i] - angles[i - 1])
+        let gap = angles[0]! + Math.PI * 2 - angles[angles.length - 1]!
+        for (let i = 1; i < angles.length; i++) {
+          gap = Math.max(gap, angles[i]! - angles[i - 1]!)
+        }
         const radius = rs / sum
         const dev = Math.sqrt(Math.max(0, rr / sum - radius * radius))
         if (radius < 2000 && miss / sum < 0.04 * radius + 0.05) {

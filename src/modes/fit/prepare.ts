@@ -11,9 +11,15 @@ export const prepare = (part: Part, step: (what: string, done: number) => void) 
   const ready = new Promise<void>((resolve, reject) => {
     worker.onerror = (e) => reject(new Error(e.message || 'The part could not be cut up'))
     worker.onmessage = ({ data }: MessageEvent<Answer>) => {
-      if ('step' in data) return step(data.step, data.done)
+      if ('step' in data) {
+        step(data.step, data.done)
+        return
+      }
       worker.terminate()
-      if ('error' in data) return reject(new Error(data.error))
+      if ('error' in data) {
+        reject(new Error(data.error))
+        return
+      }
       const map = openMap(part, data.map)
       const { board, groups } = boardOf(map)
       Object.assign(live, { map, board, groups })

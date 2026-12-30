@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -36,32 +37,40 @@ import type { Here } from './here'
  * Every shape is `skin`ned (colour, how metallic, how rough, how much it glows) and the still ones are fused into one mesh per material.
  */
 export type V3 = [number, number, number]
-const _c = new Color()
-const _o = new Vector3()
-const _rc = new Raycaster()
-const _d = new Vector3(0, 0, -1)
+const c_ = new Color()
+const o_ = new Vector3()
+const rc_ = new Raycaster()
+const d_ = new Vector3(0, 0, -1)
 
 /** Paints a shape: `metal` 0 to 1, `rough` 0 to 1, `glow` above 0 shines at night, 2 or more always. Always without index, as `fuse` wants it. */
 export const skin = (g: BufferGeometry, color: string, metal = 0, rough = 0.55, glow = 0, uv = false) => {
   const o = g.index ? g.toNonIndexed() : g
-  if (!uv) o.deleteAttribute('uv')
+  if (!uv) {
+    o.deleteAttribute('uv')
+  }
   const n = o.getAttribute('position').count
-  _c.set(color)
+  c_.set(color)
   const [c, m] = [new Float32Array(n * 3), new Float32Array(n * 3)]
   for (let i = 0; i < n; i++) {
-    c.set([_c.r, _c.g, _c.b], i * 3)
+    c.set([c_.r, c_.g, c_.b], i * 3)
     m.set([metal, rough, glow], i * 3)
   }
   o.setAttribute('color', new BufferAttribute(c, 3))
   o.setAttribute('aMat', new BufferAttribute(m, 3))
   return o
 }
-export const fuse = (l: Array<BufferGeometry>) => mergeGeometries(l)!
+export const fuse = (l: Array<BufferGeometry>) => mergeGeometries(l)
 /** Moves and turns a shape: about x, then y, then z (radians), then to x, y, z. */
 export const at = <G extends BufferGeometry>(g: G, x = 0, y = 0, z = 0, rz = 0, rx = 0, ry = 0) => {
-  if (rx) g.rotateX(rx)
-  if (ry) g.rotateY(ry)
-  if (rz) g.rotateZ(rz)
+  if (rx !== 0) {
+    g.rotateX(rx)
+  }
+  if (ry !== 0) {
+    g.rotateY(ry)
+  }
+  if (rz !== 0) {
+    g.rotateZ(rz)
+  }
   return g.translate(x, y, z)
 }
 
@@ -91,18 +100,28 @@ const plan = (w: number, d: number, c = 0) => {
   const s = new Shape()
   c = Math.min(c, a, b)
   s.moveTo(-a + c, -b).lineTo(a - c, -b)
-  if (c) s.absarc(a - c, -b + c, c, -Math.PI / 2, 0, false)
+  if (c !== 0) {
+    s.absarc(a - c, -b + c, c, -Math.PI / 2, 0, false)
+  }
   s.lineTo(a, b - c)
-  if (c) s.absarc(a - c, b - c, c, 0, Math.PI / 2, false)
+  if (c !== 0) {
+    s.absarc(a - c, b - c, c, 0, Math.PI / 2, false)
+  }
   s.lineTo(-a + c, b)
-  if (c) s.absarc(-a + c, b - c, c, Math.PI / 2, Math.PI, false)
+  if (c !== 0) {
+    s.absarc(-a + c, b - c, c, Math.PI / 2, Math.PI, false)
+  }
   s.lineTo(-a, -b + c)
-  if (c) s.absarc(-a + c, -b + c, c, Math.PI, Math.PI * 1.5, false)
+  if (c !== 0) {
+    s.absarc(-a + c, -b + c, c, Math.PI, Math.PI * 1.5, false)
+  }
   return s
 }
 /** A block standing on z = 0, centred in x and y, its edges eased by `b` and its corners (seen from above) by `c`. */
 export const blk = (w: number, d: number, h: number, b = 0, c = 0) => {
-  if (!b && !c) return new BoxGeometry(w, d, h).translate(0, 0, h / 2)
+  if (b === 0 && c === 0) {
+    return new BoxGeometry(w, d, h).translate(0, 0, h / 2)
+  }
   const e = Math.min(b, h / 2 - 1e-4)
   const g = new ExtrudeGeometry(plan(w - 2 * e, d - 2 * e, Math.max(0, c - e)), {
     depth: h - 2 * e,
@@ -142,12 +161,14 @@ export const stuff = (
     metalness: 0,
     side: DoubleSide,
     map: o.map ?? null,
-    transparent: !!(o.glass || o.water || o.opacity),
+    transparent: o.glass === true || o.water === true || (o.opacity ?? 0) !== 0,
     opacity: o.water ? (o.opacity ?? 0.84) : o.glass ? (o.opacity ?? 0.28) : (o.opacity ?? 1),
-    depthWrite: !(o.glass || o.water),
+    depthWrite: o.glass !== true && o.water !== true,
   })
   m.onBeforeCompile = (s) => {
-    if (o.pulse) s.uniforms.fxPulse = o.pulse
+    if (o.pulse) {
+      s.uniforms.fxPulse = o.pulse
+    }
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aMat; varying vec3 vMat;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;')
@@ -185,9 +206,10 @@ export const stuff = (
         '#include <emissivemap_fragment>',
         `float fxg = vMat.z; totalEmissiveRadiance += diffuseColor.rgb * (fxg >= 2. ? min(fxg, 3.) : fxg * uNight * 1.3) * ${o.pulse ? 'fxPulse' : '1.'};`,
       )
-    relight(s as Parameters<typeof relight>[0], u)
+    relight(s, u)
   }
-  m.customProgramCacheKey = () => `fixture-${!!o.glass}-${!!o.water}-${!!o.map}-${!!o.pulse}`
+  m.customProgramCacheKey = () =>
+    `fixture-${String(!!o.glass)}-${String(!!o.water)}-${String(!!o.map)}-${String(!!o.pulse)}`
   return m
 }
 /** A mesh that throws and catches shadows. */
@@ -203,19 +225,23 @@ export const canvas = (w: number, hh: number, draw: (c: CanvasRenderingContext2D
   const el = document.createElement('canvas')
   el.width = w
   el.height = hh
-  draw(el.getContext('2d')!)
+  draw(must(el.getContext('2d')))
   const t = new CanvasTexture(el)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8
   t.minFilter = LinearMipmapLinearFilter
   t.generateMipmaps = true
-  if (repeat) t.wrapS = t.wrapT = RepeatWrapping
+  if (repeat) {
+    t.wrapS = t.wrapT = RepeatWrapping
+  }
   return t
 }
 /** Draws a canvas picture again (and says so to the card). */
 export const repaint = (t: Texture, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
-  const el = t.image as HTMLCanvasElement
-  draw(el.getContext('2d')!, el.width, el.height)
+  const el: unknown = t.image
+  if (el instanceof HTMLCanvasElement) {
+    draw(must(el.getContext('2d')), el.width, el.height)
+  }
   t.needsUpdate = true
 }
 /** A flat picture-bearing shape: its uv covers the whole of it. Paint it (white by default) to tint what is drawn. */
@@ -226,13 +252,17 @@ export const lit = (g: BufferGeometry, color = '#ffffff', metal = 0, rough = 0.5
 export class Spot {
   readonly c: number
   readonly s: number
-  constructor(
-    readonly x: number,
-    readonly y: number,
-    readonly z: number,
-    readonly k: number,
-    readonly a: number,
-  ) {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly k: number
+  readonly a: number
+  constructor(x: number, y: number, z: number, k: number, a: number) {
+    this.x = x
+    this.y = y
+    this.z = z
+    this.k = k
+    this.a = a
     this.c = Math.cos(a)
     this.s = Math.sin(a)
   }
@@ -276,27 +306,32 @@ export function* settle(
   for (const k of scales) {
     const [q] = h.clearings(r * k, 1, 1.2, true)
     yield
-    if (!q) continue
+    if (!q) {
+      continue
+    }
     // The floor goes on the highest ground under the whole outline, and a little over it. A wall beside it is no ground.
     let z = q.z
-    for (let i = 0; i < 16; i++)
+    for (let i = 0; i < 16; i++) {
       for (const d of [0.5, 1]) {
         const [px, py] = [q.x + Math.cos(i * 0.3927) * r * k * 1.1 * d, q.y + Math.sin(i * 0.3927) * r * k * 1.1 * d]
         const g = h.ground(px, py)
-        if (g !== null && g < q.z + 0.5) z = Math.max(z, g)
+        if (g !== null && g < q.z + 0.5) {
+          z = Math.max(z, g)
+        }
       }
+    }
     // What is drawn can lie a little over the ground the data knows (a paved plaza): look down at the middle and the edge for the highest flat thing within reach.
-    _rc.far = 3
+    rc_.far = 3
     for (let i = 0; i < 9; i++) {
-      const [px, py] = i
-        ? [q.x + Math.cos(i * 0.785) * r * k * 0.9, q.y + Math.sin(i * 0.785) * r * k * 0.9]
-        : [q.x, q.y]
-      _rc.set(_o.set(px, py, z + 2.5), _d)
-      for (const hit of _rc.intersectObjects(h.w.root.children, true))
+      const [px, py] =
+        i !== 0 ? [q.x + Math.cos(i * 0.785) * r * k * 0.9, q.y + Math.sin(i * 0.785) * r * k * 0.9] : [q.x, q.y]
+      rc_.set(o_.set(px, py, z + 2.5), d_)
+      for (const hit of rc_.intersectObjects(h.w.root.children, true)) {
         if (hit.point.z > z - 0.1 && hit.point.z < z + 0.7 && (hit.face?.normal.z ?? 0) > 0.8) {
           z = Math.max(z, hit.point.z)
           break
         }
+      }
     }
     z += 0.05
     h.hold({ ...q, z, r: r * k })
@@ -322,9 +357,8 @@ export function* settle(
     group.rotation.z = a
     group.scale.setScalar(k)
     // For the pictures: where each one stands.
-    const all = window as unknown as { __fixtures?: Record<string, [number, number, number, number]> }
-    ;(all.__fixtures ??= {})[id] = [q.x, q.y, z, r * k]
-    ;((window as unknown as { __turn?: Record<string, number> }).__turn ??= {})[id] = a
+    ;(window.__fixtures ??= {})[id] = [q.x, q.y, z, r * k]
+    ;(window.__turn ??= {})[id] = a
     return new Spot(q.x, q.y, z, k, a)
   }
   return null
@@ -387,7 +421,7 @@ export const people = (
     to?: [number, number]
     face?: number
     does: Parameters<Here['gather']>[0][0]['does']
-    who?: 'he' | 'she'
+    who?: 'he' | 'she' | undefined
   }>,
 ) => {
   const make = () =>
@@ -497,7 +531,7 @@ export const bed = (h: Here, x: number, y: number, r: number, z = 0.04, tones = 
     const [px, py] = [x + Math.cos(a) * d, y + Math.sin(a) * d]
     const up = r * 0.45 + r * 0.1 * (1 - d / r) + h.rng.next() * r * 0.07
     out.push(skin(at(ball(r * 0.13, 7), px, py, z + up), '#4e8f3e', 0, 0.9))
-    out.push(skin(at(ball(r * 0.07, 6), px, py, z + up + r * 0.1), tones[i % tones.length], 0, 0.8))
+    out.push(skin(at(ball(r * 0.07, 6), px, py, z + up + r * 0.1), tones[i % tones.length]!, 0, 0.8))
   }
   return out
 }
@@ -505,10 +539,12 @@ export const bed = (h: Here, x: number, y: number, r: number, z = 0.04, tones = 
 export const bench = (w = 1.15) => {
   const wood = '#a7733f'
   const out: Array<BufferGeometry> = []
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 4; i++) {
     out.push(skin(blk(w, 0.065, 0.025, 0.006).translate(0, -0.13 + i * 0.07, 0.135), wood, 0, 0.6))
-  for (let i = 0; i < 3; i++)
+  }
+  for (let i = 0; i < 3; i++) {
     out.push(skin(blk(w, 0.022, 0.07, 0.005).translate(0, 0.13, 0.23 + i * 0.085), wood, 0, 0.6))
+  }
   for (const s of [-1, 1]) {
     out.push(skin(blk(0.04, 0.4, 0.14, 0.008).translate(s * (w / 2 - 0.07), 0, 0), '#2b2e33', 0.4, 0.5))
     out.push(skin(blk(0.04, 0.03, 0.4, 0.008).translate(s * (w / 2 - 0.07), 0.13, 0), '#2b2e33', 0.4, 0.5))
@@ -589,7 +625,9 @@ export const lectern = (u: object, lines: Array<[string, number, string?]>, w = 
     sign,
     /** Puts the stone's geometry and the node at x, y, z (the ground), turned `rz`. */
     place: (x: number, y: number, z: number, rz = 0) => {
-      for (const g of stone) at(g, x, y, z, rz)
+      for (const g of stone) {
+        at(g, x, y, z, rz)
+      }
       node.position.set(x, y, z)
       node.rotation.z = rz
       return stone

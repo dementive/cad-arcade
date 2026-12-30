@@ -1,3 +1,4 @@
+import { must, or } from '../../../core/must'
 import {
   DataTexture,
   DataUtils,
@@ -14,7 +15,8 @@ import {
   RepeatWrapping,
   RGBAFormat,
   RGFormat,
-  ShaderMaterial,
+  type IUniform,
+  type ShaderMaterial,
   type Texture,
   UnsignedByteType,
   Vector2,
@@ -28,6 +30,7 @@ import type { Uniforms } from '../render/kit'
 import type { Steps } from '../plan/pace'
 import { AIR } from './air'
 import { Bakery } from './bake'
+import { Pass } from './pass'
 import { BOW_PARS } from './bow'
 import { GUESTS, Stage } from './cast'
 import { Ceiling, CEILING } from './ceiling'
@@ -338,7 +341,7 @@ export const AIR_OUT = /* glsl */ `
 }
 `
 
-const _v = new Vector3()
+const v_ = new Vector3()
 /** Ground level where there is no ground. */
 const NOWHERE = -9000
 /** So far beside the part one still knows how far it is. */
@@ -361,8 +364,8 @@ const TURNS = [
 const ROWS = 900
 
 export class Volume {
-  private quad: Mesh
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly quad: Mesh
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   readonly bakery = new Bakery()
   readonly ceiling = new Ceiling()
   /** Who is on up there. */
@@ -370,27 +373,27 @@ export class Volume {
   readonly cells: Cells
   readonly picture: SkyPicture
   readonly glow: Glow
-  private puff: WebGL3DRenderTarget
-  private seen: WebGLRenderTarget
+  private readonly puff: WebGL3DRenderTarget
+  private readonly seen: WebGLRenderTarget
   /** The picture of the clouds, and the one before it. */
-  private kept: [WebGLRenderTarget, WebGLRenderTarget]
+  private readonly kept: [WebGLRenderTarget, WebGLRenderTarget]
   /** Mist and rain, and room to even them out; and the northern lights. */
-  private mist: [WebGLRenderTarget, WebGLRenderTarget]
-  private north: [WebGLRenderTarget, WebGLRenderTarget]
-  private lead: WebGLRenderTarget
+  private readonly mist: [WebGLRenderTarget, WebGLRenderTarget]
+  private readonly north: [WebGLRenderTarget, WebGLRenderTarget]
+  private readonly lead: WebGLRenderTarget
   /** The shadows of the clouds and the weather as they were when the picture was begun. */
-  private then: WebGLRenderTarget
-  private shade: WebGLRenderTarget
+  private readonly begun: WebGLRenderTarget
+  private readonly shade: WebGLRenderTarget
   private lie: DataTexture
-  private mPuff: ShaderMaterial
-  private mMarch: ShaderMaterial
-  private mSettle: ShaderMaterial
-  private mShade: ShaderMaterial
-  private mMist: ShaderMaterial
-  private mEven: ShaderMaterial
-  private mNorth: ShaderMaterial
-  private mLead: ShaderMaterial
-  private mCopy: ShaderMaterial
+  private readonly mPuff
+  private readonly mMarch
+  private readonly mSettle
+  private readonly mShade: ShaderMaterial
+  private readonly mMist
+  private readonly mEven
+  private readonly mNorth
+  private readonly mLead
+  private readonly mCopy: ShaderMaterial
   private made = false
   private turn = 0
   private frame = 0
@@ -425,29 +428,32 @@ export class Volume {
   /** Bolt of lightning: where it is and how bright. */
   readonly bolt = new Vector4(0, 0, 0, 0)
   readonly drift = new Vector3()
-  private go: [Vector3, Vector3] = [new Vector3(), new Vector3()]
-  private layers: Array<Layer>
+  private readonly go: [Vector3, Vector3] = [new Vector3(), new Vector3()]
+  private readonly layers: Array<Layer>
   /** Where the storm stands, how wide it is and how far it has grown. */
   readonly storm: Vector4
-  private mid: Vector3
+  private readonly mid: Vector3
   readonly u
   /** What the picture of the frame before was taken with. */
-  private was = { at: new Vector3(), to: new Vector3(), fresh: true }
+  private readonly was = { at: new Vector3(), to: new Vector3(), fresh: true }
   /** Where the clouds stood when the picture that is being made was begun, and from where it is seen. */
-  private ref = { drift: new Vector3(), view: new Matrix4() }
+  private readonly ref = { drift: new Vector3(), view: new Matrix4() }
   /** The same for the picture that is shown, and how many of its nine turns the next one has had. */
-  private shown = { drift: new Vector3(), view: new Matrix4() }
+  private readonly shown = { drift: new Vector3(), view: new Matrix4() }
   private done = 0
   /** How long the clouds in the squares have not been looked after. */
   private owed = 0
   /** The view was another one just before, too. */
   private jumped = false
-  constructor(
-    readonly uniforms: Uniforms,
-    readonly weather: Weather,
-    readonly min: Vector3,
-    readonly max: Vector3,
-  ) {
+  readonly uniforms: Uniforms
+  readonly weather: Weather
+  readonly min: Vector3
+  readonly max: Vector3
+  constructor(uniforms: Uniforms, weather: Weather, min: Vector3, max: Vector3) {
+    this.uniforms = uniforms
+    this.weather = weather
+    this.min = min
+    this.max = max
     const u = uniforms
     const size = max.clone().sub(min)
     const mid = (this.mid = min.clone().add(max).multiplyScalar(0.5))
@@ -553,7 +559,7 @@ export class Volume {
       },
       uWind: { value: new Vector4() },
       uDrift: { value: this.drift },
-      uRound: { value: weather.box.z ? 0.62 / weather.box.z : 400 },
+      uRound: { value: weather.box.z !== 0 ? 0.62 / weather.box.z : 400 },
       tDepth: { value: null as Texture | null },
       uRange: { value: new Vector2(1, 100) },
       uFull: { value: new Vector2(4, 4) },
@@ -577,8 +583,8 @@ export class Volume {
       uMist: { value: new Vector3(0.5, 0.75, 0.62) },
       uHalo: { value: new Vector3() },
     }
-    const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
-      new ShaderMaterial({
+    const pass = <U extends Record<string, IUniform>>(fragmentShader: string, uniforms: U) =>
+      new Pass({
         glslVersion: GLSL3,
         vertexShader: 'out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
         fragmentShader,
@@ -602,15 +608,13 @@ export class Volume {
     // They are looked at as everything was when their picture was begun: see `hold`.
     this.mMarch = pass(
       MARCH,
-      Object.fromEntries(
-        Object.entries({
-          ...this.u,
-          tOldFar: { value: null as Texture | null },
-          uWas: { value: new Matrix4() },
-          uWent: { value: new Vector3() },
-          uBeat: { value: 0 },
-        }).map(([k, { value }]) => [k, { value: twin(value) }]),
-      ),
+      twinAll({
+        ...this.u,
+        tOldFar: { value: null as Texture | null },
+        uWas: { value: new Matrix4() },
+        uWent: { value: new Vector3() },
+        uBeat: { value: 0 },
+      }),
     )
     const { tDepth, uRange, uFull, uSize, uAt, uFwd, uRight, uUp } = this.u
     this.mSettle = pass(SETTLE, {
@@ -622,17 +626,21 @@ export class Volume {
       uFwd,
       uRight,
       uUp,
-      tNew: { value: null },
-      tNewFar: { value: null },
-      tOld: { value: null },
-      tOldFar: { value: null },
+      tNew: { value: null as Texture | null },
+      tNewFar: { value: null as Texture | null },
+      tOld: { value: null as Texture | null },
+      tOldFar: { value: null as Texture | null },
       uWas: { value: new Matrix4() },
       uWent: { value: new Vector3() },
       uHow: { value: 1 },
     })
     this.mMist = pass(MIST, { ...this.u, uSize: { value: new Vector2(4, 4) } })
-    this.mEven = pass(EVEN, { tMap: { value: null }, tMapFar: { value: null }, uWay: { value: new Vector2(1, 0) } })
-    this.mLead = pass(LEAD, { tFar: { value: null } })
+    this.mEven = pass(EVEN, {
+      tMap: { value: null as Texture | null },
+      tMapFar: { value: null as Texture | null },
+      uWay: { value: new Vector2(1, 0) },
+    })
+    this.mLead = pass(LEAD, { tFar: { value: null as Texture | null } })
     this.mCopy = pass(COPY, { tOne: { value: this.shade.texture }, tTwo: { value: weather.air } })
     this.mNorth = pass(LIGHTS, {
       tDepth,
@@ -681,14 +689,14 @@ export class Volume {
         depthBuffer: false,
         generateMipmaps: false,
       })
-      r.textures[1].minFilter = r.textures[1].magFilter = NearestFilter
+      r.textures[1]!.minFilter = r.textures[1]!.magFilter = NearestFilter
       return r
     }
     this.seen = two()
     this.kept = [two(), two()]
     this.mist = [two(), two()]
     this.north = [two(), two()]
-    this.then = new WebGLRenderTarget(256, 256, {
+    this.begun = new WebGLRenderTarget(256, 256, {
       count: 2,
       format: RGBAFormat,
       type: UnsignedByteType,
@@ -734,7 +742,7 @@ export class Volume {
     } = this.out
     const [x, y] = [b.x - at.x, b.y - at.y]
     const off = Math.max(1e-3, Math.hypot(x, y))
-    const away = Math.hypot(b.x - this.mid.x, b.y - this.mid.y) || 1
+    const away = or(Math.hypot(b.x - this.mid.x, b.y - this.mid.y), 1)
     const ahead = (x * (b.x - this.mid.x) + y * (b.y - this.mid.y)) / (off * away)
     const down = (at.z - b.z) / Math.hypot(off, at.z - b.z)
     to.set(
@@ -765,7 +773,7 @@ export class Volume {
           [0.8, 0.2],
           [0.2, 0.8],
           [0.8, 0.8],
-        ]) {
+        ] as const) {
           const z = height(min.x - AROUND + ((i + a) / nx) * w, min.y - AROUND + ((j + b) / ny) * d)
           low = Math.min(low, Number.isFinite(z) ? z : NOWHERE)
         }
@@ -774,70 +782,89 @@ export class Volume {
     }
     // Pour in water until it runs over the edge: how deep it gets is how deep the bowl is.
     const fill = new Float32Array(n).fill(Infinity)
-    for (let i = 0; i < n; i++) if (i % nx === 0 || i % nx === nx - 1 || i < nx || i >= n - nx) fill[i] = floor[i]
+    for (let i = 0; i < n; i++) {
+      if (i % nx === 0 || i % nx === nx - 1 || i < nx || i >= n - nx) {
+        fill[i] = floor[i]!
+      }
+    }
     for (let round = 0, more = true; more && round < 60; round++) {
       more = false
       yield
       const look = (i: number) => {
-        if (fill[i] <= floor[i]) return
+        if (fill[i]! <= floor[i]!) {
+          return
+        }
         for (const q of [i - 1, i + 1, i - nx, i + nx]) {
-          const v = Math.max(floor[i], fill[q] ?? Infinity)
-          if (v < fill[i] - 0.01) {
+          const v = Math.max(floor[i]!, fill[q] ?? Infinity)
+          if (v < fill[i]! - 0.01) {
             fill[i] = v
             more = true
           }
         }
       }
-      for (let i = 0; i < n; i++) look(i)
-      for (let i = n - 1; i >= 0; i--) look(i)
+      for (let i = 0; i < n; i++) {
+        look(i)
+      }
+      for (let i = n - 1; i >= 0; i--) {
+        look(i)
+      }
     }
     // Beside it: the nearest edge, passed on from cell to cell, there and back.
     const edge = floor.map((v) => v)
     const off = floor.map((v) => (v === NOWHERE ? 1e4 : 0))
-    for (let pass = 0; pass < 2; pass++)
+    for (let pass = 0; pass < 2; pass++) {
       for (let q = 0; q < n; q++) {
-        const at = pass ? n - 1 - q : q
-        const back = pass ? -1 : 1
+        const at = pass !== 0 ? n - 1 - q : q
+        const back = pass !== 0 ? -1 : 1
         const i = at % nx
         for (const [x, y] of [
           [-1, 0],
           [0, -1],
           [-1, -1],
           [1, -1],
-        ]) {
+        ] as const) {
           const [u, o] = [i + x * back, at + x * back + y * back * nx]
-          if (u < 0 || u >= nx || o < 0 || o >= n) continue
-          const v = off[o] + c * Math.hypot(x, y)
-          if (v < off[at]) {
+          if (u < 0 || u >= nx || o < 0 || o >= n) {
+            continue
+          }
+          const v = off[o]! + c * Math.hypot(x, y)
+          if (v < off[at]!) {
             off[at] = v
-            edge[at] = edge[o]
+            edge[at] = edge[o]!
           }
         }
       }
+    }
     yield
     const data = new Uint16Array(n * 2)
     // Smoothed, or the fog would have steps.
-    for (let j = 0; j < ny; j++)
+    for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
-        if (i === 0 && j % 16 === 15) yield
+        if (i === 0 && j % 16 === 15) {
+          yield
+        }
         let [a, b, k] = [0, 0, 0]
-        for (let v = -1; v <= 1; v++)
+        for (let v = -1; v <= 1; v++) {
           for (let u = -1; u <= 1; u++) {
             const q = Math.min(nx - 1, Math.max(0, i + u)) + nx * Math.min(ny - 1, Math.max(0, j + v))
-            if (Math.abs(floor[q] - floor[i + nx * j]) > 4) continue
-            a += floor[q]
-            b += Math.min(46, Math.max(0, fill[q] - floor[q]))
+            if (Math.abs(floor[q]! - floor[i + nx * j]!) > 4) {
+              continue
+            }
+            a += floor[q]!
+            b += Math.min(46, Math.max(0, fill[q]! - floor[q]!))
             k++
           }
+        }
         if (floor[i + nx * j] === NOWHERE) {
           const q = i + nx * j
-          data[q * 2] = DataUtils.toHalfFloat(edge[q])
-          data[q * 2 + 1] = DataUtils.toHalfFloat(-Math.min(500, off[q]))
+          data[q * 2] = DataUtils.toHalfFloat(edge[q]!)
+          data[q * 2 + 1] = DataUtils.toHalfFloat(-Math.min(500, off[q]!))
           continue
         }
         data[(i + nx * j) * 2] = DataUtils.toHalfFloat(a / k)
         data[(i + nx * j) * 2 + 1] = DataUtils.toHalfFloat((b / k) * 0.82)
       }
+    }
     this.lie.dispose()
     this.lie = new DataTexture(data, nx, ny, RGFormat, HalfFloatType)
     this.lie.minFilter = this.lie.magFilter = LinearFilter
@@ -862,51 +889,57 @@ export class Volume {
   /** Takes the pattern of four by four out of a picture. */
   private even(gl: WebGLRenderer, pair: [WebGLRenderTarget, WebGLRenderTarget]) {
     const e = this.mEven.uniforms
-    for (const [a, b] of [
+    const ways: Array<[number, number]> = [
       [1, 0],
       [0, 1],
-    ]) {
+    ]
+    for (const [a, b] of ways) {
       e.uWay.value.set(a, b)
-      e.tMap.value = pair[0].textures[0]
-      e.tMapFar.value = pair[0].textures[1]
+      e.tMap.value = pair[0].textures[0]!
+      e.tMapFar.value = pair[0].textures[1]!
       this.draw(gl, this.mEven, pair[1])
       pair.reverse()
     }
   }
   compile(gl: WebGLRenderer) {
+    const jobs: Array<[ShaderMaterial, WebGLRenderTarget]> = [
+      [this.mPuff, this.puff],
+      [this.mMarch, this.seen],
+      [this.mSettle, this.kept[0]],
+      [this.mShade, this.shade],
+      [this.mMist, this.mist[0]],
+      [this.mEven, this.mist[1]],
+      [this.mNorth, this.north[0]],
+      [this.mLead, this.lead],
+      [this.mCopy, this.begun],
+    ]
     return [
       ...this.bakery.compile(gl),
       this.ceiling.compile(gl),
       this.picture.compile(gl),
       this.glow.compile(gl),
-      ...[
-        [this.mPuff, this.puff],
-        [this.mMarch, this.seen],
-        [this.mSettle, this.kept[0]],
-        [this.mShade, this.shade],
-        [this.mMist, this.mist[0]],
-        [this.mEven, this.mist[1]],
-        [this.mNorth, this.north[0]],
-        [this.mLead, this.lead],
-        [this.mCopy, this.then],
-      ].map(([m, to]) => {
-        gl.setRenderTarget(to as WebGLRenderTarget)
-        return gl.compileAsync(new Mesh(this.quad.geometry, m as ShaderMaterial), this.eye)
+      ...jobs.map(([m, to]) => {
+        gl.setRenderTarget(to)
+        return gl.compileAsync(new Mesh(this.quad.geometry, m), this.eye)
       }),
     ]
   }
   /** Everything that is only made once, slice by slice. */
   *warm(gl: WebGLRenderer): Steps {
-    if (this.made) return
+    if (this.made) {
+      return
+    }
     for (let i = 0; i < PUFF; i++) {
       this.mPuff.uniforms.uZ.value = (i + 0.5) / PUFF
       this.draw(gl, this.mPuff, this.puff, i)
-      if (i % 8 === 7) yield
+      if (i % 8 === 7) {
+        yield
+      }
     }
     yield* this.bakery.bake(gl)
     yield* this.ceiling.draw(gl)
     this.made = true
-    this.bakery.use(SLOTS, [LID.deck, LID.sea])
+    this.bakery.keep(SLOTS, [LID.deck, LID.sea])
     this.bakery.light(gl, this.u.uSun.value, true)
     yield
     this.draw(gl, this.mShade, this.shade)
@@ -919,7 +952,7 @@ export class Volume {
     this.draw(gl, this.mEven, this.mist[1])
     this.draw(gl, this.mNorth, this.north[0])
     this.draw(gl, this.mLead, this.lead)
-    this.draw(gl, this.mCopy, this.then)
+    this.draw(gl, this.mCopy, this.begun)
     yield
     this.glow.update(gl)
     this.picture.update(gl, true)
@@ -928,7 +961,9 @@ export class Volume {
   /** `w` and `h`: of the picture this is for. */
   private resize(w: number, h: number) {
     this.u.uFull.value.set(w, h)
-    if (w === this.w && h === this.h) return
+    if (w === this.w && h === this.h) {
+      return
+    }
     this.w = w
     this.h = h
     const small = Math.min(1, ROWS / h)
@@ -936,25 +971,31 @@ export class Volume {
     const [a, b] = [Math.ceil(x / 4), Math.ceil(y / 4)]
     this.u.uSize.value.set(x, y)
     this.seen.setSize(Math.ceil(x / SIDE), Math.ceil(y / SIDE))
-    for (const t of this.kept) t.setSize(x, y)
-    for (const t of this.mist) t.setSize(a, b)
+    for (const t of this.kept) {
+      t.setSize(x, y)
+    }
+    for (const t of this.mist) {
+      t.setSize(a, b)
+    }
     const [c, d] = [Math.ceil(x / 3), Math.ceil(y / 3)]
-    for (const t of this.north) t.setSize(c, d)
+    for (const t of this.north) {
+      t.setSize(c, d)
+    }
     this.lead.setSize(Math.ceil(x / BLOCK), Math.ceil(y / BLOCK))
     this.mMist.uniforms.uSize.value.set(a, b)
     this.mNorth.uniforms.uSize.value.set(c, d)
     this.out.uAirSize.value.set(x, y, a, b)
     this.was.fresh = true
   }
-  private basis = new Matrix4()
-  private clear = (n: number, x: number, y: number, wide: number, lift: number) => {
+  private readonly basis = new Matrix4()
+  private readonly clear = (n: number, x: number, y: number, wide: number, lift: number) => {
     const { uCut } = this.u
     // Nothing floats through the part, or stands inside a storm.
     if (n === 0) {
       // Seen from above, none of them is in front of the city.
       return (
         this.stage.room(x, y) *
-        (1 - 0.9 * smooth(0.3, 0.9, this.layers[0].k.w)) *
+        (1 - 0.9 * smooth(0.3, 0.9, this.layers[0]!.k.w)) *
         (1 -
           uCut.value.x *
             (1 -
@@ -968,11 +1009,13 @@ export class Volume {
               )))
       )
     }
-    if (lift < 12) return 1
+    if (lift < 12) {
+      return 1
+    }
     const gap = Math.max(this.min.x - x, x - this.max.x, this.min.y - y, y - this.max.y) - wide * 0.45
     return smooth(4, 40, gap)
   }
-  private ask = (x: number, y: number) => this.weather.over(x, y)
+  private readonly ask = (x: number, y: number) => this.weather.over(x, y)
   /** `sun`: where the light comes from. `far`: 0 in the streets, 1 when the whole part is in view. `focus`: what you look at. */
   update(gl: WebGLRenderer, dt: number, sun: Vector3, far: number, eye: Vector3, focus: Vector3, now: boolean) {
     const { u, weather, layers, uniforms: city } = this
@@ -1000,10 +1043,10 @@ export class Volume {
         : 0
     // A closed sky is one sheet; so is what lies under the city when the air is wet.
     const ease = now ? 1 : 1 - Math.exp(-dt * 0.5)
-    layers[0].k.w += (smooth(0.55, 0.86, m.cover) * (1 - (this.stage.cast.open ?? 0)) - layers[0].k.w) * ease
-    layers[1].k.w += (this.sea - layers[1].k.w) * ease
+    layers[0]!.k.w += (smooth(0.55, 0.86, m.cover) * (1 - (this.stage.cast.open ?? 0)) - layers[0]!.k.w) * ease
+    layers[1]!.k.w += (this.sea - layers[1]!.k.w) * ease
     // One does not see as far through wet air, unless one is over it.
-    u.uHazy.value.x = 820 - 330 * layers[0].k.w * smooth(this.base + 70, this.base + 10, eye.z)
+    u.uHazy.value.x = 820 - 330 * layers[0]!.k.w * smooth(this.base + 70, this.base + 10, eye.z)
     // Looking down on the city from over the clouds: they give way.
     const way =
       smooth(this.base + 8, this.base - 12, focus.z) * smooth(this.base - 10, this.base + 30, eye.z) - u.uCut.value.x
@@ -1020,12 +1063,12 @@ export class Volume {
     const day = city.uAmbUp.value
     const low = city.uSkyLow.value
     u.uKey.value.setFromColor(city.uSunCol.value).multiplyScalar(0.62)
-    u.uFill.value.setFromColor(day).multiplyScalar(0.44).add(_v.setFromColor(city.uSkyTop.value).multiplyScalar(0.46))
+    u.uFill.value.setFromColor(day).multiplyScalar(0.44).add(v_.setFromColor(city.uSkyTop.value).multiplyScalar(0.46))
     u.uBack.value
       .setFromColor(low)
       .multiplyScalar(0.07)
-      .add(_v.setFromColor(city.uSkyTop.value).multiplyScalar(0.3))
-      .add(_v.setFromColor(city.uAmbDown.value).multiplyScalar(0.06))
+      .add(v_.setFromColor(city.uSkyTop.value).multiplyScalar(0.3))
+      .add(v_.setFromColor(city.uAmbDown.value).multiplyScalar(0.06))
     {
       const lamp = city.uLampCol.value,
         gray = (lamp.r + lamp.g + lamp.b) * 0.15
@@ -1035,27 +1078,27 @@ export class Volume {
         .addScalar(gray)
         .multiplyScalar(0.075 * city.uLit.value)
     }
-    if (!this.made) return
+    if (!this.made) {
+      return
+    }
     this.bakery.more(gl, now ? 1 : 2.5)
-    this.bakery.use([...layers.flatMap((l) => l.slots), ...this.stage.slots], [LID.deck, LID.sea, LID[this.sag]])
+    this.bakery.keep([...layers.flatMap((l) => l.slots), ...this.stage.slots], [LID.deck, LID.sea, LID[this.sag]])
     this.bakery.light(gl, sun, now, this.done > 0)
     // Shadows of clouds are soft and slow: an eighth of them each frame will do.
     this.shade.scissorTest = !now
     this.shade.scissor.set(0, (this.turn++ % 8) * 32, 256, 32)
     this.draw(gl, this.mShade, this.shade)
-    if (this.glow.out.uGlow.value.x > 0.003 && (now || this.turn % 2)) this.glow.update(gl)
+    if (this.glow.out.uGlow.value.x > 0.003 && (now || this.turn % 2 !== 0)) {
+      this.glow.update(gl)
+    }
     this.picture.update(gl, now)
-    if (now) this.was.fresh = true
+    if (now) {
+      this.was.fresh = true
+    }
   }
   private brew(dt: number, sun: Vector3, eye: Vector3, now: boolean) {
-    const {
-      stage,
-      storm,
-      u,
-      weather,
-      cells,
-      layers: [over],
-    } = this
+    const { stage, storm, u, weather, cells, layers } = this
+    const over = must(layers[0], 'first layer')
     if (stage.update(dt, weather.now, weather.round, weather.passed, sun, weather.gale, now)) {
       const { slots, streets, many } = stage.cast
       const next = slots?.map((q) => SLOT[q]) ?? SLOTS
@@ -1067,14 +1110,18 @@ export class Volume {
       over.more = many
     }
     u.uGuests.value = Math.min(GUESTS, stage.count)
-    if (storm.w > 0) u.uTower.value.set(storm.x, storm.y, this.base, storm.z * swollen(storm.w))
+    if (storm.w > 0) {
+      u.uTower.value.set(storm.x, storm.y, this.base, storm.z * swollen(storm.w))
+    }
     u.uSheetK.value.w = storm.w
     u.uIceAt.value.z = -this.drift.x * 0.5 * u.uIceAt.value.y
     u.uIceAt.value.w = -this.drift.y * 0.5 * u.uIceAt.value.y
     // What is so high up is still in the sun when the streets are dark.
     u.uShine.value.setFromColor(this.uniforms.uSkyGlow.value).multiplyScalar(0.3)
     // From above a ceiling is like any other: one gets there through the cloud and never sees it change.
-    if (now || over.k.w < 0.05) this.sag = stage.lid
+    if (now || over.k.w < 0.05) {
+      this.sag = stage.lid
+    }
     const lid = eye.z < this.base + 24 ? this.sag : 'deck'
     u.uSheetK.value.x = LID[lid]
     over.k.z = over.k.y / LID_WIDE[lid]
@@ -1108,11 +1155,11 @@ export class Volume {
     // Whoever draws the picture may shift it by a part of a pixel: the clouds stay where they are, and the last pass looks for them there.
     const shifted = camera.projectionMatrix.elements
     this.out.uAirShift.value.set(shifted[8] / 2, shifted[9] / 2)
-    _p.copy(camera.projectionMatrix)
-    _p.elements[8] = _p.elements[9] = 0
-    _p.elements[0] /= OVER
-    _p.elements[5] /= OVER
-    const now = _m.multiplyMatrices(_p, camera.matrixWorldInverse)
+    p_.copy(camera.projectionMatrix)
+    p_.elements[8] = p_.elements[9] = 0
+    p_.elements[0] /= OVER
+    p_.elements[5] /= OVER
+    const now = m_.multiplyMatrices(p_, camera.matrixWorldInverse)
     const pixels = u.uSize.value.y / (2 * lens * OVER)
     const turned =
       (was.to.angleTo(u.uFwd.value) + was.at.distanceTo(camera.position) / Math.max(20, this.away)) * pixels
@@ -1127,41 +1174,46 @@ export class Volume {
     if (!stay || this.done === 0) {
       this.hold()
       if (stay) {
-        this.draw(gl, this.mCopy, this.then)
+        this.draw(gl, this.mCopy, this.begun)
         const m = this.mMarch.uniforms
-        m.uCloud.value = this.then.textures[0]
-        m.uAir.value = this.then.textures[1]
+        m.uCloud.value = this.begun.textures[0]!
+        m.uAir.value = this.begun.textures[1]!
       }
       ref.drift.copy(this.drift)
       ref.view.copy(now)
     }
-    if (!stay) this.done = 0
+    if (!stay) {
+      this.done = 0
+    }
     // Then every other frame is enough, and in the ones between it is the turn of the mist.
     const slow = this.calm > 12 && this.calm % 2 === 0
     if (!slow) {
       if (this.glow.out.uGlow.value.x > 0.003) {
         this.draw(gl, this.mNorth, this.north[0])
         this.even(gl, this.north)
-        u.tGlow.value = this.north[0].textures[0]
+        u.tGlow.value = this.north[0].textures[0]!
       }
       u.uGlowing.value = this.glow.out.uGlow.value.x > 0.003 ? 1 : 0
       for (let k = 0; k < (!jump ? 1 : this.jumped ? 3 : TURNS.length); k++) {
         const m = this.mMarch.uniforms
-        if (stay || jump) m.uSub.value.fromArray(TURNS[stay ? this.done : k])
-        else m.uSub.value.set(-1, -1)
+        if (stay || jump) {
+          m.uSub.value.fromArray(must(TURNS[stay ? this.done : k], 'turn'))
+        } else {
+          m.uSub.value.set(-1, -1)
+        }
         m.uBeat.value = this.frame++ % 900
-        m.tOldFar.value = this.kept[0].textures[1]
+        m.tOldFar.value = this.kept[0].textures[1]!
         for (const q of [m, s]) {
           q.uWas.value.copy(shown.view)
           q.uWent.value.copy(ref.drift).sub(shown.drift)
         }
         this.draw(gl, this.mMarch, this.seen)
-        s.tNew.value = this.seen.textures[0]
-        s.tNewFar.value = this.seen.textures[1]
+        s.tNew.value = this.seen.textures[0]!
+        s.tNewFar.value = this.seen.textures[1]!
         const only = stay || k > 0
         s.uHow.value = only ? 2 : jump ? 1 : 0
-        s.tOld.value = only ? null : this.kept[0].textures[0]
-        s.tOldFar.value = only ? null : this.kept[0].textures[1]
+        s.tOld.value = only ? null : this.kept[0].textures[0]!
+        s.tOldFar.value = only ? null : this.kept[0].textures[1]!
         this.draw(gl, this.mSettle, this.kept[k > 0 ? 0 : 1], 0, only)
         if (!only || (stay && ++this.done === TURNS.length)) {
           this.kept.reverse()
@@ -1171,7 +1223,7 @@ export class Volume {
         }
       }
       if (stay && this.done === 0) {
-        this.mLead.uniforms.tFar.value = this.kept[0].textures[1]
+        this.mLead.uniforms.tFar.value = this.kept[0].textures[1]!
         this.draw(gl, this.mLead, this.lead)
       }
     }
@@ -1179,26 +1231,29 @@ export class Volume {
     this.out.uAirWent.value.copy(this.drift).sub(shown.drift)
     this.out.uAirOn.value.z = stay ? 1 : 0
     this.jumped = jump
-    if (this.out.uAirOn.value.x && (slow || this.calm <= 12)) {
+    if (this.out.uAirOn.value.x !== 0 && (slow || this.calm <= 12)) {
       this.draw(gl, this.mMist, this.mist[0])
       this.even(gl, this.mist)
-      this.out.tMist.value = this.mist[0].textures[0]
-      this.out.tMistFar.value = this.mist[0].textures[1]
+      this.out.tMist.value = this.mist[0].textures[0]!
+      this.out.tMistFar.value = this.mist[0].textures[1]!
     }
-    this.out.tAir.value = this.kept[0].textures[0]
-    this.out.tAirFar.value = this.kept[0].textures[1]
+    this.out.tAir.value = this.kept[0].textures[0]!
+    this.out.tAirFar.value = this.kept[0].textures[1]!
   }
   /** Everything there is to know for a picture of the clouds, as it is now: all of it is for one moment, however long it takes. */
   private hold() {
-    const to = this.mMarch.uniforms
-    for (const [k, { value }] of Object.entries(this.u)) to[k].value = follow(to[k].value, value)
+    const to: Record<string, IUniform> = this.mMarch.uniforms
+    for (const [k, { value }] of Object.entries(this.u)) {
+      const at = must(to[k], k)
+      at.value = follow(at.value, value)
+    }
   }
   /** For how many frames nothing has moved. */
   private calm = 0
   /** 1 while the clouds over the city make way or come back. */
   private swell = 0
   /** Where one looked from last. */
-  private seat = new Vector3()
+  private readonly seat = new Vector3()
   /** How far off what you look at is. */
   away = 100
   dispose() {
@@ -1209,7 +1264,7 @@ export class Volume {
       ...this.mist,
       ...this.north,
       this.lead,
-      this.then,
+      this.begun,
       this.shade,
       this.lie,
       this.cells.map,
@@ -1227,14 +1282,26 @@ export class Volume {
       this.mLead,
       this.mCopy,
       this.quad.geometry,
-    ])
+    ]) {
       t.dispose()
+    }
   }
 }
 const loose = (v: unknown): v is Vector4 => typeof v === 'object' && v !== null && 'copy' in v && !('isTexture' in v)
 const twin = (v: unknown): unknown => (Array.isArray(v) ? v.map(twin) : loose(v) ? v.clone() : v)
+/** The uniforms with a copy of each value that can be copied: the same keys, so the same types. */
+function twinAll<U extends Record<string, IUniform>>(from: U): U
+function twinAll(from: Record<string, IUniform>): Record<string, IUniform> {
+  return Object.fromEntries(Object.entries(from).map(([k, { value }]) => [k, { value: twin(value) }]))
+}
 /** `a` as `b` is now, without a new one where there is one already. */
 const follow = (a: unknown, b: unknown): unknown =>
-  Array.isArray(b) ? b.map((v, i) => follow((a as Array<unknown>)[i], v)) : loose(b) ? (a as Vector4).copy(b) : b
-const _m = new Matrix4()
-const _p = new Matrix4()
+  Array.isArray(b)
+    ? b.map((v: unknown, i) => follow(Array.isArray(a) ? a[i] : undefined, v))
+    : loose(b)
+      ? loose(a)
+        ? a.copy(b)
+        : b
+      : b
+const m_ = new Matrix4()
+const p_ = new Matrix4()

@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import {
   Color,
   DirectionalLight,
@@ -29,12 +30,12 @@ const MOST = 400
 export const faceOf = (r: { face: KindId; color: string; dark: string }) => portrait(r.face, [r.color, r.dark], MOST)
 /** Takes the pictures for the buttons, one at a time. */
 class Studio {
-  private gl = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-  private scene = new Scene()
-  private camera = new PerspectiveCamera(24, 1, 0.1, 200)
-  private paper = document.createElement('canvas').getContext('2d')!
+  private readonly gl = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(24, 1, 0.1, 200)
+  private readonly paper = must(document.createElement('canvas').getContext('2d'))
   /** Never drawn: while they are here the shaders stay, instead of being made again for every picture. */
-  private models = [0.09, 0.1].map(
+  private readonly models = [0.09, 0.1].map(
     (outline) => new Puppet(new Kit().box([1, 1, 1], '#ffffff', [0, 0, 0]).done(), 1, { outline }),
   )
   constructor() {
@@ -46,7 +47,9 @@ class Studio {
     this.gl.setSize(MOST, MOST, false)
   }
   private light() {
-    if (this.scene.environment) return
+    if (this.scene.environment) {
+      return
+    }
     const pmrem = new PMREMGenerator(this.gl)
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     pmrem.dispose()
@@ -70,7 +73,9 @@ class Studio {
     puppet.finish()
     this.light()
     // Always the same canvas, small pictures in its corner: a new size would keep everybody waiting.
-    if (gl.domElement.width < size) gl.setSize(size, size, false)
+    if (gl.domElement.width < size) {
+      gl.setSize(size, size, false)
+    }
     gl.setViewport(0, 0, size, size)
     scene.add(...puppet.root)
     gl.render(scene, camera)
@@ -86,7 +91,7 @@ class Studio {
     return paper.canvas.toDataURL()
   }
   worker(id: KindId, colors: [string, string], size: number, pose: Posed = 'stand', view = 0.62) {
-    const [team, dark] = colors.map((c) => new Color(c))
+    const [team, dark] = [new Color(colors[0]), new Color(colors[1])]
     const k = kind[id]
     const look = lookOf(id)
     // A copy, because another renderer has the real one.
@@ -102,10 +107,11 @@ class Studio {
       }
     }
     run(0.4, 0.4, () => {})
-    if (pose === 'walk')
+    if (pose === 'walk') {
       run(0.72, 0.8, () => {
         u.walked += k.speed / 60
       })
+    }
     if (pose === 'wind' || pose === 'hit') {
       u.state = 'wind'
       u.span = u.timer = k.wind
@@ -138,19 +144,24 @@ class Studio {
     return this.shoot(puppet, size)
   }
   turret(id: TurretId, colors: [string, string], size: number) {
-    const [team, dark] = colors.map((c) => new Color(c))
+    const [team, dark] = [new Color(colors[0]), new Color(colors[1])]
     const model = modelOf(id)
     const puppet = new Puppet(model.geometry.clone(), 1, { outline: 0.1 })
     const n = model.bones.length
     const pose = new Pose(n)
-    if (id === 'hoist') pose.slide(2, 9).slide(4, 0, 0, -3)
-    else model.pose(pose, { yaw: 0, pitch: 0.06, kick: 0, load: 1, time: 0.3, since: 9, shots: 0, live: false })
+    if (id === 'hoist') {
+      pose.slide(2, 9).slide(4, 0, 0, -3)
+    } else {
+      model.pose(pose, { yaw: 0, pitch: 0.06, kick: 0, load: 1, time: 0.3, since: 9, shots: 0, live: false })
+    }
     const joints = Array.from({ length: BONES }, () => new Matrix4())
     const turn = new Matrix4().makeRotationZ(0.3)
     solve(model.bones, pose.a, turn, joints)
     puppet.start()
     puppet.put(joints, n, team, dark, 0, 1, 0.4)
-    const box = model.geometry.boundingBox ?? (model.geometry.computeBoundingBox(), model.geometry.boundingBox!)
+    const box =
+      model.geometry.boundingBox ??
+      (model.geometry.computeBoundingBox(), must(model.geometry.boundingBox, 'boundingBox'))
     const mid = box.getCenter(new Vector3()).applyMatrix4(turn)
     const far = box.getSize(new Vector3()).length() * (id === 'hoist' ? 1.75 : 2.05)
     this.camera.position.set(mid.x + far * 0.72, mid.y - far * 0.52, mid.z + far * 0.4)
@@ -158,7 +169,9 @@ class Studio {
     return this.shoot(puppet, size)
   }
   close() {
-    for (const m of this.models) m.dispose()
+    for (const m of this.models) {
+      m.dispose()
+    }
     this.scene.environment?.dispose()
     this.gl.dispose()
     this.gl.forceContextLoss()
@@ -174,9 +187,11 @@ export const closeStudio = () => {
 const known = new Map<string, string>()
 /** One worker. Quick, once the studio is open. */
 export const portrait = (id: KindId, colors: [string, string], size: number) => {
-  const key = `${id}${colors}${size}`
+  const key = `${id}${colors.join()}${size}`
   let face = known.get(key)
-  if (!face) known.set(key, (face = open().worker(id, colors, size)))
+  if (!face) {
+    known.set(key, (face = open().worker(id, colors, size)))
+  }
   return face
 }
 /** Everybody and everything that has a button, by id. */
@@ -193,9 +208,11 @@ export const everybody = async (colors: [string, string], pause: () => Promise<v
   }
   for (const t of TURRETS) {
     await pause()
-    const key = `${t.id}${colors}`
+    const key = `${t.id}${colors.join()}`
     let face = known.get(key)
-    if (!face) known.set(key, (face = open().turret(t.id, colors, FACE)))
+    if (!face) {
+      known.set(key, (face = open().turret(t.id, colors, FACE)))
+    }
     out[t.id] = face
     tell(++n / all)
   }

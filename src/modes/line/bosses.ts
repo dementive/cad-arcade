@@ -1,6 +1,6 @@
+import type { BufferGeometry } from 'three'
 import {
   AdditiveBlending,
-  BufferGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -12,14 +12,13 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three'
-import { type Alien } from './sim'
+import type { Alien } from './sim'
 import { along, type Road, Spot } from './ground'
 import { ball, box, clamp, clock, ease, hoop, lathe, lump, MAT, stand, TAU, V, weld, wire, type XYZ } from './kit'
 import { creatures, ramp } from './creatures'
 import { type Blob, skin } from './sdf'
 import { type Route, STEP } from './route'
-import { type AlienId } from './tables'
-import { Walker } from './aliens'
+import type { AlienId } from './tables'
 
 /* The two big aliens, the tripod and the mother ship, and the pictures of every alien for the wave cards. */
 
@@ -93,7 +92,7 @@ const motherHull = () => {
 }
 /** For the pictures on the wave card. */
 export const portrait = (kind: AlienId) => {
-  if (kind === 'tripod')
+  if (kind === 'tripod') {
     return weld([
       tripodHull().translate(0, 0, 1.5),
       ...[0, 1, 2].flatMap((i) => {
@@ -105,8 +104,11 @@ export const portrait = (kind: AlienId) => {
         ]
       }),
     ])
-  if (kind === 'mother') return motherHull()
-  return creatures[kind === 'bit' ? 'blob' : (kind as Walker)]()
+  }
+  if (kind === 'mother') {
+    return motherHull()
+  }
+  return creatures[kind === 'bit' ? 'blob' : kind]()
 }
 
 /** What shows of a big one through the metal. */
@@ -122,16 +124,22 @@ const xray = (u: number) =>
   })
 /** How small one has to make itself to get through here: 1 where there is room. */
 const squeeze = (route: Route, s: number, tall: number) =>
-  clamp((route.head[clamp(Math.round(s / STEP), 0, route.count - 1)] - 0.1) / tall, 0.42, 1)
+  clamp((route.head[clamp(Math.round(s / STEP), 0, route.count - 1)]! - 0.1) / tall, 0.42, 1)
 
 /** Three legs, each of which looks before it steps. */
 export class Tripod implements Boss {
   root = new Group()
   mid = new Vector3()
-  private head = new Group()
-  private legs: Array<{ foot: Vector3; from: Vector3; to: Vector3; t: number; parts: [Mesh, Mesh, Mesh, Mesh] }> = []
-  private geometry: Array<BufferGeometry> = []
-  private skin = new MeshStandardMaterial({
+  private readonly head = new Group()
+  private readonly legs: Array<{
+    foot: Vector3
+    from: Vector3
+    to: Vector3
+    t: number
+    parts: [Mesh, Mesh, Mesh, Mesh]
+  }> = []
+  private readonly geometry: Array<BufferGeometry> = []
+  private readonly skin = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.3,
     metalness: 0.7,
@@ -139,16 +147,17 @@ export class Tripod implements Boss {
     emissive: '#ff2a10',
     emissiveIntensity: 0,
   })
-  private eye = new MeshBasicMaterial({ color: '#ff5a2a', toneMapped: false })
+  private readonly eye = new MeshBasicMaterial({ color: '#ff5a2a', toneMapped: false })
   private next = 0
   private hop = 0
   private fit = 1
-  private through: ShaderMaterial
+  private readonly through: ShaderMaterial
   onStep: ((p: Vector3, n: Vector3) => void) | null = null
-  constructor(
-    readonly route: Route,
-    readonly road: Road,
-  ) {
+  readonly route: Route
+  readonly road: Road
+  constructor(route: Route, road: Road) {
+    this.route = route
+    this.road = road
     const { u } = route
     const keep = <T extends BufferGeometry>(g: T) => {
       this.geometry.push(g)
@@ -205,7 +214,7 @@ export class Tripod implements Boss {
         new Mesh(bone, this.skin),
         new Mesh(joint, this.skin),
         new Mesh(foot, this.skin),
-      ] as [Mesh, Mesh, Mesh, Mesh]
+      ] satisfies [Mesh, Mesh, Mesh, Mesh]
       this.root.add(...parts)
       this.legs.push({ foot: new Vector3(1e9), from: new Vector3(), to: new Vector3(), t: 1, parts })
     }
@@ -228,18 +237,24 @@ export class Tripod implements Boss {
       let far = 0
       this.legs.forEach((l, i) => {
         const d = l.foot.distanceTo(want(i, 0.35))
-        if (d > far) [far, best] = [d, i]
+        if (d > far) {
+          ;[far, best] = [d, i]
+        }
       })
       if (far > 0.4 * u) {
-        const l = this.legs[best]
+        const l = this.legs[best]!
         l.from.copy(l.foot)
         l.to.copy(want(best, 0.5))
         l.t = 0
-        if (far > 6 * u) l.from.copy(l.to)
+        if (far > 6 * u) {
+          l.from.copy(l.to)
+        }
         this.next = 0.16
       }
     }
-    if (a.act > 6.5) this.hop = Math.max(this.hop, 1)
+    if (a.act > 6.5) {
+      this.hop = Math.max(this.hop, 1)
+    }
     this.hop = Math.max(0, this.hop - dt * 2.4)
     const bob = Math.sin(a.age * 2.2) * 0.07 - Math.sin(this.hop * Math.PI) * 0.45
     this.mid.copy(spot.p).addScaledVector(n, (1.95 + bob) * u * (0.4 + 0.6 * arrive))
@@ -254,9 +269,14 @@ export class Tripod implements Boss {
     for (const l of this.legs) {
       const was = l.t
       l.t = Math.min(1, l.t + dt * 3.6)
-      if (was < 1 && l.t >= 1 && !gone) this.onStep?.(l.to, n)
-      if (l.t < 1) l.foot.lerpVectors(l.from, l.to, ease(l.t)).addScaledVector(n, Math.sin(l.t * Math.PI) * 0.6 * u)
-      else if (l.to.lengthSq()) l.foot.copy(l.to)
+      if (was < 1 && l.t >= 1 && !gone) {
+        this.onStep?.(l.to, n)
+      }
+      if (l.t < 1) {
+        l.foot.lerpVectors(l.from, l.to, ease(l.t)).addScaledVector(n, Math.sin(l.t * Math.PI) * 0.6 * u)
+      } else if (l.to.lengthSq() !== 0) {
+        l.foot.copy(l.to)
+      }
       const hip = this.mid
         .clone()
         .addScaledVector(n, -0.2 * u)
@@ -300,10 +320,10 @@ const Z = V(0, 0, 1)
 export class Mother implements Boss {
   root = new Group()
   mid = new Vector3()
-  private ring: Mesh
-  private beam: Mesh
-  private geometry: Array<BufferGeometry> = []
-  private skin = new MeshStandardMaterial({
+  private readonly ring: Mesh
+  private readonly beam: Mesh
+  private readonly geometry: Array<BufferGeometry> = []
+  private readonly skin = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.26,
     metalness: 0.85,
@@ -311,8 +331,9 @@ export class Mother implements Boss {
     emissive: '#ff2a10',
     emissiveIntensity: 0,
   })
-  private light = new ShaderMaterial({
-    uniforms: { uClock: clock, uOn: { value: 0 } },
+  private readonly lit = { value: 0 }
+  private readonly light = new ShaderMaterial({
+    uniforms: { uClock: clock, uOn: this.lit },
     vertexShader:
       'varying float vZ; varying float vA; void main(){ vZ = uv.y; vA = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader:
@@ -324,15 +345,17 @@ export class Mother implements Boss {
   })
   private open = 0
   private fit = 1
-  private through: ShaderMaterial
-  constructor(readonly route: Route) {
+  private readonly through: ShaderMaterial
+  readonly route: Route
+  constructor(route: Route) {
+    this.route = route
     const g = motherHull()
     this.through = xray(route.u)
     const inside = new Mesh(g, this.through)
     inside.renderOrder = 2
     const bulbs = weld(
       Array.from({ length: 18 }, (_, i) =>
-        lump(ball(0.065, 10), ['#ff5b7f', '#ffe14d', '#2ee6ff'][i % 3], [
+        lump(ball(0.065, 10), ['#ff5b7f', '#ffe14d', '#2ee6ff'][i % 3]!, [
           Math.cos((i / 18) * TAU) * 1.12,
           Math.sin((i / 18) * TAU) * 1.12,
           0.17,
@@ -359,7 +382,7 @@ export class Mother implements Boss {
         spot.n,
         this.fit * ((a.fly ? 2.05 : 0.66) + (1 - arrive) * 3 + Math.sin(a.age * 1.3) * (a.fly ? 0.12 : 0.04)) * u,
       )
-    this.root.position.lerp(this.mid, this.root.position.lengthSq() ? 1 - Math.exp(-dt * 5) : 1)
+    this.root.position.lerp(this.mid, this.root.position.lengthSq() !== 0 ? 1 - Math.exp(-dt * 5) : 1)
     this.root.quaternion.slerp(
       stand(
         spot.n
@@ -375,7 +398,7 @@ export class Mother implements Boss {
     this.root.visible = a.gone <= 0
     this.ring.rotation.z += dt * 1.4
     this.open += ((a.act > 1.9 || a.act < 0.5 ? 1 : 0.15) - this.open) * Math.min(1, dt * 6)
-    this.light.uniforms.uOn.value = a.fly ? this.open : 0
+    this.lit.value = a.fly ? this.open : 0
     this.skin.emissiveIntensity = a.hurt * 0.7 + (a.fly ? 0 : 0.12 + 0.1 * Math.sin(a.age * 13))
   }
   dispose() {

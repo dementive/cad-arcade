@@ -23,7 +23,9 @@ const { measure, measureTargets, sameEveryTime } = await load('check.ts')
 const name = args[0] ?? DEFAULT_PRESET
 const file = existsSync(name) && JSON.parse(readFileSync(name, 'utf8'))
 const tune = file ? readTune(file.tune ?? file) : PRESETS[name]
-if (!tune) throw new Error(`No preset or file called ${name}. Presets: ${Object.keys(PRESETS).join(', ')}`)
+if (!tune) {
+  throw new Error(`No preset or file called ${name}. Presets: ${Object.keys(PRESETS).join(', ')}`)
+}
 const k = compile(tune)
 const park = await buildLab()
 if (targets) {
@@ -36,10 +38,17 @@ const rows = measure(park, k)
 // Any file with numbers under the same ids will do: ours, or a flat or nested list of targets.
 const other = {}
 const collect = (x, path) => {
-  if (Array.isArray(x)) for (const y of x) y?.id ? collect(y.value ?? y.target ?? y, y.id) : collect(y, path)
-  else if (x && typeof x === 'object')
-    for (const [key, y] of Object.entries(x)) collect(y, path ? `${path}.${key}` : key)
-  else other[path] = x
+  if (Array.isArray(x)) {
+    for (const y of x) {
+      y?.id ? collect(y.value ?? y.target ?? y, y.id) : collect(y, path)
+    }
+  } else if (x && typeof x === 'object') {
+    for (const [key, y] of Object.entries(x)) {
+      collect(y, path ? `${path}.${key}` : key)
+    }
+  } else {
+    other[path] = x
+  }
 }
 if (against) {
   const data = JSON.parse(readFileSync(against, 'utf8'))
@@ -78,7 +87,9 @@ function compare(list) {
       const give = (x) => (/%/.test(t.tolerance) ? (Math.abs(x) * spare) / 100 : spare)
       const ok = value !== undefined && value >= lo - give(lo) - 1e-6 && value <= hi + give(hi) + 1e-6
       all++
-      if (ok) good++
+      if (ok) {
+        good++
+      }
       const reason = ok ? '' : (why[t.id] ?? (/ollie\./.test(t.id) && t.id.startsWith('quarter') ? vert : ''))
       console.log(
         ` ${ok ? '✓' : '✗'}   ${id.padEnd(52)}${(value === undefined ? '-' : value.toFixed(2)).padStart(8)}   ${`${span.join(', ')} ${t.unit} (± ${t.tolerance})`.padEnd(44)} ${reason}`,
@@ -90,12 +101,15 @@ function compare(list) {
 
 const wide = Math.max(...rows.map((r) => r.what.length))
 console.log(`\n${name}${against ? `, beside ${against}` : ''}\n`)
-for (const r of rows)
+for (const r of rows) {
   console.log(
     `${r.what.padEnd(wide)}  ${String(r.value).padStart(12)} ${r.unit.padEnd(4)}${against ? ` ${String(other[r.id] ?? '').padStart(12)}` : ''}   ${r.id}`,
   )
+}
 console.log('\nThe same every time?')
-for (const [what, same] of Object.entries(sameEveryTime(park, k))) console.log(` ${same ? '✓' : '✗'} ${what}`)
+for (const [what, same] of Object.entries(sameEveryTime(park, k))) {
+  console.log(` ${same ? '✓' : '✗'} ${what}`)
+}
 if (save) {
   writeFileSync(save, `${JSON.stringify({ name, rows }, null, 1)}\n`)
   console.log(`\nSaved ${save}`)

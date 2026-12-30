@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -42,15 +43,18 @@ export const surface = (
     f(u, 0.5, q)
     const pole = wrapV && !wrapU && p.distanceToSquared(q) < 1e-9
     for (let j = 0; j < cols; j++) {
-      if (pole && j) {
-        id[i * cols + j] = id[i * cols]
+      if (pole && j !== 0) {
+        id[i * cols + j] = id[i * cols]!
         continue
       }
       f(u, j / nv, p)
       id[i * cols + j] = pos.length / 3
       pos.push(p.x, p.y, p.z)
-      if (flat) c.copy(flat)
-      else (ink as (u: number, v: number, c: Color, p: Vector3) => void)(u, j / nv, c, p)
+      if (flat) {
+        c.copy(flat)
+      } else if (typeof ink !== 'string') {
+        ink(u, j / nv, c, p)
+      }
       col.push(c.r, c.g, c.b, glow)
     }
   }
@@ -58,13 +62,17 @@ export const surface = (
   for (let i = 0; i < nu; i++) {
     for (let j = 0; j < nv; j++) {
       const [a, b, e, d] = [
-        id[i * cols + j],
-        id[i * cols + ((j + 1) % cols)],
-        id[((i + 1) % rows) * cols + j],
-        id[((i + 1) % rows) * cols + ((j + 1) % cols)],
+        id[i * cols + j]!,
+        id[i * cols + ((j + 1) % cols)]!,
+        id[((i + 1) % rows) * cols + j]!,
+        id[((i + 1) % rows) * cols + ((j + 1) % cols)]!,
       ]
-      if (a !== b && b !== e && a !== e) index.push(a, b, e)
-      if (b !== d && d !== e && b !== e) index.push(b, d, e)
+      if (a !== b && b !== e && a !== e) {
+        index.push(a, b, e)
+      }
+      if (b !== d && d !== e && b !== e) {
+        index.push(b, d, e)
+      }
     }
   }
   const g = new BufferGeometry()
@@ -100,7 +108,9 @@ export const blob = (r: V3, at: V3, color: string, o: BlobHow = {}) => {
   const depth = o.depth ?? 0.05
   const [A, B] = [new Color(color), new Color(o.to ?? color)]
   const groove = (th: number, ph: number) => {
-    if (!k) return 0
+    if (k === 0) {
+      return 0
+    }
     const t = (ph * k) / TAU
     const d = (abs(t - Math.round(t)) / k) * TAU
     return exp(-((d / (0.2 * (TAU / k))) ** 2)) * smooth(0.05, 0.5, sin(th))
@@ -110,16 +120,21 @@ export const blob = (r: V3, at: V3, color: string, o: BlobHow = {}) => {
     return [cos(th), sin(th) * cos(ph), sin(th) * sin(ph), th, ph] as const
   }
   const f = (u: number, v: number, p: Vector3) => {
-    let [dx, dy, dz, th, ph] = dir(u, v)
-    if (o.box) {
-      const m = pow(abs(dx) ** o.box + abs(dy) ** o.box + abs(dz) ** o.box, 1 / o.box)
+    const d = dir(u, v)
+    let [dx, dy, dz] = d
+    const [th, ph] = [d[3], d[4]]
+    const box = o.box ?? 0
+    if (box !== 0) {
+      const m = pow(abs(dx) ** box + abs(dy) ** box + abs(dz) ** box, 1 / box)
       dx /= m
       dy /= m
       dz /= m
     }
     const m = (1 - depth * groove(th, ph)) * (o.fn ? o.fn(dx, dy, dz) : 1)
     p.set(dx * m * r[0], dy * m * r[1], dz * m * r[2] * (o.below !== undefined && dz < 0 ? o.below : 1))
-    if (o.q) p.applyQuaternion(o.q)
+    if (o.q) {
+      p.applyQuaternion(o.q)
+    }
     p.x += at[0]
     p.y += at[1]
     p.z += at[2]
@@ -131,7 +146,9 @@ export const blob = (r: V3, at: V3, color: string, o: BlobHow = {}) => {
     (u, v, c, p) => {
       const [dx, dy, dz, th, ph] = dir(u, v)
       c.copy(A)
-      if (o.mix) c.lerp(B, o.mix(dx, dy, dz, p.x, p.y, p.z))
+      if (o.mix) {
+        c.lerp(B, o.mix(dx, dy, dz, p.x, p.y, p.z))
+      }
       // The seams are printed a little darker.
       c.multiplyScalar(1 - 0.28 * groove(th, ph))
     },
@@ -176,8 +193,9 @@ const spin = (
     glow?: number
   } = {},
 ) => {
+  const lobes = o.lobes ?? 0
   const flute = (u: number, ph: number) =>
-    o.lobes ? (o.cut?.(u) ?? 0) * pow(max(0, cos(o.lobes * (ph - (o.twist ?? 0) * TAU * u))), 1.6) : 0
+    lobes !== 0 ? (o.cut?.(u) ?? 0) * pow(max(0, cos(lobes * (ph - (o.twist ?? 0) * TAU * u))), 1.6) : 0
   return surface(
     o.n ?? 90,
     56,
@@ -209,7 +227,9 @@ export const ribbon = (
       path(max(0, u - 0.002), t)
       t.copy(b).sub(t).normalize()
       e1.copy(up).cross(t)
-      if (e1.lengthSq() < 1e-6) e1.set(0, 1, 0)
+      if (e1.lengthSq() < 1e-6) {
+        e1.set(0, 1, 0)
+      }
       e1.normalize()
       e2.copy(t).cross(e1).normalize()
       const w = typeof wire === 'number' ? wire : wire(u)
@@ -249,12 +269,11 @@ export interface Floater {
 const undersides = (g: BufferGeometry, n: number): Array<V3> => {
   const p = g.getAttribute('position')
   g.computeBoundingBox()
-  const bb = g.boundingBox!
+  const bb = must(g.boundingBox, 'boundingBox')
   const out: Array<V3> = []
-  const half = n >> 1
   const wide = min(1.1, (bb.max.y - bb.min.y) * 0.26)
   for (let s = 0; s < n; s++) {
-    const side = s % 2 ? 1 : -1
+    const side = s % 2 !== 0 ? 1 : -1
     const i = s >> 1
     const x = bb.min.x + (bb.max.x - bb.min.x) * (0.1 + (0.8 * (i + 0.5)) / Math.ceil(n / 2))
     let best: V3 | null = null
@@ -262,7 +281,7 @@ const undersides = (g: BufferGeometry, n: number): Array<V3> => {
       [0.12, 0.34],
       [0.2, 0.5],
       [0.3, 0.8],
-    ]) {
+    ] as const) {
       let low = Infinity
       for (let k = 0; k < p.count; k++) {
         const [vx, vy, vz] = [p.getX(k), p.getY(k), p.getZ(k)]
@@ -271,23 +290,29 @@ const undersides = (g: BufferGeometry, n: number): Array<V3> => {
           best = [vx, vy, vz]
         }
       }
-      if (best) break
+      if (best) {
+        break
+      }
     }
     out.push(best ?? [x, side * wide, bb.min.z])
   }
-  void half
   return out
 }
 const finish = (parts: Array<BufferGeometry>, scale: number, ties = 9): Floater => {
   const g = merge(parts)
   g.computeBoundingBox()
-  const bb = g.boundingBox!
+  const bb = must(g.boundingBox, 'boundingBox')
   const mid = [(bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2]
-  g.translate(-mid[0], 0, -mid[2])
+  g.translate(-mid[0]!, 0, -mid[2]!)
   g.scale(scale, scale, scale)
   g.computeBoundingBox()
   g.computeBoundingSphere()
-  return { geo: g, length: (bb.max.x - bb.min.x) * scale, low: -g.boundingBox!.min.z, tie: undersides(g, ties) }
+  return {
+    geo: g,
+    length: (bb.max.x - bb.min.x) * scale,
+    low: -must(g.boundingBox, 'boundingBox').min.z,
+    tie: undersides(g, ties),
+  }
 }
 
 // ---------------------------------------------------------------- the balloons
@@ -299,10 +324,18 @@ const endMill = (): Floater => {
   const neck = 0.43
   const profile = (u: number) => {
     const back = 0.04
-    if (u < back) return 0.5 * sqrt(1 - ((back - u) / back) ** 2) + 0.06
-    if (u < neck) return 0.58 + 0.015 * sin(u * 60)
-    if (u < neck + 0.1) return 0.58 + (R - 0.58) * smooth(0, 1, (u - neck) / 0.1)
-    if (u < 0.82) return R
+    if (u < back) {
+      return 0.5 * sqrt(1 - ((back - u) / back) ** 2) + 0.06
+    }
+    if (u < neck) {
+      return 0.58 + 0.015 * sin(u * 60)
+    }
+    if (u < neck + 0.1) {
+      return 0.58 + (R - 0.58) * smooth(0, 1, (u - neck) / 0.1)
+    }
+    if (u < 0.82) {
+      return R
+    }
     return R * sqrt(max(0, 1 - ((u - 0.82) / 0.18) ** 2))
   }
   const gold = new Color('#f0b02e')
@@ -312,7 +345,7 @@ const endMill = (): Floater => {
     -2.3,
     2.3,
     profile,
-    (u, v, c) => {
+    (u, _v, c) => {
       const flutes = smooth(0.47, 0.55, u)
       c.copy(steel).lerp(dark, smooth(neck - 0.02, neck + 0.02, u) * (1 - flutes))
       c.lerp(gold, flutes)
@@ -346,7 +379,7 @@ const duck = (): Floater => {
   const body = blob([1.78, 1.18, 1.04], [0, 0, 0], Y, {
     seams: 6,
     depth: 0.045,
-    mix: (dx, _, dz) => smooth(-0.1, -0.9, dz) * 0.35,
+    mix: (_dx, _dy, dz) => smooth(-0.1, -0.9, dz) * 0.35,
     to: Y2,
   })
   const tail = blob([0.72, 0.42, 0.34], [-1.82, 0, 0.58], Y, { q: tilt(-0.65), n: 20 })
@@ -406,12 +439,14 @@ const dachshund = (): Floater => {
     blob([0.09, 0.16, 0.06], [2.18, s * 0.38, 1.42], '#7d3d1c', { n: 10, q: tilt(0, s * 0.3) }),
   )
   const cheeks = [1, -1].map((s) => blob([0.06, 0.15, 0.1], [2.56, s * 0.52, 0.52], '#ff9a78', { n: 10 }))
-  const legs = [
-    [0.75, 1],
-    [0.75, -1],
-    [-1.5, 1],
-    [-1.5, -1],
-  ].flatMap(([x, sd]) => [
+  const legs = (
+    [
+      [0.75, 1],
+      [0.75, -1],
+      [-1.5, 1],
+      [-1.5, -1],
+    ] as const
+  ).flatMap(([x, sd]) => [
     blob([0.27, 0.27, 0.4], [x, sd * 0.36, -0.58], BR, { n: 16, seams: 4, depth: 0.04 }),
     blob([0.34, 0.24, 0.16], [x + 0.12, sd * 0.36, -0.9], TAN, { n: 14 }),
   ])
@@ -446,10 +481,10 @@ const caliper = (): Floater => {
     [1, -1].map((side) =>
       ribbon(
         (u, o) => {
-          const a = 0.35 + u * (i % 5 ? 0.75 : 1.2)
+          const a = 0.35 + u * (i % 5 !== 0 ? 0.75 : 1.2)
           o.set(-2.3 + i * 0.105, side * 0.232 * Math.cos(a) ** 0.333, 0.342 * Math.sin(a) ** 0.333)
         },
-        i % 5 ? 0.009 : 0.013,
+        i % 5 !== 0 ? 0.009 : 0.013,
         '#2c3440',
         { n: 9, nv: 5 },
       ),
@@ -560,7 +595,7 @@ const nut = (): Floater => {
       const r = rc + w * sg(cos(t), 2 / p)
       o.set(h * sg(sin(t), 2 / p), cos(a) * r, sin(a) * r)
     },
-    (u, v, c) => {
+    (u, _v, c) => {
       const t = TAU * u
       c.set(BLUE)
       // Inside the hole it is dark; the front face is a little lighter.
@@ -614,14 +649,20 @@ const cyl = (
   o: { rot?: 'x' | 'y' | 'z'; n?: number; glow?: number } = {},
 ) => {
   const g = new CylinderGeometry(r1, r0, h, o.n ?? 14)
-  if (o.rot === 'x') g.rotateZ(PI / 2)
-  else if (o.rot !== 'y') g.rotateX(PI / 2)
+  if (o.rot === 'x') {
+    g.rotateZ(PI / 2)
+  } else if (o.rot !== 'y') {
+    g.rotateX(PI / 2)
+  }
   return paint(g.translate(...at), color, o.glow ?? 0)
 }
 const ring = (r: number, t: number, color: string, at: V3, axis: 'x' | 'y' | 'z' = 'z') => {
   const g = new TorusGeometry(r, t, 10, 36)
-  if (axis === 'x') g.rotateY(PI / 2)
-  else if (axis === 'y') g.rotateX(PI / 2)
+  if (axis === 'x') {
+    g.rotateY(PI / 2)
+  } else if (axis === 'y') {
+    g.rotateX(PI / 2)
+  }
   return paint(g.translate(...at), color)
 }
 /** A tall shako with a plume. `color` white takes whatever the instance has. */
@@ -726,7 +767,7 @@ const tinsel = (x0: number, x1: number, y0: number, y1: number, z: number, drop:
         0.006,
         0.02,
         drop * (0.8 + (0.2 * ((i * 7) % 5)) / 4),
-        TINSEL[i % TINSEL.length],
+        TINSEL[i % TINSEL.length]!,
         0.0,
       ).rotateZ(a),
     )
@@ -743,7 +784,7 @@ const tinsel = (x0: number, x1: number, y0: number, y1: number, z: number, drop:
 }
 const flowers = (pts: Array<V3>, r = 0.04) =>
   pts.flatMap(([x, y, z], i) => [
-    blob([r, r, r * 0.8], [x, y, z], ['#ff5d8f', '#ffd23f', '#ffffff', '#ff8a3d', '#c78bff'][i % 5], { n: 8 }),
+    blob([r, r, r * 0.8], [x, y, z], ['#ff5d8f', '#ffd23f', '#ffffff', '#ff8a3d', '#c78bff'][i % 5]!, { n: 8 }),
     blob([r * 1.3, r * 1.3, r * 0.5], [x, y, z - r * 0.7], '#3f9b4a', { n: 6 }),
   ])
 /** The flatbed: cab, chassis, wheels, a deck with a skirt of tinsel. `z` is the deck. */
@@ -763,12 +804,14 @@ const truck = (long: number, wide: number, cab: string) => {
     box(-0.2 - long * 0.35, 0, deck + 0.0, 0.02, wide, 0.07, '#d9a5b5'),
     ...tinsel(-0.2 - long * 0.35, -0.2 + long * 0.35, -wide / 2, wide / 2, deck - 0.02, 0.14),
   ]
-  const wheels = [
-    [long * 0.34, 1],
-    [long * 0.34, -1],
-    [-long * 0.36, 1],
-    [-long * 0.36, -1],
-  ].flatMap(([x, s]) => [
+  const wheels = (
+    [
+      [long * 0.34, 1],
+      [long * 0.34, -1],
+      [-long * 0.36, 1],
+      [-long * 0.36, -1],
+    ] as const
+  ).flatMap(([x, s]) => [
     cyl(0.08, 0.08, 0.06, '#1b1c20', [x, s * wide * 0.4, 0.08], { rot: 'y', n: 14 }),
     cyl(0.045, 0.045, 0.065, '#b9bec6', [x, s * wide * 0.4, 0.08], { rot: 'y', n: 10 }),
   ])
@@ -788,9 +831,14 @@ export const queenFloat = () => {
     ...[1, -1].map((s) => blob([0.03, 0.03, 0.03], [x0 + 0.34, s * 0.15, deck + 0.7], '#fff0b0', { n: 6 })),
   ]
   const edge: Array<V3> = []
-  for (let x = x0 + 0.1; x < x0 + long * 0.7; x += 0.1)
-    for (const s of [1, -1]) edge.push([x, s * (wide / 2 - 0.03), deck + 0.07 + 0.015 * sin(x * 30)])
-  for (let y = -wide / 2 + 0.1; y < wide / 2; y += 0.1) edge.push([x0 + long * 0.7 - 0.05, y, deck + 0.07])
+  for (let x = x0 + 0.1; x < x0 + long * 0.7; x += 0.1) {
+    for (const s of [1, -1]) {
+      edge.push([x, s * (wide / 2 - 0.03), deck + 0.07 + 0.015 * sin(x * 30)])
+    }
+  }
+  for (let y = -wide / 2 + 0.1; y < wide / 2; y += 0.1) {
+    edge.push([x0 + long * 0.7 - 0.05, y, deck + 0.07])
+  }
   const arch = ringArch(x0 + 0.06, wide)
   const cannons = [1, -1].map((s) =>
     merge([
@@ -806,9 +854,11 @@ export const queenFloat = () => {
     long,
     wide,
     deck,
-    sit: [x0 + 0.58, 0, deck + 0.1] as V3,
-    cannon: cannons.map((_, i) => [x0 + long * 0.7 - 0.12, (i ? -1 : 1) * (wide / 2 - 0.1), deck + 0.22] as V3),
-    driver: [long / 2 - 0.22, 0.0, 0.46] as V3,
+    sit: [x0 + 0.58, 0, deck + 0.1] satisfies V3,
+    cannon: cannons.map(
+      (_, i) => [x0 + long * 0.7 - 0.12, (i !== 0 ? -1 : 1) * (wide / 2 - 0.1), deck + 0.22] satisfies V3,
+    ),
+    driver: [long / 2 - 0.22, 0.0, 0.46] satisfies V3,
   }
 }
 const ringArch = (x: number, wide: number) => {
@@ -820,9 +870,11 @@ const ringArch = (x: number, wide: number) => {
     pts.push([x, cos(a) * (wide / 2 - 0.05), 0.3 + sin(a) * 0.48])
   }
   out.push(
-    ...pts.map((p, i) => blob([0.045, 0.05, 0.04], p, ['#ff5d8f', '#ffd23f', '#ffffff', '#ff8a3d'][i % 4], { n: 8 })),
+    ...pts.map((p, i) => blob([0.045, 0.05, 0.04], p, ['#ff5d8f', '#ffd23f', '#ffffff', '#ff8a3d'][i % 4]!, { n: 8 })),
   )
-  out.push(...pts.filter((_, i) => i % 2).map((p) => blob([0.05, 0.05, 0.03], [p[0], p[1], p[2]], '#3f9b4a', { n: 6 })))
+  out.push(
+    ...pts.filter((_, i) => i % 2 !== 0).map((p) => blob([0.05, 0.05, 0.03], [p[0], p[1], p[2]], '#3f9b4a', { n: 6 })),
+  )
   return out
 }
 /** The cake float: three tiers with icing, candles and a cherry. */
@@ -851,15 +903,18 @@ export const cakeFloat = () => {
       const a = (i / 6) * TAU
       const [x, y] = [cx + cos(a) * 0.1, sin(a) * 0.1]
       return [
-        cyl(0.008, 0.008, 0.07, ['#ffd23f', '#38b6ff', '#ff4f9a'][i % 3], [x, y, deck + 0.62], { n: 6 }),
+        cyl(0.008, 0.008, 0.07, ['#ffd23f', '#38b6ff', '#ff4f9a'][i % 3]!, [x, y, deck + 0.62], { n: 6 }),
         blob([0.012, 0.012, 0.02], [x, y, deck + 0.68], '#ffe27a', { n: 6, glow: 1.4 }),
       ]
     }),
   ]
   const edge: Array<V3> = []
   const x0 = -0.2 - long * 0.35
-  for (let x = x0 + 0.1; x < x0 + long * 0.7; x += 0.1)
-    for (const s of [1, -1]) edge.push([x, s * (wide / 2 - 0.03), deck + 0.07 + 0.015 * sin(x * 30)])
+  for (let x = x0 + 0.1; x < x0 + long * 0.7; x += 0.1) {
+    for (const s of [1, -1]) {
+      edge.push([x, s * (wide / 2 - 0.03), deck + 0.07 + 0.015 * sin(x * 30)])
+    }
+  }
   const cannons = [1, -1].map((s) =>
     merge([
       cyl(0.03, 0.045, 0.2, '#383b42', [0, 0, 0.1], { n: 10 }),
@@ -874,11 +929,11 @@ export const cakeFloat = () => {
     long,
     wide,
     deck,
-    sit: [0, 0, 0] as V3,
+    sit: [0, 0, 0] satisfies V3,
     cannon: [
       [x0 + long * 0.7 - 0.12, wide / 2 - 0.1, deck + 0.22],
       [x0 + long * 0.7 - 0.12, -(wide / 2 - 0.1), deck + 0.22],
-    ] as Array<V3>,
-    driver: [long / 2 - 0.22, 0.0, 0.46] as V3,
+    ] satisfies Array<V3>,
+    driver: [long / 2 - 0.22, 0.0, 0.46] satisfies V3,
   }
 }

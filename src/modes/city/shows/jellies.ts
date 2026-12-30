@@ -1,6 +1,5 @@
 import {
   BufferAttribute,
-  BufferGeometry,
   Color,
   DoubleSide,
   type Group,
@@ -238,7 +237,7 @@ export const jellies: Event = {
       i === 0 ? 8.6 : i === 1 ? 7 : i === 2 ? 5.4 : 1.2 + 4.2 * rng.next() ** 2.4,
     )
     for (let i = 0; i < n; i++) {
-      const size = sizes[i]
+      const size = sizes[i]!
       const R = size * 0.56
       const giant = i < 2
       const a = giant ? 1.2 + i * 1.9 : rng.next() < 0.55 ? 1.57 + (rng.next() - 0.5) * 2.6 : rng.next() * 6.2832
@@ -258,7 +257,7 @@ export const jellies: Event = {
       const ty = mid[1] + (rng.next() - 0.5) * part.size.y * 0.5
       const [dx, dy] = [tx - at.x, ty - at.y]
       const dd = Math.hypot(dx, dy) + 1e-3
-      const sp = over ? dd / (dur * 0.34) : -0.05 - rng.next() * 0.12
+      const sp = over !== 0 ? dd / (dur * 0.34) : -0.05 - rng.next() * 0.12
       const wander = (rng.next() - 0.5) * 0.12
       list.push({
         R,
@@ -287,16 +286,18 @@ export const jellies: Event = {
         light: 0,
         spin: (rng.next() - 0.5) * 0.18,
       })
-      list[i].v.set(list[i].wx, list[i].wy, (z1 - z0) / dur)
-      if (i % 5 === 4) yield
+      list[i]!.v.set(list[i]!.wx, list[i]!.wy, (z1 - z0) / dur)
+      if (i % 5 === 4) {
+        yield
+      }
     }
 
     // One set of attributes, one for each jelly.
     const make = (cells: number) => new InstancedBufferAttribute(new Float32Array(n * cells), cells).setUsage(35048)
     const [aPos, aUp, aVel, aVel2, aCol, aAcc] = [make(4), make(4), make(4), make(4), make(4), make(4)]
-    const colors = PALETTE.map(([a, b]) => [new Color(a), new Color(b)])
+    const colors = PALETTE.map(([a, b]): [Color, Color] => [new Color(a), new Color(b)])
     list.forEach((q, i) => {
-      const [c1, c2] = colors[q.col]
+      const [c1, c2] = colors[q.col]!
       aCol.setXYZW(i, c1.r, c1.g, c1.b, q.seed)
       aAcc.setXYZW(i, c2.r, c2.g, c2.b, q.cnt)
     })
@@ -306,17 +307,26 @@ export const jellies: Event = {
     const index: Array<number> = []
     const NU = 56,
       NV = 22
-    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) parts.push(0, i / NU, j / NV, 0)
-    for (let j = 0; j < NV; j++)
+    for (let j = 0; j <= NV; j++) {
+      for (let i = 0; i <= NU; i++) {
+        parts.push(0, i / NU, j / NV, 0)
+      }
+    }
+    for (let j = 0; j < NV; j++) {
       for (let i = 0; i < NU; i++) {
         const k = i + (NU + 1) * j
         index.push(k, k + 1, k + NU + 1, k + 1, k + NU + 2, k + NU + 1)
       }
+    }
     const bell = { count: parts.length / 4, parts: parts.slice(), index: index.slice() }
     const NS = 20
     for (let j = 0; j < TENTACLES; j++) {
       const base = parts.length / 4
-      for (let k = 0; k <= NS; k++) for (const side of [-1, 1]) parts.push(1, j, k / NS, side)
+      for (let k = 0; k <= NS; k++) {
+        for (const side of [-1, 1]) {
+          parts.push(1, j, k / NS, side)
+        }
+      }
       for (let k = 0; k < NS; k++) {
         const a = base + k * 2
         index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
@@ -326,21 +336,28 @@ export const jellies: Event = {
       NW = 4
     for (let i = 0; i < ARMS; i++) {
       const base = parts.length / 4
-      for (let k = 0; k <= NA; k++) for (let w = 0; w <= NW; w++) parts.push(2, i, k / NA, (w / NW) * 2 - 1)
-      for (let k = 0; k < NA; k++)
+      for (let k = 0; k <= NA; k++) {
+        for (let w = 0; w <= NW; w++) {
+          parts.push(2, i, k / NA, (w / NW) * 2 - 1)
+        }
+      }
+      for (let k = 0; k < NA; k++) {
         for (let w = 0; w < NW; w++) {
           const a = base + k * (NW + 1) + w
           index.push(a, a + 1, a + NW + 1, a + 1, a + NW + 2, a + NW + 1)
         }
+      }
     }
     const shape = (p: ArrayLike<number>, ix: ArrayLike<number>) => {
       const g = new InstancedBufferGeometry()
       g.setAttribute('position', new BufferAttribute(new Float32Array((p.length / 4) * 3), 3))
       g.setAttribute('aPart', new BufferAttribute(new Float32Array(p), 4))
       g.setIndex(Array.from(ix))
-      for (const [k, a] of Object.entries({ aPos, aUp, aVel, aVel2, aCol, aAcc })) g.setAttribute(k, a)
+      for (const [k, a] of Object.entries({ aPos, aUp, aVel, aVel2, aCol, aAcc })) {
+        g.setAttribute(k, a)
+      }
       g.instanceCount = n
-      return g as unknown as BufferGeometry
+      return g
     }
     const level = { value: 1 }
     const uniforms = { uTime: h.u.uTime, uLevel: level }
@@ -376,7 +393,7 @@ export const jellies: Event = {
     yield* h.ready(group)
 
     h.say('Jellyfish drifting through the shop. Coolant levels normal')
-    const giant = list[0]
+    const giant = list[0]!
     const tmp = new Vector3()
     let t = 0
     // The camera comes to where the first giant is when it has arrived, from the side away from the town, so that the town is behind it.
@@ -393,8 +410,11 @@ export const jellies: Event = {
               q !== one && q.live && !q.done && q.R > 1.3 && q.fade > 0.4 && q.pos.z > roof - 16 && q.pos.z < roof + 6,
           )
           .sort((a, b) => a.pos.distanceTo(one.pos) - 6 * a.R - b.pos.distanceTo(one.pos) + 6 * b.R)[0]
-        if (next) one = next
-        else if (one.done || one.pos.z > roof + 34) return null
+        if (next) {
+          one = next
+        } else if (one.done || one.pos.z > roof + 34) {
+          return null
+        }
       }
       const k = 1 - Math.exp(-Math.max(0, t - then) * 0.9)
       then = t
@@ -406,14 +426,16 @@ export const jellies: Event = {
 
     return {
       see: sees,
-      update(dt, time, eye) {
+      update(dt, _time, eye) {
         t += dt
         level.value = 1.25 * (0.45 + 0.55 * h.night)
         let alive = 0
         for (let i = 0; i < n; i++) {
-          const q = list[i]
+          const q = list[i]!
           const tau = t - q.delay
-          if (q.done) continue
+          if (q.done) {
+            continue
+          }
           if (tau < 0) {
             q.fade = 0
             aVel2.setW(i, 0)
@@ -446,11 +468,13 @@ export const jellies: Event = {
                   [1, 0],
                   [0, -1],
                   [0, 1],
-                ][f]
-                tx = away[0] * 2.6
-                ty = away[1] * 2.6
+                ][f]!
+                tx = away[0]! * 2.6
+                ty = away[1]! * 2.6
                 tz *= 0.5
-              } else tz = Math.max(tz, Math.min(3.2, miss * 0.9))
+              } else {
+                tz = Math.max(tz, Math.min(3.2, miss * 0.9))
+              }
             }
             const k = 1 - Math.exp(-dt * 2.6)
             q.v.x += (tx - q.v.x) * k
@@ -465,7 +489,9 @@ export const jellies: Event = {
           if (out >= 1 || tau > q.dur * 1.6) {
             q.done = true
             q.fade = 0
-          } else alive++
+          } else {
+            alive++
+          }
           const scale = 1 - 0.6 * out
           // Turn and tilt, slowly.
           const [ta, tb] = [
@@ -479,50 +505,60 @@ export const jellies: Event = {
           aVel.setXYZW(i, q.vs.x, q.vs.y, q.vs.z, p)
           aVel2.setXYZW(i, q.vl.x, q.vl.y, q.vl.z, q.fade)
         }
-        for (const a of [aPos, aUp, aVel, aVel2]) a.needsUpdate = true
+        for (const a of [aPos, aUp, aVel, aVel2]) {
+          a.needsUpdate = true
+        }
 
         // The few that pass nearest to the buildings light them softly.
         if (dt > 0) {
-          let lit = 0
           for (let k = 0; k < 6; k++) {
             let best = -1,
               bd = 1e9
             for (let i = 0; i < n; i++) {
-              const q = list[i]
-              if (q.light === 1 || q.fade < 0.05 || q.R < 0.6 || q.done) continue
+              const q = list[i]!
+              if (q.light === 1 || q.fade < 0.05 || q.R < 0.6 || q.done) {
+                continue
+              }
               // How far it is from the part: the nearest of its walls, floors and roofs.
               const dx = Math.max(part.min.x - q.pos.x, 0, q.pos.x - part.max.x),
                 dy = Math.max(part.min.y - q.pos.y, 0, q.pos.y - part.max.y),
                 dz = Math.max(part.min.z - q.pos.z, 0, q.pos.z - part.max.z)
               const top = h.above(q.pos.x, q.pos.y)
               const d = Math.hypot(dx, dy, top > -1e8 ? Math.max(0, q.pos.z - top) : dz) - q.R
-              if (d > 16 + q.R * 2) continue
+              if (d > 16 + q.R * 2) {
+                continue
+              }
               if (d < bd) {
                 bd = d
                 best = i
               }
             }
-            if (best < 0) break
-            const q = list[best]
+            if (best < 0) {
+              break
+            }
+            const q = list[best]!
             q.light = 1
-            lit++
             tmp.copy(q.pos)
             h.lamp(
               tmp.x,
               tmp.y,
               tmp.z,
-              PALETTE[q.col][0],
+              PALETTE[q.col]![0],
               Math.min(1.6, 0.35 + q.R * 0.22) * q.fade * (0.3 + 0.7 * h.night),
               5 + q.R * 3.4,
             )
           }
-          for (const q of list) q.light = 0
+          for (const q of list) {
+            q.light = 0
+          }
           // Plankton about the ones that are near the eye.
           for (const q of list) {
-            if (q.fade < 0.1 || q.done || q.pos.distanceTo(eye) > 90) continue
+            if (q.fade < 0.1 || q.done || q.pos.distanceTo(eye) > 90) {
+              continue
+            }
             const k = (2.5 + q.R * 2.2) * dt * q.fade
             const r = q.R * 1.7
-            if (k > 0)
+            if (k > 0) {
               h.motes.burst(
                 'spore',
                 q.pos.x + (Math.random() - 0.5) * r * 2,
@@ -531,6 +567,7 @@ export const jellies: Event = {
                 k,
                 { size: 0.9 + q.R * 0.12, wide: Math.max(0.2, q.R * 0.2) },
               )
+            }
           }
         }
         return t < 150 && (alive > 0 || t < 35)

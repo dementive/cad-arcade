@@ -1,4 +1,5 @@
 /* Everything about bridges that moves while the town runs: the ones that open, the boats they open for, those that sway, and a needle. */
+import { must } from '../../../core/must'
 import { Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { lamp, type Materials, PLANKS } from '../render/kit'
 import type { Cars } from '../sim/cars'
@@ -38,15 +39,15 @@ const sloop = (hull: string, sail: string) => {
   }
   for (let i = 0; i < n; i++) {
     const [a, b] = [ring(i), ring(i + 1)]
-    m.quad(a[1], b[1], b[0], a[0], hull, PAINT).quad(b[2], a[2], a[3], b[3], hull, PAINT)
+    m.quad(a[1]!, b[1]!, b[0]!, a[0]!, hull, PAINT).quad(b[2]!, a[2]!, a[3]!, b[3]!, hull, PAINT)
     const [p, q] = [
       a.map(([x, y, z]): V3 => [x, y * 0.94, z - 0.02]),
       b.map(([x, y, z]): V3 => [x, y * 0.94, z - 0.02]),
     ]
-    m.quad(p[0], q[0], q[3], p[3], '#b08d5e', PLANKS)
+    m.quad(p[0]!, q[0]!, q[3]!, p[3]!, '#b08d5e', PLANKS)
   }
   const s = ring(0)
-  m.quad(s[3], s[2], s[1], s[0], hull, PAINT)
+  m.quad(s[3]!, s[2]!, s[1]!, s[0]!, hull, PAINT)
   m.box(-0.2, 0.22, -0.1, 0.1, 0.14, 0.26, '#f2ede0', PAINT).box(
     -0.16,
     0.18,
@@ -95,7 +96,7 @@ const sloop = (hull: string, sail: string) => {
   for (const [x, c] of [
     [-0.46, '#2f5f7a'],
     [-0.3, '#d99a34'],
-  ] as const)
+  ] as const) {
     m.cone([x, 0.05, 0.12], [x, 0.05, 0.31], 0.045, 0.035, c, undefined, 7).ball(
       x,
       0.05,
@@ -105,6 +106,7 @@ const sloop = (hull: string, sail: string) => {
       undefined,
       6,
     )
+  }
   return m
 }
 const SAILS: Array<[string, string]> = [
@@ -145,27 +147,26 @@ export class Spans {
   /** Water that has to stay free for the tall ones. */
   lanes: Array<{ x: number; y: number; z: number }> = []
   openings: Array<Opening> = []
-  private swaying: Array<Leaf> = []
-  private needles: Array<Leaf & { v: number; to: number; t: number; inverse: Matrix4 }> = []
-  private folk: Array<Folk> = []
+  private readonly swaying: Array<Leaf> = []
+  private readonly needles: Array<Leaf & { v: number; to: number; t: number; inverse: Matrix4 }> = []
+  private readonly folk: Array<Folk> = []
   /** A sound or a word when one begins to open. */
   onOpen: (b: Bridge) => void = () => {}
-  constructor(
-    bridges: Array<Bridge>,
-    moving: Array<Array<InstancedMesh>>,
-    materials: Materials,
-    readonly eye: Vector3,
-  ) {
+  readonly eye: Vector3
+  constructor(bridges: Array<Bridge>, moving: Array<Array<InstancedMesh>>, materials: Materials, eye: Vector3) {
+    this.eye = eye
     bridges.forEach((b, k) => {
-      const leaves = b.moving.map((_, i): Leaf => ({ mesh: moving[k][i], bridge: b, i }))
-      const how = (l: Leaf) => b.moving[l.i].moves[0].how
+      const leaves = b.moving.map((_, i): Leaf => ({ mesh: moving[k]![i]!, bridge: b, i }))
+      const how = (l: Leaf) => b.moving[l.i]!.moves[0]!.how
       this.swaying.push(...leaves.filter((l) => how(l) === 'sway'))
       const inverse = b.place.clone().invert()
       this.needles.push(
         ...leaves.filter((l) => how(l) === 'needle').map((l) => ({ ...l, v: 0.1, to: 0.1, t: 0, inverse })),
       )
-      if (!b.gap || !b.sail) return
-      const [hull, sail] = SAILS[this.openings.length % SAILS.length]
+      if (!b.gap || !b.sail) {
+        return
+      }
+      const [hull, sail] = SAILS[this.openings.length % SAILS.length]!
       const at = new Matrix4()
       const boat = meshOf(sloop(hull, sail), materials, [at], [b.a[0], b.a[1], b.a[2] - 1], 'boat')
       boat.castShadow = true
@@ -204,7 +205,7 @@ export class Spans {
     const p: Point = point()
     const v = new Vector3()
     for (const o of this.openings) {
-      const [a, b] = o.b.gap!
+      const [a, b] = must(o.b.gap, 'gap')
       const inside = (s: number, t: { at: (s: number, o: Point) => unknown }) => {
         t.at(s, p)
         v.set(p.x, p.y, p.z).applyMatrix4(o.inverse)
@@ -212,18 +213,21 @@ export class Spans {
       }
       for (const l of [...folk.net.lanes, ...folk.net.walks]) {
         let [from, to] = [Infinity, -Infinity]
-        for (let s = 0; s <= l.t.length; s += 0.12)
+        for (let s = 0; s <= l.t.length; s += 0.12) {
           if (inside(s, l.t)) {
             from = Math.min(from, s)
             to = Math.max(to, s)
           }
-        if (to > from) (l.gates ??= []).push({ from, to, gate: o.gate })
+        }
+        if (to > from) {
+          ;(l.gates ??= []).push({ from, to, gate: o.gate })
+        }
       }
     }
   }
   /** Is anybody on it, or under the bars? */
   private busy(o: Opening) {
-    const [a, b] = o.b.gap!
+    const [a, b] = must(o.b.gap, 'gap')
     const v = new Vector3()
     const on = (q: { x: number; y: number; z: number }, pad: number) => {
       v.set(q.x, q.y, q.z).applyMatrix4(o.inverse)
@@ -236,34 +240,41 @@ export class Spans {
     )
   }
   private moor(o: Opening, time: number) {
-    const v = _v.set(o.lane, o.at, o.water + 0.012 * Math.sin(time * 1.4 + o.b.id))
+    const v = v_.set(o.lane, o.at, o.water + 0.012 * Math.sin(time * 1.4 + o.b.id))
     o.boat.setMatrixAt(
       0,
-      _m
+      m_
         .copy(o.b.place)
-        .multiply(_n.makeTranslation(v.x, v.y, v.z))
-        .multiply(_n.makeRotationZ(o.how + (o.side > 0 ? Math.PI / 2 : -Math.PI / 2)))
-        .multiply(_n.makeRotationX(0.03 * Math.sin(time * 0.9 + o.b.id))),
+        .multiply(n_.makeTranslation(v.x, v.y, v.z))
+        .multiply(n_.makeRotationZ(o.how + (o.side > 0 ? Math.PI / 2 : -Math.PI / 2)))
+        .multiply(n_.makeRotationX(0.03 * Math.sin(time * 0.9 + o.b.id))),
     )
     o.boat.instanceMatrix.needsUpdate = true
-    o.boat.boundingSphere!.center.set(o.lane, o.at, o.water + 0.8).applyMatrix4(o.b.place)
+    must(o.boat.boundingSphere, 'boundingSphere')
+      .center.set(o.lane, o.at, o.water + 0.8)
+      .applyMatrix4(o.b.place)
   }
   private set(l: Leaf, t: number) {
-    const { moves } = l.bridge.moving[l.i]
-    moves.forEach((q, i) => l.mesh.setMatrixAt(i, moved(l.bridge.place, q, t, _m)))
+    const { moves } = l.bridge.moving[l.i]!
+    moves.forEach((q, i) => l.mesh.setMatrixAt(i, moved(l.bridge.place, q, t, m_)))
     l.mesh.instanceMatrix.needsUpdate = true
   }
   /** Opens now, or as soon as everybody is off it. */
   ring(o: Opening) {
-    if (o.state === 'shut') o.next = 0
+    if (o.state === 'shut') {
+      o.next = 0
+    }
   }
 
   update(dt: number, time: number) {
-    if (!dt) return
+    if (dt === 0) {
+      return
+    }
     for (const l of this.swaying) {
       const { a, b, long } = l.bridge
-      if (Math.hypot((a[0] + b[0]) / 2 - this.eye.x, (a[1] + b[1]) / 2 - this.eye.y, a[2] - this.eye.z) > 70 + long)
+      if (Math.hypot((a[0] + b[0]) / 2 - this.eye.x, (a[1] + b[1]) / 2 - this.eye.y, a[2] - this.eye.z) > 70 + long) {
         continue
+      }
       this.set(l, Math.sin(time * 1.25 + l.bridge.id) * 0.7 + Math.sin(time * 2.1 + 1) * 0.3)
     }
     for (const n of this.needles) {
@@ -271,7 +282,7 @@ export class Spans {
       if (n.t < 0) {
         // It shows what the bridge is carrying: a person is one line, a car is five.
         n.t = 0.5
-        const v = _v
+        const v = v_
         const on = (q: { x: number; y: number; z: number }) => {
           v.set(q.x, q.y, q.z).applyMatrix4(n.inverse)
           return v.x > 0 && v.x < n.bridge.long && Math.abs(v.y) < n.bridge.half && Math.abs(v.z) < 1.5
@@ -288,9 +299,13 @@ export class Spans {
       }
       const was = n.v
       n.v += (n.to + 0.015 * Math.sin(time * 9) - n.v) * Math.min(1, dt * 3)
-      if (Math.abs(n.v - was) > 1e-4) this.set(n, n.v)
+      if (Math.abs(n.v - was) > 1e-4) {
+        this.set(n, n.v)
+      }
     }
-    for (const o of this.openings) this.open(o, dt, time)
+    for (const o of this.openings) {
+      this.open(o, dt, time)
+    }
   }
   private open(o: Opening, dt: number, time: number) {
     o.t += dt
@@ -314,23 +329,42 @@ export class Spans {
           o.next = 20
           go('shut')
         }
-      } else if (o.t > 1.2) go('up')
+      } else if (o.t > 1.2) {
+        go('up')
+      }
     } else if (o.state === 'up') {
       const t = Math.min(1, o.t / 1.6)
-      for (const l of o.bars) this.set(l, smooth(t))
-      if (o.t > 1.6) for (const l of o.leaves) this.set(l, smooth((o.t - 1.6) / 5))
-      if (o.t > 6.8) go('open')
+      for (const l of o.bars) {
+        this.set(l, smooth(t))
+      }
+      if (o.t > 1.6) {
+        for (const l of o.leaves) {
+          this.set(l, smooth((o.t - 1.6) / 5))
+        }
+      }
+      if (o.t > 6.8) {
+        go('open')
+      }
     } else if (o.state === 'open') {
       const goal = o.side > 0 ? o.to : o.from
       const left = Math.abs(goal - o.at)
       const v = Math.min(0.95, 0.15 + o.t * 0.4, 0.12 + left * 0.8)
       o.at += Math.sign(goal - o.at) * Math.min(left, v * dt)
       const past = o.at * o.side > o.b.half + 0.75
-      if (past && left < 0.05) go('down')
-      else if (past && o.t > 60) go('down')
+      if (past && left < 0.05) {
+        go('down')
+      } else if (past && o.t > 60) {
+        go('down')
+      }
     } else {
-      for (const l of o.leaves) this.set(l, 1 - smooth(o.t / 5))
-      if (o.t > 5) for (const l of o.bars) this.set(l, 1 - smooth((o.t - 5) / 1.4))
+      for (const l of o.leaves) {
+        this.set(l, 1 - smooth(o.t / 5))
+      }
+      if (o.t > 5) {
+        for (const l of o.bars) {
+          this.set(l, 1 - smooth((o.t - 5) / 1.4))
+        }
+      }
       // She turns round where she lies, for the way back.
       o.how = Math.PI * smooth((o.t - 1) / 5)
       if (o.t > 6.5) {
@@ -344,4 +378,4 @@ export class Spans {
     this.moor(o, time)
   }
 }
-const [_m, _n, _v] = [new Matrix4(), new Matrix4(), new Vector3()]
+const [m_, n_, v_] = [new Matrix4(), new Matrix4(), new Vector3()]

@@ -1,4 +1,5 @@
 /** The sky through the day: colors for each hour and each mood of the weather, and where the sun stands. */
+import { must, or } from '../../../core/must'
 import {
   BackSide,
   Color,
@@ -261,6 +262,19 @@ export const sunSide = (hour: number): [number, number] => {
   return [Math.cos(arc), -Math.sin(arc) * Math.cos(TILT) - 0.16]
 }
 
+/** What the dome's own shaders read, kept apart from the rest so each is typed. */
+const domeOwn = () => ({
+  sunCol: { value: new Color() },
+  night: { value: 0 },
+  wisps: { value: 1 },
+  uEnv: { value: 0 },
+  uFar: { value: new Vector4(-2400, -600, 90, 0) },
+  uFarB: { value: new Vector4(0.5, 16000, 0, 0) },
+  uFarC: { value: 0 },
+  uHigh: { value: new Vector2() },
+  uFarPx: { value: new Vector2(1, 1) },
+})
+
 /** Sun, moon, stars, weather and the light they give. */
 export class Sky {
   group = new Group()
@@ -274,38 +288,55 @@ export class Sky {
   /** 1 while the sun is low in the evening. */
   low = 0
   private lowSun = 0
-  private tint = new Color()
-  private shade = new Color()
+  private readonly tint = new Color()
+  private readonly shade = new Color()
   exposure = 1
-  private dome: ShaderMaterial
-  private distance: ShaderMaterial
-  private farScene = new Scene()
-  private stars = new NightSky()
-  private sea = new Sea()
+  private readonly dome: ShaderMaterial
+  private readonly distance: ShaderMaterial
+  private readonly farScene = new Scene()
+  private readonly stars = new NightSky()
+  private readonly sea = new Sea()
   /** What is worked out before the curtain goes up. */
-  private parts = [new Land(), this.sea, new Deck(), new Puffs(), new High(), this.stars]
+  private readonly parts = [new Land(), this.sea, new Deck(), new Puffs(), new High(), this.stars]
   private seed = 1
-  private moon = new Vector3()
-  private picture = new WebGLRenderTarget(2, 2, { type: HalfFloatType, depthBuffer: false })
-  private envScene = new Scene()
+  private readonly moon = new Vector3()
+  private readonly picture = new WebGLRenderTarget(2, 2, { type: HalfFloatType, depthBuffer: false })
+  private readonly envScene = new Scene()
   private pmrem: PMREMGenerator | null = null
   private env: WebGLRenderTarget | null = null
   private envHour = -99
   private envMood = -99
   /** Dark clouds by day: lamps go on. */
   gloom = 0
-  weather!: Weather
-  volume!: Volume
-  falling!: Falling
-  lights!: Lights
-  private lit = new Vector3()
-  private c = { a: new Color(), b: new Color() }
+  private weatherOf: Weather | undefined
+  private volumeOf: Volume | undefined
+  private fallingOf: Falling | undefined
+  private lightsOf: Lights | undefined
+  /** Once `open` has run. */
+  get weather(): Weather {
+    return must(this.weatherOf, 'weather')
+  }
+  get volume(): Volume {
+    return must(this.volumeOf, 'volume')
+  }
+  get falling(): Falling {
+    return must(this.fallingOf, 'falling')
+  }
+  get lights(): Lights {
+    return must(this.lightsOf, 'lights')
+  }
+  private readonly own = domeOwn()
+  private readonly lit = new Vector3()
+  private readonly c = { a: new Color(), b: new Color() }
   hour = 0
-  constructor(
-    readonly u: Uniforms,
-    readonly center: Vector3,
-    readonly size: Vector3,
-  ) {
+  readonly u: Uniforms
+  readonly center: Vector3
+  readonly size: Vector3
+  constructor(u: Uniforms, center: Vector3, size: Vector3) {
+    this.u = u
+    this.center = center
+    this.size = size
+    const { own } = this
     const uniforms: Record<string, { value: unknown }> = {
       uAtmo: u.uAtmo,
       uAtmoK: u.uAtmoK,
@@ -315,25 +346,19 @@ export class Sky {
       uSkyGlow: u.uSkyGlow,
       uDomeSun: u.uDomeSun,
       uDomeLow: u.uDomeLow,
-      moonDir: { value: new Vector3() },
-      sunCol: { value: new Color() },
-      night: { value: 0 },
-      wisps: { value: 1 },
       uTime: u.uTime,
-      uEnv: { value: 0 },
       uAmbDown: u.uAmbDown,
       uSunCol: u.uSunCol,
       uAmbUp: u.uAmbUp,
-      uFar: { value: new Vector4(-2400, -600, 90, 0) },
-      uFarB: { value: new Vector4(0.5, 16000, 0, 0) },
-      uFarC: { value: 0 },
-      uHigh: { value: new Vector2() },
+      ...own,
       uFarTint: { value: this.tint },
       uFarShade: { value: this.shade },
     }
-    for (const part of this.parts) Object.assign(uniforms, part.uniforms)
+    for (const part of this.parts) {
+      Object.assign(uniforms, part.uniforms)
+    }
     uniforms.uFarPic = { value: this.picture.texture }
-    uniforms.uFarPx = { value: new Vector2(1, 1) }
+    uniforms.uFarPx = own.uFarPx
     const vertexShader =
       'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }'
     // Two parts. What is far and hazy, the air, the world below and the high clouds, goes into a smaller picture: nobody sees the difference, and it is dear.
@@ -414,30 +439,29 @@ export class Sky {
     seed: number,
   ): Steps {
     const { u } = this
-    this.weather = new Weather(min, max, biomes, top, seed)
+    const weather = new Weather(min, max, biomes, top, seed)
+    this.weatherOf = weather
     this.seed = seed
-    const far = this.dome.uniforms.uFar.value as Vector4
+    const far = this.own.uFar.value
     far.set(min.z - 2400, min.z - 650, 54, far.w)
-    ;(this.dome.uniforms.uFarB.value as Vector4).set(
-      0.5,
-      21000,
-      ((seed * 7919) % 5000) - 2500,
-      ((seed * 104729) % 5000) - 2500,
-    )
-    yield* this.weather.settle()
+    this.own.uFarB.value.set(0.5, 21000, ((seed * 7919) % 5000) - 2500, ((seed * 104729) % 5000) - 2500)
+    yield* weather.settle()
     yield
-    this.volume = new Volume(u, this.weather, min, max)
+    const volume = new Volume(u, weather, min, max)
+    this.volumeOf = volume
     yield
-    yield* this.volume.survey(top)
+    yield* volume.survey(top)
     yield
-    this.falling = new Falling(u, this.weather, top)
-    yield* this.falling.open()
+    const falling = new Falling(u, weather, top)
+    this.fallingOf = falling
+    yield* falling.open()
     yield
-    this.lights = new Lights(u, this.weather, this.volume, min, max, top)
-    u.uLay.value = this.weather.lay
-    u.uLayBox.value = this.weather.ground
-    u.uGale.value = this.weather.gale
-    this.group.add(this.falling.group, this.lights.group)
+    const lights = new Lights(u, weather, volume, min, max, top)
+    this.lightsOf = lights
+    u.uLay.value = weather.lay
+    u.uLayBox.value = weather.ground
+    u.uGale.value = weather.gale
+    this.group.add(falling.group, lights.group)
   }
 
   /** Clouds move, fronts pass, things fall. `dt` for what you see, `days` for how fast the weather changes. */
@@ -484,52 +508,56 @@ export class Sky {
   /** 1 when the stars are out. */
   dark = 0
   private atmEl = -9
-  private atmRaw = new Array<number>(ROWS * COLS * 3).fill(0)
-  private atmKey = { top: new Color(), low: new Color(), glow: new Color() }
+  private readonly atmRaw = new Array<number>(ROWS * COLS * 3).fill(0)
+  private readonly atmKey = { top: new Color(), low: new Color(), glow: new Color() }
   /** The clear sky for this sun, fitted to the colors of the hour: deep at the top, bright and hazy at the horizon. */
   private air(el: number, top: Color, low: Color, glow: Color) {
     const { atmRaw: raw, atmKey: k } = this
-    if (Math.abs(el - this.atmEl) < 0.0012 && k.top.equals(top) && k.low.equals(low) && k.glow.equals(glow)) return
+    if (Math.abs(el - this.atmEl) < 0.0012 && k.top.equals(top) && k.low.equals(low) && k.glow.equals(glow)) {
+      return
+    }
     this.atmEl = el
     k.top.copy(top)
     k.low.copy(low)
     k.glow.copy(glow)
-    if (el < -0.14) return
+    if (el < -0.14) {
+      return
+    }
     scatter(el, raw)
     const lum = (r: number, g: number, b: number) => r * 0.3 + g * 0.6 + b * 0.1
     const zen = (ROWS - 1) * COLS * 3
-    const gain = Math.min(40, lum(top.r, top.g, top.b) / Math.max(1e-9, lum(raw[zen], raw[zen + 1], raw[zen + 2])))
+    const gain = Math.min(40, lum(top.r, top.g, top.b) / Math.max(1e-9, lum(raw[zen]!, raw[zen + 1]!, raw[zen + 2]!)))
     const near = 1 * COLS * 3 + (COLS - 1) * 3
-    const hl = lum(raw[near], raw[near + 1], raw[near + 2]) || 1
-    const ll = lum(low.r, low.g, low.b) || 1
+    const hl = or(lum(raw[near]!, raw[near + 1]!, raw[near + 2]!), 1)
+    const ll = or(lum(low.r, low.g, low.b), 1)
     const clamp = (x: number) => Math.min(1.7, Math.max(0.6, x))
     const warm = Math.min(1, Math.max(0, ((low.r - low.b) / (lum(low.r, low.g, low.b) + 0.01)) * 1.1))
     const cap = 1.5 * lum(low.r, low.g, low.b) + 3 * lum(glow.r, glow.g, glow.b) + 0.06
     const out = this.u.uAtmo.value
     for (let i = 0; i < ROWS; i++) {
-      const w = Math.min(1, Math.max(0, (ROW_E[i] - 0.1) / 0.9))
+      const w = Math.min(1, Math.max(0, (ROW_E[i]! - 0.1) / 0.9))
       for (let j = 0; j < COLS; j++) {
         const at = (i * COLS + j) * 3
         const c = [0, 1, 2].map((q) => {
-          const t = clamp([top.r, top.g, top.b][q] / Math.max(1e-9, raw[zen + q] * gain))
-          const l = clamp([low.r, low.g, low.b][q] / ll / (raw[near + q] / hl))
-          return raw[at + q] * gain * (Math.pow(t, 0.55) * w + Math.pow(l, 0.55) * (1 - w))
+          const t = clamp([top.r, top.g, top.b][q]! / Math.max(1e-9, raw[zen + q]! * gain))
+          const l = clamp([low.r, low.g, low.b][q]! / ll / (raw[near + q]! / hl))
+          return raw[at + q]! * gain * (Math.pow(t, 0.55) * w + Math.pow(l, 0.55) * (1 - w))
         })
         // By day the haze at the horizon is the color of the hour: scattering alone makes it greenish.
         const k = (0.8 - 0.3 * w) * (1 - warm),
-          lc = lum(c[0], c[1], c[2]),
-          tl = lum(top.r, top.g, top.b) || 1
+          lc = lum(c[0]!, c[1]!, c[2]!),
+          tl = or(lum(top.r, top.g, top.b), 1)
         ;[low.r, low.g, low.b].forEach((v, q) => {
-          c[q] += (((v / ll) * (1 - w) + ([top.r, top.g, top.b][q] / tl) * w) * lc - c[q]) * k
+          c[q]! += (((v / ll) * (1 - w) + ([top.r, top.g, top.b][q]! / tl) * w) * lc - c[q]!) * k
         })
         // Gold at the horizon and blue above would meet in a muddy green: between them the air is peach and rose.
-        const bell = Math.exp(-(((ROW_E[i] - 0.25) / 0.2) ** 2)) * warm
-        c[0] *= 1 + 0.12 * bell + 0.07 * warm * (1 - w)
-        c[1] *= 1 - 0.16 * bell - 0.05 * warm * (1 - w)
-        c[2] *= 1 + 0.03 * bell
-        const L = lum(c[0], c[1], c[2])
+        const bell = Math.exp(-(((ROW_E[i]! - 0.25) / 0.2) ** 2)) * warm
+        c[0]! *= 1 + 0.12 * bell + 0.07 * warm * (1 - w)
+        c[1]! *= 1 - 0.16 * bell - 0.05 * warm * (1 - w)
+        c[2]! *= 1 + 0.03 * bell
+        const L = lum(c[0]!, c[1]!, c[2]!)
         const s = L > 1e-9 ? (cap * (1 - Math.exp(-L / cap))) / L : 1
-        out[i * COLS + j].set(c[0] * s, c[1] * s, c[2] * s)
+        out[i * COLS + j]!.set(c[0]! * s, c[1]! * s, c[2]! * s)
       }
     }
   }
@@ -537,8 +565,9 @@ export class Sky {
   /** `hour` is 0..24. Everything about the light follows from it, and from the weather. */
   set(hour: number) {
     this.hour = hour
-    const m = this.weather?.mean
-    const part = this.weather?.part
+    const { weatherOf } = this
+    const m = weatherOf?.mean
+    const part = weatherOf?.part
     // How far each kind of weather has got with the colour of the air.
     const over = m ? smooth(0.45, 0.95, m.cover) : 0
     const storm = m ? m.dark * over : 0
@@ -549,14 +578,16 @@ export class Sky {
     const heat = m ? m.heat : 0
     const { u } = this
     let i = 0
-    while (i < KEYS.length - 2 && KEYS[i + 1].h <= hour) i++
-    const a = KEYS[i]
-    const b = KEYS[i + 1]
+    while (i < KEYS.length - 2 && KEYS[i + 1]!.h <= hour) {
+      i++
+    }
+    const a = KEYS[i]!
+    const b = KEYS[i + 1]!
     const t = smooth(0, 1, (hour - a.h) / (b.h - a.h)) * 0.5 + ((hour - a.h) / (b.h - a.h)) * 0.5
     const mix = (k: 'top' | 'low' | 'sun' | 'sky' | 'ground' | 'cloud' | 'halo' | 'shade', out: Color) =>
       out.copy(this.c.a.set(a[k])).lerp(this.c.b.set(b[k]), t)
     const num = (k: 'power' | 'fill') => a[k] + (b[k] - a[k]) * t
-    const d = this.dome.uniforms
+    const d = this.own
     mix('top', u.uSkyTop.value)
     mix('low', u.uSkyLow.value)
     mix('halo', u.uSkyGlow.value)
@@ -577,7 +608,7 @@ export class Sky {
     const marc = Math.min(1, nightHour) * Math.PI
     const moonDir = this.moon.set(Math.cos(marc) * 0.8, -0.45, 0.32 + Math.sin(marc) * 0.72).normalize()
     // The moon one sees goes lower than the one that lights the streets, or it would hardly ever be in the picture.
-    ;(d.moonDir.value as Vector3).set(Math.cos(marc) * 0.8, -0.45, 0.17 + Math.sin(marc) * 0.24).normalize()
+    this.stars.uniforms.moonDir.value.set(Math.cos(marc) * 0.8, -0.45, 0.17 + Math.sin(marc) * 0.24).normalize()
     const night = 1 - smooth(5.4, 7, hour) + smooth(18.3, 19.8, hour)
     d.night.value = night
     const isSun = hour > 5.9 && hour < 19.35
@@ -585,7 +616,9 @@ export class Sky {
     const fadeSun = Math.min(smooth(5.9, 6.6, hour), 1 - smooth(18.7, 19.35, hour))
     const fadeMoon = hour > 12 ? smooth(19.35, 20.4, hour) : 1 - smooth(5, 5.9, hour)
     this.dir.copy(isSun ? sunDir : moonDir)
-    if (this.dir.z < 0.1) this.dir.setZ(0.1).normalize()
+    if (this.dir.z < 0.1) {
+      this.dir.setZ(0.1).normalize()
+    }
     // Clouds have a shade of their own, place by place: this is only what hangs in the air itself.
     const cloudy = (1 - dust * 0.5) * (1 - fog * 0.35) * (1 - snow * 0.2)
     this.dark = night
@@ -606,21 +639,20 @@ export class Sky {
     mix('shade', shade).multiplyScalar(0.86)
     // The world below goes away under a closed sky, in fog and in dust.
     const farK = (1 - fog * 0.95) * (1 - dust)
-    this.dome.uniforms.uFarC.value = smooth(0.48, 0.85, m ? m.cover : 0)
-    ;(this.dome.uniforms.uFar.value as Vector4).w = farK
-    ;(this.dome.uniforms.uFarB.value as Vector4).x = 0.6 + 0.3 * (m ? Math.min(1, m.cover * 1.3) : 0.3)
+    d.uFarC.value = smooth(0.48, 0.85, m ? m.cover : 0)
+    d.uFar.value.w = farK
+    d.uFarB.value.x = 0.6 + 0.3 * (m ? Math.min(1, m.cover * 1.3) : 0.3)
     // High cloud: hardly any when it is clear, more as it fills up, none of these where the sky has closed.
     const cov = m ? m.cover : 0.1
-    const high = (1 - this.dome.uniforms.uFarC.value) * (1 - fog) * (1 - dust)
-    ;(this.dome.uniforms.uHigh.value as Vector2).set(
-      high * smooth(0.08, 0.6, cov),
-      high * (0.2 + 0.8 * smooth(0.1, 0.55, cov)),
-    )
-    this.dome.uniforms.wisps.value = (1 - over) * (1 - dust) * (m ? 0.4 + 0.6 * smooth(0, 0.3, m.cover) : 1)
+    const high = (1 - d.uFarC.value) * (1 - fog) * (1 - dust)
+    d.uHigh.value.set(high * smooth(0.08, 0.6, cov), high * (0.2 + 0.8 * smooth(0.1, 0.55, cov)))
+    d.wisps.value = (1 - over) * (1 - dust) * (m ? 0.4 + 0.6 * smooth(0, 0.3, m.cover) : 1)
     const day = 0.07 + 0.85 * (1 - night)
     // A low sun still colours what is grey.
     const veil = (mood: Color, k: number, clouds = k) => {
-      if (k < 0.003 && clouds < 0.003) return
+      if (k < 0.003 && clouds < 0.003) {
+        return
+      }
       const g = this.c.a.copy(mood).multiplyScalar(day)
       u.uSkyTop.value.lerp(g, k * 0.86)
       u.uSkyLow.value.lerp(this.c.b.copy(g).multiplyScalar(1.12), k * 0.8)
@@ -633,11 +665,12 @@ export class Sky {
     veil(MOODS.storm, storm * 0.95)
     veil(MOODS.snow, snow * 0.8, snow * 0.4)
     // Blue first turns pale and only then tan, or it would go by way of mauve.
-    if (dust > 0)
+    if (dust > 0) {
       for (const c of [u.uSkyTop.value, u.uSkyLow.value]) {
         const l = c.r * 0.3 + c.g * 0.6 + c.b * 0.1
         c.lerp(this.c.b.setRGB(l * 1.12, l, l * 0.78), smooth(0, 0.3, dust))
       }
+    }
     veil(MOODS.dust, dust * 0.86, dust * 0.5)
     veil(MOODS.mist, mist * 0.6, mist * 0.3)
     if (heat > 0) {
@@ -700,12 +733,13 @@ export class Sky {
     const on = Math.max(smooth(16.9, 18.7, hour) + 1 - smooth(5.7, 6.7, hour), this.gloom * 0.8)
     u.uLampCol.value.setRGB(1.12, 0.7, 0.36).multiplyScalar(on * (1 + this.far * 0.9))
     u.uWhole.value = this.far
-    if (this.volume) {
-      const o = this.volume.u
+    const { volumeOf } = this
+    if (volumeOf) {
+      const o = volumeOf.u
       // A sea of clouds lies under the city at daybreak, and whenever there is fog.
-      this.volume.sea = Math.max(smooth(3.2, 5, hour) * (1 - smooth(8, 10.5, hour)) * 0.8, fog * 0.95)
+      volumeOf.sea = Math.max(smooth(3.2, 5, hour) * (1 - smooth(8, 10.5, hour)) * 0.8, fog * 0.95)
       // Light shows on its way down where the air is damp and the clouds have gaps, most of all from a low sun.
-      this.volume.beam = m
+      volumeOf.beam = m
         ? 0.0006 *
           (0.25 + 0.75 * Math.min(1, m.fall * 1.6 + m.fog)) *
           smooth(0.25, 0.45, m.cover) *
@@ -720,24 +754,27 @@ export class Sky {
       o.uHalo.value.setFromColor(this.c.a.copy(u.uSkyGlow.value).multiplyScalar(isSun ? 1.5 : 0.5))
     }
     // The night is blue-black, not blue: less color, and darker. Whatever fades into the sky far away fades into the same.
-    if (night > 0.004)
+    if (night > 0.004) {
       for (const c of [u.uSkyTop.value, u.uSkyLow.value, u.uSkyGlow.value]) {
         const l = c.r * 0.3 + c.g * 0.6 + c.b * 0.1
         c.lerp(this.c.b.setRGB(l * 0.82, l * 0.93, l * 1.12), 0.6 * night).multiplyScalar(1 - 0.5 * night)
       }
+    }
     return night
   }
 
   /** The far part of the sky, before the city itself is drawn into a picture `w` by `h`. */
   paint(gl: WebGLRenderer, camera: PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w * 0.6), Math.ceil(h * 0.6)]
-    if (this.picture.width !== a || this.picture.height !== b) this.picture.setSize(a, b)
-    ;(this.dome.uniforms.uFarPx.value as Vector2).set(1 / w, 1 / h)
+    if (this.picture.width !== a || this.picture.height !== b) {
+      this.picture.setSize(a, b)
+    }
+    this.own.uFarPx.value.set(1 / w, 1 / h)
     // The sky hangs round whoever looks at it.
     this.stars.update(this.dark)
-    const at = this.dome.uniforms.uFarB.value as Vector4
+    const at = this.own.uFarB.value
     this.sea.update(this.u.uTime.value, at.z, at.w)
-    for (const o of [this.farScene.children[0], this.group.children[0], this.stars.group]) {
+    for (const o of [this.farScene.children[0]!, this.group.children[0]!, this.stars.group]) {
       o.position.copy(camera.position)
       o.updateMatrixWorld(true)
     }
@@ -758,26 +795,30 @@ export class Sky {
   /** Reflections of the current sky, redone when the light has changed enough. */
   updateEnv(gl: WebGLRenderer, scene: Scene) {
     const gap = Math.abs(this.hour - this.envHour)
-    const mood = this.weather ? this.weather.mean.cover + this.weather.part.dust : 0
-    if (gap < 0.25 && Math.abs(mood - this.envMood) < 0.2) return
+    const mood = this.weatherOf ? this.weatherOf.mean.cover + this.weatherOf.part.dust : 0
+    if (gap < 0.25 && Math.abs(mood - this.envMood) < 0.2) {
+      return
+    }
     this.envHour = this.hour
     this.envMood = mood
     this.pmrem ??= new PMREMGenerator(gl)
     const old = this.env
-    this.dome.uniforms.uEnv.value = 1
+    this.own.uEnv.value = 1
     this.env = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 10, { size: 128 })
-    this.dome.uniforms.uEnv.value = 0
+    this.own.uEnv.value = 0
     scene.environment = this.env.texture
     old?.dispose()
   }
   dispose() {
     this.picture.dispose()
-    for (const part of this.parts) part.dispose()
+    for (const part of this.parts) {
+      part.dispose()
+    }
     this.distance.dispose()
     this.env?.dispose()
-    this.weather?.dispose()
-    this.volume?.dispose()
-    this.falling?.dispose()
+    this.weatherOf?.dispose()
+    this.volumeOf?.dispose()
+    this.fallingOf?.dispose()
     this.pmrem?.dispose()
     this.sun.dispose()
   }

@@ -1,5 +1,7 @@
 // The tools makeMap cuts a part up with: refining the mesh, spreading distances from seeds, settling the borders and measuring how open a place is.
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { must, or } from '../../core/must'
+import { DoubleSide, type Intersection, Ray, Vector3 } from 'three'
+import type { MeshBVH, MeshBVHOptions } from 'three-mesh-bvh'
 import type { Shape } from './map'
 
 /** Corners of the fine mesh, one per CAD face they are on, and what they touch. */
@@ -18,6 +20,15 @@ export interface Graph {
 
 export const DOWN = new Vector3(0, 0, 1)
 
+/** A tree of triangles. The installed typings leave out its `indirect` option. */
+export const indirect = (more: MeshBVHOptions = {}): MeshBVHOptions & { indirect: boolean } => ({
+  ...more,
+  indirect: true,
+})
+
+/** The first thing a ray hits: the BVH answers null for none, which its typings do not say. */
+export const first = (bvh: MeshBVH, ray: Ray): Intersection | null => bvh.raycastFirst(ray, DoubleSide)
+
 /** Cuts the part's triangles until no side is longer than `limit`. Neighbours stay joined corner to corner. */
 export const refine = (part: Shape, limit: number) => {
   const pos = part.geometry.getAttribute('position').array
@@ -30,14 +41,18 @@ export const refine = (part: Shape, limit: number) => {
     const [i, j, k] = [Math.floor(x / cell), Math.floor(y / cell), Math.floor(z / cell)]
     const same = (v: number | undefined) =>
       v !== undefined &&
-      Math.abs(xs[v * 3] - x) < cell &&
-      Math.abs(xs[v * 3 + 1] - y) < cell &&
-      Math.abs(xs[v * 3 + 2] - z) < cell
+      Math.abs(xs[v * 3]! - x) < cell &&
+      Math.abs(xs[v * 3 + 1]! - y) < cell &&
+      Math.abs(xs[v * 3 + 2]! - z) < cell
     const here = grid.get(key3(i, j, k))
-    if (same(here)) return here!
+    if (same(here)) {
+      return must(here, 'here')
+    }
     for (let a = 0; a < 27; a++) {
       const v = grid.get(key3(i + (a % 3) - 1, j + (((a / 3) | 0) % 3) - 1, k + ((a / 9) | 0) - 1))
-      if (same(v)) return v!
+      if (same(v)) {
+        return must(v, 'v')
+      }
     }
     const v = xs.length / 3
     xs.push(x, y, z)
@@ -50,83 +65,96 @@ export const refine = (part: Shape, limit: number) => {
   let face: Array<number> = []
   part.model.regions.forEach((r, f) => {
     for (let t = r.triangles.start; t < r.triangles.end; t++) {
-      const v = [0, 1, 2].map((c) => weld(pos[t * 9 + c * 3], pos[t * 9 + c * 3 + 1], pos[t * 9 + c * 3 + 2]))
-      if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue
+      const v = [0, 1, 2].map((c) => weld(pos[t * 9 + c * 3]!, pos[t * 9 + c * 3 + 1]!, pos[t * 9 + c * 3 + 2]!))
+      if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) {
+        continue
+      }
       tri.push(...v)
-      for (let c = 0; c < 9; c++) nrm.push(nor[t * 9 + c])
+      for (let c = 0; c < 9; c++) {
+        nrm.push(nor[t * 9 + c]!)
+      }
       face.push(f)
     }
   })
   const long = (a: number, b: number) =>
-    (xs[a * 3] - xs[b * 3]) ** 2 + (xs[a * 3 + 1] - xs[b * 3 + 1]) ** 2 + (xs[a * 3 + 2] - xs[b * 3 + 2]) ** 2
+    (xs[a * 3]! - xs[b * 3]!) ** 2 + (xs[a * 3 + 1]! - xs[b * 3 + 1]!) ** 2 + (xs[a * 3 + 2]! - xs[b * 3 + 2]!) ** 2
   for (let pass = 0; pass < 12; pass++) {
     const mids = new Map<number, number>()
     const BIG = 0x4000000
     // Split what is long now; a long thin triangle loses its long sides first.
     const cut = (a: number, b: number, most: number) => {
       const l = long(a, b)
-      if (l <= limit * limit || l < most * 0.45) return -1
+      if (l <= limit * limit || l < most * 0.45) {
+        return -1
+      }
       const key = a < b ? a * BIG + b : b * BIG + a
       let m = mids.get(key)
       if (m === undefined) {
         m = xs.length / 3
-        xs.push((xs[a * 3] + xs[b * 3]) / 2, (xs[a * 3 + 1] + xs[b * 3 + 1]) / 2, (xs[a * 3 + 2] + xs[b * 3 + 2]) / 2)
+        xs.push(
+          (xs[a * 3]! + xs[b * 3]!) / 2,
+          (xs[a * 3 + 1]! + xs[b * 3 + 1]!) / 2,
+          (xs[a * 3 + 2]! + xs[b * 3 + 2]!) / 2,
+        )
         mids.set(key, m)
       }
       return m
     }
     // An edge is cut when either of its triangles wants it cut: ask everybody first.
     for (let t = 0; t < tri.length; t += 3) {
-      const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]]
+      const [a, b, c] = [tri[t]!, tri[t + 1]!, tri[t + 2]!]
       const most = Math.max(long(a, b), long(b, c), long(c, a))
       cut(a, b, most)
       cut(b, c, most)
       cut(c, a, most)
     }
-    if (!mids.size) break
+    if (mids.size === 0) {
+      break
+    }
     const mid = (a: number, b: number) => mids.get(a < b ? a * BIG + b : b * BIG + a) ?? -1
     const [tri2, nrm2, face2]: [Array<number>, Array<number>, Array<number>] = [[], [], []]
     for (let t = 0; t < tri.length; t += 3) {
-      const v = [tri[t], tri[t + 1], tri[t + 2]]
-      const n = [0, 1, 2].map((c) => [nrm[t * 3 + c * 3], nrm[t * 3 + c * 3 + 1], nrm[t * 3 + c * 3 + 2]])
-      const m = [mid(v[0], v[1]), mid(v[1], v[2]), mid(v[2], v[0])]
+      const v = [tri[t]!, tri[t + 1]!, tri[t + 2]!]
+      const n = [0, 1, 2].map((c) => [nrm[t * 3 + c * 3]!, nrm[t * 3 + c * 3 + 1]!, nrm[t * 3 + c * 3 + 2]!])
+      const m = [mid(v[0]!, v[1]!), mid(v[1]!, v[2]!), mid(v[2]!, v[0]!)]
       const half = (i: number, j: number) => {
-        const s = [n[i][0] + n[j][0], n[i][1] + n[j][1], n[i][2] + n[j][2]]
-        const l = Math.hypot(...s) || 1
-        return [s[0] / l, s[1] / l, s[2] / l]
+        const s = [n[i]![0]! + n[j]![0]!, n[i]![1]! + n[j]![1]!, n[i]![2]! + n[j]![2]!]
+        const l = or(Math.hypot(...s), 1)
+        return [s[0]! / l, s[1]! / l, s[2]! / l]
       }
       const put = (a: number, na: Array<number>, b: number, nb: Array<number>, c: number, nc: Array<number>) => {
         tri2.push(a, b, c)
         nrm2.push(...na, ...nb, ...nc)
-        face2.push(face[t / 3])
+        face2.push(face[t / 3]!)
       }
       const cuts = m.filter((x) => x >= 0).length
-      if (cuts === 0) put(v[0], n[0], v[1], n[1], v[2], n[2])
-      else if (cuts === 3) {
+      if (cuts === 0) {
+        put(v[0]!, n[0]!, v[1]!, n[1]!, v[2]!, n[2]!)
+      } else if (cuts === 3) {
         const h = [half(0, 1), half(1, 2), half(2, 0)]
-        put(v[0], n[0], m[0], h[0], m[2], h[2])
-        put(v[1], n[1], m[1], h[1], m[0], h[0])
-        put(v[2], n[2], m[2], h[2], m[1], h[1])
-        put(m[0], h[0], m[1], h[1], m[2], h[2])
+        put(v[0]!, n[0]!, m[0]!, h[0]!, m[2]!, h[2]!)
+        put(v[1]!, n[1]!, m[1]!, h[1]!, m[0]!, h[0]!)
+        put(v[2]!, n[2]!, m[2]!, h[2]!, m[1]!, h[1]!)
+        put(m[0]!, h[0]!, m[1]!, h[1]!, m[2]!, h[2]!)
       } else if (cuts === 1) {
         const i = m.findIndex((x) => x >= 0)
         const [a, b, c] = [i, (i + 1) % 3, (i + 2) % 3]
         const h = half(a, b)
-        put(v[a], n[a], m[i], h, v[c], n[c])
-        put(m[i], h, v[b], n[b], v[c], n[c])
+        put(v[a]!, n[a]!, m[i]!, h, v[c]!, n[c]!)
+        put(m[i]!, h, v[b]!, n[b]!, v[c]!, n[c]!)
       } else {
         // The one side left whole is a-b, opposite corner c.
         const i = m.findIndex((x) => x < 0)
         const [a, b, c] = [i, (i + 1) % 3, (i + 2) % 3]
-        const [p, q] = [m[b], m[c]]
+        const [p, q] = [m[b]!, m[c]!]
         const [hp, hq] = [half(b, c), half(c, a)]
-        put(v[c], n[c], q, hq, p, hp)
-        if (long(v[a], p) < long(v[b], q)) {
-          put(v[a], n[a], v[b], n[b], p, hp)
-          put(v[a], n[a], p, hp, q, hq)
+        put(v[c]!, n[c]!, q, hq, p, hp)
+        if (long(v[a]!, p) < long(v[b]!, q)) {
+          put(v[a]!, n[a]!, v[b]!, n[b]!, p, hp)
+          put(v[a]!, n[a]!, p, hp, q, hq)
         } else {
-          put(v[a], n[a], v[b], n[b], q, hq)
-          put(v[b], n[b], p, hp, q, hq)
+          put(v[a]!, n[a]!, v[b]!, n[b]!, q, hq)
+          put(v[b]!, n[b]!, p, hp, q, hq)
         }
       }
     }
@@ -153,9 +181,11 @@ class Heap {
     let i = this.size++
     while (i > 0) {
       const p = (i - 1) >> 1
-      if (this.key[p] <= k) break
-      this.key[i] = this.key[p]
-      this.val[i] = this.val[p]
+      if (this.key[p]! <= k) {
+        break
+      }
+      this.key[i] = this.key[p]!
+      this.val[i] = this.val[p]!
       i = p
     }
     this.key[i] = k
@@ -163,18 +193,24 @@ class Heap {
   }
   top = 0
   pop() {
-    const v = this.val[0]
-    this.top = this.key[0]
+    const v = this.val[0]!
+    this.top = this.key[0]!
     const n = --this.size
-    const [k, w] = [this.key[n], this.val[n]]
+    const [k, w] = [this.key[n]!, this.val[n]!]
     let i = 0
     for (;;) {
       let c = i * 2 + 1
-      if (c >= n) break
-      if (c + 1 < n && this.key[c + 1] < this.key[c]) c++
-      if (this.key[c] >= k) break
-      this.key[i] = this.key[c]
-      this.val[i] = this.val[c]
+      if (c >= n) {
+        break
+      }
+      if (c + 1 < n && this.key[c + 1]! < this.key[c]!) {
+        c++
+      }
+      if (this.key[c]! >= k) {
+        break
+      }
+      this.key[i] = this.key[c]!
+      this.val[i] = this.val[c]!
       i = c
     }
     this.key[i] = k
@@ -191,9 +227,11 @@ const heap = new Heap()
 export class Spread {
   dist: Float32Array
   label: Int32Array
-  private pivot: Int32Array
-  private base: Float32Array
-  constructor(readonly g: Graph) {
+  private readonly pivot: Int32Array
+  private readonly base: Float32Array
+  readonly g: Graph
+  constructor(g: Graph) {
+    this.g = g
     this.dist = new Float32Array(g.count)
     this.label = new Int32Array(g.count)
     this.pivot = new Int32Array(g.count)
@@ -205,42 +243,46 @@ export class Spread {
     label.fill(-1)
     heap.size = 0
     for (let i = 0; i < seeds.length; i++) {
-      const s = seeds[i]
+      const s = seeds[i]!
       dist[s] = base[s] = lead?.[i] ?? 0
       label[s] = i
       pivot[s] = s
       heap.push(dist[s], s)
     }
     const { warp, up, face, start, to, cost } = g
-    while (heap.size) {
+    while (heap.size !== 0) {
       const u = heap.pop()
-      if (heap.top > dist[u]) continue
-      const p = pivot[u]
-      for (let e = start[u]; e < start[u + 1]; e++) {
-        const v = to[e]
-        if (dist[v] <= dist[u]) continue
+      if (heap.top > dist[u]!) {
+        continue
+      }
+      const p = pivot[u]!
+      for (let e = start[u]!; e < start[u + 1]!; e++) {
+        const v = to[e]!
+        if (dist[v]! <= dist[u]!) {
+          continue
+        }
         const straight =
           cost[e] === 0 &&
           face[v] === face[p] &&
-          up[v * 3] * up[p * 3] + up[v * 3 + 1] * up[p * 3 + 1] + up[v * 3 + 2] * up[p * 3 + 2] > 0.95
+          up[v * 3]! * up[p * 3]! + up[v * 3 + 1]! * up[p * 3 + 1]! + up[v * 3 + 2]! * up[p * 3 + 2]! > 0.95
         const from = straight ? p : u
-        const start0 = straight ? base[u] : dist[u]
+        const start0 = straight ? base[u]! : dist[u]!
         // Rounded as it is stored, or the same way in would look shorter for ever.
         const d = Math.fround(
           Math.max(
-            dist[u] + 1e-4,
+            dist[u]! + 1e-4,
             start0 +
-              cost[e] +
+              cost[e]! +
               Math.hypot(
-                warp[v * 3] - warp[from * 3],
-                warp[v * 3 + 1] - warp[from * 3 + 1],
-                warp[v * 3 + 2] - warp[from * 3 + 2],
+                warp[v * 3]! - warp[from * 3]!,
+                warp[v * 3 + 1]! - warp[from * 3 + 1]!,
+                warp[v * 3 + 2]! - warp[from * 3 + 2]!,
               ),
           ),
         )
-        if (d < dist[v] && (!allow || d < allow[v])) {
+        if (d < dist[v]! && (!allow || d < allow[v]!)) {
           dist[v] = d
-          label[v] = label[u]
+          label[v] = label[u]!
           pivot[v] = cost[e] === 0 ? from : v
           base[v] = cost[e] === 0 ? start0 : d
           heap.push(d, v)
@@ -273,43 +315,57 @@ export const rivals = (
     offer.push(v, l, p, b)
     heap.push(d, offer.length / 4 - 1)
   }
-  for (let i = 0; i < seeds.length; i++) put(lead[i], seeds[i], i, seeds[i], lead[i])
-  while (heap.size) {
+  for (let i = 0; i < seeds.length; i++) {
+    put(lead[i]!, seeds[i]!, i, seeds[i]!, lead[i]!)
+  }
+  while (heap.size !== 0) {
     const o = heap.pop() * 4
     const d = heap.top
-    const [u, l, p, b] = [offer[o], offer[o + 1], offer[o + 2], offer[o + 3]]
-    const n = full[u]
+    const [u, l, p, b] = [offer[o]!, offer[o + 1]!, offer[o + 2]!, offer[o + 3]!]
+    const n = full[u]!
     let had = n >= MANY
-    for (let k = 0; k < n && !had; k++) had = label[u * MANY + k] === l
-    if (had) continue
+    for (let k = 0; k < n && !had; k++) {
+      had = label[u * MANY + k] === l
+    }
+    if (had) {
+      continue
+    }
     label[u * MANY + n] = l
     dist[u * MANY + n] = d
     pivot[u * MANY + n] = p
     base[u * MANY + n] = b
-    full[u]++
-    for (let e = start[u]; e < start[u + 1]; e++) {
-      const v = to[e]
-      if (full[v] >= MANY) continue
+    full[u]!++
+    for (let e = start[u]!; e < start[u + 1]!; e++) {
+      const v = to[e]!
+      if (full[v]! >= MANY) {
+        continue
+      }
       let known = false
-      for (let k = 0; k < full[v] && !known; k++) known = label[v * MANY + k] === l
-      if (known) continue
+      for (let k = 0; k < full[v]! && !known; k++) {
+        known = label[v * MANY + k] === l
+      }
+      if (known) {
+        continue
+      }
       const straight =
         cost[e] === 0 &&
         face[v] === face[p] &&
-        up[v * 3] * up[p * 3] + up[v * 3 + 1] * up[p * 3 + 1] + up[v * 3 + 2] * up[p * 3 + 2] > 0.95
+        up[v * 3]! * up[p * 3]! + up[v * 3 + 1]! * up[p * 3 + 1]! + up[v * 3 + 2]! * up[p * 3 + 2]! > 0.95
       const from = straight ? p : u
       const start0 = straight ? b : d
       const far = Math.max(
         d + 1e-4,
         start0 +
-          cost[e] +
+          cost[e]! +
           Math.hypot(
-            warp[v * 3] - warp[from * 3],
-            warp[v * 3 + 1] - warp[from * 3 + 1],
-            warp[v * 3 + 2] - warp[from * 3 + 2],
+            warp[v * 3]! - warp[from * 3]!,
+            warp[v * 3 + 1]! - warp[from * 3 + 1]!,
+            warp[v * 3 + 2]! - warp[from * 3 + 2]!,
           ),
       )
-      if (far < best[v] + slack) put(far, v, l, cost[e] === 0 ? from : v, cost[e] === 0 ? start0 : far)
+      if (far < best[v]! + slack) {
+        put(far, v, l, cost[e] === 0 ? from : v, cost[e] === 0 ? start0 : far)
+      }
     }
   }
   return { label, dist, full }
@@ -322,16 +378,19 @@ export const tidy = (g: Graph, close: ReturnType<typeof rivals>, weight: Float32
     const piece = new Int32Array(g.count).fill(-1)
     const pieces: Array<{ label: number; weight: number }> = []
     for (let i = 0; i < g.count; i++) {
-      if (piece[i] >= 0 || !full[i]) continue
-      const l = label[i * MANY]
+      if (piece[i]! >= 0 || (full[i] ?? 0) === 0) {
+        continue
+      }
+      const l = label[i * MANY]!
       const me = pieces.push({ label: l, weight: 0 }) - 1
       const list = [i]
       piece[i] = me
-      for (const u of list) {
-        pieces[me].weight += weight[u] + 1e-6
-        for (let e = g.start[u]; e < g.start[u + 1]; e++) {
-          const v = g.to[e]
-          if (piece[v] < 0 && full[v] && label[v * MANY] === l) {
+      for (let q = 0; q < list.length; q++) {
+        const u = list[q]!
+        pieces[me]!.weight += weight[u]! + 1e-6
+        for (let e = g.start[u]!; e < g.start[u + 1]!; e++) {
+          const v = g.to[e]!
+          if (piece[v]! < 0 && (full[v] ?? 0) !== 0 && label[v * MANY] === l) {
             piece[v] = me
             list.push(v)
           }
@@ -341,19 +400,25 @@ export const tidy = (g: Graph, close: ReturnType<typeof rivals>, weight: Float32
     const main = new Map<number, number>()
     pieces.forEach((p, i) => {
       const m = main.get(p.label)
-      if (m === undefined || p.weight > pieces[m].weight) main.set(p.label, i)
+      if (m === undefined || p.weight > pieces[m]!.weight) {
+        main.set(p.label, i)
+      }
     })
     let gone = 0
     for (let i = 0; i < g.count; i++) {
-      if (full[i] < 2 || main.get(label[i * MANY]) === piece[i]) continue
-      gone++
-      for (let k = 1; k < full[i]; k++) {
-        label[i * MANY + k - 1] = label[i * MANY + k]
-        dist[i * MANY + k - 1] = dist[i * MANY + k]
+      if (full[i]! < 2 || main.get(label[i * MANY]!) === piece[i]) {
+        continue
       }
-      full[i]--
+      gone++
+      for (let k = 1; k < full[i]!; k++) {
+        label[i * MANY + k - 1] = label[i * MANY + k]!
+        dist[i * MANY + k - 1] = dist[i * MANY + k]!
+      }
+      full[i]!--
     }
-    if (!gone) return
+    if (gone === 0) {
+      return
+    }
   }
 }
 
@@ -375,7 +440,9 @@ export const openness = (part: Shape, p: Vector3, n: Vector3) => {
     ray.direction.set(0, 0, 0).addScaledVector(u, d.x).addScaledVector(v, d.y).addScaledVector(n, d.z)
     const w = d.z + 0.15
     all += w
-    if (!part.bvh.raycastFirst(ray, DoubleSide)) free += w
+    if (!first(part.bvh, ray)) {
+      free += w
+    }
   }
   return free / all
 }

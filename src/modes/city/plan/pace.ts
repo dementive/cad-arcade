@@ -5,7 +5,9 @@ export type Steps<T = void> = Generator<string | Promise<unknown> | undefined, T
 export const atOnce = <T>(work: Steps<T>): T => {
   for (;;) {
     const { done, value } = work.next()
-    if (done) return value
+    if (done) {
+      return value
+    }
   }
 }
 
@@ -31,18 +33,28 @@ export const pace = async <T>(
   let drawn = from
   for (;;) {
     const { done, value } = work.next()
-    if (done) return value
-    if (value instanceof Promise) await value
-    else {
-      if (value) say(value)
-      else if (performance.now() - from < slice) continue
+    if (done) {
+      return value
+    }
+    if (value instanceof Promise) {
+      await value
+    } else {
+      if (value) {
+        say(value)
+      } else if (performance.now() - from < slice) {
+        continue
+      }
       // Messages alone would crowd out the drawing in Firefox.
       if (performance.now() - drawn > 40) {
         await new Promise((go) => requestAnimationFrame(() => setTimeout(go, 0)))
         drawn = performance.now()
-      } else await breath()
+      } else {
+        await breath()
+      }
     }
-    if (stopped()) return null
+    if (stopped()) {
+      return null
+    }
     from = performance.now()
   }
 }

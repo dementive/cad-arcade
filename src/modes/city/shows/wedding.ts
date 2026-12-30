@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import {
   type BufferGeometry,
   Color,
@@ -29,18 +30,18 @@ import { board, cloth } from './parade'
  */
 const CHURCH = /church|chapel|cathedral|temple|minster|abbey/i
 const { sin, cos, PI, hypot, atan2, abs } = Math
-const _m = new Matrix4()
-const _n = new Matrix4()
-const _t = new Matrix4()
-const _q = new Quaternion()
-const _r = new Quaternion()
-const _v = new Vector3()
-const _s = new Vector3()
-const _o = new Vector3(1, 0, 0)
+const m_ = new Matrix4()
+const n_ = new Matrix4()
+const t_ = new Matrix4()
+const q_ = new Quaternion()
+const r_ = new Quaternion()
+const v_ = new Vector3()
+const s_ = new Vector3()
+const o_ = new Vector3(1, 0, 0)
 const HINGE = new Matrix4().makeTranslation(0, 0, 0.034)
 const Z = new Vector3(0, 0, 1)
 const Y = new Vector3(0, 1, 0)
-const _c = new Color()
+const c_ = new Color()
 const BLOOM = ['#ffffff', '#fbd8e0', '#f5a9bd', '#ffe8d4', '#fffaf0', '#f7c6a8']
 const LEAF = ['#7fae5c', '#5f9a52', '#8cbd6a']
 const PASTEL = ['#f6b9c8', '#b9d4f6', '#cde8c1', '#f9e3a3', '#d9c4f0', '#f4c9a8']
@@ -49,7 +50,7 @@ const GOWN = CASTS.findIndex((c) => c.shape.lower === 'gown' && c.tag === 'she')
 const SKIRTS = CASTS.map((c, i) =>
   c.skirt && c.shape.sort === 'she' && !c.tag.startsWith('village') && !c.tag.startsWith('pupil') ? i : -1,
 ).filter((i) => i >= 0)
-const SUIT_HE = byTag('suit he')[0]
+const SUIT_HE = byTag('suit he')[0]!
 const SUIT_SHE = byTag('suit she')[0]
 const TOP = 0.6
 
@@ -71,7 +72,7 @@ const arch = (h: Here, x: number, foot: [number, number]) => {
     const u = i / 189
     // Up the left post, over the top, down the right post; thicker at the feet and at the crown.
     const s = u * (2 * TOP + PI * R)
-    let [y, z] = [0, 0]
+    let y: number, z: number
     if (s < TOP) {
       y = -R
       z = s
@@ -91,13 +92,15 @@ const arch = (h: Here, x: number, foot: [number, number]) => {
         x + (h.rng.next() - 0.5) * 0.045,
         y + (h.rng.next() - 0.5) * 0.045,
         z + (h.rng.next() - 0.5) * 0.03,
-        j < 0.3 ? LEAF[i % 3] : BLOOM[i % 6],
+        j < 0.3 ? LEAF[i % 3]! : BLOOM[i % 6]!,
         j < 0.3 ? 0.55 : 1,
       ),
     )
   }
   // A drape of a lighter flower down one side.
-  for (let i = 0; i < 6; i++) parts.push(ball(0.015, x + 0.01, R + 0.025, TOP - 0.05 - i * 0.045, BLOOM[(i + 2) % 6]))
+  for (let i = 0; i < 6; i++) {
+    parts.push(ball(0.015, x + 0.01, R + 0.025, TOP - 0.05 - i * 0.045, BLOOM[(i + 2) % 6]!))
+  }
   return merge(parts)
 }
 
@@ -112,10 +115,10 @@ const bunch = (x: number, y: number, h: Here) => {
     parts.push(
       ball(
         0.02,
-        x + cos(a) * 0.025 * (i % 2 ? 1 : 0.4),
-        y + sin(a) * 0.025 * (i % 2 ? 1 : 0.4),
+        x + cos(a) * 0.025 * (i % 2 !== 0 ? 1 : 0.4),
+        y + sin(a) * 0.025 * (i % 2 !== 0 ? 1 : 0.4),
         0.185 + 0.02 * (i % 3) + h.rng.next() * 0.01,
-        i % 4 === 3 ? LEAF[i % 3] : BLOOM[i % 6],
+        i % 4 === 3 ? LEAF[i % 3]! : BLOOM[i % 6]!,
       ),
     )
   }
@@ -127,12 +130,14 @@ const chair = () =>
   merge([
     box(0, 0, 0.09, 0.11, 0.11, 0.012, '#ffffff'),
     box(-0.052, 0, 0.1, 0.012, 0.11, 0.09, '#ffffff'),
-    ...[
-      [0.045, 0.045],
-      [0.045, -0.045],
-      [-0.045, 0.045],
-      [-0.045, -0.045],
-    ].map(([x, y]) => box(x, y, 0, 0.01, 0.01, 0.09, '#ffffff')),
+    ...(
+      [
+        [0.045, 0.045],
+        [0.045, -0.045],
+        [-0.045, 0.045],
+        [-0.045, -0.045],
+      ] as const
+    ).map(([x, y]) => box(x, y, 0, 0.01, 0.01, 0.09, '#ffffff')),
   ])
 
 /** A dove, nose on +x, wings flat. */
@@ -167,12 +172,14 @@ const car = () => {
     ]),
     paint(new RoundedBoxGeometry(0.014, 0.28, 0.1, 2, 0.006).rotateY(-0.35).translate(0.1, 0, 0.255), '#bfe3f0'),
     paint(new RoundedBoxGeometry(0.02, 0.3, 0.012, 2, 0.005).rotateY(-0.35).translate(0.115, 0, 0.3), '#d8d8d8'),
-    ...[
-      [0.27, 0.16],
-      [0.27, -0.16],
-      [-0.27, 0.16],
-      [-0.27, -0.16],
-    ].flatMap(([x, y]) => [
+    ...(
+      [
+        [0.27, 0.16],
+        [0.27, -0.16],
+        [-0.27, 0.16],
+        [-0.27, -0.16],
+      ] as const
+    ).flatMap(([x, y]) => [
       paint(new CylinderGeometry(0.065, 0.065, 0.045, 16).rotateX(PI / 2).translate(x, y, 0.065), '#22252b'),
       paint(new CylinderGeometry(0.044, 0.044, 0.048, 14).rotateX(PI / 2).translate(x, y, 0.065), '#fbf8f0'),
       paint(new CylinderGeometry(0.02, 0.02, 0.05, 8).rotateX(PI / 2).translate(x, y, 0.065), '#c8ccd2'),
@@ -214,13 +221,19 @@ export const wedding: Event = {
   *open(h, group: Group) {
     // ------------------------------------------------------------ where
     const church = h.top.spots
-      .filter((s) => s.kind === 'landmark' && s.name && CHURCH.test(s.name))
+      .filter((s) => s.kind === 'landmark' && s.name !== undefined && CHURCH.test(s.name))
       .sort((a, b) => b.r - a.r)[0]
     let spots = h.clearings(2.7, 24, 0, true)
-    if (!spots.length) spots = h.clearings(2.2, 24, 0, true)
-    if (!spots.length) return null
-    if (church) spots.sort((a, b) => hypot(a.x - church.x, a.y - church.y) - hypot(b.x - church.x, b.y - church.y))
-    const q = spots[0]
+    if (spots.length === 0) {
+      spots = h.clearings(2.2, 24, 0, true)
+    }
+    if (spots.length === 0) {
+      return null
+    }
+    if (church) {
+      spots.sort((a, b) => hypot(a.x - church.x, a.y - church.y) - hypot(b.x - church.x, b.y - church.y))
+    }
+    const q = spots[0]!
     // A small place gets fewer rows and a nearer table.
     const small = q.r < 2.6
     const rows = small ? 4 : 6
@@ -255,12 +268,14 @@ export const wedding: Event = {
     ) => {
       const m = h.many(g, list.length)
       list.forEach(([x, y, z, a], i) => {
-        _m.compose(_v.set(x, y, z), _q.setFromAxisAngle(Z, a), _s.setScalar(scale))
-        m.setMatrixAt(i, _m)
-        m.setColorAt(i, _c.set(color(i)))
+        m_.compose(v_.set(x, y, z), q_.setFromAxisAngle(Z, a), s_.setScalar(scale))
+        m.setMatrixAt(i, m_)
+        m.setColorAt(i, c_.set(color(i)))
       })
       m.instanceMatrix.needsUpdate = true
-      if (m.instanceColor) m.instanceColor.needsUpdate = true
+      if (m.instanceColor) {
+        m.instanceColor.needsUpdate = true
+      }
       rig.add(m)
       return m
     }
@@ -270,9 +285,13 @@ export const wedding: Event = {
     const X = 1.25
     put(arch(h, X, [sink(X, -0.28), sink(X, 0.28)]))
     const seats: Array<{ x: number; y: number }> = []
-    for (let row = 0; row < rows; row++)
-      for (const side of [-1, 1])
-        for (let k = 0; k < 3; k++) seats.push({ x: -0.05 - row * 0.27, y: side * (0.24 + k * 0.17) })
+    for (let row = 0; row < rows; row++) {
+      for (const side of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          seats.push({ x: -0.05 - row * 0.27, y: side * (0.24 + k * 0.17) })
+        }
+      }
+    }
     spread(
       chair(),
       seats.map((s) => [s.x, s.y, sink(s.x, s.y), 0]),
@@ -303,7 +322,7 @@ export const wedding: Event = {
         a0 + 0.05 + h.rng.next() * (a1 - a0 - 0.1),
         on ? (h.rng.next() - 0.5) * 0.3 : (h.rng.next() < 0.5 ? -1 : 1) * (0.14 + h.rng.next() * 0.1),
       ]
-      return [a, b, (Math.abs(b) < 0.1 ? laid(a) : sink(a, b)) + 0.006, h.rng.next() * 6.3] as [
+      return [a, b, (Math.abs(b) < 0.1 ? laid(a) : sink(a, b)) + 0.006, h.rng.next() * 6.3] satisfies [
         number,
         number,
         number,
@@ -311,16 +330,19 @@ export const wedding: Event = {
       ]
     })
     spread(paint(new SphereGeometry(0.012, 5, 3).scale(1, 0.7, 0.18), '#ffffff'), petals, (i) =>
-      i % 3 ? '#fbd0dc' : '#fff6f8',
+      i % 3 !== 0 ? '#fbd0dc' : '#fff6f8',
     )
     const stand = (m: Mesh, a: number, b: number) => {
       m.position.z = sink(a, b)
       return m
     }
-    for (const row of [0, 2, 4])
-      if (row < rows)
-        for (const side of [-1, 1])
+    for (const row of [0, 2, 4]) {
+      if (row < rows) {
+        for (const side of [-1, 1]) {
           stand(put(bunch(-0.05 - row * 0.27 + 0.02, side * 0.155, h)), -0.05 - row * 0.27 + 0.02, side * 0.155)
+        }
+      }
+    }
     stand(put(bunch(X - 0.05, -0.43, h)), X - 0.05, -0.43)
     stand(put(bunch(X - 0.05, 0.43, h)), X - 0.05, 0.43)
     yield
@@ -340,10 +362,11 @@ export const wedding: Event = {
       hz += t
     }
     cake.push(ball(0.011, T.x, T.y, hz + 0.018, '#d6283f'), ball(0.01, T.x + 0.018, T.y, hz + 0.004, '#e8e0cf', 0.4))
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 12; i++) {
       cake.push(
-        ball(0.008, T.x + cos((i / 12) * 2 * PI) * 0.05, T.y + sin((i / 12) * 2 * PI) * 0.05, 0.19, BLOOM[i % 6]),
+        ball(0.008, T.x + cos((i / 12) * 2 * PI) * 0.05, T.y + sin((i / 12) * 2 * PI) * 0.05, 0.19, BLOOM[i % 6]!),
       )
+    }
     const table = put(
       merge([
         box(T.x, T.y, 0.1, 1.1, 0.26, 0.06, '#fffdf8'),
@@ -351,15 +374,15 @@ export const wedding: Event = {
         box(T.x, T.y, 0, 1.06, 0.24, 0.1, '#f1ece2'),
         ...[-0.42, 0.42].flatMap((d) => [
           rod(0.016, T.x + d, T.y, 0.162, 0.2, '#cfe3ee'),
-          ball(0.022, T.x + d, T.y, 0.215, BLOOM[d > 0 ? 2 : 1]),
-          ball(0.016, T.x + d + 0.02, T.y + 0.01, 0.225, LEAF[0]),
-          ball(0.016, T.x + d - 0.02, T.y - 0.01, 0.222, BLOOM[0]),
+          ball(0.022, T.x + d, T.y, 0.215, BLOOM[d > 0 ? 2 : 1]!),
+          ball(0.016, T.x + d + 0.02, T.y + 0.01, 0.225, LEAF[0]!),
+          ball(0.016, T.x + d - 0.02, T.y - 0.01, 0.222, BLOOM[0]!),
         ]),
         ...[-0.3, -0.18, 0.18, 0.3].flatMap((d, i) => [
           paint(
             new CylinderGeometry(0.012, 0.01, 0.026, 8)
               .rotateX(PI / 2)
-              .translate(T.x + d, T.y + (i % 2 ? 0.07 : -0.07), 0.175),
+              .translate(T.x + d, T.y + (i % 2 !== 0 ? 0.07 : -0.07), 0.175),
             '#e7f0f4',
           ),
         ]),
@@ -412,7 +435,7 @@ export const wedding: Event = {
         x: X,
         y: 0.29 * cos(a),
         z: TOP + 0.29 * sin(a) + 0.002,
-        face: i % 2 ? 0 : PI,
+        face: i % 2 !== 0 ? 0 : PI,
         delay: h.rng.next() * 0.9,
         to,
         ring: 0.2 + h.rng.next() * 0.35,
@@ -420,7 +443,9 @@ export const wedding: Event = {
       }
     })
     const bird = (d: Dove, a: number, o: Vector3) => {
-      if (a < 0) return o.set(d.x, d.y, d.z)
+      if (a < 0) {
+        return o.set(d.x, d.y, d.z)
+      }
       const away = Math.pow(Math.max(0, a - 1.6), 1.25) * 0.28
       const R = d.ring * smooth(0, 3, a)
       return o.set(
@@ -429,31 +454,31 @@ export const wedding: Event = {
         d.z + 0.05 * a + 0.12 * a * smooth(0, 4, a) + away * 0.1,
       )
     }
-    const _a = new Vector3()
-    const _b = new Vector3()
+    const a_ = new Vector3()
+    const b_ = new Vector3()
     yield
 
     // ------------------------------------------------------------ people
-    const world = h.w.towns[0]
+    const world = h.w.towns[0]!
     interface Pose {
       x: number
       y: number
       face: number
       does: Move
-      who?: string
-      cast?: number
-      ink?: Partial<Palette>
-      tall?: number
+      who?: string | undefined
+      cast?: number | undefined
+      ink?: Partial<Palette> | undefined
+      tall?: number | undefined
     }
     const list: Array<Pose> = []
     const face = (a: number) => turn + a
-    const pastel = () => PASTEL[Math.floor(h.rng.next() * PASTEL.length)]
+    const pastel = () => PASTEL[Math.floor(h.rng.next() * PASTEL.length)]!
     const dress = (): Pose['ink'] => {
       const c = pastel()
       return { top: c, legs: c }
     }
     const suit = (): Pose['ink'] => {
-      const c = DARK[Math.floor(h.rng.next() * DARK.length)]
+      const c = DARK[Math.floor(h.rng.next() * DARK.length)]!
       return { over: c, legs: c }
     }
     // The couple, face to face, and who marries them.
@@ -503,20 +528,21 @@ export const wedding: Event = {
               ? { cast: SUIT_SHE, ink: dress() }
               : m < 0.8 && GOWN >= 0
                 ? { cast: GOWN, ink: dress() }
-                : SKIRTS.length
+                : SKIRTS.length !== 0
                   ? { cast: SKIRTS[Math.floor(h.rng.next() * SKIRTS.length)], ink: dress() }
                   : {}),
       })
     }
     // Standing guests at the table and by the aisle.
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 6; i++) {
       list.push({
         x: T.x - 0.5 + i * 0.2 + (i % 2) * 0.03,
         y: T.y + 0.3 + (i % 2) * 0.05,
         face: face(-PI / 2),
-        does: i % 3 ? 'talk' : 'stand',
-        ...(i % 2 ? { cast: SUIT_HE, ink: suit() } : { cast: SUIT_SHE, ink: dress() }),
+        does: i % 3 !== 0 ? 'talk' : 'stand',
+        ...(i % 2 !== 0 ? { cast: SUIT_HE, ink: suit() } : { cast: SUIT_SHE, ink: dress() }),
       })
+    }
     list.push({
       x: X - 0.75,
       y: 0.32,
@@ -539,7 +565,7 @@ export const wedding: Event = {
         tall: p.tall ?? 0.96 + 0.08 * h.rng.next(),
       })),
     )
-    const [groom, bride] = [people[0], people[1]]
+    const [groom, bride] = [people[0]!, people[1]!]
     const guests = people.map((e, i) => ({
       e,
       bx: e.x,
@@ -548,10 +574,12 @@ export const wedding: Event = {
       off: 83 + h.rng.next() * 8,
       cheer: 40.5 + h.rng.next() * 1.8,
       stand: h.rng.next() < 0.4,
-      wave: h.rng.next() < 0.5 ? ('cheer' as Move) : ('wave' as Move),
-      seated: list[i].does === 'sit',
+      wave: (h.rng.next() < 0.5 ? 'cheer' : 'wave') as Move,
+      seated: list[i]!.does === 'sit',
     }))
-    for (const g of guests) g.e.who.grown = 0
+    for (const g of guests) {
+      g.e.who.grown = 0
+    }
     yield
 
     // ------------------------------------------------------------ the car
@@ -562,7 +590,7 @@ export const wedding: Event = {
     out.z = h.ground(out.x, out.y) ?? q.z
     let street: Vector3 | null = null
     let gap = 28
-    for (const l of lanes)
+    for (const l of lanes) {
       for (const p of l.lane.path.pts) {
         const d = hypot(p[0] - out.x, p[1] - out.y)
         if (d > 2.6 && d < gap) {
@@ -570,6 +598,7 @@ export const wedding: Event = {
           street = new Vector3(p[0], p[1], p[2])
         }
       }
+    }
     const wheels = street ? car() : null
     const rear = new Mesh()
     const auto = wheels ? h.thing(wheels) : null
@@ -586,12 +615,15 @@ export const wedding: Event = {
       rear.add(vehicle.auto, vehicle.flag)
       vehicle.flag.position.set(-0.43, 0, 0.17)
       vehicle.flag.castShadow = true
-      for (let i = 0; i < 7; i++)
+      for (let i = 0; i < 7; i++) {
         vehicle.cans.setColorAt(
           i,
-          _c.set(['#cfd6df', '#e7b8c4', '#f6e3a3', '#b9d4f6', '#cde8c1', '#d9c4f0', '#f4c9a8'][i]),
+          c_.set(['#cfd6df', '#e7b8c4', '#f6e3a3', '#b9d4f6', '#cde8c1', '#d9c4f0', '#f4c9a8'][i]!),
         )
-      for (const m of [vehicle.cans, vehicle.strings]) m.instanceMatrix.setUsage(DynamicDrawUsage)
+      }
+      for (const m of [vehicle.cans, vehicle.strings]) {
+        m.instanceMatrix.setUsage(DynamicDrawUsage)
+      }
       rear.scale.setScalar(0)
       group.add(rear, vehicle.cans, vehicle.strings)
       yield* h.ready(rear)
@@ -603,8 +635,9 @@ export const wedding: Event = {
     }
     const run = (pts: Array<[number, number, number]>): Run => {
       const len = [0]
-      for (let i = 1; i < pts.length; i++)
-        len.push(len[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+      for (let i = 1; i < pts.length; i++) {
+        len.push(len[i - 1]! + hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]))
+      }
       return { pts, len }
     }
     const into = street
@@ -615,7 +648,9 @@ export const wedding: Event = {
         ])
       : null
     const away = (() => {
-      if (!street) return null
+      if (!street) {
+        return null
+      }
       const pts: Array<[number, number, number]> = []
       // Half a turn to the right round the parking place, so that the nose points back out.
       const [R, qx, qy] = [0.32, fy, -fx]
@@ -641,14 +676,19 @@ export const wedding: Event = {
     const walkLen = hypot(to.x - from.x, to.y - from.y)
     const walkH = atan2(to.y - from.y, to.x - from.x)
     const [arrive, wait] = [2.5, 57]
-    const inLen = into ? into.len[into.len.length - 1] : 0
+    const inLen = into ? into.len[into.len.length - 1]! : 0
     const inTime = Math.min(20, Math.max(8, inLen / 0.55))
-    const outLen = away ? away.len[away.len.length - 1] : 0
+    const outLen = away ? away.len[away.len.length - 1]! : 0
     const pose = (r: Run, s: number, grow: number) => {
       let i = 1
-      while (i < r.pts.length - 1 && r.len[i] < s) i++
-      const [a, b] = [r.pts[i - 1], r.pts[i]]
-      const u = Math.min(1, Math.max(0, (s - r.len[i - 1]) / (r.len[i] - r.len[i - 1] || 1)))
+      while (i < r.pts.length - 1 && r.len[i]! < s) {
+        i++
+      }
+      const [a, b] = [r.pts[i - 1]!, r.pts[i]!]
+      const u = Math.min(
+        1,
+        Math.max(0, (s - r.len[i - 1]!) / (r.len[i]! - r.len[i - 1]! !== 0 ? r.len[i]! - r.len[i - 1]! : 1)),
+      )
       rear.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u)
       rear.rotation.z = atan2(b[1] - a[1], b[0] - a[0])
       rear.scale.setScalar(Math.max(0.001, grow))
@@ -659,8 +699,10 @@ export const wedding: Event = {
         t += dt
         rig.scale.setScalar(Math.max(0.001, smooth(0, 3.2, t) * (1 - smooth(91, 97, t))))
         for (let i = 0; i < guests.length; i++) {
-          const o = guests[i]
-          if (i < 2 && t > GO) continue
+          const o = guests[i]!
+          if (i < 2 && t > GO) {
+            continue
+          }
           o.e.who.grown = smooth(o.on, o.on + 1.3, t) * (1 - smooth(o.off, o.off + 3, t))
           // Seated guests who stand up to cheer step out between the rows first.
           if (o.seated && o.stand) {
@@ -672,23 +714,24 @@ export const wedding: Event = {
         }
         if (!kissed && t > 40) {
           kissed = true
-          for (const tint of ['#ffffff', '#fbd0dc', '#f5a9bd', '#ffe8d4'])
+          for (const tint of ['#ffffff', '#fbd0dc', '#f5a9bd', '#ffe8d4']) {
             h.motes.burst('confetti', heart.x, heart.y, heart.z + 0.2, 14, {
               tint,
               wide: 1.2,
               size: 1.2,
               floor: floor(X, 0),
             })
+          }
           h.motes.burst('petal', heart.x, heart.y, heart.z + 0.5, 30, { wide: 1.3, floor: floor(X, 0) })
         }
         if (t > 41 && t < 56 && dt > 0 && h.rng.next() < dt * 5) {
-          const o = guests[2 + Math.floor(h.rng.next() * Math.min(guests.length - 2, 30))]
+          const o = guests[2 + Math.floor(h.rng.next() * Math.min(guests.length - 2, 30))]!
           h.motes.burst('petal', o.e.x, o.e.y, o.e.z + 0.45, 2, { v: [0, 0, 0.5], wide: 0.4, floor: o.e.z })
         }
         // The couple walk down the aisle to the car and get in.
         const s = Math.min(walkLen, Math.max(0, (t - GO) * MOVE))
         const moving = t > GO && s < walkLen - 0.001
-        for (const [w, side] of [
+        for (const [w, side = 0] of [
           [groom, -0.1],
           [bride, 0.1],
         ] as const) {
@@ -696,37 +739,43 @@ export const wedding: Event = {
           w.x = from.x + (to.x - from.x) * u + rx * side
           w.y = from.y + (to.y - from.y) * u + ry * side
           w.z = h.ground(w.x, w.y) ?? w.z
-          if (t > GO) w.h = walkH
+          if (t > GO) {
+            w.h = walkH
+          }
           w.v = moving ? MOVE : 0
           w.step = (w.step ?? 0) + (moving ? MOVE * dt : 0)
           w.walk = 'walk'
-          if (t > GO && !moving) w.who.grown = Math.max(0, w.who.grown - dt * 1.6)
+          if (t > GO && !moving) {
+            w.who.grown = Math.max(0, w.who.grown - dt * 1.6)
+          }
         }
         // Doves, from the arch.
         const age = t - 41
         for (const d of doves) {
           const a = age - d.delay
-          bird(d, a, _a)
-          bird(d, a + 0.06, _b)
+          bird(d, a, a_)
+          bird(d, a + 0.06, b_)
           const flying = smooth(-0.1, 0.15, a)
-          const yaw = a < 0 ? d.face : atan2(_b.y - _a.y, _b.x - _a.x)
-          const pitch = a < 0 ? 0 : atan2(_b.z - _a.z, hypot(_b.x - _a.x, _b.y - _a.y))
-          _q.setFromAxisAngle(Z, yaw)
-          _r.setFromAxisAngle(Y, -pitch)
-          _q.multiply(_r)
-          _m.compose(_a, _q, _s.setScalar(1.6 * (1 - smooth(13, 19, a))))
-          bodies.setMatrixAt(d.i, _m)
+          const yaw = a < 0 ? d.face : atan2(b_.y - a_.y, b_.x - a_.x)
+          const pitch = a < 0 ? 0 : atan2(b_.z - a_.z, hypot(b_.x - a_.x, b_.y - a_.y))
+          q_.setFromAxisAngle(Z, yaw)
+          r_.setFromAxisAngle(Y, -pitch)
+          q_.multiply(r_)
+          m_.compose(a_, q_, s_.setScalar(1.6 * (1 - smooth(13, 19, a))))
+          bodies.setMatrixAt(d.i, m_)
           const flap = flying * sin(a * 16 + d.i) * 0.75 + 0.18 * (1 - flying)
           for (const [m, sd] of [
             [wingsR, 1],
             [wingsL, -1],
           ] as const) {
-            _t.makeRotationX(sd * flap).scale(_s.set(1, 0.42 + 0.58 * flying, 1))
-            _n.copy(_m).multiply(HINGE).multiply(_t)
-            m.setMatrixAt(d.i, _n)
+            t_.makeRotationX(sd * flap).scale(s_.set(1, 0.42 + 0.58 * flying, 1))
+            n_.copy(m_).multiply(HINGE).multiply(t_)
+            m.setMatrixAt(d.i, n_)
           }
         }
-        for (const m of [bodies, wingsR, wingsL]) m.instanceMatrix.needsUpdate = true
+        for (const m of [bodies, wingsR, wingsL]) {
+          m.instanceMatrix.needsUpdate = true
+        }
         // The car comes, waits, and leaves with cans.
         if (vehicle && into && away) {
           let going = false
@@ -747,21 +796,21 @@ export const wedding: Event = {
             const back = (0.48 + i * 0.055) * sc
             const side = sin(t * 5 + i * 1.7) * 0.03 * sw * sc
             const lift = abs(sin(t * 9 + i * 2.3)) * 0.02 * sw
-            _v.set(
+            v_.set(
               rear.position.x - ch * back - sh * side,
               rear.position.y - sh * back + ch * side,
               rear.position.z + (0.012 + lift) * sc,
             )
-            _q.setFromAxisAngle(Z, rear.rotation.z + t * 3 * sw + i)
-            _m.compose(_v, _q, _s.setScalar(sc))
-            vehicle.cans.setMatrixAt(i, _m)
+            q_.setFromAxisAngle(Z, rear.rotation.z + t * 3 * sw + i)
+            m_.compose(v_, q_, s_.setScalar(sc))
+            vehicle.cans.setMatrixAt(i, m_)
             // A string from the bumper to the can.
-            _a.set(rear.position.x - ch * 0.42 * sc, rear.position.y - sh * 0.42 * sc, rear.position.z + 0.07 * sc)
-            _b.copy(_v).sub(_a)
-            const long = _b.length() || 0.001
-            _q.setFromUnitVectors(_o, _b.multiplyScalar(1 / long))
-            _m.compose(_a, _q, _s.set(long, sc, sc))
-            vehicle.strings.setMatrixAt(i, _m)
+            a_.set(rear.position.x - ch * 0.42 * sc, rear.position.y - sh * 0.42 * sc, rear.position.z + 0.07 * sc)
+            b_.copy(v_).sub(a_)
+            const long = or(b_.length(), 0.001)
+            q_.setFromUnitVectors(o_, b_.multiplyScalar(1 / long))
+            m_.compose(a_, q_, s_.set(long, sc, sc))
+            vehicle.strings.setMatrixAt(i, m_)
           }
           vehicle.cans.instanceMatrix.needsUpdate = true
           vehicle.strings.instanceMatrix.needsUpdate = true

@@ -62,20 +62,24 @@ const GLOW = /* glsl */ `
 export const matter = (
   u: object | null,
   more: {
-    quick?: { value: number }
-    sheer?: { value: number }
+    quick?: { value: number } | undefined
+    sheer?: { value: number } | undefined
     many?: Record<string, { value: unknown }>
-    warm?: number
+    warm?: number | undefined
   } = {},
 ) => {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
   m.onBeforeCompile = (s) => {
     s.uniforms.pQuick = more.quick ?? { value: 0 }
     // One looks through whoever is right in front of the camera.
-    if (more.sheer) s.uniforms.pSheer = more.sheer
+    if (more.sheer) {
+      s.uniforms.pSheer = more.sheer
+    }
     // A crowd: each has their own colors, and all of them take their moves from one picture.
-    if (more.many) Object.assign(s.uniforms, more.many)
-    if (more.many)
+    if (more.many) {
+      Object.assign(s.uniforms, more.many)
+    }
+    if (more.many) {
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
@@ -90,7 +94,7 @@ export const matter = (
           '#include <begin_vertex>',
           'vec3 transformed = cP; vStuff = aStuff; vRest = position; vFlow = aFlow; vWay = mat3(modelMatrix) * pWay; vFade = aForm.z; vGone = aForm.w;',
         )
-    else
+    } else {
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
@@ -105,6 +109,7 @@ export const matter = (
         #endif
         vWay = mat3(modelMatrix) * vWay;`,
         )
+    }
     const f = (g: string, o: Record<string, string>) => Object.entries(o).reduce((t, [a, b]) => t.replaceAll(a, b), g)
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -118,16 +123,18 @@ export const matter = (
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP}`)
-    if (more.warm)
+    const warm = more.warm ?? 0
+    if (warm !== 0) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uNight;')
         .replace(
           '#include <emissivemap_fragment>',
-          `totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .66, .4) * uNight * ${more.warm.toFixed(3)};`,
+          `totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .66, .4) * uNight * ${warm.toFixed(3)};`,
         )
+    }
     if (u) {
       // The city's light asks for `pSun` before it is there.
-      relight(s as Parameters<typeof relight>[0], u)
+      relight(s, u)
       const L = '+ skyFlash(diffuseColor.rgb, cN, vWP);'
       s.fragmentShader = s.fragmentShader
         .replace(

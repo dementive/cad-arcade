@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -14,12 +15,13 @@ import {
   Matrix4,
   Mesh,
   Object3D,
-  ShaderMaterial,
+  type ShaderMaterial,
   SphereGeometry,
   Quaternion,
   Vector3,
 } from 'three'
 import { TAU } from './strokes'
+import { Pass } from '../sky/pass'
 import { paint } from '../render/kit'
 import { box, faces, slab } from '../render/models'
 import { carved } from '../people/still'
@@ -193,17 +195,17 @@ const nameTexture = () => {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = Math.round(1024 / (WALL.w / WALL.h))
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
   g.fillStyle = '#fff'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.font = '900 178px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif'
-  const [a, b] = NAME.split(/ (?=SPINDLE)/)
+  const [a = '', b = ''] = NAME.split(/ (?=SPINDLE)/)
   g.fillText(a, c.width / 2, c.height * 0.34, c.width * 0.9)
   g.font = '900 150px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif'
-  const [w1, w2] = b.split(' ')
+  const [w1 = '', w2 = ''] = b.split(' ')
   g.fillText(w1, c.width / 2, c.height * 0.56, c.width * 0.92)
   g.fillText(w2, c.width / 2, c.height * 0.78, c.width * 0.92)
   const t = new CanvasTexture(c)
@@ -221,7 +223,7 @@ const wallGeometry = () => {
     const y = WALL.y + WALL.curve * (x / (WALL.w / 2)) ** 2
     p.push(x, y, WALL.z, x, y, WALL.z + WALL.h)
     uv.push(u, 0, u, 1)
-    if (i) {
+    if (i !== 0) {
       const k = i * 2
       ix.push(k - 2, k, k - 1, k - 1, k, k + 1)
     }
@@ -292,7 +294,7 @@ interface Head {
 const HEADS: Array<Head> = [
   ...[-1.25, -0.42, 0.42, 1.25].map((x) => ({ x, y: -0.3, z: 1.47, floor: false })),
   ...[-1.0, -0.33, 0.33, 1.0].map((x) => ({ x, y: -0.83, z: 1.52, floor: false })),
-  ...[-1.42, -1.42, 1.42, 1.42].map((x, i) => ({ x, y: i % 2 ? -1.1 : -0.45, z: DECK + 0.07, floor: true })),
+  ...[-1.42, -1.42, 1.42, 1.42].map((x, i) => ({ x, y: i % 2 !== 0 ? -1.1 : -0.45, z: DECK + 0.07, floor: true })),
 ]
 
 const tilted = (g: BufferGeometry, rx: number, x: number, y: number, z: number) => g.rotateX(rx).translate(x, y, z)
@@ -352,8 +354,9 @@ const drumKit = () => {
     [0.9, -0.45, 1.45],
     [0.55, -0.85, 1.18],
     [0.55, 0.12, 0.7],
-  ] as const)
+  ] as const) {
     m.tube([x, y, 0], [x, y, z - 0.005], 0.012, '#8d939b', 0, 5)
+  }
   m.tube([0.88, 0.04, 0.8], [0.88, 0.04, 0.95], 0.012, '#8d939b')
   g.push(m.build())
   return join(g)
@@ -371,14 +374,18 @@ export const concert: Event = {
   room: 2.2,
   *open(h, group: Group) {
     // The biggest clearing there is, and the whole thing scaled to it.
-    let q = null as ReturnType<typeof h.clearings>[number] | null
+    let q: ReturnType<typeof h.clearings>[number] | undefined
     let at = 4.5
     for (const r of [4.5, 4, 3.6, 3.2, 2.8, 2.5, 2.2]) {
       ;[q] = h.clearings(r, 1, 0, true)
       at = r
-      if (q) break
+      if (q) {
+        break
+      }
     }
-    if (!q) return null
+    if (!q) {
+      return null
+    }
     const s = Math.min(1, at / 4.5)
     const free = h.hold(q)
     const th = Math.PI + (h.rng.next() - 0.5) * 0.5
@@ -396,7 +403,7 @@ export const concert: Event = {
     /** How far the ground is below the stage floor at a place (negative), in the world and in the local frame: what stands loose stands on it. */
     const gz = (x: number, y: number) => {
       const w = W(x, y, 0)
-      return (h.ground(w.x, w.y) ?? q!.z) - q!.z
+      return (h.ground(w.x, w.y) ?? q.z) - q.z
     }
     const sink = (g: BufferGeometry, x: number, y: number) => g.translate(0, 0, gz(x, y) / s)
     /** Walls and floors reach down to the lowest ground under them. */
@@ -407,15 +414,20 @@ export const concert: Event = {
     // ---- the structure: truss, deck, roof, speakers.
     const t = new Mesher()
     const GREY = '#7b828b'
-    for (const x of [-1.62, 1.62])
+    for (const x of [-1.62, 1.62]) {
       for (const y of [-0.1, -1.5]) {
         t.truss([x, y, DECK], [x, y, ROOF], 0.11, GREY)
       }
+    }
     yield
     t.truss([-1.62, -0.1, ROOF], [1.62, -0.1, ROOF], 0.12, GREY)
     t.truss([-1.62, -1.5, ROOF], [1.62, -1.5, ROOF], 0.12, GREY)
-    for (const x of [-1.62, 1.62]) t.truss([x, -0.1, ROOF], [x, -1.5, ROOF], 0.11, GREY)
-    for (const x of [-0.81, 0, 0.81]) t.truss([x, -0.1, ROOF - 0.01], [x, -1.5, ROOF - 0.01], 0.075, '#6c737c')
+    for (const x of [-1.62, 1.62]) {
+      t.truss([x, -0.1, ROOF], [x, -1.5, ROOF], 0.11, GREY)
+    }
+    for (const x of [-0.81, 0, 0.81]) {
+      t.truss([x, -0.1, ROOF - 0.01], [x, -1.5, ROOF - 0.01], 0.075, '#6c737c')
+    }
     yield
     // The light trusses hang from the roof on rods; the wall hangs from the back one.
     const LT = '#6c737c'
@@ -427,8 +439,11 @@ export const concert: Event = {
     }
     yield
     // Hand rails round the deck edge at the back, and the base plates.
-    for (const x of [-1.62, 1.62])
-      for (const y of [-0.1, -1.5]) t.tube([x, y, DECK], [x, y, DECK + 0.01], 0.07, '#3a3e45', 0, 6)
+    for (const x of [-1.62, 1.62]) {
+      for (const y of [-0.1, -1.5]) {
+        t.tube([x, y, DECK], [x, y, DECK + 0.01], 0.07, '#3a3e45', 0, 6)
+      }
+    }
     const parts: Array<BufferGeometry> = [t.build()]
     // Deck with a lit lip, skirt and steps.
     parts.push(
@@ -440,8 +455,9 @@ export const concert: Event = {
       box(0, 0.058, DECK - 0.045, 3.46, 0.008, 0.028, '#b48cff', 2.5),
       box(0, 0.06, 0, 3.5, 0.006, DECK - 0.05, '#0d0e10'),
     )
-    for (const x of [-1.83, 1.83])
+    for (const x of [-1.83, 1.83]) {
       parts.push(box(x, -0.45, 0, 0.16, 0.5, 0.07, '#2f333a'), box(x * 1.07, -0.45, 0, 0.1, 0.5, 0.035, '#2f333a'))
+    }
     // The roof: black cloth falling a little to the back, and a valance with the name on it.
     parts.push(
       faces(
@@ -468,7 +484,9 @@ export const concert: Event = {
     )
     parts.push(box(0, 0.03, ROOF - 0.1, 3.5, 0.02, 0.17, '#101114'))
     parts.push(box(0, -1.62, ROOF - 0.05, 3.56, 0.03, 0.09, '#101114'))
-    for (const x of [-1.78, 1.78]) parts.push(box(x, -0.8, ROOF - 0.04, 0.025, 1.64, 0.1, '#101114'))
+    for (const x of [-1.78, 1.78]) {
+      parts.push(box(x, -0.8, ROOF - 0.04, 0.025, 1.64, 0.1, '#101114'))
+    }
     // The wall's frame and the dark rig behind it.
     parts.push(box(0, WALL.y - 0.045, WALL.z - 0.04, WALL.w + 0.08, 0.05, WALL.h + 0.08, '#0c0d0f'))
     parts.push(
@@ -500,7 +518,7 @@ export const concert: Event = {
       drumKit()
         .rotateZ(Math.PI / 2)
         .scale(SIZE * BAND, SIZE * BAND, SIZE * BAND)
-        .translate(DRUMMER[0], DRUMMER[1], DECK + 0.075),
+        .translate(DRUMMER[0]!, DRUMMER[1]!, DECK + 0.075),
     )
     // Amps: a stack each for guitar, bass; the keyboard on its stand.
     const amp = (x: number, y: number, a: number) => {
@@ -524,33 +542,38 @@ export const concert: Event = {
     for (const hd of HEADS) {
       const m = new Mesher()
       const up = hd.floor ? 0 : 1
-      if (up) {
+      if (up !== 0) {
         m.tube([hd.x, hd.y, hd.z + 0.07], [hd.x, hd.y, hd.z + 0.03], 0.012, '#15171a', 0, 6)
         parts.push(box(hd.x, hd.y, hd.z + 0.065, 0.06, 0.045, 0.012, '#15171a'))
-      } else parts.push(box(hd.x, hd.y, hd.z - 0.07, 0.07, 0.07, 0.04, '#15171a'))
+      } else {
+        parts.push(box(hd.x, hd.y, hd.z - 0.07, 0.07, 0.07, 0.04, '#15171a'))
+      }
       parts.push(m.build())
     }
     // PAR bars along the trusses, warm and cool, which stay on.
     for (const [y, z, c] of [
       [-0.3, 1.435, '#ffbf70'],
       [-0.83, 1.495, '#7fb8ff'],
-    ] as const)
-      for (let i = 0; i < 13; i++)
+    ] as const) {
+      for (let i = 0; i < 13; i++) {
         parts.push(
           box(-1.32 + i * 0.22, y + 0.055, z, 0.05, 0.03, 0.025, '#15171a'),
           box(-1.32 + i * 0.22, y + 0.072, z + 0.002, 0.034, 0.004, 0.02, c, 2.2),
         )
+      }
+    }
     yield
 
     // ---- the mixing tower, the barrier, trucks and toilets.
     const tower0 = parts.length
     const mix = new Mesher()
-    for (const sx of [-1, 1])
+    for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
         mix.truss([sx * 0.48, 3.45 + sy * 0.32, 0], [sx * 0.48, 3.45 + sy * 0.32, 0.78], 0.05, '#5a6068', {
           pitch: 0.06,
         })
       }
+    }
     // Open on top: nothing over the desk, so that it hides nobody.
     for (let i = 0; i < 9; i++) {
       const x = -0.48 + (i / 8) * 0.96
@@ -565,7 +588,7 @@ export const concert: Event = {
       box(0.05, 3.28, 0.58, 0.55, 0.2, 0.07, '#25282d'),
       box(0.05, 3.26, 0.65, 0.5, 0.12, 0.004, '#4d5a66'),
     )
-    for (let i = 0; i < 16; i++)
+    for (let i = 0; i < 16; i++) {
       parts.push(
         box(
           -0.14 + (i % 8) * 0.07,
@@ -574,17 +597,20 @@ export const concert: Event = {
           0.012,
           0.012,
           0.01,
-          i % 3 ? '#ffb060' : '#60d0ff',
+          i % 3 !== 0 ? '#ffb060' : '#60d0ff',
           2.4,
         ),
       )
+    }
     parts.push(
       box(-0.3, 3.5, 0.575, 0.22, 0.15, 0.04, '#20232a'),
       box(-0.3, 3.55, 0.615, 0.2, 0.002, 0.12, '#7fc8ff', 2.4),
       box(0.32, 3.5, 0.575, 0.22, 0.15, 0.04, '#20232a'),
       box(0.32, 3.55, 0.615, 0.2, 0.002, 0.12, '#ffd58a', 2.2),
     )
-    for (const g of parts.splice(tower0)) parts.push(sink(g, 0, 3.45))
+    for (const g of parts.splice(tower0)) {
+      parts.push(sink(g, 0, 3.45))
+    }
     // The barrier.
     for (let k = 0; k < 4; k++) {
       const bar = new Mesher()
@@ -594,7 +620,9 @@ export const concert: Event = {
       for (let i = 0; i <= 12; i++) {
         const x = x0 + i * 0.1
         bar.tube([x, 0.5, 0.0], [x, 0.5, 0.19], 0.005, '#8d939b')
-        if (i % 4 === 0) bar.tube([x, 0.5, 0.0], [x, 0.4, 0.0], 0.007, '#8d939b')
+        if (i % 4 === 0) {
+          bar.tube([x, 0.5, 0.0], [x, 0.4, 0.0], 0.007, '#8d939b')
+        }
       }
       parts.push(sink(bar.build(), (x0 + x1) / 2, 0.5))
     }
@@ -677,20 +705,23 @@ export const concert: Event = {
         box(-0.2, 0.229, 0.45, 0.5, 0.006, 0.2, '#ffcf86', 2.2),
         box(-0.2, 0.25, 0.425, 0.58, 0.07, 0.018, '#aab0b8'),
       )
-      for (let i = 0; i < 12; i++)
+      for (let i = 0; i < 12; i++) {
         g.push(
           paint(
             new BoxGeometry(0.0485, 0.24, 0.008)
               .rotateX(-0.42)
               .translate(-0.2 - 0.27 + i * 0.049 + 0.0245, 0.335, 0.62),
-            i % 2 ? cream : trim,
+            i % 2 !== 0 ? cream : trim,
           ),
         )
-      for (let i = 0; i < 10; i++) g.push(box(-0.2 - 0.27 + i * 0.06, 0.45, 0.545, 0.014, 0.014, 0.018, '#ffe0a0', 2.6))
+      }
+      for (let i = 0; i < 10; i++) {
+        g.push(box(-0.2 - 0.27 + i * 0.06, 0.45, 0.545, 0.014, 0.014, 0.018, '#ffe0a0', 2.6))
+      }
       g.push(
         box(-0.5, 0.224, 0.3, 0.09, 0.01, 0.28, '#15171a'),
         ...[0.5, 0.45, 0.4, 0.35, 0.31].map((z, i) =>
-          box(-0.5, 0.23, z, 0.06, 0.004, 0.012, i % 2 ? '#ffb060' : '#60d0ff', 2.4),
+          box(-0.5, 0.23, z, 0.06, 0.004, 0.012, i % 2 !== 0 ? '#ffb060' : '#60d0ff', 2.4),
         ),
       )
       // Roof: a cooling unit, the hood and its pipe, the sign board.
@@ -709,7 +740,7 @@ export const concert: Event = {
         [-0.35, -0.2],
         [0.42, 0.2],
         [0.42, -0.2],
-      ])
+      ] as const) {
         g.push(
           paint(
             new CylinderGeometry(0.12, 0.12, 0.012, 14).rotateX(Math.PI / 2).translate(wx, wy * 1.08, 0.12),
@@ -718,6 +749,7 @@ export const concert: Event = {
           paint(new CylinderGeometry(0.095, 0.095, 0.07, 14).rotateX(Math.PI / 2).translate(wx, wy, 0.095), '#17181b'),
           paint(new CylinderGeometry(0.05, 0.05, 0.076, 8).rotateX(Math.PI / 2).translate(wx, wy, 0.095), '#a8adb0'),
         )
+      }
       return join(g).rotateZ(a).translate(x, y, 0)
     }
     parts.push(sink(truck(-2.95, 2.35, -Math.PI / 2, '#d9482f', '#e8b930'), -2.95, 2.35))
@@ -726,7 +758,7 @@ export const concert: Event = {
     const wc0 = parts.length
     for (let i = 0; i < 5; i++) {
       const x = -0.45 + i * 0.22
-      const c = ['#2f6fb0', '#2f6fb0', '#3b8f5a', '#2f6fb0', '#2f6fb0'][i]
+      const c = ['#2f6fb0', '#2f6fb0', '#3b8f5a', '#2f6fb0', '#2f6fb0'][i]!
       parts.push(
         box(x, -2.35, 0, 0.17, 0.17, 0.4, c),
         slab(x, -2.35, 0.4, 0.17, 0.17, 0.17, 0.12, 0.02, '#e8e8e2'),
@@ -734,7 +766,9 @@ export const concert: Event = {
         box(x, -2.261, 0.2, 0.012, 0.004, 0.02, '#ff5a3a', 1.2),
       )
     }
-    for (const g of parts.splice(wc0)) parts.push(sink(g, 0, -2.35))
+    for (const g of parts.splice(wc0)) {
+      parts.push(sink(g, 0, -2.35))
+    }
     yield
     const stage = faded(h, bake(join(parts)))
     group.add(stage.mesh)
@@ -743,7 +777,7 @@ export const concert: Event = {
     // ---- the wall, the beams, the heads.
     const beat = { value: 0 }
     const name = nameTexture()
-    const wallMat = new ShaderMaterial({
+    const wallMat = new Pass({
       uniforms: { uBeat: beat, uTime: h.u.uTime, uOn: { value: 0 }, tName: { value: name } },
       vertexShader: WALL_VERT,
       fragmentShader: WALL_FRAG,
@@ -790,7 +824,7 @@ export const concert: Event = {
       {
         sort: 'she',
         like: 3,
-        skin: skin[4],
+        skin: skin[4]!,
         hair: '#1c1c22',
         cut: 5,
         top: '#e8e4da',
@@ -805,7 +839,7 @@ export const concert: Event = {
       {
         sort: 'he',
         like: 2,
-        skin: skin[0],
+        skin: skin[0]!,
         hair: '#e0b566',
         cut: 7,
         top: '#1c1c22',
@@ -818,7 +852,7 @@ export const concert: Event = {
       {
         sort: 'he',
         like: 1,
-        skin: skin[1],
+        skin: skin[1]!,
         hair: '#2a1d16',
         cut: 14,
         top: '#b5503f',
@@ -831,7 +865,7 @@ export const concert: Event = {
       {
         sort: 'she',
         like: 0,
-        skin: skin[2],
+        skin: skin[2]!,
         hair: '#4a5fa8',
         cut: 3,
         top: '#e4ddce',
@@ -845,7 +879,7 @@ export const concert: Event = {
       {
         sort: 'he',
         like: 4,
-        skin: skin[3],
+        skin: skin[3]!,
         hair: '#d8d4cc',
         cut: 16,
         top: '#a23c1e',
@@ -895,7 +929,7 @@ export const concert: Event = {
       ) => void,
       extra: Array<BufferGeometry>,
     ) => {
-      const body = carved(looks[who], SIZE, pose, { how, face: 2 }).clone()
+      const body = carved(looks[who]!, SIZE, pose, { how, face: 2 }).clone()
       const e = join(extra.map((x) => x.scale(SIZE, SIZE, SIZE)))
       return join([body, e])
     }
@@ -979,7 +1013,7 @@ export const concert: Event = {
       [-0.82, -0.52, DECK],
       [0.82, -0.52, DECK],
       [1.15, -0.78, DECK],
-      [DRUMMER[0], DRUMMER[1], DECK + 0.07],
+      [DRUMMER[0]!, DRUMMER[1]!, DECK + 0.07],
     ]
     // Sticks, which are the only part of the drummer that is quick.
     const stick = (flip: number) => {
@@ -1019,15 +1053,21 @@ export const concert: Event = {
       const b = W(0, -0.5, 0)
       return Math.atan2(b.y - a.y, b.x - a.x)
     }
-    for (let gy = 0.78, row = 0; gy < 3.95; gy += sp * 0.92, row++)
+    for (let gy = 0.78, row = 0; gy < 3.95; gy += sp * 0.92, row++) {
       for (let gx = -2.25 + (row % 2) * sp * 0.5; gx < 2.3; gx += sp) {
         const [x, y] = [gx + (h.rng.next() - 0.5) * sp * 0.4, gy + (h.rng.next() - 0.5) * sp * 0.3]
         const far = Math.min(1, (y - 0.7) / 3.1)
-        if (h.rng.next() > 0.96 - far * 0.5) continue
+        if (h.rng.next() > 0.96 - far * 0.5) {
+          continue
+        }
         // The mixing tower and the aisle in front of it.
-        if (Math.abs(x) < 0.75 && y > 2.85) continue
+        if (Math.abs(x) < 0.75 && y > 2.85) {
+          continue
+        }
         // The queues at the trucks.
-        if (Math.abs(x) > 2.3 && y > 1.4) continue
+        if (Math.abs(x) > 2.3 && y > 1.4) {
+          continue
+        }
         const r = h.rng.next()
         const does =
           far < 0.3
@@ -1061,11 +1101,12 @@ export const concert: Event = {
         crowd.push({
           x: w.x,
           y: w.y,
-          z: h.ground(w.x, w.y) ?? q!.z,
+          z: h.ground(w.x, w.y) ?? q.z,
           h: toStage(x, y) + (h.rng.next() - 0.5) * 0.5,
           does,
         })
       }
+    }
     // Queues at the trucks, and the crew on the tower and in front of the stage.
     const queue = (x: number, y0: number, dirx: number, n: number) => {
       for (let i = 0; i < n; i++) {
@@ -1074,7 +1115,7 @@ export const concert: Event = {
         crowd.push({
           x: w.x,
           y: w.y,
-          z: h.ground(w.x, w.y) ?? q!.z,
+          z: h.ground(w.x, w.y) ?? q.z,
           h: Math.atan2(hatch.y - w.y, hatch.x - w.x) + 0.2 * Math.sin(i),
           does: i % 3 === 2 ? 'talk' : 'stand',
         })
@@ -1092,13 +1133,13 @@ export const concert: Event = {
           y: w.y,
           z: w.z + gz(dx, 3.45),
           h: Math.atan2(b.y - w.y, b.x - w.x),
-          does: i ? ('talk' as const) : ('stand' as const),
+          does: i !== 0 ? ('talk' as const) : ('stand' as const),
         }
       },
     )
     for (const x of [-1.4, -0.7, 0, 0.7, 1.4]) {
       const w = W(x, 0.3, 0)
-      crew2.push({ x: w.x, y: w.y, z: h.ground(w.x, w.y) ?? q!.z, h: heading, does: 'stand' })
+      crew2.push({ x: w.x, y: w.y, z: h.ground(w.x, w.y) ?? q.z, h: heading, does: 'stand' })
     }
     homes.push(h.gather(crew2))
     // Phone lights and lighters, here and there.
@@ -1110,8 +1151,8 @@ export const concert: Event = {
     glints.castShadow = false
     glints.receiveShadow = false
     const gc = new Color()
-    lights.forEach((l, i) => {
-      gc.set(i % 3 ? '#cfe6ff' : '#ffd9a0')
+    lights.forEach((_l, i) => {
+      gc.set(i % 3 !== 0 ? '#cfe6ff' : '#ffd9a0')
       glints.setColorAt(i, gc)
     })
     group.add(glints)
@@ -1140,10 +1181,10 @@ export const concert: Event = {
 
     /** Which way head `i` points at a time, in the local frame: azimuth from +y towards +x, elevation from the horizon. */
     const aim = (pat: number, i: number, ti: number, bt: number, out: Vector3) => {
-      const hd = HEADS[i]
+      const hd = HEADS[i]!
       const u = hd.x / 1.4
-      let az = 0,
-        el = 0
+      let az: number
+      let el: number
       const ph = bt - Math.floor(bt)
       if (hd.floor) {
         const side = hd.x < 0 ? -1 : 1
@@ -1201,30 +1242,38 @@ export const concert: Event = {
             homes.push(h.gather(list))
             sent += 12
           }
-          if (gone > 0) while (homes.length > Math.max(0, Math.ceil((total - gone) / 12) + 1)) homes.pop()!()
+          if (gone > 0) {
+            while (homes.length > Math.max(0, Math.ceil((total - gone) / 12) + 1)) {
+              must(homes.pop())()
+            }
+          }
         }
         // Which pattern, and a short cross-fade to the next.
         const bar = Math.floor(bt / 16)
-        const patOf = (b: number) => (t > 72 && t < 99 ? (b % 2 ? 4 : 3) : [0, 3, 2, 1, 4][b % 5])
+        const patOf = (b: number) => (t > 72 && t < 99 ? (b % 2 !== 0 ? 4 : 3) : [0, 3, 2, 1, 4][b % 5]!)
         const pat = patOf(bar)
         const fadeIn = smooth(0, 1.6, bt - bar * 16)
         const prev = patOf(bar - 1)
         const k = Math.floor(bt / 8)
         const ease = smooth(0.85, 1, bt / 8 - k)
         for (let i = 0; i < N; i++) {
-          aim(pat, i, t, bt, dirs[i])
+          aim(pat, i, t, bt, dirs[i]!)
           if (fadeIn < 1 && bar > 0) {
             aim(prev, i, t, bt, mix3)
-            dirs[i].lerp(mix3, 1 - fadeIn).normalize()
+            dirs[i]!.lerp(mix3, 1 - fadeIn).normalize()
           }
           // Colours: two groups that take turns, a step round the palette every eight beats.
-          pal(k * 1.4 + (i % 2 ? 2.2 : 0) + (i >= 8 ? 1 : 0), col)
-          pal((k + 1) * 1.4 + (i % 2 ? 2.2 : 0) + (i >= 8 ? 1 : 0), col2)
+          pal(k * 1.4 + (i % 2 !== 0 ? 2.2 : 0) + (i >= 8 ? 1 : 0), col)
+          pal((k + 1) * 1.4 + (i % 2 !== 0 ? 2.2 : 0) + (i >= 8 ? 1 : 0), col2)
           col.lerp(col2, ease)
-          if (end > 0.05)
-            col.lerp(col2.set('#ffffff'), 0.55 * end * (0.5 + 0.5 * Math.sin(bt * Math.PI * 2 * (i % 2 ? 1 : 0.5))))
-          const hd = headBase[i]
-          const dw = D(dirs[i].x, dirs[i].y, dirs[i].z, mix3)
+          if (end > 0.05) {
+            col.lerp(
+              col2.set('#ffffff'),
+              0.55 * end * (0.5 + 0.5 * Math.sin(bt * Math.PI * 2 * (i % 2 !== 0 ? 1 : 0.5))),
+            )
+          }
+          const hd = headBase[i]!
+          const dw = D(dirs[i]!.x, dirs[i]!.y, dirs[i]!.z, mix3)
           // Body, tilted to its beam.
           tmpQ.setFromUnitVectors(Z, dw)
           dummy.position.copy(hd)
@@ -1264,7 +1313,9 @@ export const concert: Event = {
         }
         for (const m of [heads, cones, spots]) {
           m.instanceMatrix.needsUpdate = true
-          if (m.instanceColor) m.instanceColor.needsUpdate = true
+          if (m.instanceColor) {
+            m.instanceColor.needsUpdate = true
+          }
         }
 
         // The band: all of them on the beat, the singer most; sway from side to side every two.
@@ -1273,22 +1324,25 @@ export const concert: Event = {
         const sway = Math.sin(bt * Math.PI * 0.5)
         const play = 0.35 + 0.65 * energy
         for (const { m, i } of crew) {
-          const [x, y, z] = spot[i]
+          const [x, y, z] = spot[i]!
           const w = W(x, y, z, p1)
           m.position.copy(w)
           m.scale.setScalar(s * BAND)
           m.rotation.z = heading + (i === 0 ? 0.25 * Math.sin(bt * 0.5) : 0.1 * Math.sin(bt * 0.25 + i))
           m.rotation.y = (i === 0 ? -0.12 * Math.sin(bt * Math.PI) - 0.03 : -0.05 * Math.sin(bt * Math.PI + i)) * play
-          m.rotation.x = 0.07 * sway * (i === 3 ? 0.5 : 1) * (i % 2 ? 1 : -1) * play
-          if (i !== 4) m.position.z += bounce * (i === 0 ? 0.025 : 0.012) * play * s
-          else m.position.z += bounce * 0.006 * s
+          m.rotation.x = 0.07 * sway * (i === 3 ? 0.5 : 1) * (i % 2 !== 0 ? 1 : -1) * play
+          if (i !== 4) {
+            m.position.z += bounce * (i === 0 ? 0.025 : 0.012) * play * s
+          } else {
+            m.position.z += bounce * 0.006 * s
+          }
         }
         // Sticks: right and left take turns, eight to the bar.
         for (const st of sticks) {
           const a = Math.sin(bt * Math.PI * 2 * 2 + (st.userData.flip > 0 ? 0 : Math.PI))
           const w = W(
-            DRUMMER[0] - st.userData.flip * 0.04 * BAND,
-            DRUMMER[1] + 0.115 * BAND,
+            DRUMMER[0]! - st.userData.flip * 0.04 * BAND,
+            DRUMMER[1]! + 0.115 * BAND,
             DECK + 0.07 + 0.38 * BAND,
             p2,
           )
@@ -1319,34 +1373,40 @@ export const concert: Event = {
         const night = 0.2 + 0.8 * h.night
         let c = 0
         for (let i = 0; i < N && c < 3; i += 3) {
-          const hd = headBase[i]
-          const dw = D(dirs[i].x, dirs[i].y, dirs[i].z, mix3)
+          const hd = headBase[i]!
+          const dw = D(dirs[i]!.x, dirs[i]!.y, dirs[i]!.z, mix3)
           if (dw.z < -0.05) {
             const len = Math.min(4.4 * s, (hd.z - q.z) / -dw.z)
-            lampAt[c].copy(dw).multiplyScalar(len).add(hd)
-            pal((k + (ease > 0.5 ? 1 : 0)) * 1.4 + (i % 2 ? 2.2 : 0), lampCol[c])
+            lampAt[c]!.copy(dw).multiplyScalar(len).add(hd)
+            pal((k + (ease > 0.5 ? 1 : 0)) * 1.4 + (i % 2 !== 0 ? 2.2 : 0), lampCol[c]!)
             c++
           }
         }
-        for (let j = 0; j < c; j++)
+        for (let j = 0; j < c; j++) {
           h.lamp(
-            lampAt[j].x,
-            lampAt[j].y,
+            lampAt[j]!.x,
+            lampAt[j]!.y,
             q.z + 0.35 * s,
-            `#${lampCol[j].getHexString()}`,
+            `#${lampCol[j]!.getHexString()}`,
             1.25 * energy * night,
             3.0 * s,
           )
+        }
         // The key light: warm, from the front truss, low on the band's faces and instruments.
         W(0, 0.55, DECK + 0.55, p1)
         h.lamp(p1.x, p1.y, p1.z, '#ffd9a8', 3.6 * lift * night, 3.0 * s)
         // The wall's mean colour, about: it is what falls on the front of the stage.
         const scene = Math.floor(bt / 32) % 8
         const id = [0, 1, 2, 3, 4, 2, 1, 4][scene]
-        if (id === 2) wallCol.setRGB(0.1, 0.55, 0.8)
-        else if (id === 3) wallCol.setRGB(0.5, 0.8, 0.25)
-        else if (id === 4) wallCol.setRGB(0.9, 0.55, 0.2)
-        else pal(Math.floor(bt / 4), wallCol)
+        if (id === 2) {
+          wallCol.setRGB(0.1, 0.55, 0.8)
+        } else if (id === 3) {
+          wallCol.setRGB(0.5, 0.8, 0.25)
+        } else if (id === 4) {
+          wallCol.setRGB(0.9, 0.55, 0.2)
+        } else {
+          pal(Math.floor(bt / 4), wallCol)
+        }
         W(0, 0.55, 0.7, p1)
         h.lamp(
           p1.x,
@@ -1364,7 +1424,7 @@ export const concert: Event = {
         jets.forEach((j, i) => {
           j.tick(time, Math.min(1, inBurst), eye)
           if (dt > 0 && inBurst > 0.3 && Math.random() < dt * 30) {
-            const p = W(i ? 1.35 : -1.35, 0.12, DECK + 0.5, p2)
+            const p = W(i !== 0 ? 1.35 : -1.35, 0.12, DECK + 0.5, p2)
             h.motes.burst('flame', p.x, p.y, p.z, 1, { v: [0, 0, 1.6], size: 0.2 * s, wide: 0.04 })
           }
         })
@@ -1373,12 +1433,13 @@ export const concert: Event = {
             const p = W(x, 0.12, DECK, p2)
             h.motes.burst('spark', p.x, p.y, p.z, dt * 70 * end, { v: [0, 0, 2.6], wide: 0.2 })
           }
-          if (beatNo % 8 === 0 && ph < (dt / BEAT) * 1.1)
+          if (beatNo % 8 === 0 && ph < (dt / BEAT) * 1.1) {
             for (const x of [-1.9, 1.9]) {
               const p = W(x, 0.2, 0.2, p2)
               h.motes.burst('confetti', p.x, p.y, p.z, 70, { v: [0, 0, 3.6], wide: 0.9, size: 1.2 })
               h.motes.burst('streamer', p.x, p.y, p.z, 14, { v: [0, 0, 3.6], wide: 0.9 })
             }
+          }
         }
         if (dt > 0 && energy > 0.05) {
           const p = W((Math.random() - 0.5) * 3, 0.2 + Math.random() * 0.8, 0.1, p2)
@@ -1399,8 +1460,12 @@ export const concert: Event = {
           text: 'The singer says the next one is about a 0.02 mm tolerance. The crowd goes quiet. Then it goes wild.',
         }),
       end() {
-        for (const f of homes) f()
-        for (const j of jets) j.dispose()
+        for (const f of homes) {
+          f()
+        }
+        for (const j of jets) {
+          j.dispose()
+        }
         wallMat.dispose()
         name.dispose()
         beamMat.dispose()

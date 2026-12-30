@@ -28,30 +28,34 @@ const WARM = ['#7a2f35', '#2f4a6b', '#3f5a45', '#c06a2c', '#4a4552', '#8a6a4a', 
 const WOOL = ['#c8342f', '#e8a02c', '#f0ece2', '#2f6fb0', '#5a4a6a', '#3f8f4a']
 const RAINY = ['#e8b92e', '#e8b92e', '#2f5f9a', '#c8452f', '#3f7d6a', '#e4dcc8']
 const LIGHT = ['#f4f0e6', '#cfe0ea', '#f3dcb8', '#f0c9bd', '#d9e6cb', '#ffffff']
-const one = (l: Array<string>, id: number, k: number) => l[Math.floor(hash(id, k) * l.length)]
+const one = (l: Array<string>, id: number, k: number) => l[Math.floor(hash(id, k) * l.length)]!
 
 /** Who owns an umbrella. */
 export const brolly = (id: number) => (id * 0.618034) % 1 < 0.72
 /** What somebody puts on before they go out into this, over what they wear anyway. Null: that will do. */
 export const coat = (a: Air, id: number, own: Outfit | null, afoot: boolean): Outfit | null => {
-  if (a.snow > 0.15 || a.white > 0.35)
+  if (a.snow > 0.15 || a.white > 0.35) {
     return {
       shirt: one(WARM, id, 61),
       hat: own?.hat ?? (hash(id, 67) < 0.75 ? CAP : null),
       color: own?.hat ? own.color : one(WOOL, id, 71),
     }
+  }
   if (a.rain > 0.2) {
     // Under an umbrella most of them stay as they are.
     const under = afoot && brolly(id) && a.wind < 0.82
-    if (hash(id, 73) > (under ? 0.3 : 0.8)) return null
+    if (hash(id, 73) > (under ? 0.3 : 0.8)) {
+      return null
+    }
     const c = one(RAINY, id, 79)
     return { shirt: c, hat: under ? (own?.hat ?? null) : HOOD, color: under ? (own?.color ?? c) : c }
   }
-  if (a.heat > 0.4)
+  if (a.heat > 0.4) {
     return {
       shirt: one(LIGHT, id, 83),
       hat: own?.hat ?? (hash(id, 89) < 0.45 ? STRAW : null),
       color: own?.hat ? own.color : hash(id, 97) < 0.6 ? '#ecd08a' : '#fbf0d0',
     }
+  }
   return null
 }

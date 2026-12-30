@@ -14,19 +14,30 @@ interface Save {
 }
 const KEY = 'arcade.fit.save'
 const empty = (): Save => ({ level: 0, crowd: 1, parts: {} })
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
 
 const read = (): Save => {
   const save = empty()
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Save> | null
-    if (!s || typeof s !== 'object') return save
+    const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (!isRec(s)) {
+      return save
+    }
     save.level = Math.min(2, Math.floor(num(s.level)))
-    if (typeof s.crowd === 'number') save.crowd = Math.min(2, Math.floor(num(s.crowd)))
-    for (const [id, r] of Object.entries(s.parts ?? {})) {
-      if (!r || typeof r !== 'object') continue
+    if (typeof s.crowd === 'number') {
+      save.crowd = Math.min(2, Math.floor(num(s.crowd)))
+    }
+    for (const [id, r] of Object.entries(isRec(s.parts) ? s.parts : {})) {
+      if (!isRec(r)) {
+        continue
+      }
       const best: Record<string, number> = {}
-      for (const [k, v] of Object.entries(r.best ?? {})) if (num(v) > 0) best[k] = num(v)
+      for (const [k, v] of Object.entries(isRec(r.best) ? r.best : {})) {
+        if (num(v) > 0) {
+          best[k] = num(v)
+        }
+      }
       save.parts[id] = { wins: num(r.wins), rounds: num(r.rounds), best }
     }
   } catch {
@@ -57,8 +68,8 @@ export const setCrowd = (crowd: number) => {
 /** Writes a round down. True when it is the fastest win on this part at this difficulty. */
 export const finished = (part: string, level: string, won: boolean, seconds: number) => {
   const r = recordOf(part)
-  const old = r.best[level]
-  const first = won && (!old || seconds < old)
+  const old = r.best[level] ?? 0
+  const first = won && (old === 0 || seconds < old)
   save.parts[idOf(part)] = {
     wins: r.wins + (won ? 1 : 0),
     rounds: r.rounds + 1,

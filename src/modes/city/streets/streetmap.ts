@@ -18,7 +18,7 @@ export interface DriveLane {
   path: Path
   kind: 'road' | 'turn'
   /** For a turn: which way. */
-  turn?: 'left' | 'right' | 'straight' | 'back'
+  turn?: 'left' | 'right' | 'straight' | 'back' | undefined
   road: number
   width: number
   /** City units a second, already lowered for bends and gradients. */

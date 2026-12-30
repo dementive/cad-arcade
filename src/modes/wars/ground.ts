@@ -20,7 +20,9 @@ const paintAll = (g: BufferGeometry, color: string) => {
   const c = new Color(color)
   const n = g.getAttribute('position').count
   const out = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) out.set([c.r, c.g, c.b], i * 3)
+  for (let i = 0; i < n; i++) {
+    out.set([c.r, c.g, c.b], i * 3)
+  }
   g.setAttribute('color', new BufferAttribute(out, 3))
   g.deleteAttribute('uv')
   return g.index ? g.toNonIndexed() : g
@@ -37,15 +39,21 @@ const strip = (
   const col: Array<number> = []
   const map: Array<number> = []
   const c = new Color()
-  const p = (i: number, [t, z]: [number, number]) => [a.C[i].x + a.N[i].x * t, a.C[i].y + a.N[i].y * t, a.C[i].z + z]
+  const p = (i: number, [t, z]: [number, number]) => [
+    a.C[i]!.x + a.N[i]!.x * t,
+    a.C[i]!.y + a.N[i]!.y * t,
+    a.C[i]!.z + z,
+  ]
   for (let i = 0; i < a.n - 1; i++) {
     const [q0, q1, q2, q3] = [p(i, from(i)), p(i + 1, from(i + 1)), p(i + 1, to(i + 1)), p(i, to(i))]
     pos.push(...q0, ...q1, ...q2, ...q0, ...q2, ...q3)
     if (color) {
       c.set(color(i))
-      for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b)
+      for (let k = 0; k < 6; k++) {
+        col.push(c.r, c.g, c.b)
+      }
     }
-    if (uv)
+    if (uv) {
       map.push(
         i / (a.n - 1),
         0,
@@ -60,11 +68,16 @@ const strip = (
         i / (a.n - 1),
         1,
       )
+    }
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3))
-  if (color) g.setAttribute('color', new BufferAttribute(Float32Array.from(col), 3))
-  if (uv) g.setAttribute('uv', new BufferAttribute(Float32Array.from(map), 2))
+  if (color) {
+    g.setAttribute('color', new BufferAttribute(Float32Array.from(col), 3))
+  }
+  if (uv) {
+    g.setAttribute('uv', new BufferAttribute(Float32Array.from(map), 2))
+  }
   g.computeVertexNormals()
   return g
 }
@@ -95,8 +108,8 @@ export const buildGround = (part: Part, a: Arena, colors: [string, string]): Gro
   // From -half (camera side, v = 0) to +half.
   const floor = strip(
     a,
-    (i) => [-a.half[i], 0],
-    (i) => [a.half[i], 0],
+    (i) => [-a.half[i]!, 0],
+    (i) => [a.half[i]!, 0],
     undefined,
     true,
   )
@@ -104,16 +117,21 @@ export const buildGround = (part: Part, a: Arena, colors: [string, string]): Gro
   const steel: Array<BufferGeometry> = []
   const kerb = (i: number) => {
     const at = s(i)
-    if (at < 26) return colors[0]
-    if (at > a.L - 26) return colors[1]
+    if (at < 26) {
+      return colors[0]
+    }
+    if (at > a.L - 26) {
+      return colors[1]
+    }
     return '#e9b02f'
   }
   const gap = [-1, 1].map((side) =>
     a.C.map((c, i) => {
       // The lowest metal under this edge, and nothing thinner than a foot.
       let low = -1e9
-      for (const w of [0.2, 0.9])
-        low = Math.max(low, under(c.x + a.N[i].x * side * (a.half[i] + w), c.y + a.N[i].y * side * (a.half[i] + w)))
+      for (const w of [0.2, 0.9]) {
+        low = Math.max(low, under(c.x + a.N[i]!.x * side * (a.half[i]! + w), c.y + a.N[i]!.y * side * (a.half[i]! + w)))
+      }
       return Math.max(0, c.z - low)
     }),
   )
@@ -124,44 +142,44 @@ export const buildGround = (part: Part, a: Arena, colors: [string, string]): Gro
       to: (i: number) => [number, number],
       color: (i: number) => string,
     ) => steel.push(flip ? strip(a, to, from, color) : strip(a, from, to, color))
-    const deep = (i: number) => (gap[k][i] < 5 ? gap[k][i] + 0.6 : 1.9)
+    const deep = (i: number) => (gap[k]![i]! < 5 ? gap[k]![i]! + 0.6 : 1.9)
     // Up the inside, over the top, down the outside.
     add(
-      (i) => [side * a.half[i], -0.05],
-      (i) => [side * a.half[i], 0.62],
+      (i) => [side * a.half[i]!, -0.05],
+      (i) => [side * a.half[i]!, 0.62],
       kerb,
     )
     add(
-      (i) => [side * a.half[i], 0.62],
-      (i) => [side * (a.half[i] + KERB), 0.62],
+      (i) => [side * a.half[i]!, 0.62],
+      (i) => [side * (a.half[i]! + KERB), 0.62],
       kerb,
     )
     add(
-      (i) => [side * (a.half[i] + KERB), 0.62],
-      (i) => [side * (a.half[i] + KERB), -0.7],
+      (i) => [side * (a.half[i]! + KERB), 0.62],
+      (i) => [side * (a.half[i]! + KERB), -0.7],
       kerb,
     )
     add(
-      (i) => [side * (a.half[i] + KERB), -0.7],
-      (i) => [side * (a.half[i] + KERB), -deep(i)],
+      (i) => [side * (a.half[i]! + KERB), -0.7],
+      (i) => [side * (a.half[i]! + KERB), -deep(i)],
       () => '#59626d',
     )
     // Underneath, for whoever looks.
     add(
-      (i) => [side * (a.half[i] + KERB), -deep(i)],
+      (i) => [side * (a.half[i]! + KERB), -deep(i)],
       (i) => [0, -Math.min(1.9, deep(i))],
       () => '#3f4650',
     )
   }
   for (const end of [0, a.n - 1]) {
-    const w = a.half[end] + KERB
+    const w = a.half[end]! + KERB
     const g = new BoxGeometry(0.8, w * 2, 2.5)
     g.applyMatrix4(
       new Matrix4()
-        .makeRotationZ(Math.atan2(a.T[end].y, a.T[end].x))
-        .setPosition(a.C[end].x, a.C[end].y, a.C[end].z - 0.65),
+        .makeRotationZ(Math.atan2(a.T[end]!.y, a.T[end]!.x))
+        .setPosition(a.C[end]!.x, a.C[end]!.y, a.C[end]!.z - 0.65),
     )
-    steel.push(paintAll(g, end ? colors[1] : colors[0]))
+    steel.push(paintAll(g, end !== 0 ? colors[1] : colors[0]))
   }
   // Legs, in pairs, wherever the metal is far enough down, braced when they are long.
   let legs = 0
@@ -169,12 +187,12 @@ export const buildGround = (part: Part, a: Arena, colors: [string, string]): Gro
   for (const [k, side] of [-1, 1].entries()) {
     let last: { top: Vector3; foot: Vector3 } | null = null
     for (let i = 2; i < a.n; i += every) {
-      const c = a.C[i]
-      const x = c.x + a.N[i].x * side * (a.half[i] + 0.3)
-      const y = c.y + a.N[i].y * side * (a.half[i] + 0.3)
+      const c = a.C[i]!
+      const x = c.x + a.N[i]!.x * side * (a.half[i]! + 0.3)
+      const y = c.y + a.N[i]!.y * side * (a.half[i]! + 0.3)
       const foot = under(x, y)
       const drop = c.z - 1.5 - foot
-      if (gap[k][i] < 5 || drop < 3) {
+      if (gap[k]![i]! < 5 || drop < 3) {
         last = null
         continue
       }
@@ -191,53 +209,60 @@ export const buildGround = (part: Part, a: Arena, colors: [string, string]): Gro
         const now = { top, foot: low }
         for (let j = 0; j < n; j++) {
           const [f, g] = [0.05 + (j / n) * 0.93, 0.05 + ((j + 1) / n) * 0.93]
-          steel.push(between(L(last, j % 2 ? g : f), L(now, j % 2 ? f : g), 0.32, '#6d7884', 6))
-          if (j) steel.push(between(L(last, f), L(now, f), 0.32, '#6d7884', 6))
+          steel.push(between(L(last, j % 2 !== 0 ? g : f), L(now, j % 2 !== 0 ? f : g), 0.32, '#6d7884', 6))
+          if (j !== 0) {
+            steel.push(between(L(last, f), L(now, f), 0.32, '#6d7884', 6))
+          }
         }
       }
       last = { top, foot: low }
     }
   }
-  for (let i = 2; i < a.n; i += every)
-    if (gap[0][i] >= 5 || gap[1][i] >= 5) {
-      const w = a.half[i] + 0.4
+  for (let i = 2; i < a.n; i += every) {
+    if (gap[0]![i]! >= 5 || gap[1]![i]! >= 5) {
+      const w = a.half[i]! + 0.4
       steel.push(
         between(
-          a.C[i]
-            .clone()
-            .addScaledVector(a.N[i], w)
-            .setZ(a.C[i].z - 1.5),
-          a.C[i]
-            .clone()
-            .addScaledVector(a.N[i], -w)
-            .setZ(a.C[i].z - 1.5),
+          a.C[i]!.clone()
+            .addScaledVector(a.N[i]!, w)
+            .setZ(a.C[i]!.z - 1.5),
+          a.C[i]!.clone()
+            .addScaledVector(a.N[i]!, -w)
+            .setZ(a.C[i]!.z - 1.5),
           0.6,
           '#4b545f',
           6,
         ),
       )
     }
+  }
   // Rails where it is a long way down. Low, so that nobody is hidden.
   const posts = Math.round(6.5 / a.ds)
   for (const [k, side] of [-1, 1].entries()) {
     let last: Vector3 | null = null
     for (let i = 0; i < a.n; i += posts) {
-      const at = a.C[i].clone().addScaledVector(a.N[i], side * (a.half[i] + KERB * 0.5))
-      if (gap[k][i] < 6) {
+      const at = a.C[i]!.clone().addScaledVector(a.N[i]!, side * (a.half[i]! + KERB * 0.5))
+      if (gap[k]![i]! < 6) {
         last = null
         continue
       }
       const high = side < 0 ? 2.3 : 3.6
       steel.push(between(at.clone(), at.clone().setZ(at.z + high), 0.2, '#e9b02f', 6))
       const top = at.clone().setZ(at.z + high)
-      if (last) steel.push(between(last, top, 0.2, '#e9b02f', 6))
+      if (last) {
+        steel.push(between(last, top, 0.2, '#e9b02f', 6))
+      }
       last = top
     }
   }
-  for (const g of steel)
-    for (const name of Object.keys(g.attributes))
-      if (!['position', 'normal', 'color'].includes(name)) g.deleteAttribute(name)
-  return { floor, steel: mergeGeometries(steel)!, skins: scatter(part, a), legs }
+  for (const g of steel) {
+    for (const name of Object.keys(g.attributes)) {
+      if (!['position', 'normal', 'color'].includes(name)) {
+        g.deleteAttribute(name)
+      }
+    }
+  }
+  return { floor, steel: mergeGeometries(steel), skins: scatter(part, a), legs }
 }
 
 /** Things from the bench, standing on flat metal beside the road: cover to look at, and something for scale. */
@@ -255,35 +280,47 @@ const scatter = (part: Part, a: Arena): Array<Skin> => {
   ]
   const taken: Array<[number, number, number]> = []
   const skins: Array<Skin> = []
-  for (const k of kinds)
+  for (const k of kinds) {
     for (let tries = 0; tries < 260; tries++) {
       const x = part.min.x + rnd() * part.size.x
       const y = part.min.y + rnd() * part.size.y
       const z = heightAt(h, h.top, x, y)
-      if (z < part.min.z + 1) continue
-      if (taken.some(([tx, ty, tr]) => Math.hypot(tx - x, ty - y) < tr + k.r + 3)) continue
+      if (z < part.min.z + 1) {
+        continue
+      }
+      if (taken.some(([tx, ty, tr]) => Math.hypot(tx - x, ty - y) < tr + k.r + 3)) {
+        continue
+      }
       // Off the road, and nothing tall between it and the camera.
       let near = Infinity
       let front = false
       for (let i = 0; i < a.n; i += 3) {
-        const d = Math.hypot(a.C[i].x - x, a.C[i].y - y)
+        const d = Math.hypot(a.C[i]!.x - x, a.C[i]!.y - y)
         if (d < near) {
           near = d
-          front = (x - a.C[i].x) * a.N[i].x + (y - a.C[i].y) * a.N[i].y < 0
+          front = (x - a.C[i]!.x) * a.N[i]!.x + (y - a.C[i]!.y) * a.N[i]!.y < 0
         }
       }
-      if (near < 17 + k.r + 3 || (k.tall && front) || (front && near < 30 + k.r)) continue
+      if (near < 17 + k.r + 3 || (k.tall !== 0 && front) || (front && near < 30 + k.r)) {
+        continue
+      }
       let flat = true
-      for (let q = 0; q < 24 && flat; q++)
+      for (let q = 0; q < 24 && flat; q++) {
         for (const f of [0.55, 1]) {
           const b = heightAt(h, h.top, x + Math.cos(q * 0.2618) * k.r * f, y + Math.sin(q * 0.2618) * k.r * f)
-          if (Math.abs(b - z) > 0.12) flat = false
+          if (Math.abs(b - z) > 0.12) {
+            flat = false
+          }
         }
-      if (!flat) continue
+      }
+      if (!flat) {
+        continue
+      }
       taken.push([x, y, k.r])
       skins.push(...makeProps([k.make(x, y, z)], z))
       break
     }
+  }
   return skins
 }
 
@@ -320,7 +357,9 @@ export const drawFloor =
     g.lineWidth = 0.8 * my
     for (const t of [-5, -2, 3, 6]) {
       g.beginPath()
-      for (let x = 0; x <= W; x += 40) g.lineTo(x, Y(t + Math.sin(x * 0.004 + t) * 1.3))
+      for (let x = 0; x <= W; x += 40) {
+        g.lineTo(x, Y(t + Math.sin(x * 0.004 + t) * 1.3))
+      }
       g.stroke()
     }
     // Each shop's end is painted in its color.
@@ -354,9 +393,13 @@ export const drawFloor =
       g.restore()
     }
     g.fillStyle = 'rgba(244,244,236,.85)'
-    for (const t of [12.6, -12.6]) g.fillRect(X(4), Y(t) - 0.22 * my, X(a.L - 4) - X(4), 0.44 * my)
+    for (const t of [12.6, -12.6]) {
+      g.fillRect(X(4), Y(t) - 0.22 * my, X(a.L - 4) - X(4), 0.44 * my)
+    }
     // Thresholds.
-    for (const s of [2.4, a.L - 2.4]) stripes(X(s) - 1.1 * mm, X(s) + 1.1 * mm, Y(6.4), Y(-6.4))
+    for (const s of [2.4, a.L - 2.4]) {
+      stripes(X(s) - 1.1 * mm, X(s) + 1.1 * mm, Y(6.4), Y(-6.4))
+    }
     // The middle, which is worth standing on.
     const [mx, cy] = [X(a.L / 2), Y(0)]
     g.strokeStyle = 'rgba(244,244,236,.8)'
@@ -373,7 +416,7 @@ export const drawFloor =
       [-1, 0],
       [0, 1],
       [0, -1],
-    ]) {
+    ] as const) {
       g.moveTo(mx + dx * 6 * mm, cy + dy * 6 * my)
       g.lineTo(mx + dx * 11.4 * mm, cy + dy * 11.4 * my)
     }

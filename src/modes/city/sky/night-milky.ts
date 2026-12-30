@@ -151,7 +151,9 @@ export function* bakeMilky(gl: WebGLRenderer, seed: number): Steps<Texture> {
     )
     gl.setRenderTarget(target)
     gl.render(quad, eye)
-    if (i % 4 === 3) yield
+    if (i % 4 === 3) {
+      yield
+    }
   }
   target.scissorTest = false
   gl.setRenderTarget(before)

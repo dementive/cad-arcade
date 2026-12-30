@@ -16,24 +16,31 @@ await page.goto(`${base}/`)
 await page.waitForSelector('.menu')
 const files = [...BUILT_IN, ...(await page.evaluate(() => fetch('/parts').then((r) => r.json()))).files]
 const roads = []
-for (const file of files)
+for (const file of files) {
   for (const tip of ['', 'x', 'y']) {
     const r = await page.evaluate(
       async ([file, tip]) => {
         const { openLocal, turnPart } = await import('/src/core/library.ts')
         const { layRoad, heightAt } = await import('/src/modes/wars/route.ts')
         let part = await openLocal(file)
-        if (tip) part = turnPart(part, tip)
+        if (tip) {
+          part = turnPart(part, tip)
+        }
         const a = layRoad(part)
         let [poke, steep, bend, over, narrow] = [0, 0, 0, 0, 99]
         a.C.forEach((p, i) => {
           narrow = Math.min(narrow, a.half[i])
           const under = heightAt(a.heights, a.heights.top, p.x, p.y)
-          if (p.z - Math.max(under, a.bench) > 6) over++
+          if (p.z - Math.max(under, a.bench) > 6) {
+            over++
+          }
           // Metal standing up through the floor would be a wall to walk through.
-          for (let t = -a.half[i]; t <= a.half[i]; t += 0.7)
+          for (let t = -a.half[i]; t <= a.half[i]; t += 0.7) {
             poke = Math.max(poke, heightAt(a.heights, a.heights.top, p.x + a.N[i].x * t, p.y + a.N[i].y * t) - p.z)
-          if (!i) return
+          }
+          if (!i) {
+            return
+          }
           const q = a.C[i - 1]
           steep = Math.max(steep, Math.abs(p.z - q.z) / Math.hypot(p.x - q.x, p.y - q.y))
           const j = Math.max(0, i - Math.round(10 / a.ds))
@@ -45,13 +52,24 @@ for (const file of files)
     )
     const name = `${file}${tip && ` tipped ${tip}`}`
     roads.push({ name, ...r })
-    if (!(r.L >= 140 && r.L <= 215)) bad.push(`${name}: lane of ${r.L}`)
-    if (!(r.poke < 0.05)) bad.push(`${name}: metal ${r.poke} through the floor`)
-    if (!(r.steep < 0.42)) bad.push(`${name}: slope ${r.steep}`)
-    if (!(r.narrow > 13)) bad.push(`${name}: ${r.narrow} wide`)
+    if (!(r.L >= 140 && r.L <= 215)) {
+      bad.push(`${name}: lane of ${r.L}`)
+    }
+    if (!(r.poke < 0.05)) {
+      bad.push(`${name}: metal ${r.poke} through the floor`)
+    }
+    if (!(r.steep < 0.42)) {
+      bad.push(`${name}: slope ${r.steep}`)
+    }
+    if (!(r.narrow > 13)) {
+      bad.push(`${name}: ${r.narrow} wide`)
+    }
     // The inside of a bend must stay in front of the middle of it.
-    if (!(r.bend * 14.5 < 0.95)) bad.push(`${name}: bend of ${(1 / r.bend).toFixed(0)} mm`)
+    if (!(r.bend * 14.5 < 0.95)) {
+      bad.push(`${name}: bend of ${(1 / r.bend).toFixed(0)} mm`)
+    }
   }
+}
 await browser.close()
 const span = (k, f = 2) =>
   `${Math.min(...roads.map((r) => r[k])).toFixed(f)} to ${Math.max(...roads.map((r) => r[k])).toFixed(f)}, median ${med(roads.map((r) => r[k])).toFixed(f)}`
@@ -70,25 +88,36 @@ const fight = (L, mine, theirs, ups, seed) => {
   let quiet = 0
   let longest = 0
   while (sim.over === null && sim.time < 1200) {
-    for (const b of brains) b.step(STEP)
+    for (const b of brains) {
+      b.step(STEP)
+    }
     sim.step(STEP)
     quiet = sim.events.some((e) => e.is === 'hurt' || e.is === 'wall') ? 0 : quiet + STEP
-    if (sim.time > 20) longest = Math.max(longest, quiet)
+    if (sim.time > 20) {
+      longest = Math.max(longest, quiet)
+    }
     sim.events.length = 0
-    for (const u of sim.units)
+    for (const u of sim.units) {
       if (!Number.isFinite(u.s + u.t + u.h) || u.s < -8 || u.s > L + 8 || Math.abs(u.t) > 13.4) {
         bad.push(`somebody at ${u.s}, ${u.t}`)
         return { sim, longest }
       }
+    }
   }
-  if (sim.over === null) bad.push(`no end on a lane of ${L}, seed ${seed}`)
-  for (const x of sim.sides) for (const [k, v] of Object.entries(x.work)) work[k] = (work[k] ?? 0) + v
+  if (sim.over === null) {
+    bad.push(`no end on a lane of ${L}, seed ${seed}`)
+  }
+  for (const x of sim.sides) {
+    for (const [k, v] of Object.entries(x.work)) {
+      work[k] = (work[k] ?? 0) + v
+    }
+  }
   return { sim, longest }
 }
 const names = ['sensible', 'spender', 'masher', 'saver']
 const all = []
 let k = 0
-for (const r of roads)
+for (const r of roads) {
   for (let i = 0; i < N; i++) {
     const [a, b] = [names[k % 4], names[(k * 3 + 1) % 4]]
     const f = fight(
@@ -100,6 +129,7 @@ for (const r of roads)
     )
     all.push(f)
   }
+}
 const times = all.map((f) => f.sim.time)
 console.log(
   `${all.length} battles on them. Median ${clock(med(times))}, shortest ${clock(Math.min(...times))}, longest ${clock(Math.max(...times))}. Longest silence ${Math.max(...all.map((f) => f.longest)).toFixed(0)} s, median ${med(all.map((f) => f.longest)).toFixed(0)} s`,
@@ -119,7 +149,9 @@ const off = Math.abs(left - EVEN / 2) / Math.sqrt(EVEN / 4)
 console.log(
   `Same bot on both sides: the left shop won ${left} of ${EVEN} (${off.toFixed(1)} standard deviations from even)`,
 )
-if (off > 3) bad.push('the two sides are not equal')
+if (off > 3) {
+  bad.push('the two sides are not equal')
+}
 console.log(
   'Share of all damage:',
   KINDS.map(
@@ -169,11 +201,15 @@ for (let run = 0; run < 6; run++) {
             buy: () => up.twists.push(q.id),
           })),
         ].sort((a, b) => a.cost - b.cost)
-        if (!shop[0] || shop[0].cost > hours) break
+        if (!shop[0] || shop[0].cost > hours) {
+          break
+        }
         hours -= shop[0].cost
         shop[0].buy()
       }
-      if (sim.over === 0 || tries > 14) break
+      if (sim.over === 0 || tries > 14) {
+        break
+      }
     }
     row.push(tries)
   }

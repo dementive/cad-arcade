@@ -6,6 +6,7 @@ import {
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
+  type Matrix4,
   Mesh,
   type MeshStandardMaterialParameters,
   MeshStandardMaterial,
@@ -29,9 +30,15 @@ export const DEEP = 1.6
 
 /** Where the festoon lamps hang: always the same for the same tunnels. 1 on the left wall, 2 under a ceiling. */
 export const lampAt = (w: World, x: number, y: number) => {
-  if (y < 2 || !w.open(x, y) || !w.dug(x + y * W)) return 0
-  if (y % 7 === 3 && !w.open(x - 1, y) && !w.open(x + 1, y) && w.open(x, y - 1)) return 1
-  if (x % 7 === 2 && !w.open(x, y - 1) && !w.open(x, y + 1) && (w.open(x - 1, y) || w.open(x + 1, y))) return 2
+  if (y < 2 || !w.open(x, y) || !w.dug(x + y * W)) {
+    return 0
+  }
+  if (y % 7 === 3 && !w.open(x - 1, y) && !w.open(x + 1, y) && w.open(x, y - 1)) {
+    return 1
+  }
+  if (x % 7 === 2 && !w.open(x, y - 1) && !w.open(x, y + 1) && (w.open(x - 1, y) || w.open(x + 1, y))) {
+    return 2
+  }
   return 0
 }
 
@@ -47,16 +54,18 @@ export class Maps {
   /** Red: 1 where the part has been laid bare, all the way in from its skin. */
   coat: DataTexture
   private coatData = new Uint8Array(W * H * 4)
-  private light = new Float32Array(W * GLOW_H * 4)
+  private readonly light = new Float32Array(W * GLOW_H * 4)
   private lightHalf = new Uint16Array(W * GLOW_H * 4)
   // Half floats: a quarter quicker to look things up in than whole ones.
   private pairs = new Uint16Array(FW * FH * 4)
-  private stuffData = new Uint16Array(W * H * 4)
+  private readonly stuffData = new Uint16Array(W * H * 4)
   private veinData = new Uint16Array(W * H * 4)
-  constructor(readonly world: World) {
+  readonly world: World
+  constructor(world: World) {
+    this.world = world
     for (let i = 0; i < FW * FH; i++) {
-      this.pairs[i * 4] = half(world.field[i])
-      this.pairs[i * 4 + 1] = half(world.part[i])
+      this.pairs[i * 4] = half(world.field[i]!)
+      this.pairs[i * 4 + 1] = half(world.part[i]!)
     }
     // Four numbers each, because three only sends part of a texture when it has four.
     const make = (data: Uint16Array<ArrayBuffer>, w: number, h: number) => {
@@ -71,23 +80,27 @@ export class Maps {
     this.glow = make(this.lightHalf, W, GLOW_H)
     this.coat = new DataTexture(this.coatData, W, H, RGBAFormat, UnsignedByteType)
     this.coat.minFilter = this.coat.magFilter = LinearFilter
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.tile(x, y)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        this.tile(x, y)
+      }
+    }
     this.polish()
     this.relight()
   }
   /** After skin has come off a part. */
   polish() {
     const { near, bare, copies, copyOf } = this.world
-    const whole = copies.map((_, c) => !this.world.rest(c).length)
+    const whole = copies.map((_, c) => this.world.rest(c).length === 0)
     for (let t = 0; t < W * H; t++) {
-      const n = near[t]
-      if (n < 0 || !bare[n]) {
+      const n = near[t]!
+      if (n < 0 || (bare[n] ?? 0) === 0) {
         this.coatData[t * 4] = 0
         continue
       }
       // It shines a little way in from where it has been laid bare, and all through once nothing is left on it.
       const deep = Math.hypot((t % W) - (n % W), ((t / W) | 0) - ((n / W) | 0))
-      this.coatData[t * 4] = whole[copyOf[t] - 1] ? 255 : 255 * Math.max(0, Math.min(1, 1.25 - deep * 0.3))
+      this.coatData[t * 4] = whole[copyOf[t]! - 1] ? 255 : 255 * Math.max(0, Math.min(1, 1.25 - deep * 0.3))
     }
     this.coat.needsUpdate = true
   }
@@ -97,17 +110,21 @@ export class Maps {
     const { world } = this
     const t = x + y * W
     const k = world.kind[t]
-    this.stuffData.set([+(k === HOT), +(k === COOLANT), +(k === RUBBLE), world.deep[t]].map(half), t * 4)
-    const ore = world.ore[t]
-    if (ore && k !== OPEN) {
-      const c = new Color(ore >= FIND ? '#ff9ad8' : GOODS[ore - 1].color)
+    this.stuffData.set([+(k === HOT), +(k === COOLANT), +(k === RUBBLE), world.deep[t]!].map(half), t * 4)
+    const ore = world.ore[t] ?? 0
+    if (ore !== 0 && k !== OPEN) {
+      const c = new Color(ore >= FIND ? '#ff9ad8' : GOODS[ore - 1]!.color)
       this.veinData.set([c.r, c.g, c.b, 1].map(half), t * 4)
-    } else this.veinData[t * 4 + 3] = 0
+    } else {
+      this.veinData[t * 4 + 3] = 0
+    }
   }
 
   /** After digging. */
   update(changed: Array<number>) {
-    if (!changed.length) return
+    if (changed.length === 0) {
+      return
+    }
     let [x0, y0, x1, y1] = [W, H, 0, 0]
     for (const t of changed) {
       const [x, y] = [t % W, (t / W) | 0]
@@ -120,7 +137,9 @@ export class Maps {
     const N = FW / W
     const [i0, i1] = [Math.max(0, x0) * N, Math.min(W, x1) * N]
     for (let j = Math.max(0, (y0 + SKY) * N); j < Math.min(FH, (y1 + SKY) * N); j++) {
-      for (let i = i0; i < i1; i++) this.pairs[(i + j * FW) * 4] = half(this.world.field[i + j * FW])
+      for (let i = i0; i < i1; i++) {
+        this.pairs[(i + j * FW) * 4] = half(this.world.field[i + j * FW]!)
+      }
       this.field.addUpdateRange((i0 + j * FW) * 4, (i1 - i0) * 4)
     }
     this.field.needsUpdate = true
@@ -133,65 +152,101 @@ export class Maps {
     const { world, light } = this
     const put = (x: number, y: number, r: number, g: number, b: number) => {
       const i = (x + (y + SKY) * W) * 4
-      light[i] = Math.max(light[i], r)
-      light[i + 1] = Math.max(light[i + 1], g)
-      light[i + 2] = Math.max(light[i + 2], b)
+      light[i] = Math.max(light[i]!, r)
+      light[i + 1] = Math.max(light[i + 1]!, g)
+      light[i + 2] = Math.max(light[i + 2]!, b)
     }
     light.fill(0)
-    for (let y = -SKY; y < 0; y++) for (let x = 0; x < W; x++) put(x, y, 1, 1, 1.04)
-    for (let y = 0; y < H; y++)
+    for (let y = -SKY; y < 0; y++) {
+      for (let x = 0; x < W; x++) {
+        put(x, y, 1, 1, 1.04)
+      }
+    }
+    for (let y = 0; y < H; y++) {
       for (let x = JAW; x < W - JAW; x++) {
         const k = world.kind[x + y * W]
-        if (k === HOT) put(x, y, 0.62, 0.16, 0.02)
-        else if (k === COOLANT) put(x, y, 0.03, 0.17, 0.13)
-        else if (k === OPEN && lampAt(world, x, y)) put(x, y, 0.95, 0.62, 0.28)
+        if (k === HOT) {
+          put(x, y, 0.62, 0.16, 0.02)
+        } else if (k === COOLANT) {
+          put(x, y, 0.03, 0.17, 0.13)
+        } else if (k === OPEN && lampAt(world, x, y) !== 0) {
+          put(x, y, 0.95, 0.62, 0.28)
+        }
       }
+    }
     const { gary } = world
     put(Math.floor(gary.x) + 1, Math.floor(gary.y) - 1, 1.5, 0.95, 0.42)
     put(Math.floor(gary.x) - 3, Math.floor(gary.y) - 1, 0.9, 0.5, 0.2)
     const spread = (i: number, from: number, open: boolean) => {
       const f = open ? 0.84 : 0.6
-      for (let c = 0; c < 3; c++) if (light[from + c] * f > light[i + c]) light[i + c] = light[from + c] * f
+      for (let c = 0; c < 3; c++) {
+        if (light[from + c]! * f > light[i + c]!) {
+          light[i + c] = light[from + c]! * f
+        }
+      }
     }
     for (let pass = 0; pass < 2; pass++) {
-      for (let y = 0; y < GLOW_H; y++)
+      for (let y = 0; y < GLOW_H; y++) {
         for (let x = 0; x < W; x++) {
           const i = (x + y * W) * 4
           const open = world.open(x, y - SKY)
-          if (x) spread(i, i - 4, open)
-          if (y) spread(i, i - W * 4, open)
+          if (x !== 0) {
+            spread(i, i - 4, open)
+          }
+          if (y !== 0) {
+            spread(i, i - W * 4, open)
+          }
         }
-      for (let y = GLOW_H - 1; y >= 0; y--)
+      }
+      for (let y = GLOW_H - 1; y >= 0; y--) {
         for (let x = W - 1; x >= 0; x--) {
           const i = (x + y * W) * 4
           const open = world.open(x, y - SKY)
-          if (x < W - 1) spread(i, i + 4, open)
-          if (y < GLOW_H - 1) spread(i, i + W * 4, open)
+          if (x < W - 1) {
+            spread(i, i + 4, open)
+          }
+          if (y < GLOW_H - 1) {
+            spread(i, i + W * 4, open)
+          }
         }
+      }
     }
     // What has been seen stays a little lighter, with a soft edge.
     const row = new Float32Array(W * H)
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++)
-        for (let k = -2; k <= 2; k++) row[x + y * W] += world.seen[Math.max(0, Math.min(W - 1, x + k)) + y * W] / 5
-    for (let y = 0; y < H; y++)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        for (let k = -2; k <= 2; k++) {
+          row[x + y * W]! += world.seen[Math.max(0, Math.min(W - 1, x + k)) + y * W]! / 5
+        }
+      }
+    }
+    for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         let sum = 0
-        for (let k = -2; k <= 2; k++) sum += row[x + Math.max(0, Math.min(H - 1, y + k)) * W] / 5
+        for (let k = -2; k <= 2; k++) {
+          sum += row[x + Math.max(0, Math.min(H - 1, y + k)) * W]! / 5
+        }
         light[(x + (y + SKY) * W) * 4 + 3] = sum
       }
-    for (let x = 0; x < W * SKY; x++) light[x * 4 + 3] = 1
-    for (let i = 0; i < light.length; i++) this.lightHalf[i] = half(light[i])
+    }
+    for (let x = 0; x < W * SKY; x++) {
+      light[x * 4 + 3] = 1
+    }
+    for (let i = 0; i < light.length; i++) {
+      this.lightHalf[i] = half(light[i]!)
+    }
     this.glow.needsUpdate = true
   }
   /** The same light for one place, for things that are not drawn by the shaders here. */
   at(x: number, y: number) {
     const i =
       (Math.max(0, Math.min(W - 1, Math.floor(x))) + Math.max(0, Math.min(GLOW_H - 1, Math.floor(y) + SKY)) * W) * 4
-    return Math.max(this.light[i], this.light[i + 1])
+    return Math.max(this.light[i]!, this.light[i + 1]!)
   }
   dispose() {
-    for (const t of [this.field, this.stuff, this.vein, this.glow, this.coat]) t.dispose()
+    for (const t of [this.field, this.stuff, this.vein, this.glow, this.coat]) {
+      t.dispose()
+    }
   }
 }
 
@@ -264,8 +319,9 @@ vec3 grain(vec2 p) { return texture(uGrain, p / 32.).rgb; }
 /** The two noise pictures, drawn on the graphics card in a moment. */
 const bake = (gl: WebGLRenderer) => {
   const scene = new Scene()
+  const which = { value: 0 }
   const material = new ShaderMaterial({
-    uniforms: { uWhich: { value: 0 } },
+    uniforms: { uWhich: which },
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: BAKE,
     depthTest: false,
@@ -276,9 +332,9 @@ const bake = (gl: WebGLRenderer) => {
   scene.add(quad)
   const camera = new OrthographicCamera()
   const was = gl.getRenderTarget()
-  const [noise, grain] = [1024, 2048].map((size, i) => {
+  const render = (size: number, i: number) => {
     const target = new WebGLRenderTarget(size, size, {
-      type: i ? UnsignedByteType : HalfFloatType,
+      type: i !== 0 ? UnsignedByteType : HalfFloatType,
       wrapS: RepeatWrapping,
       wrapT: RepeatWrapping,
       minFilter: LinearMipmapLinearFilter,
@@ -287,11 +343,13 @@ const bake = (gl: WebGLRenderer) => {
       depthBuffer: false,
       anisotropy: 1,
     })
-    material.uniforms.uWhich.value = i
+    which.value = i
     gl.setRenderTarget(target)
     gl.render(scene, camera)
     return target
-  })
+  }
+  const noise = render(1024, 0)
+  const grain = render(2048, 1)
   gl.setRenderTarget(was)
   quad.geometry.dispose()
   material.dispose()
@@ -492,9 +550,32 @@ void main() {
 }
 `
 
+const lookUniforms = (maps: Maps) => ({
+  uField: { value: maps.field },
+  uGlow: { value: maps.glow },
+  uStuff: { value: maps.stuff },
+  uVein: { value: maps.vein },
+  uCoat: { value: maps.coat },
+  uSweep: { value: new Vector4(0, 0, 0, 0) },
+  uLamp: { value: new Vector3(32, 0, -0.4) },
+  // Way it points, and how far it shows what is in the metal.
+  uBeam: { value: new Vector4(1, 0, 3, 0) },
+  uBore: { value: new Vector4(0, 50, 0, 50) },
+  uBoreR: { value: -9 },
+  uTime: { value: 0 },
+  uPower: { value: 1 },
+  /** The shop lights, for looking at the whole block. */
+  uDay: { value: 0 },
+  uPx: { value: 0.01 },
+})
+export type LookUniforms = ReturnType<typeof lookUniforms>
+
 export interface Look {
   back: ShaderMaterial
-  uniforms: Record<string, { value: unknown }>
+  uniforms: LookUniforms
+  /** The camera the block's depth is worked out for (set each frame). */
+  projection: { value: Matrix4 | null }
+  view: { value: Matrix4 | null }
   terrain: ShaderMaterial
   dispose: () => void
   /** A normal material that is lit by the tunnels and the lamp. `own` is light it brings itself, for things that must never be lost in the dark. */
@@ -503,31 +584,16 @@ export interface Look {
 
 export const makeLook = (gl: WebGLRenderer, maps: Maps): Look => {
   const { noise, grain } = bake(gl)
-  const uniforms: Record<string, { value: unknown }> = {
-    uField: { value: maps.field },
-    uGlow: { value: maps.glow },
-    uStuff: { value: maps.stuff },
-    uVein: { value: maps.vein },
-    uCoat: { value: maps.coat },
-    uSweep: { value: new Vector4(0, 0, 0, 0) },
-    uLamp: { value: new Vector3(32, 0, -0.4) },
-    // Way it points, and how far it shows what is in the metal.
-    uBeam: { value: new Vector4(1, 0, 3, 0) },
-    uBore: { value: new Vector4(0, 50, 0, 50) },
-    uBoreR: { value: -9 },
-    uTime: { value: 0 },
-    uPower: { value: 1 },
-    /** The shop lights, for looking at the whole block. */
-    uDay: { value: 0 },
-    uPx: { value: 0.01 },
-  }
+  const uniforms = lookUniforms(maps)
+  const projection = { value: null as Matrix4 | null }
+  const view = { value: null as Matrix4 | null }
   const terrain = new ShaderMaterial({
     uniforms: {
       ...uniforms,
       uNoise: { value: noise.texture },
       uGrain: { value: grain.texture },
-      projectionMatrix2: { value: null },
-      viewMatrix2: { value: null },
+      projectionMatrix2: projection,
+      viewMatrix2: view,
     },
     vertexShader:
       'varying vec3 vAt; void main() { vec4 p = modelMatrix * vec4(position, 1.); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
@@ -541,6 +607,8 @@ export const makeLook = (gl: WebGLRenderer, maps: Maps): Look => {
   return {
     back,
     uniforms,
+    projection,
+    view,
     terrain,
     dispose: () => {
       noise.dispose()
@@ -572,7 +640,7 @@ export const makeLook = (gl: WebGLRenderer, maps: Maps): Look => {
             RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`,
           )
       }
-      m.customProgramCacheKey = () => `stock${out}|${part}`
+      m.customProgramCacheKey = () => `stock${String(out)}|${String(part)}`
       return m
     },
   }

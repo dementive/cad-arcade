@@ -37,8 +37,12 @@ export const trunk = (f: Frame) => {
       0.045 * k,
     )
     .both((s) => ball([-0.05 * k, s * 0.055 * k, f.hip + 0.006], 0.07 * k * (f.sort === 'she' ? 1.06 : 0.96)), 0.05 * k)
-  if (f.sort === 'he') c.both((s) => egg([0.052, s * 0.062, f.chest + 0.052], [0.05, 0.072, 0.056]), 0.05)
-  if (f.sort === 'she') c.both((s) => egg([0.054, s * 0.053, f.chest + 0.014], [0.052, 0.054, 0.056]), 0.035)
+  if (f.sort === 'he') {
+    c.both((s) => egg([0.052, s * 0.062, f.chest + 0.052], [0.05, 0.072, 0.056]), 0.05)
+  }
+  if (f.sort === 'she') {
+    c.both((s) => egg([0.054, s * 0.053, f.chest + 0.014], [0.052, 0.054, 0.056]), 0.035)
+  }
   return c
 }
 export const throat = (f: Frame) => {
@@ -81,8 +85,9 @@ export const hand = (f: Frame, s: number) => {
     [0.022, 0],
     [0.004, 0.003],
     [-0.018, 0.001],
-  ] as const)
+  ] as const) {
     c.add(bone(at(0.016, x * 0.75, o), at(0.074, x * 1.12, o), 0.0165 * h, 0.0148 * h), 0.02)
+  }
   c.add(egg(at(0.034, 0.024, -0.008), [0.02 * h, 0.02 * h, 0.024 * h]), 0.02)
   const fingers = [
     [0.0282, 0.061, 0.0112],
@@ -96,7 +101,7 @@ export const hand = (f: Frame, s: number) => {
     const b2 = b1 + 0.34
     const p1: [number, number] = [a0 + cos(b1) * l * 0.5, o0 - sin(b1) * l * 0.5]
     const p2: [number, number] = [p1[0] + cos(b2) * l * 0.5, p1[1] - sin(b2) * l * 0.5]
-    c.add(bone(at(a0, x, o0), at(p1[0], x * 1.02, p1[1]), r * h, r * h * 0.97), i ? 0.007 : 0.012)
+    c.add(bone(at(a0, x, o0), at(p1[0], x * 1.02, p1[1]), r * h, r * h * 0.97), i !== 0 ? 0.007 : 0.012)
     c.add(bone(at(p1[0], x * 1.02, p1[1]), at(p2[0], x * 0.98, p2[1]), r * h * 0.97, r * h * 0.92), 0.006)
   })
   c.add(bone(at(0.026, 0.03, -0.01), at(0.058, 0.05, -0.02), 0.0155 * h, 0.0132 * h), 0.016)
@@ -149,7 +154,9 @@ export const front = (d: Field, y: number, z: number, from = 0.4, way = -1) => {
   let x = from
   for (let i = 0; i < 60; i++) {
     const e = d(x, y, z)
-    if (e < 0.0004) break
+    if (e < 0.0004) {
+      break
+    }
     x += way * e * 0.9
   }
   return x

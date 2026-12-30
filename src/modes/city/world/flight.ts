@@ -87,29 +87,33 @@ export class Flight {
     const high = Math.max(9, Math.min(16, most - strip.z))
     // A quick look in long strides, then properly.
     const fly = (q: Plan) => {
-      if (!this.draw(strip, long, q, top, this.spare, 5)) return false
+      if (!this.draw(strip, long, q, top, this.spare, 5)) {
+        return false
+      }
       const f = this.draw(strip, long, q, top, this.spare)
-      if (f && f.spare > this.spare) Object.assign(this, f)
+      if (f && f.spare > this.spare) {
+        Object.assign(this, f)
+      }
       return this.spare >= 0
     }
     const wide = () => {
-      for (const away of [true, false])
+      for (const away of [true, false]) {
         for (const [climb, sink] of [
           [0.2, 0.15],
           [0.27, 0.2],
           [0.36, 0.28],
-        ])
-          for (const flip of [false, true])
-            for (const radius of [24, 32])
+        ] satisfies Array<[number, number]>) {
+          for (const flip of [false, true]) {
+            for (const radius of [24, 32]) {
               for (const [out, back] of [
                 [8, 34],
                 [22, 48],
                 [48, 70],
-              ])
+              ] satisfies Array<[number, number]>) {
                 if (
                   fly({
                     flip,
-                    turn: ((away ? -left : left) * (flip ? -1 : 1)) as 1 | -1,
+                    turn: (away ? -left : left) * (flip ? -1 : 1) < 0 ? -1 : 1,
                     radius,
                     down: 0.1,
                     off: 0.74,
@@ -119,33 +123,48 @@ export class Flight {
                     sink,
                     high,
                   })
-                )
+                ) {
                   return true
+                }
+              }
+            }
+          }
+        }
+      }
       return false
     }
     // Between walls: turn before the end of the runway, tightly, and stay under or get over whatever there is.
-    if (!wide())
-      for (const h of [13, 18, 9, 24, 30, 36])
+    if (!wide()) {
+      for (const h of [13, 18, 9, 24, 30, 36]) {
         for (const [climb, sink] of [
           [0.2, 0.17],
           [0.3, 0.26],
           [0.42, 0.36],
-        ])
-          for (const turn of [1, -1] as const)
-            for (const flip of [false, true])
-              for (const radius of [14, 18, 24])
+        ] satisfies Array<[number, number]>) {
+          for (const turn of [1, -1] as const) {
+            for (const flip of [false, true]) {
+              for (const radius of [14, 18, 24]) {
                 for (const [down, off] of [
                   [0.12, 0.6],
                   [0.3, 0.75],
                   [0.22, 0.55],
                   [0.32, 0.62],
-                ])
-                  for (const out of [-28, -18, -6, 8])
-                    for (const back of [-14, -4, 8, 24])
+                ] satisfies Array<[number, number]>) {
+                  for (const out of [-28, -18, -6, 8]) {
+                    for (const back of [-14, -4, 8, 24]) {
                       if (fly({ flip, turn, radius, down, off, out, back, climb, sink, high: h })) {
                         this.pace()
                         return
                       }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
     this.pace()
   }
 
@@ -162,7 +181,9 @@ export class Flight {
     const total = Math.round((2 * (straight + turn)) / STEP) * STEP
     const first = long - down + q.out
     // Not while the wheels are still on the ground.
-    if (first < lift || q.back + down < 6) return null
+    if (first < lift || q.back + down < 6) {
+      return null
+    }
     const bend = (s: number) => (s < 0 || s > turn ? 0 : Math.min(1, s / ease, (turn - s) / ease) / q.radius)
     // The way up, and the way down with a flare at the end of it.
     const [soft, level, flare] = [15, 22, 13]
@@ -170,14 +191,17 @@ export class Flight {
     const [up, sink] = [fit(q.climb, soft, level), fit(q.sink, flare, level)]
     const hold = [q.high / up - (soft + level) / 2, q.high / sink - (flare + level) / 2]
     if (
-      lift + soft + hold[0] + level > total * 0.6 ||
-      flare + hold[1] + level > total * 0.6 ||
-      lift + soft + hold[0] + 2 * level + hold[1] + flare > total
-    )
+      lift + soft + hold[0]! + level > total * 0.6 ||
+      flare + hold[1]! + level > total * 0.6 ||
+      lift + soft + hold[0]! + 2 * level + hold[1]! + flare > total
+    ) {
       return null
+    }
     /** Height and slope, `s` from where it leaves zero. */
     const rise = (s: number, k: number, r0: number, r1: number, h: number): [number, number] => {
-      if (s <= 0) return [0, 0]
+      if (s <= 0) {
+        return [0, 0]
+      }
       const t = s - r0 - h
       return [k * (r0 * area(s / r0) - r1 * area(t / r1)), k * (smooth(s / r0) - smooth(t / r1))]
     }
@@ -188,9 +212,9 @@ export class Flight {
     for (let i = 0; i < n; i += stride) {
       const s = i * STEP
       const k = bend(s - first) + bend(s - first - turn - straight)
-      const [h0, g0] = rise(s - lift, up, soft, level, hold[0])
-      const [h1, g1] = rise(total - s, sink, flare, level, hold[1])
-      const climbing = s < lift + soft + hold[0] + level + 1
+      const [h0, g0] = rise(s - lift, up, soft, level, hold[0]!)
+      const [h1, g1] = rise(total - s, sink, flare, level, hold[1]!)
+      const climbing = s < lift + soft + hold[0]! + level + 1
       const [h, g] = climbing ? [h0, g0] : [h1, -g1]
       // The nose comes up before the wheels do, and stays up a moment after they are down.
       const nose = climbing
@@ -208,15 +232,19 @@ export class Flight {
         up: h,
       }
       way.push(p)
-      if (stride > 1 || i % 2 === 0) spare = Math.min(spare, this.room(p, strip, top))
-      if (spare < least) return null
+      if (stride > 1 || i % 2 === 0) {
+        spare = Math.min(spare, this.room(p, strip, top))
+      }
+      if (spare < least) {
+        return null
+      }
       const mid = yaw + (q.turn * k * STEP * stride) / 2
       x += Math.cos(mid) * STEP * stride
       y += Math.sin(mid) * STEP * stride
       yaw += q.turn * k * STEP * stride
     }
     // It ends where it began, but for a hair, which is spread out.
-    const [ex, ey] = [x - way[0].x, y - way[0].y]
+    const [ex, ey] = [x - way[0]!.x, y - way[0]!.y]
     way.forEach((p, i) => {
       p.x -= (ex * i) / n
       p.y -= (ey * i) / n
@@ -232,7 +260,9 @@ export class Flight {
       const [x, y, z] = place(p, u, v, w)
       const t = top(x, y)
       // On the runway itself there is only the runway.
-      if (p.up < 0.6 && t < strip.z + 0.3) continue
+      if (p.up < 0.6 && t < strip.z + 0.3) {
+        continue
+      }
       least = Math.min(least, z - t - want)
     }
     return least
@@ -241,7 +271,9 @@ export class Flight {
   /** How fast it goes where, and so when it is where. */
   private pace() {
     const n = this.way.length
-    if (!n) return
+    if (n === 0) {
+      return
+    }
     const v = this.way.map((p, i) => {
       const s = i * STEP
       if (s < this.lift) {
@@ -251,14 +283,17 @@ export class Flight {
       return s < this.lift + 90 ? 14 + 7 * smooth(p.up / 9) : 12 + 9 * smooth(p.up / 11)
     })
     // Nobody spills anything.
-    for (const way of [1, -1])
+    for (const way of [1, -1]) {
       for (let i = 0; i < n * 2; i++) {
         const [q, r] = way > 0 ? [i % n, (i + 1) % n] : [n - 1 - (i % n), (2 * n - 2 - (i % n)) % n]
-        v[r] = Math.min(v[r], Math.sqrt(v[q] * v[q] + 2 * 5 * STEP))
+        v[r] = Math.min(v[r]!, Math.sqrt(v[q]! * v[q]! + 2 * 5 * STEP))
       }
+    }
     this.when = [0]
-    for (let i = 0; i < n; i++) this.when.push(this.when[i] + (2 * STEP) / (v[i] + v[(i + 1) % n]))
-    this.time = this.when[n]
+    for (let i = 0; i < n; i++) {
+      this.when.push(this.when[i]! + (2 * STEP) / (v[i]! + v[(i + 1) % n]!))
+    }
+    this.time = this.when[n]!
   }
 
   /** Where one is `t` seconds after touching down. */
@@ -268,12 +303,17 @@ export class Flight {
     let [lo, hi] = [0, n]
     while (hi - lo > 1) {
       const m = (lo + hi) >> 1
-      if (this.when[m] <= u) lo = m
-      else hi = m
+      if (this.when[m]! <= u) {
+        lo = m
+      } else {
+        hi = m
+      }
     }
-    const k = (u - this.when[lo]) / (this.when[lo + 1] - this.when[lo])
-    const [p, q] = [this.way[lo], this.way[(lo + 1) % n]]
-    for (const f of ['x', 'y', 'z', 'pitch', 'bank', 'up'] as const) out[f] = p[f] + (q[f] - p[f]) * k
+    const k = (u - this.when[lo]!) / (this.when[lo + 1]! - this.when[lo]!)
+    const [p, q] = [this.way[lo]!, this.way[(lo + 1) % n]!]
+    for (const f of ['x', 'y', 'z', 'pitch', 'bank', 'up'] as const) {
+      out[f] = p[f] + (q[f] - p[f]) * k
+    }
     out.yaw = p.yaw + Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw)) * k
     return out
   }

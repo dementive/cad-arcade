@@ -1,5 +1,5 @@
 import { mix, step, type V3 } from './clay.ts'
-import { type Build, PLAIN, type Rig, S, type Stance } from './rig.ts'
+import { type Build, type Rig, S, type Stance } from './rig.ts'
 
 /* How people stand, walk, sit and carry on. Everything is a function of time or of the way gone, so a pose never runs away. */
 
@@ -45,7 +45,7 @@ export interface Way {
   /** For chance. */ id: number
 }
 const WAY: Way = { old: 0, kid: 0, she: 0, lively: 0.5, id: 0.37 }
-const { sin, cos, abs, max, min, PI, sqrt, exp } = Math
+const { sin, cos, abs, max, min, PI, sqrt } = Math
 const TAU = PI * 2
 /** Goes up and down slowly without ever repeating soon: -1 to 1. */
 const drift = (t: number, a: number) => sin(t * 0.61 + a * 9.1) * 0.6 + sin(t * 0.37 + a * 23.7) * 0.4
@@ -56,7 +56,7 @@ const shift = (t: number, a: number) => {
 }
 const add = (s: Stance, i: number, ...v: Array<number>) =>
   v.forEach((q, k) => {
-    s[i + k] += q
+    s[i + k]! += q
   })
 
 /** How far one goes in two steps, at a speed, both in meters. */
@@ -78,7 +78,10 @@ export const gait = (rig: Rig, s: Stance, at: number, v: number, w: Way = WAY) =
   let room = 10
   for (const i of [0, 1]) {
     const p = (at + i * 0.5) % 1
-    let [x, z, heel, toe] = [0, 0, 0, 0]
+    let x: number
+    let heel: number
+    let z = 0
+    let toe = 0
     const m = f.foot
     if (p < duty) {
       const u = p / duty
@@ -146,7 +149,7 @@ export const gait = (rig: Rig, s: Stance, at: number, v: number, w: Way = WAY) =
   s[S.head + 1] = -0.02 - run * 0.07 - w.old * 0.2 + 0.018 * sin(2 * swing - 0.8) * go
   const big = mix(0.36, 0.72, run) * (0.7 + w.lively * 0.5 + w.kid * 0.25) * (1 - w.old * 0.45) * go
   for (const i of [0, 1]) {
-    const q = i ? -1 : 1
+    const q = i !== 0 ? -1 : 1
     // Arms go against the legs and come a little late; the forearm later still.
     const c = -q * cos(swing - 0.28)
     const late = -q * cos(swing - 0.75)
@@ -176,7 +179,7 @@ const idle = (rig: Rig, s: Stance, t: number, w: Way) => {
   const k = f.hip / 0.86
   const breath = sin(t * (1.55 + w.kid * 0.5) + w.id * 6)
   const on = shift(t, w.id) * (1 - w.old * 0.4)
-  const wide = f.hipY * (w.she ? 1.0 : 1.22)
+  const wide = f.hipY * (w.she !== 0 ? 1.0 : 1.22)
   // The leg without the weight comes forward a little and bends.
   const l = max(0, -on)
   const r = max(0, on)
@@ -196,7 +199,7 @@ const idle = (rig: Rig, s: Stance, t: number, w: Way) => {
   s[S.head] = 0.1 * drift(t * 0.8, w.id)
   s[S.head + 2] = 0.03 * on + 0.03 * drift(t, w.id + 0.7)
   for (const i of [0, 1]) {
-    const q = i ? -on : on
+    const q = i !== 0 ? -on : on
     rig.arm(
       s,
       i,
@@ -253,8 +256,8 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
     case 'stand':
       break
     case 'hips': {
-      s[S.chest + 1] -= 0.05
-      hands(at(0.02 + s[S.px], 0.17 * b.wide, 0.98), at(0.02, -0.17 * b.wide, 0.98), [-0.5, 1, 0.1])
+      s[S.chest + 1]! -= 0.05
+      hands(at(0.02 + s[S.px]!, 0.17 * b.wide, 0.98), at(0.02, -0.17 * b.wide, 0.98), [-0.5, 1, 0.1])
       s[S.bend] = s[S.bend + 1] = -0.5
       s[S.twist] = s[S.twist + 1] = -0.9
       grip(0.35, 0.1)
@@ -271,9 +274,12 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       const [a, c] = [0.02 * drift(t, w.id), 0.02 * drift(t, w.id + 0.4)]
       rig.plant(s, 0, 0.4 * K + a, 0.1 * K, 0, 0, 0.12)
       rig.plant(s, 1, 0.42 * K + c, 0.1 * K, 0, 0, 0.12)
-      s[S.knee] = s[S.knee + 1] = w.she ? 0 : 0.12
-      if (what === 'drive') hands(at(0.4, 0.16, 0.86), at(0.4, -0.16, 0.86), [-0.2, 1, -1.4])
-      else hands(at(0.3, 0.115, 0.605), at(0.27, -0.125, 0.605), [-0.8, 1, -0.2])
+      s[S.knee] = s[S.knee + 1] = w.she !== 0 ? 0 : 0.12
+      if (what === 'drive') {
+        hands(at(0.4, 0.16, 0.86), at(0.4, -0.16, 0.86), [-0.2, 1, -1.4])
+      } else {
+        hands(at(0.3, 0.115, 0.605), at(0.27, -0.125, 0.605), [-0.8, 1, -0.2])
+      }
       s[S.twist] = s[S.twist + 1] = 1.1
       grip(what === 'drive' ? 1.1 : 0.3)
       break
@@ -317,7 +323,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.curl + 1] = 0.22 + 0.15 * u
       s[S.thumb] = s[S.thumb + 1] = 0
       add(s, S.head, 0.05 * u, 0.035 * sin(t * 2.3), 0.045 * sin(t * 1.4))
-      s[S.chest] += 0.06 * sin(t * 1.5)
+      s[S.chest]! += 0.06 * sin(t * 1.5)
       s[S.brow] = 0.35 * max(0, sin(t * 1.9))
       s[S.smile] = 0.45
       break
@@ -392,7 +398,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.curl + 1] = 0.02
       s[S.thumb + 1] = -0.3
       s[S.up + 1] = 0.16
-      s[S.chest + 2] -= 0.03
+      s[S.chest + 2]! -= 0.03
       s[S.head + 2] = -0.08
       s[S.smile] = 0.95
       s[S.open] = 0.18
@@ -403,7 +409,9 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.root] = -PI / 2
       s[S.rootX] = 0.86
       s[S.rootZ] = 0.15
-      for (const i of [S.py, S.pelvis, S.pelvis + 2, S.spine + 2, S.chest, S.chest + 2]) s[i] = 0
+      for (const i of [S.py, S.pelvis, S.pelvis + 2, S.spine + 2, S.chest, S.chest + 2]) {
+        s[i] = 0
+      }
       s[S.pz] = -0.012
       s[S.chest + 1] = 0.025 * sin(t * 1.1)
       s[S.head] = 0.5
@@ -446,28 +454,32 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.knee] = 0.05
       s[S.knee + 1] = 0.1
       s[S.up] = s[S.up + 1] = 0.14
-      if (h) hands(at(0.24, 0.1, 1.38), at(0.72, 0.04, 1.4), [0.2, 0.6, -1], [-0.3, -1, 0.1])
-      else
+      if (h !== 0) {
+        hands(at(0.24, 0.1, 1.38), at(0.72, 0.04, 1.4), [0.2, 0.6, -1], [-0.3, -1, 0.1])
+      } else {
         hands(
           at(0.36, 0.09 + 0.012 * u, 1.37 + 0.02 * u),
-          c ? at(0.02, -0.26, 1.33) : at(0.21, -0.08, 1.33 - 0.02 * u),
+          c !== 0 ? at(0.02, -0.26, 1.33) : at(0.21, -0.08, 1.33 - 0.02 * u),
           [0.1, 0.7, -1],
-          c ? [-1, -0.8, 0.1] : [0, -0.7, -1],
+          c !== 0 ? [-1, -0.8, 0.1] : [0, -0.7, -1],
         )
+      }
       grip(1.35, 1)
       s[S.twist] = 0.5
-      s[S.twist + 1] = h ? 1.4 : 0.5
+      s[S.twist + 1] = h !== 0 ? 1.4 : 0.5
       s[S.smile] = -0.25
       s[S.frown] = 0.9
       s[S.brow] = -0.3
-      s[S.open] = h ? 0.35 : 0
+      s[S.open] = h !== 0 ? 0.35 : 0
       break
     }
     case 'ko': {
       s[S.root] = -1.5
       s[S.rootX] = 0.5
       s[S.rootZ] = 0.15
-      for (const i of [S.py, S.pelvis, S.pelvis + 2, S.spine + 2, S.chest, S.chest + 2]) s[i] = 0
+      for (const i of [S.py, S.pelvis, S.pelvis + 2, S.spine + 2, S.chest, S.chest + 2]) {
+        s[i] = 0
+      }
       rig.plant(s, 0, 0, 0.2, 0.02, 0.3, 0.6)
       rig.plant(s, 1, 0.16, 0.16, 0.2, 0, 0.4)
       s[S.knee + 1] = 0.3
@@ -491,9 +503,10 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.neck + 1] = -0.1
       s[S.head + 1] = -0.32
       const a = o.rolled * 1.5
-      for (const i of [0, 1])
-        if (snow) rig.plant(s, i, 0.3, 0.27, 0.12, 0, 0.1)
-        else {
+      for (const i of [0, 1]) {
+        if (snow) {
+          rig.plant(s, i, 0.3, 0.27, 0.12, 0, 0.1)
+        } else {
           const q = a + i * PI
           rig.plant(
             s,
@@ -505,6 +518,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
             0.02,
           )
         }
+      }
       if (!snow) {
         s[S.pelvis + 2] = 0.04 * sin(a)
         s[S.py] = 0.008 * sin(a)
@@ -573,8 +587,11 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       rig.plant(s, 0, 0, 0.17 * K, 0, 0, 0.25)
       rig.plant(s, 1, 0, 0.17 * K, 0, 0, 0.25)
       s[S.up] = s[S.up + 1] = up ? 0.42 : 0.1
-      if (up) hands([0.1, 0.34, 1.955], [0.1, -0.34, 1.955], [0.1, 1, -0.4])
-      else hands([0.2, 0.3, 1.37], [0.2, -0.3, 1.37], [0.5, 0.5, -1])
+      if (up) {
+        hands([0.1, 0.34, 1.955], [0.1, -0.34, 1.955], [0.1, 1, -0.4])
+      } else {
+        hands([0.2, 0.3, 1.37], [0.2, -0.3, 1.37], [0.5, 0.5, -1])
+      }
       s[S.twist] = s[S.twist + 1] = up ? 1.5 : 1.7
       s[S.bend] = s[S.bend + 1] = up ? -0.3 : -0.9
       grip(1.2, 0.9)
@@ -621,7 +638,9 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
     case 'swim': {
       const a = t * 4.2
       s[S.root] = 1.18
-      for (const i of [S.py, S.pelvis + 2, S.spine + 2, S.chest + 2]) s[i] = 0
+      for (const i of [S.py, S.pelvis + 2, S.spine + 2, S.chest + 2]) {
+        s[i] = 0
+      }
       s[S.pelvis] = 0
       s[S.chest] = 0.35 * sin(a)
       s[S.spine + 1] = -0.08
@@ -642,7 +661,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
     }
     case 'arms': {
       const q = 0.015 * breath
-      s[S.chest + 1] -= 0.05
+      s[S.chest + 1]! -= 0.05
       s[S.up] = s[S.up + 1] = 0.05
       hands(at(0.19 + q, -0.1, 1.115 + q), at(0.215 + q, 0.105, 1.14 + q), [0.25, 1, -0.62])
       s[S.twist] = 0.75
@@ -651,7 +670,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.bend + 1] = 0.2
       grip(0.35, 0.1)
       s[S.smile] = 0.35
-      s[S.head + 2] += 0.04
+      s[S.head + 2]! += 0.04
       break
     }
     case 'think': {
@@ -697,7 +716,7 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
       s[S.curl + 1] = 0.12
       s[S.thumb + 1] = 0.8
       s[S.up + 1] = 0.08
-      s[S.chest] += 0.14
+      s[S.chest]! += 0.14
       s[S.smile] = 0.55
       s[S.brow] = 0.4
       break
@@ -720,12 +739,12 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
     }
     // One hand on the bar and one on the saddle of a bicycle to the right.
     case 'push': {
-      s[S.spine + 1] += 0.05
+      s[S.spine + 1]! += 0.05
       hands([0.44, -0.1, 0.9], [-0.03, -0.36, 0.83], [-0.3, 1, -0.5], [-0.9, -0.7, 0.1])
       s[S.twist] = 1.2
       s[S.twist + 1] = 0.5
       grip(1.1, 0.5)
-      s[S.chest] -= 0.12
+      s[S.chest]! -= 0.12
       break
     }
     case 'row': {
@@ -743,10 +762,8 @@ export const pose = (rig: Rig, s: Stance, what: Pose, o: Told) => {
   }
   if (o.says) {
     s[S.open] = max(0, 0.34 + 0.3 * sin(t * 15.5) + 0.26 * sin(t * 9.3 + 1)) * (0.8 + 0.2 * sin(t * 2.1))
-    s[S.smile] = mix(s[S.smile], 0.35 + 0.25 * sin(t * 6.1), 0.7)
+    s[S.smile] = mix(s[S.smile]!, 0.35 + 0.25 * sin(t * 6.1), 0.7)
     add(s, S.head + 1, 0.028 * sin(t * 6.8))
-    s[S.brow] += 0.2 * max(0, sin(t * 3.1))
+    s[S.brow]! += 0.2 * max(0, sin(t * 3.1))
   }
 }
-void exp
-void PLAIN

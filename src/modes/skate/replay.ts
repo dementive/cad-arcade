@@ -20,7 +20,7 @@ interface Clip {
 
 /** Films the whole run, and remembers where the good part was. */
 export class Recorder {
-  private data = new Float32Array(FRAME * FPS * 200)
+  private readonly data = new Float32Array(FRAME * FPS * 200)
   count = 0
   private clock = 0
   private comboFrom = -1
@@ -34,8 +34,12 @@ export class Recorder {
   }
   push(sim: Sim, skater: Skater, dt: number) {
     this.clock += dt
-    if (sim.tricks.length && this.comboFrom < 0) this.comboFrom = this.count
-    if (!sim.tricks.length) this.comboFrom = -1
+    if (sim.tricks.length !== 0 && this.comboFrom < 0) {
+      this.comboFrom = this.count
+    }
+    if (sim.tricks.length === 0) {
+      this.comboFrom = -1
+    }
     while (this.clock >= 1 / FPS) {
       this.clock -= 1 / FPS
       if ((this.count + 1) * FRAME > this.data.length) {
@@ -44,9 +48,10 @@ export class Recorder {
         this.data.copyWithin(0, half * FRAME, this.count * FRAME)
         this.count -= half
         this.comboFrom = Math.max(this.comboFrom < 0 ? -1 : 0, this.comboFrom - half)
-        if (this.best)
+        if (this.best) {
           this.best =
             this.best.from > half ? { ...this.best, from: this.best.from - half, to: this.best.to - half } : null
+        }
       }
       skater.capture(this.data, this.count * FRAME)
       this.count++
@@ -54,7 +59,9 @@ export class Recorder {
   }
   /** Call with every event before the frame is pushed. */
   event(e: Event) {
-    if (e.type !== 'bank' || (this.best && e.points <= this.best.points) || this.comboFrom < 0) return
+    if (e.type !== 'bank' || (this.best && e.points <= this.best.points) || this.comboFrom < 0) {
+      return
+    }
     const from = Math.max(0, this.comboFrom - FPS)
     // A long combo gets its last eleven seconds.
     this.best = {
@@ -82,31 +89,38 @@ export class Recorder {
     const out = new Int16Array(n * FRAME)
     for (let i = 0; i < n; i++) {
       const o = this.at(i * step)
-      for (let j = 0; j < FRAME; j++) out[i * FRAME + j] = Math.round(this.data[o + j] * (j < 42 ? 60 : 8000))
+      for (let j = 0; j < FRAME; j++) {
+        out[i * FRAME + j] = Math.round(this.data[o + j]! * (j < 42 ? 60 : 8000))
+      }
     }
     // Consecutive moments are alike, so differences are nearly all one byte.
     const bytes: Array<number> = []
     for (let j = 0; j < FRAME; j++) {
       let was = 0
       for (let i = 0; i < n; i++) {
-        const v = out[i * FRAME + j] >> (j < 42 ? 0 : 7)
+        const v = out[i * FRAME + j]! >> (j < 42 ? 0 : 7)
         const d = v - was
         was = v
-        if (d > -127 && d < 127) bytes.push(d + 127)
-        else bytes.push(255, (v >> 8) & 255, v & 255)
+        if (d > -127 && d < 127) {
+          bytes.push(d + 127)
+        } else {
+          bytes.push(255, (v >> 8) & 255, v & 255)
+        }
       }
     }
     let text = ''
-    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.slice(i, i + 8192))
+    for (let i = 0; i < bytes.length; i += 8192) {
+      text += String.fromCharCode(...bytes.slice(i, i + 8192))
+    }
     return `${n}:${btoa(text)}`
   }
 }
 
 /** Your best run, riding along. */
 export class Ghost {
-  private data: Float32Array
+  private readonly data: Float32Array
   constructor(packed: string) {
-    const [count, body] = packed.split(':')
+    const [count, body = ''] = packed.split(':')
     const n = Number(count)
     const text = atob(body)
     this.data = new Float32Array(n * FRAME)
@@ -117,9 +131,13 @@ export class Ghost {
         const c = text.charCodeAt(at++)
         if (c === 255) {
           v = (text.charCodeAt(at) << 8) | text.charCodeAt(at + 1)
-          if (v > 32767) v -= 65536
+          if (v > 32767) {
+            v -= 65536
+          }
           at += 2
-        } else v += c - 127
+        } else {
+          v += c - 127
+        }
         this.data[i * FRAME + j] = j < 42 ? v / 60 : (v * 128) / 8000
       }
     }
@@ -127,22 +145,26 @@ export class Ghost {
   show(skater: Skater, time: number, dt: number) {
     const f = time * GHOST_FPS
     skater.group.visible = (f + 1) * FRAME < this.data.length
-    if (skater.group.visible) skater.show(this.data, Math.floor(f) * FRAME, f % 1, time, dt)
+    if (skater.group.visible) {
+      skater.show(this.data, Math.floor(f) * FRAME, f % 1, time, dt)
+    }
   }
 }
 
 /** Somebody stood in the right place with a long lens. */
 export class Director {
   frame = 0
-  private eye = new Vector3()
-  private look = new Vector3()
+  private readonly eye = new Vector3()
+  private readonly look = new Vector3()
   private cutAt = -1
   private fov = 40
   slow = 1
-  constructor(
-    readonly park: Park,
-    readonly film: Recorder,
-  ) {}
+  readonly park: Park
+  readonly film: Recorder
+  constructor(park: Park, film: Recorder) {
+    this.park = park
+    this.film = film
+  }
   restart() {
     this.frame = this.film.best?.from ?? 0
     this.cutAt = -1
@@ -153,7 +175,9 @@ export class Director {
     a.divideScalar(d)
     for (let t = 0.5; t < d - 2.5;) {
       const gap = this.park.field.xyz(from.x + a.x * t, from.y + a.y * t, from.z + a.z * t)
-      if (gap < 0.35) return false
+      if (gap < 0.35) {
+        return false
+      }
       t += Math.max(0.5, gap)
     }
     return true
@@ -162,13 +186,15 @@ export class Director {
     const { film, park } = this
     const span = FPS * 2.4
     const marks = [0, 0.25, 0.5, 0.75, 1].map((t) => film.spot(this.frame + span * t, new Vector3()))
-    const mid = marks[2]
+    const mid = marks[2]!
     let best = -1e9
     for (let i = 0; i < 70; i++) {
       const angle = Math.random() * Math.PI * 2
       const r = 9 + Math.random() * 22
       b.set(mid.x + Math.cos(angle) * r, mid.y + Math.sin(angle) * r, mid.z - 4 + Math.random() * 18)
-      if (park.field.at(b) < 1.6) continue
+      if (park.field.at(b) < 1.6) {
+        continue
+      }
       const seen = marks.filter((p) => this.sees(b, p)).length
       const near = Math.min(...marks.map((p) => p.distanceTo(b)))
       const score =
@@ -178,7 +204,9 @@ export class Director {
         this.eye.copy(b)
       }
     }
-    if (best < -1e8) this.eye.copy(mid).add(a.set(8, -8, 10))
+    if (best < -1e8) {
+      this.eye.copy(mid).add(a.set(8, -8, 10))
+    }
     this.cutAt = this.frame + span
     film.spot(this.frame, this.look)
   }
@@ -186,7 +214,9 @@ export class Director {
   update(skater: Skater, camera: PerspectiveCamera, dt: number) {
     const { film } = this
     const clip = film.best
-    if (!clip) return
+    if (!clip) {
+      return
+    }
     const end = Math.min(clip.to, film.count - 1)
     // High and slow at the top.
     film.spot(this.frame, a)
@@ -195,13 +225,19 @@ export class Director {
     const open = this.park.field.at(a)
     this.slow = lerp(this.slow, open > 7 && Math.abs(vz) < 12 ? 0.35 : 1, 1 - Math.exp(-dt * 8))
     this.frame += dt * FPS * this.slow
-    if (this.frame >= end) this.restart()
+    if (this.frame >= end) {
+      this.restart()
+    }
     if (this.frame > this.cutAt || !this.sees(this.eye, a)) {
-      if (this.frame > this.cutAt || this.cutAt - this.frame < FPS * 1.7) this.cut()
+      if (this.frame > this.cutAt || this.cutAt - this.frame < FPS * 1.7) {
+        this.cut()
+      }
     }
     film.show(skater, this.frame, dt * this.slow)
     film.spot(this.frame + 2, a)
-    if (a.distanceTo(this.look) > 30) this.look.copy(a)
+    if (a.distanceTo(this.look) > 30) {
+      this.look.copy(a)
+    }
     this.look.lerp(a, 1 - Math.exp(-dt * 9))
     camera.position.copy(this.eye)
     camera.up.set(0, 0, 1)

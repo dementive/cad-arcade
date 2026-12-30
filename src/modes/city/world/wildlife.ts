@@ -2,11 +2,11 @@
  * Animals. Who they are is in biomes/animals/kinds, where they live in homes.ts, what they do in mind.ts and how they move in hide.ts.
  * Here they are put on the part, drawn, and introduced to whoever clicks on them.
  */
+import { must } from '../../../core/must'
 import {
   BufferAttribute,
   type BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Group,
   IcosahedronGeometry,
@@ -14,11 +14,10 @@ import {
   InstancedMesh,
   Matrix4,
   PlaneGeometry,
-  Quaternion,
   ShaderMaterial,
   Vector3,
 } from 'three'
-import type { Biome, BiomeMap } from '../biomes/biome'
+import { BIOMES, type BiomeMap } from '../biomes/biome'
 import { Cast, type Frame, frame, still } from '../biomes/animals/cast'
 import { hide } from '../biomes/animals/hide'
 import { settle } from '../biomes/animals/homes'
@@ -29,19 +28,20 @@ import type { Terrain } from '../biomes/animals/terrain'
 import type { Level } from '../plan/build'
 import type { Rng } from '../streets/grid'
 import { paint } from '../render/kit'
-import { type Uniforms } from '../render/shaders'
+import type { Uniforms } from '../render/shaders'
 import type { Land } from '../ground/land'
 import type { Actor } from './life'
-import { inSight } from './living'
+import { inSight } from './sight'
 import type { Steps } from '../plan/pace'
 import type { Card } from '../ui/words'
-const Z = new Vector3(0, 0, 1)
 
 /** Every corner of a shape turns about one point. */
 export const hinged = (g: BufferGeometry, a = 0, b = 0) => {
   const n = g.getAttribute('position').count
   const h = new Float32Array(n * 2)
-  for (let i = 0; i < n; i++) h.set([a, b], i * 2)
+  for (let i = 0; i < n; i++) {
+    h.set([a, b], i * 2)
+  }
   g.setAttribute('aHinge', new BufferAttribute(h, 2))
   return g
 }
@@ -57,28 +57,7 @@ export const lump = (
   lean = 0,
   detail = 1,
 ) => paint(new IcosahedronGeometry(0.5, detail).scale(l, w, h).rotateY(-lean).translate(x, y, z), color, code)
-/** A round bar from one place to another. */
-export const bar = (
-  a: [number, number, number],
-  b: [number, number, number],
-  r0: number,
-  r1: number,
-  color: string,
-  code = 0,
-  sides = 6,
-) => {
-  const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-  const l = d.length()
-  return paint(
-    new CylinderGeometry(r1, r0, l, sides)
-      .rotateX(Math.PI / 2)
-      .translate(0, 0, l / 2)
-      .applyQuaternion(new Quaternion().setFromUnitVectors(Z, d.divideScalar(l)))
-      .translate(...a),
-    color,
-    code,
-  )
-}
+export { bar } from '../render/models'
 
 /** Shapes made once for the whole part. */
 export type Frames = Map<string, Frame>
@@ -124,23 +103,26 @@ export class Wildlife implements Actor {
   iced: (x: number, y: number, z: number) => { ice: number } | undefined = () => undefined
   /** The traffic of the town, for the sheep to stand in its way. */
   cars: Around['cars']
-  private cast: Cast
-  private around: Around
+  private readonly cast: Cast
+  private readonly around: Around
   /** What each group feels, asked for a few times a second: the weather is not the same everywhere. */
-  private air: Array<{ felt: Felt; next: number }>
-  private constructor(
-    readonly herds: Array<Herd>,
-    readonly frames: Frames,
-    u: Uniforms,
-    top: (x: number, y: number) => number,
-  ) {
+  private readonly air: Array<{ felt: Felt; next: number }>
+  readonly herds: Array<Herd>
+  readonly frames: Frames
+  private constructor(herds: Array<Herd>, frames: Frames, u: Uniforms, top: (x: number, y: number) => number) {
+    this.herds = herds
+    this.frames = frames
     const count = new Map<string, number>()
     for (const h of herds) {
       const one = h.f.first ? 1 : 0
       count.set(h.kind.id, (count.get(h.kind.id) ?? 0) + h.all.length - one)
-      if (one) count.set(`${h.kind.id}!`, (count.get(`${h.kind.id}!`) ?? 0) + 1)
+      if (one !== 0) {
+        count.set(`${h.kind.id}!`, (count.get(`${h.kind.id}!`) ?? 0) + 1)
+      }
     }
-    this.cast = new Cast(new Map([...count.keys()].map((id) => [id, frames.get(id)!])), hide(u), (id) => count.get(id)!)
+    this.cast = new Cast(new Map([...count.keys()].map((id) => [id, must(frames.get(id))])), hide(u), (id) =>
+      must(count.get(id)),
+    )
     this.group = this.cast.group
     this.felt = () => ({ rain: u.uWet.value, snow: u.uSnow.value, storm: 0, heat: 0 })
     this.air = herds.map((_, i) => ({ felt: { rain: 0, snow: 0, storm: 0, heat: 0 }, next: i * 0.03 }))
@@ -167,18 +149,22 @@ export class Wildlife implements Actor {
   ): Steps<Wildlife> {
     const frames: Frames = others[0]?.frames ?? new Map()
     const had = new Map<string, number>()
-    for (const w of others) for (const h of w.herds) had.set(h.kind.id, (had.get(h.kind.id) ?? 0) + 1)
+    for (const w of others) {
+      for (const h of w.herds) {
+        had.set(h.kind.id, (had.get(h.kind.id) ?? 0) + 1)
+      }
+    }
     const frameOf = (k: Kind) => {
       let f = frames.get(k.id)
       if (!f) {
         frames.set(k.id, (f = frame(k)))
-        if (f.first) frames.set(`${k.id}!`, f.first)
+        if (f.first) {
+          frames.set(`${k.id}!`, f.first)
+        }
       }
       return f
     }
-    const map: BiomeMap = only
-      ? { zones: [], at: () => only as Biome, mix: () => [only, only, 0] as [Biome, Biome, number] }
-      : l.biomes
+    const map: BiomeMap = only !== null ? { zones: [], at: () => only, mix: () => [only, only, 0] } : l.biomes
     const herds: Array<Herd> = []
     for (const nest of yield* settle(
       t,
@@ -187,29 +173,42 @@ export class Wildlife implements Actor {
       top,
       had,
       frameOf,
-      only ? () => 99 : l.biomes.inland,
-      only ? undefined : l.biomes.zoneAt,
-      others.length ? undefined : l.biomes.zones[l.biomes.cave],
+      only !== null ? () => 99 : l.biomes.inland,
+      only !== null ? undefined : l.biomes.zoneAt,
+      others.length !== 0 ? undefined : l.biomes.zones[l.biomes.cave],
     )) {
       herds.push(new Herd(nest, frameOf(nest.kind), rng))
       yield
     }
-    for (const h of herds)
-      if (h.kind.den)
-        h.nest.den = herds.find((q) => q.kind.how === 'still' && q.nest.yard === h.nest.yard && q.nest.yard)
-    for (const h of herds)
-      if (h.kind.id === 'coyote')
-        h.nest.after = herds.find((q) => q.kind.id === 'tumbleweed' && q.nest.yard === h.nest.yard)
+    for (const h of herds) {
+      if (h.kind.den !== undefined) {
+        const den = herds.find(
+          (q) => q.kind.how === 'still' && q.nest.yard === h.nest.yard && q.nest.yard !== undefined,
+        )
+        if (den) {
+          h.nest.den = den
+        }
+      }
+    }
+    for (const h of herds) {
+      if (h.kind.id === 'coyote') {
+        const after = herds.find((q) => q.kind.id === 'tumbleweed' && q.nest.yard === h.nest.yard)
+        if (after) {
+          h.nest.after = after
+        }
+      }
+    }
     // Whoever comes with somebody: its bird, its dog.
-    for (const h of herds)
+    for (const h of herds) {
       if (h.kind.pal) {
-        const pal = herds.find((q) => q.kind.id === h.kind.pal && q.nest.yard === h.nest.yard && q.all.length)
+        const pal = herds.find((q) => q.kind.id === h.kind.pal && q.nest.yard === h.nest.yard && q.all.length !== 0)
         if (pal) {
           h.nest.pal = pal
           pal.nest.after = h
         }
       }
-    const all = herds.filter((h) => h.all.length)
+    }
+    const all = herds.filter((h) => h.all.length !== 0)
     return new Wildlife(all, frames, u, top)
   }
   /** Whoever stands in the shallows: boats keep away. */
@@ -232,22 +231,28 @@ export class Wildlife implements Actor {
     around.night = night
     around.people = this.people
     around.boats = this.boats
-    around.cars = this.cars
+    if (this.cars) {
+      around.cars = this.cars
+    }
     cast.begin()
     for (const [i, h] of this.herds.entries()) {
       const { long } = h.f
       const d = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z) - h.r
       let seen = false
-      if (d < long / GONE)
-        for (const b of h.all)
+      if (d < long / GONE) {
+        for (const b of h.all) {
           if (inSight(b.x, b.y, b.z)) {
             seen = true
             break
           }
+        }
+      }
       // Life goes on where nobody looks, only in larger steps.
       h.late += dt
-      if (!seen && h.late < 0.3 + (i % 7) * 0.02) continue
-      const air = this.air[i]
+      if (!seen && h.late < 0.3 + (i % 7) * 0.02) {
+        continue
+      }
+      const air = this.air[i]!
       if (time > air.next) {
         Object.assign(air.felt, this.felt(h.x, h.y, h.z))
         air.next = time + 0.5
@@ -256,13 +261,16 @@ export class Wildlife implements Actor {
       around.felt = air.felt
       h.live(h.late, around)
       h.late = 0
-      if (!seen) continue
-      for (const b of h.all)
+      if (!seen) {
+        continue
+      }
+      for (const b of h.all) {
         if (b.held < 50 && b.under < 0.98 && inSight(b.x, b.y, b.z)) {
           // How large it is in the picture says how much of it is drawn hair by hair, and at last how much of it is there.
           const large = (long * b.size) / h.f.size / Math.max(0.1, Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z))
           h.draw(cast, b, share(CLOSE * 0.76, CLOSE * 1.3, large), time, share(GONE, GONE * 1.6, large))
         }
+      }
     }
     cast.end()
   }
@@ -270,7 +278,9 @@ export class Wildlife implements Actor {
   /** Swimmers know how much ice there is round them, and whoever wades stands higher the thicker it is. */
   private freeze(h: Herd) {
     const { yard } = h.nest
-    if (!h.swims && !h.kind.wades) return
+    if (!h.swims && !h.kind.wades) {
+      return
+    }
     h.iced = this.iced(h.x, h.y, h.nest.z)?.ice ?? 0
     if (h.kind.wades && yard) {
       h.deep ??= yard.wades
@@ -281,7 +291,7 @@ export class Wildlife implements Actor {
   /** What there is to say about one of them. */
   card(b: Being, h: Herd): Card {
     const { icon, name, sub, lines } = h.kind.card
-    const line = lines[Math.floor((b.seed * 7 + performance.now() / 9000) % lines.length)]
+    const line = lines[Math.floor((b.seed * 7 + performance.now() / 9000) % lines.length)]!
     return {
       icon,
       title: b.of ? `${name}, junior` : name,
@@ -289,7 +299,7 @@ export class Wildlife implements Actor {
       text: line,
       follow: true,
       live: () =>
-        b.held
+        b.held !== 0
           ? 'Going up'
           : b.air
             ? 'In the air'
@@ -309,40 +319,40 @@ export class Wildlife implements Actor {
       distance: Math.min(7, Math.max(1.7, h.f.long * 5.5)),
       position: () => {
         h.trust()
-        dir.lerp(_v.set(Math.cos(b.a), Math.sin(b.a), 0), 0.04).normalize()
+        dir.lerp(v_.set(Math.cos(b.a), Math.sin(b.a), 0), 0.04).normalize()
         return { p: p.set(b.x, b.y, b.z + (h.f.tall * b.size) / h.f.size / 2), dir }
       },
     }
   }
 }
 /** `?animals=tundra`: everywhere is tundra, to try its animals out. */
-const only = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('animals')
-const _v = new Vector3()
-const _m = new Matrix4()
+const asked = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('animals')
+const only = BIOMES.find((b) => b === asked) ?? null
+const v_ = new Vector3()
+const m_ = new Matrix4()
 
 /** Geese on their way somewhere, right across the sky, in good order. */
 export class Birds implements Actor {
   group: Group
-  private cast: Cast
-  private f: Frame
-  private from: number
-  private a: number
-  private z: number
-  private span: number
-  constructor(
-    private middle: Vector3,
-    size: Vector3,
-    u: Uniforms,
-    rng: Rng,
-    top: (x: number, y: number) => number,
-  ) {
+  private readonly cast: Cast
+  private readonly f: Frame
+  private readonly from: number
+  private readonly a: number
+  private readonly z: number
+  private readonly span: number
+  private readonly middle: Vector3
+  constructor(middle: Vector3, size: Vector3, u: Uniforms, rng: Rng, top: (x: number, y: number) => number) {
+    this.middle = middle
     this.f = frame(GOOSE)
     this.cast = new Cast(new Map([['goose', this.f]]), hide(u), () => 11)
     this.group = this.cast.group
     let high = -Infinity
     const r = Math.min(60, Math.max(size.x, size.y) / 2)
-    for (let i = -r; i <= r; i += 1.5)
-      for (let j = -r; j <= r; j += 1.5) high = Math.max(high, top(middle.x + i, middle.y + j))
+    for (let i = -r; i <= r; i += 1.5) {
+      for (let j = -r; j <= r; j += 1.5) {
+        high = Math.max(high, top(middle.x + i, middle.y + j))
+      }
+    }
     this.z = high + 8
     this.span = Math.max(size.x, size.y) * 0.5 + 130
     this.from = rng.range(0, 60)
@@ -359,7 +369,7 @@ export class Birds implements Actor {
       const h = a + lap * 2.4
       const [c, s, on] = [Math.cos(h), Math.sin(h), t * 3.2 - span]
       for (let b = 0; b < 11; b++) {
-        const [row, side] = [Math.ceil(b / 2), b % 2 ? 1 : -1]
+        const [row, side] = [Math.ceil(b / 2), b % 2 !== 0 ? 1 : -1]
         const [lag, off] = [
           on - row * 0.95 - Math.sin(time * 0.6 + b) * 0.12,
           row * side * 0.72 + Math.sin(time * 0.43 + b * 2) * 0.1,
@@ -369,7 +379,9 @@ export class Birds implements Actor {
           middle.y + lag * s + off * c,
           this.z + Math.sin(time * 0.5 + b * 0.7) * 0.25,
         ]
-        if (!inSight(x, y, z)) continue
+        if (!inSight(x, y, z)) {
+          continue
+        }
         const beat = 0.42 + 0.14 * Math.sin(time * 0.3 + b)
         cast.put(f, 0, x, y, h, z, z, 1.5, WHITE_, [time * 1.25 + b * 0.17, 0, 0, 0], {
           ...STILL,
@@ -400,11 +412,12 @@ export const geysers = (land: Land, u: Uniforms) => {
   const g = new PlaneGeometry(1, 1)
   g.setAttribute('aA', new InstancedBufferAttribute(a, 4))
   g.setAttribute('aB', new InstancedBufferAttribute(b, 4))
+  const light = { value: new Color(1, 1, 1) }
   const m = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    uniforms: { uTime: u.uTime, light: { value: new Color(1, 1, 1) } },
+    uniforms: { uTime: u.uTime, light },
     vertexShader: `attribute vec4 aA, aB; varying vec2 vU; varying float vA, vR, vS; uniform float uTime;
       void main(){ vU = uv - .5; vR = aB.x * 40.;
         float now = mod(uTime, aB.w);
@@ -425,8 +438,10 @@ export const geysers = (land: Land, u: Uniforms) => {
   })
   const mesh = new InstancedMesh(g, m, Math.max(1, n))
   mesh.count = n
-  for (let i = 0; i < n; i++) mesh.setMatrixAt(i, _m.identity())
+  for (let i = 0; i < n; i++) {
+    mesh.setMatrixAt(i, m_.identity())
+  }
   mesh.frustumCulled = false
   mesh.renderOrder = 6
-  return mesh
+  return { mesh, light }
 }

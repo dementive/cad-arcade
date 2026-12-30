@@ -32,10 +32,9 @@ export class Doll {
   face = 0
   /** Made on the spot, not hired: pops up instead of walking out of the door. */
   readonly pops: boolean
-  constructor(
-    readonly u: Unit,
-    pops = false,
-  ) {
+  readonly u: Unit
+  constructor(u: Unit, pops = false) {
+    this.u = u
     this.pops = pops
     this.look = lookOf(u.k.id)
     this.now = new Float32Array(this.look.bones.length * 6)
@@ -57,7 +56,9 @@ export class Doll {
     const { u, look, moment: m } = this
     const n = look.bones.length
     let p = next.get(n)
-    if (!p) next.set(n, (p = new Pose(n)))
+    if (!p) {
+      next.set(n, (p = new Pose(n)))
+    }
     p.clear()
     const walked = u.was.walked + (u.walked - u.was.walked) * f
     const moved = walked - this.walked
@@ -69,7 +70,9 @@ export class Doll {
     if (u.blows !== this.blows) {
       this.blows = u.blows
       this.since = 0
-    } else this.since += dt
+    } else {
+      this.since += dt
+    }
     m.time = time
     m.step = this.step
     m.go = this.go
@@ -93,12 +96,22 @@ export class Doll {
     m.stun = this.stun > 0.02 ? this.stun : 0
     m.down = u.state === 'down' ? clamp(1 - (u.timer + lag) / u.span) + 0.001 : 0
     look.pose(p, u, m)
-    if (this.cheer && look.bones.length > 12) p.turn(3, -0.5, -2.5).turn(5, 0.5, -2.5)
-    if (u.hurt > 0 && u.alive) p.turn(0, 0, -0.35 * (u.hurt / 0.22) * (u.k.mass > 3 ? 0.35 : 1))
+    if (this.cheer !== 0 && look.bones.length > 12) {
+      p.turn(3, -0.5, -2.5).turn(5, 0.5, -2.5)
+    }
+    if (u.hurt > 0 && u.alive) {
+      p.turn(0, 0, -0.35 * (u.hurt / 0.22) * (u.k.mass > 3 ? 0.35 : 1))
+    }
     const k = this.fresh ? 1 : 1 - Math.exp(-dt * (m.hit > 0.3 ? 55 : m.down > 0 ? 30 : 19))
     this.fresh = false
-    for (let i = 0; i < p.a.length; i++) this.now[i] += (p.a[i] - this.now[i]) * k
-    for (const b of SPIN[u.k.id] ?? []) for (let i = b * 3; i < b * 3 + 3; i++) this.now[i] = p.a[i]
+    for (let i = 0; i < p.a.length; i++) {
+      this.now[i]! += (p.a[i]! - this.now[i]!) * k
+    }
+    for (const b of SPIN[u.k.id] ?? []) {
+      for (let i = b * 3; i < b * 3 + 3; i++) {
+        this.now[i] = p.a[i]!
+      }
+    }
     solve(look.bones, this.now, root, this.joints)
     return this.joints
   }

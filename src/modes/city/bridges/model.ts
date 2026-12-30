@@ -1,4 +1,5 @@
 /* The shape builder the bridge kinds draw with: one `Model` is a bridge, or its moving part, made of boxes, beams and rounds in the kit's materials. */
+import { must, or } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -14,14 +15,16 @@ import {
 import { lamp, MATTE, type Materials, type Style } from '../render/kit'
 
 export type V3 = [number, number, number]
+/** A vector made of one number for each axis. */
+const axes = (of: (axis: number) => number): V3 => [of(0), of(1), of(2)]
 export type V2 = [number, number]
 
 const known = new Map<ColorRepresentation, Color>()
-const paint = (c: ColorRepresentation) => known.get(c) ?? (known.set(c, new Color(c)), known.get(c)!)
+const paint = (c: ColorRepresentation) => known.get(c) ?? (known.set(c, new Color(c)), must(known.get(c)))
 const minus = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = (a: V3): V3 => {
-  const l = Math.hypot(...a) || 1
+  const l = or(Math.hypot(...a), 1)
   return [a[0] / l, a[1] / l, a[2] / l]
 }
 export const mix = (a: V3, b: V3, t: number): V3 => [
@@ -31,7 +34,7 @@ export const mix = (a: V3, b: V3, t: number): V3 => [
 ]
 const area = (p: Array<V2>) =>
   p.reduce((s, [x, y], i) => {
-    const [u, v] = p[(i + 1) % p.length]
+    const [u, v] = p[(i + 1) % p.length]!
     return s + x * v - u * y
   }, 0) / 2
 /** A round section with `n` corners. */
@@ -64,16 +67,16 @@ export const beam = (w: number, h: number, t = 0.03): Array<V2> => [
 ]
 
 interface Sweep {
-  /** Shade it round. */ soft?: boolean
-  /** No ends. */ open?: boolean
-  up?: V3
-  size?: (t: number) => number
+  /** Shade it round. */ soft?: boolean | undefined
+  /** No ends. */ open?: boolean | undefined
+  up?: V3 | undefined
+  size?: ((t: number) => number) | undefined
 }
 const lot = () => ({
-  pos: [] as Array<number>,
-  nor: [] as Array<number>,
-  col: [] as Array<number>,
-  sty: [] as Array<number>,
+  pos: new Array<number>(),
+  nor: new Array<number>(),
+  col: new Array<number>(),
+  sty: new Array<number>(),
 })
 
 /**
@@ -121,9 +124,9 @@ export class Model {
   tri(a: V3, b: V3, c: V3, color: ColorRepresentation, style: Readonly<Style> = MATTE, na?: V3, nb?: V3, nc?: V3) {
     const n = na && nb && nc ? null : unit(cross(minus(b, a), minus(c, a)))
     const k = paint(color)
-    this.put(a, na ?? n!, k, style)
-    this.put(b, nb ?? n!, k, style)
-    this.put(c, nc ?? n!, k, style)
+    this.put(a, na ?? must(n, 'n'), k, style)
+    this.put(b, nb ?? must(n, 'n'), k, style)
+    this.put(c, nc ?? must(n, 'n'), k, style)
     return this
   }
   /** Corners anticlockwise, seen from outside. */
@@ -140,7 +143,7 @@ export class Model {
     color: ColorRepresentation,
     style: Readonly<Style> = MATTE,
   ) {
-    const v = (i: number): V3 => [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]
+    const v = (i: number): V3 => [(i & 1) !== 0 ? x1 : x0, (i & 2) !== 0 ? y1 : y0, (i & 4) !== 0 ? z1 : z0]
     for (const [a, b, c, d] of [
       [0, 2, 3, 1],
       [4, 5, 7, 6],
@@ -148,8 +151,9 @@ export class Model {
       [2, 6, 7, 3],
       [0, 4, 6, 2],
       [1, 3, 7, 5],
-    ])
+    ] as const) {
       this.quad(v(a), v(b), v(c), v(d), color, style)
+    }
     return this
   }
   /** A section pulled along a line. The section has its first number to the left of the way and its second up. */
@@ -157,20 +161,20 @@ export class Model {
     const n = section.length
     const k = paint(color)
     const rings = way.map((p, i) => {
-      const t = unit(minus(way[Math.min(way.length - 1, i + 1)], way[Math.max(0, i - 1)]))
+      const t = unit(minus(way[Math.min(way.length - 1, i + 1)]!, way[Math.max(0, i - 1)]!))
       const u = unit(cross(o.up ?? (Math.abs(t[2]) > 0.96 ? [-1, 0, 0] : [0, 0, 1]), t))
       const v = cross(t, u)
       const s = o.size?.(i / (way.length - 1)) ?? 1
       return {
         t,
-        p: section.map(([a, b]): V3 => [0, 1, 2].map((d) => p[d] + (u[d] * a + v[d] * b) * s) as V3),
-        n: section.map(([a, b]): V3 => unit([0, 1, 2].map((d) => u[d] * a + v[d] * b) as V3)),
+        p: section.map(([a, b]): V3 => axes((d) => p[d]! + (u[d]! * a + v[d]! * b) * s)),
+        n: section.map(([a, b]): V3 => unit(axes((d) => u[d]! * a + v[d]! * b))),
       }
     })
-    for (let i = 0; i + 1 < rings.length; i++)
+    for (let i = 0; i + 1 < rings.length; i++) {
       for (let j = 0; j < n; j++) {
         const e = (j + 1) % n
-        const [a, b] = [rings[i], rings[i + 1]]
+        const [a, b] = [rings[i]!, rings[i + 1]!]
         if (o.soft) {
           for (const [r, q] of [
             [a, j],
@@ -179,21 +183,27 @@ export class Model {
             [a, j],
             [b, e],
             [b, j],
-          ] as const)
-            this.put(r.p[q], r.n[q], k, style)
-        } else this.quad(a.p[j], a.p[e], b.p[e], b.p[j], color, style)
+          ] as const) {
+            this.put(r.p[q]!, r.n[q]!, k, style)
+          }
+        } else {
+          this.quad(a.p[j]!, a.p[e]!, b.p[e]!, b.p[j]!, color, style)
+        }
       }
-    if (o.open) return this
+    }
+    if (o.open) {
+      return this
+    }
     // The ends, cut square. A section may have hollows, so it is cut into triangles properly.
     const cut = ShapeUtils.triangulateShape(
       section.map(([a, b]) => new Vector2(a, b)),
       [],
     )
-    const [s, e] = [rings[0], rings[rings.length - 1]]
+    const [s, e] = [rings[0]!, rings[rings.length - 1]!]
     const back: V3 = [-s.t[0], -s.t[1], -s.t[2]]
-    for (const [a, b, c] of cut) {
-      this.tri(s.p[a], s.p[c], s.p[b], color, style, back, back, back)
-      this.tri(e.p[a], e.p[b], e.p[c], color, style, e.t, e.t, e.t)
+    for (const [a = 0, b = 0, c = 0] of cut) {
+      this.tri(s.p[a]!, s.p[c]!, s.p[b]!, color, style, back, back, back)
+      this.tri(e.p[a]!, e.p[b]!, e.p[c]!, color, style, e.t, e.t, e.t)
     }
     return this
   }
@@ -218,22 +228,22 @@ export class Model {
     color: ColorRepresentation,
     style: Readonly<Style> = MATTE,
     o: {
-      holes?: Array<Array<V2>>
-      edge?: ColorRepresentation
-      edgeStyle?: Readonly<Style>
-      inside?: ColorRepresentation
-      soft?: number
+      holes?: Array<Array<V2>> | undefined
+      edge?: ColorRepresentation | undefined
+      edgeStyle?: Readonly<Style> | undefined
+      inside?: ColorRepresentation | undefined
+      soft?: number | undefined
     } = {},
   ) {
-    const loops = [outline, ...(o.holes ?? [])].map((l, i) => (area(l) > 0 === !i ? l : [...l].reverse()))
+    const loops = [outline, ...(o.holes ?? [])].map((l, i) => (area(l) > 0 === (i === 0) ? l : [...l].reverse()))
     const v = loops.map((l) => l.map(([x, z]) => new Vector2(x, z)))
     const all = loops.flat()
     const [front, back]: [V3, V3] = [
       [0, -1, 0],
       [0, 1, 0],
     ]
-    for (const [a, b, c] of ShapeUtils.triangulateShape(v[0], v.slice(1))) {
-      const [p, q, r] = [all[a], all[b], all[c]]
+    for (const [a = 0, b = 0, c = 0] of ShapeUtils.triangulateShape(v[0]!, v.slice(1))) {
+      const [p, q, r] = [all[a]!, all[b]!, all[c]!]
       const ccw = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) > 0
       const [s, t] = ccw ? [q, r] : [r, q]
       this.tri([p[0], y0, p[1]], [s[0], y0, s[1]], [t[0], y0, t[1]], color, style, front, front, front)
@@ -241,15 +251,15 @@ export class Model {
     }
     const soft = o.soft ?? 0.86
     loops.forEach((l, i) => {
-      const c = i && o.inside ? o.inside : (o.edge ?? color)
+      const c = i !== 0 && o.inside !== undefined ? o.inside : (o.edge ?? color)
       const out = l.map(([x, z], j): V3 => {
-        const [u, w] = l[(j + 1) % l.length]
+        const [u, w] = l[(j + 1) % l.length]!
         return unit([w - z, 0, x - u])
       })
       l.forEach(([x, z], j) => {
         const e = (j + 1) % l.length
-        const [u, w] = l[e]
-        const [n, was, next] = [out[j], out[(j + l.length - 1) % l.length], out[e]]
+        const [u, w] = l[e]!
+        const [n, was, next] = [out[j]!, out[(j + l.length - 1) % l.length]!, out[e]!]
         const blend = (m: V3) => (n[0] * m[0] + n[2] * m[2] > soft ? unit([n[0] + m[0], 0, n[2] + m[2]]) : n)
         const [na, nb] = [blend(was), blend(next)]
         this.tri([x, y0, z], [x, y1, z], [u, y1, w], c, o.edgeStyle ?? style, na, na, nb)
@@ -277,10 +287,10 @@ export class Model {
       return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)]
     }
     const put = (q: V3) => this.put([x + q[0] * r, y + q[1] * r, z + q[2] * r], q, k, style)
-    for (let i = 0; i < m; i++)
+    for (let i = 0; i < m; i++) {
       for (let j = 0; j < n; j++) {
         const [a, b, c, d] = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]
-        if (i) {
+        if (i !== 0) {
           put(a)
           put(b)
           put(c)
@@ -291,6 +301,7 @@ export class Model {
           put(d)
         }
       }
+    }
     return this
   }
   /** A light, and a small one shows from further off than a small thing would. */
@@ -306,15 +317,24 @@ export class Model {
     for (const l of [this.big, this.small]) {
       const keep = lot()
       for (let i = 0; i + 2 < l.pos.length / 3; i += 3) {
-        const z = [2, 5, 8].map((k) => l.pos[i * 3 + k])
-        const u = [0, 3, 6].map((k) => l.pos[i * 3 + k])
+        const z = [2, 5, 8].map((k) => l.pos[i * 3 + k]!)
+        const u = [0, 3, 6].map((k) => l.pos[i * 3 + k]!)
         const cut = Math.max(...z) > above && Math.min(...z) < below && u.some((v) => v < 0 || v > long)
-        if (cut && (u.every((v) => v <= 0) || u.every((v) => v >= long))) continue
-        for (let k = 0; k < 9; k++)
-          keep.pos.push(cut && k % 3 === 0 ? Math.min(long, Math.max(0, l.pos[i * 3 + k])) : l.pos[i * 3 + k])
-        for (let k = 0; k < 9; k++) keep.nor.push(l.nor[i * 3 + k])
-        for (let k = 0; k < 9; k++) keep.col.push(l.col[i * 3 + k])
-        for (let k = 0; k < 12; k++) keep.sty.push(l.sty[i * 4 + k])
+        if (cut && (u.every((v) => v <= 0) || u.every((v) => v >= long))) {
+          continue
+        }
+        for (let k = 0; k < 9; k++) {
+          keep.pos.push(cut && k % 3 === 0 ? Math.min(long, Math.max(0, l.pos[i * 3 + k]!)) : l.pos[i * 3 + k]!)
+        }
+        for (let k = 0; k < 9; k++) {
+          keep.nor.push(l.nor[i * 3 + k]!)
+        }
+        for (let k = 0; k < 9; k++) {
+          keep.col.push(l.col[i * 3 + k]!)
+        }
+        for (let k = 0; k < 12; k++) {
+          keep.sty.push(l.sty[i * 4 + k]!)
+        }
       }
       Object.assign(l, keep)
     }
@@ -329,7 +349,13 @@ export class Model {
   /** How high it goes. */
   high() {
     let z = 0
-    for (const l of [this.big, this.small]) for (let i = 2; i < l.pos.length; i += 3) if (l.pos[i] > z) z = l.pos[i]
+    for (const l of [this.big, this.small]) {
+      for (let i = 2; i < l.pos.length; i += 3) {
+        if (l.pos[i]! > z) {
+          z = l.pos[i]!
+        }
+      }
+    }
     return z
   }
   build() {
@@ -367,9 +393,11 @@ export const meshOf = (model: Model, materials: Materials, at: Array<Matrix4>, b
   mesh.boundingSphere = new Sphere()
   mesh.boundingSphere.makeEmpty()
   const one = new Sphere()
-  for (const m of at) mesh.boundingSphere.union(one.copy(geometry.boundingSphere!).applyMatrix4(m))
+  for (const m of at) {
+    mesh.boundingSphere.union(one.copy(must(geometry.boundingSphere, 'boundingSphere')).applyMatrix4(m))
+  }
   const { center, radius } = mesh.boundingSphere
-  if (big < all)
+  if (big < all) {
     mesh.onBeforeRender = (_gl, _scene, camera) => {
       const w = camera.matrixWorld.elements
       geometry.setDrawRange(
@@ -377,5 +405,6 @@ export const meshOf = (model: Model, materials: Materials, at: Array<Matrix4>, b
         Math.hypot(w[12] - center.x, w[13] - center.y, w[14] - center.z) - radius > AWAY ? big : all,
       )
     }
+  }
   return mesh
 }

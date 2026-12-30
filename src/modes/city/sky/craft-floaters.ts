@@ -2,7 +2,8 @@
 import { ConeGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import { paint } from '../render/kit'
 import { box, faces, merge, slab } from '../render/models'
-import { GLASS, Geo, Model, P3, RED, STEEL, ball, both, crew, fin, prop, rod, tube, wing } from './craft-parts'
+import type { Geo, Model, P3 } from './craft-parts'
+import { GLASS, RED, STEEL, ball, both, crew, fin, prop, rod, tube, wing } from './craft-parts'
 
 // ---------------------------------------------------------------- lighter than air
 
@@ -15,19 +16,21 @@ const gores = (profile: Array<[number, number]>, colors: Array<string>, n = 12) 
         (k / n) * 6.2832,
         6.2832 / n,
       ).rotateX(Math.PI / 2),
-      colors[k % colors.length],
+      colors[k % colors.length]!,
       0.36,
     ),
   )
 const basket = (z = -3.5) => [
   box(0, 0, z, 0.62, 0.62, 0.48, '#8a6544'),
   box(0, 0, z + 0.46, 0.68, 0.68, 0.07, '#5b4a3c'),
-  ...[
-    [1, 1],
-    [1, -1],
-    [-1, 1],
-    [-1, -1],
-  ].map(([a, b]) => rod([a * 0.28, b * 0.28, z + 0.5], [a * 0.34, b * 0.34, z + 1.3], 0.014, '#5b4a3c')),
+  ...(
+    [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const
+  ).map(([a, b]) => rod([a * 0.28, b * 0.28, z + 0.5], [a * 0.34, b * 0.34, z + 1.3], 0.014, '#5b4a3c')),
   box(0, 0, z + 0.9, 0.16, 0.16, 0.2, '#ffb14a', 1.99),
   ...crew(0.02, 0.1, z + 0.25, '#3f7d8f'),
   ...crew(-0.06, -0.14, z + 0.24, '#b25a8e', '#d8b25a'),
@@ -69,7 +72,7 @@ const nutBalloon = (): Model => ({
           [0, 1, 5, 4],
           [3, 7, 6, 2],
         ],
-        i % 2 ? '#c9ced2' : '#aab1b7',
+        i % 2 !== 0 ? '#c9ced2' : '#aab1b7',
         0.36,
       )
     }),
@@ -172,12 +175,14 @@ const cowBalloon = (): Model => ({
     ball(0, 0, 0.5, 1.7, '#f7f4ea', { s: [1.35, 1, 1], glow: 0.36, n: 18 }),
     ball(2.5, 0, 1.4, 0.85, '#f7f4ea', { s: [1.1, 0.9, 0.95], glow: 0.36, n: 14 }),
     ball(3.2, 0, 1.15, 0.5, '#e8a79a', { s: [0.8, 1.1, 0.8], glow: 0.36, n: 10 }),
-    ...[
-      [-0.6, 1.2, 1.2],
-      [0.9, -1.2, 1],
-      [-1.4, -0.9, 0.9],
-      [0.4, 1.4, 0.2],
-    ].map(([x, y, z]) => ball(x, y, z, 0.62, '#2b2622', { s: [1.1, 0.5, 0.9], n: 10 })),
+    ...(
+      [
+        [-0.6, 1.2, 1.2],
+        [0.9, -1.2, 1],
+        [-1.4, -0.9, 0.9],
+        [0.4, 1.4, 0.2],
+      ] as const
+    ).map(([x, y, z]) => ball(x, y, z, 0.62, '#2b2622', { s: [1.1, 0.5, 0.9], n: 10 })),
     ...both((s) => [
       ball(2.3, s * 0.95, 1.7, 0.3, '#2b2622', { s: [0.6, 1.4, 0.5], n: 8 }),
       ball(3, s * 0.42, 1.65, 0.12, '#17130f', { n: 8 }),
@@ -238,7 +243,7 @@ export const airship = (): Model => ({
     ...Array.from({ length: 8 }, (_, i) =>
       paint(
         new SphereGeometry(3, 8, 20, (i / 8) * 6.2832, 6.2832 / 8).rotateZ(Math.PI / 2).scale(2.35, 1, 1),
-        i % 2 ? '#f2ead8' : '#c8553d',
+        i % 2 !== 0 ? '#f2ead8' : '#c8553d',
       ),
     ),
     slab(0.2, 0, -3.72, 2.3, 0.8, 2.7, 1, 0.5, '#3a3d44'),
@@ -312,10 +317,14 @@ export const house = (): Model => {
     const h = 1 - (2 * (i + 0.5)) / 74
     const k = Math.sqrt(1 - h * h) * (0.6 + 0.4 * r())
     out.push(
-      ball(Math.cos(a) * k * 1.7, Math.sin(a) * k * 1.7, 3.4 + h * 1.6, 0.34, colors[i % 8], { n: 8, s: [1, 1, 1.15] }),
+      ball(Math.cos(a) * k * 1.7, Math.sin(a) * k * 1.7, 3.4 + h * 1.6, 0.34, colors[i % 8]!, {
+        n: 8,
+        s: [1, 1, 1.15],
+      }),
     )
-    if (i % 6 === 0)
+    if (i % 6 === 0) {
       out.push(rod([0.4, 0.2, 0.55], [Math.cos(a) * k * 1.5, Math.sin(a) * k * 1.5, 2.6 + h], 0.008, '#e6e2d8', 3))
+    }
   }
   return { size: 3.2, body: merge(out) }
 }
@@ -337,7 +346,7 @@ const chute = (a: string, b: string, load: Array<Geo>): Model => ({
           .rotateX(Math.PI / 2)
           .scale(1, 1, 0.8)
           .translate(0, 0, 0.9),
-        k % 2 ? a : b,
+        k % 2 !== 0 ? a : b,
       ),
     ),
     ...Array.from({ length: 5 }, (_, k) =>

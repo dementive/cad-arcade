@@ -2,6 +2,7 @@
  * Horns, bells and beasts, from recordings (public/sounds, see LICENSES.md there). Each is fetched when it is first wanted. Measured from the recordings, the numbers below give:
  * for what can be held, where its middle begins and ends and where its end begins (0: it only fades); for the rest, the pieces in it.
  */
+import { must } from '../../../core/must'
 import { type Camera, Vector3 } from 'three'
 import { asset } from '../../../core/asset'
 import { audio } from '../../../core/sound'
@@ -69,7 +70,9 @@ export const hear = (c: Camera) => {
 /** The street: a short, dull echo everybody shares. */
 let street: ConvolverNode | null = null
 const echo = () => {
-  if (street) return street
+  if (street) {
+    return street
+  }
   const { ctx, out } = audio()
   const n = Math.round(ctx.sampleRate * 0.9)
   const b = ctx.createBuffer(2, n, ctx.sampleRate)
@@ -103,11 +106,19 @@ const place = (vol: number) => {
     const d = at && ear.on ? Math.hypot(at.x - ear.p.x, at.y - ear.p.y, at.z - ear.p.z) : 0
     const side =
       d > 0.01
-        ? ((at!.x - ear.p.x) * ear.right.x + (at!.y - ear.p.y) * ear.right.y + (at!.z - ear.p.z) * ear.right.z) /
+        ? ((must(at, 'at').x - ear.p.x) * ear.right.x +
+            (must(at, 'at').y - ear.p.y) * ear.right.y +
+            (must(at, 'at').z - ear.p.z) * ear.right.z) /
           Math.max(1.5, d)
         : 0
     const t = ctx.currentTime
-    const to = (p: AudioParam, v: number) => void (soon ? p.setTargetAtTime(v, t, soon) : p.setValueAtTime(v, t))
+    const to = (p: AudioParam, v: number) => {
+      if (soon !== 0) {
+        p.setTargetAtTime(v, t, soon)
+      } else {
+        p.setValueAtTime(v, t)
+      }
+    }
     to(air.frequency, Math.max(1100, 15000 / (1 + (d / 7) ** 2)))
     to(pan.pan, Math.max(-0.8, Math.min(0.8, side * 0.85)))
     to(wet.gain, 0.1 + Math.min(0.3, d * 0.014))
@@ -130,16 +141,30 @@ let busy = 0
 /** One piece of a recording, once. */
 export const once = async (
   name: Piece,
-  { vol = 0.4, rate = 1, at, i, late = 0 }: { vol?: number; rate?: number; at?: Spot; i?: number; late?: number } = {},
+  {
+    vol = 0.4,
+    rate = 1,
+    at,
+    i,
+    late = 0,
+  }: {
+    vol?: number | undefined
+    rate?: number | undefined
+    at?: Spot | undefined
+    i?: number | undefined
+    late?: number | undefined
+  } = {},
 ) => {
   const from = at && { x: at.x, y: at.y, z: at.z }
   const was = performance.now()
   const b = await load(name)
-  if (performance.now() - was > 500 || busy > 7) return
+  if (performance.now() - was > 500 || busy > 7) {
+    return
+  }
   busy++
   const { ctx, g, put, end } = place(vol)
   const list = PIECES[name]
-  const [a, z] = list[i ?? Math.floor(Math.random() * list.length)]
+  const [a, z] = list[i ?? Math.floor(Math.random() * list.length)]!
   const s = ctx.createBufferSource()
   s.buffer = b
   s.playbackRate.value = rate
@@ -153,11 +178,11 @@ export const once = async (
 }
 
 interface Long {
-  vol?: number
-  rate?: number
-  at?: Spot
-  /** Not shorter than this, in seconds. */ least?: number
-  /** A siren that has to be wound up: the pitch it starts from. */ wind?: number
+  vol?: number | undefined
+  rate?: number | undefined
+  at?: Spot | undefined
+  /** Not shorter than this, in seconds. */ least?: number | undefined
+  /** A siren that has to be wound up: the pitch it starts from. */ wind?: number | undefined
 }
 /** Something that sounds until it is told to stop, or until nobody has said `keep` for half a second (a paused game is a quiet one). */
 export class Tone {
@@ -166,12 +191,13 @@ export class Tone {
   private body: GainNode | null = null
   private way: ReturnType<typeof place> | null = null
   private t0 = 0
-  private born = performance.now()
-  private at?: Spot
-  constructor(
-    readonly name: Hold,
-    private o: Long = {},
-  ) {
+  private readonly born = performance.now()
+  private at?: Spot | undefined
+  readonly name: Hold
+  private readonly o: Long
+  constructor(name: Hold, o: Long = {}) {
+    this.name = name
+    this.o = o
     this.at = o.at
     void load(name).then(
       (b) => this.start(b),
@@ -199,18 +225,24 @@ export class Tone {
     s.loop = true
     ;[s.loopStart, s.loopEnd] = HELD[this.name]
     s.playbackRate.value = wind ?? rate
-    if (wind) s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.8)
+    if ((wind ?? 0) !== 0) {
+      s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.8)
+    }
     s.connect(body).connect(way.g)
     this.t0 = ctx.currentTime
     way.g.gain.setValueAtTime(way.put(this.at), this.t0)
     s.start(this.t0)
     s.onended = () => way.end()
-    if (this.over) this.finish()
+    if (this.over) {
+      this.finish()
+    }
   }
   /** Once a frame while it lasts. */
   keep(at = this.at) {
     this.at = at
-    if (!this.way || this.over) return
+    if (!this.way || this.over) {
+      return
+    }
     const { ctx, g, put } = this.way
     const t = ctx.currentTime
     const v = put(at, 0.06)
@@ -219,21 +251,27 @@ export class Tone {
     g.gain.setTargetAtTime(0, t + 0.5, 0.06)
   }
   stop() {
-    if (this.over) return
+    if (this.over) {
+      return
+    }
     this.over = true
-    if (this.s) this.finish()
+    if (this.s) {
+      this.finish()
+    }
   }
   /** At once, because the next one is here. */
   cut() {
     this.over = true
-    if (!this.way || !this.s) return
+    if (!this.way || !this.s) {
+      return
+    }
     const { ctx, g } = this.way
     g.gain.cancelScheduledValues(ctx.currentTime)
     g.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
   }
   private finish() {
-    const { ctx, g, put } = this.way!
-    const [s, body] = [this.s!, this.body!]
+    const { ctx, g, put } = must(this.way, 'way')
+    const [s, body] = [must(this.s, 's'), must(this.body, 'body')]
     const { rate = 1, wind, least = 0.13 } = this.o
     const t = Math.max(ctx.currentTime + 0.005, this.t0 + least)
     const v = put(this.at)
@@ -241,7 +279,7 @@ export class Tone {
     g.gain.setTargetAtTime(v, ctx.currentTime, 0.03)
     body.gain.setValueAtTime(1, t)
     const tail = HELD[this.name][2]
-    if (tail) {
+    if (tail !== 0) {
       body.gain.linearRampToValueAtTime(0, t + 0.035)
       s.stop(t + 0.05)
       const e = ctx.createBufferSource()
@@ -253,20 +291,20 @@ export class Tone {
       e.connect(up).connect(g)
       e.start(t, tail)
       s.onended = null
-      e.onended = () => this.way!.end()
+      e.onended = () => must(this.way, 'way').end()
     } else {
-      const slow = wind ? 0.75 : 0.11
-      if (wind) {
+      const slow = (wind ?? 0) !== 0 ? 0.75 : 0.11
+      if (wind !== undefined && wind !== 0) {
         s.playbackRate.cancelScheduledValues(t)
         s.playbackRate.setTargetAtTime(wind * 0.8, t, 0.9)
       }
-      body.gain.setTargetAtTime(0, t + (wind ? 0.2 : 0), slow)
+      body.gain.setTargetAtTime(0, t + ((wind ?? 0) !== 0 ? 0.2 : 0), slow)
       s.stop(t + slow * 7)
     }
   }
 }
 /** A horn pressed for `sec` seconds, by somebody else. */
-export const beep = (name: Hold, o: Long & { sec?: number }) => {
+export const beep = (name: Hold, o: Long & { sec?: number | undefined }) => {
   const t = new Tone(name, { ...o, least: o.sec ?? 0.2 })
   t.stop()
   return t

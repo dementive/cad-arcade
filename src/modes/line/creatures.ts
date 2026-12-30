@@ -10,6 +10,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { or } from '../../core/must'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ball, box, clamp, cone, detail, hoop, lump, rod, TAU, weld, type XYZ } from './kit'
 import { type Blob, skin } from './sdf'
@@ -42,12 +43,15 @@ const limb = (
   const g = shape.index ? shape.toNonIndexed() : shape
   const n = g.getAttribute('position').count
   const a = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) a.set([id, ...pivot], i * 4)
+  for (let i = 0; i < n; i++) {
+    a.set([id, ...pivot], i * 4)
+  }
   g.setAttribute('aLimb', new BufferAttribute(a, 4))
-  const m = g.getAttribute('aMat')
+  const m = g.hasAttribute('aMat') ? g.getAttribute('aMat') : undefined
   const mat = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++)
-    mat.set(m ? [m.getX(i), m.getY(i), hip, m.getW(i) || (loose ?? 0)] : [glow, shine, hip, loose ?? 0], i * 4)
+  for (let i = 0; i < n; i++) {
+    mat.set(m ? [m.getX(i), m.getY(i), hip, or(m.getW(i), loose ?? 0)] : [glow, shine, hip, loose ?? 0], i * 4)
+  }
   g.setAttribute('aMat', new BufferAttribute(mat, 4))
   return g
 }
@@ -55,7 +59,7 @@ const tint = new Color()
 /** A colour that runs from one to the other along an axis. */
 export const ramp = (a: string, b: string, from: number, to: number, axis: 0 | 1 | 2 = 2) => {
   const [ca, cb] = [new Color(a), new Color(b)]
-  return (x: number, y: number, z: number) => tint.copy(ca).lerp(cb, clamp(([x, y, z][axis] - from) / (to - from)))
+  return (x: number, y: number, z: number) => tint.copy(ca).lerp(cb, clamp(([x, y, z][axis]! - from) / (to - from)))
 }
 /** A thin thing that trails off: too fine for the blended skin. Loose at its far end. */
 const stalk = (from: XYZ, to: XYZ, r: number, r2: number, color: string, loose = 1) => {
@@ -68,11 +72,12 @@ const stalk = (from: XYZ, to: XYZ, r: number, r2: number, color: string, loose =
   const out = lump(g, color)
   const w = new Float32Array(out.getAttribute('position').count * 4)
   const q = out.getAttribute('position')
-  for (let i = 0; i < q.count; i++)
+  for (let i = 0; i < q.count; i++) {
     w.set(
       [0, 0, 0, loose * clamp(new Vector3(q.getX(i), q.getY(i), q.getZ(i)).sub(new Vector3(...from)).dot(d) / len)],
       i * 4,
     )
+  }
   out.setAttribute('aMat', new BufferAttribute(w, 4))
   return out
 }
@@ -220,7 +225,9 @@ const slab = (
 ) => {
   const g = new BoxGeometry(t, w, h, 1, 12, 8)
   const p = g.getAttribute('position')
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - bulge * (p.getY(i) / (w / 2)) ** 2)
+  for (let i = 0; i < p.count; i++) {
+    p.setX(i, p.getX(i) - bulge * (p.getY(i) / (w / 2)) ** 2)
+  }
   g.computeVertexNormals()
   return lump(g, color, at, rot)
 }
@@ -244,7 +251,7 @@ const marine = () => {
     P(piece(dark, [0.115, 0, 0.55], [0.1, 0.011, 0.145])),
     P(piece(dark, [0.03, 0, 0.68], [0.08, 0.1, 0.04])),
     ...[0, 1, 2].map((i) =>
-      P(piece(i % 2 ? deep : navy, [0.01, 0, 0.43 - i * 0.048], [0.125 + i * 0.004, 0.17, 0.03])),
+      P(piece(i % 2 !== 0 ? deep : navy, [0.01, 0, 0.43 - i * 0.048], [0.125 + i * 0.004, 0.17, 0.03])),
     ),
     P(piece(gold, [0.01, 0, 0.29], [0.135, 0.18, 0.03])),
     P(piece(dark, [0.14, 0, 0.29], [0.03, 0.05, 0.03])),
@@ -269,13 +276,15 @@ const marine = () => {
       [0.05, -0.3],
     ),
     P(slab(0.085, 0.64, 0.056, 0.0, gold, [0.322, 0.02, 0.45]), SHIELD, [0.3, 0.1, 0.45], [0, -0.3]),
-    ...[
-      [0.12, 0.62, 0.6],
-      [-0.14, 0.38, -0.5],
-      [0.16, 0.3, 0.9],
-      [-0.18, 0.55, 0.3],
-      [0.1, 0.25, -0.7],
-    ].map(([y, z, a]) =>
+    ...(
+      [
+        [0.12, 0.62, 0.6],
+        [-0.14, 0.38, -0.5],
+        [0.16, 0.3, 0.9],
+        [-0.18, 0.55, 0.3],
+        [0.1, 0.25, -0.7],
+      ] as const
+    ).map(([y, z, a]) =>
       P(
         slab(0.008, 0.13, 0.058, 0, '#e9fcff', [0.318 - 0.065 * (y / 0.275) ** 2, y, z], [a, 0, 0]),
         SHIELD,
@@ -430,12 +439,12 @@ const saucer = () => {
   ]
   // Eight lights on the dark ring, each blinking in its own time.
   const colors = ['#ff2f4a', '#ffe14d', '#2ee6ff', '#5bff7a', '#ff5bd1', '#ff9f1c', '#5b7bff', '#ffffff']
-  for (let i = 0; i < 8; i++)
+  for (let i = 0; i < 8; i++) {
     l.push(
       P(
         lump(
           ball(0.05, 10),
-          colors[i],
+          colors[i]!,
           [Math.cos((i / 8) * TAU) * 0.49, Math.sin((i / 8) * TAU) * 0.49, 0.2],
           [0, 0, 0],
           [1, 1, 0.8],
@@ -444,8 +453,9 @@ const saucer = () => {
         [1.6, -0.5, i / 8],
       ),
     )
+  }
   // A soft cone of light below, as a screen of dots: only in the close cut.
-  if (detail.k > 0.55)
+  if (detail.k > 0.55) {
     l.push(
       P(
         lump(
@@ -456,6 +466,7 @@ const saucer = () => {
         [1.1, 5],
       ),
     )
+  }
   return weld(l)
 }
 
@@ -503,7 +514,7 @@ const cloak = () => {
     P(piece('#04010a', [0.075, 0, 0.62], [0.085, 0.085, 0.11]), HEAD, [0, 0, 0.5]),
     P(piece('#3a1a86', [-0.02, 0, 0.5], [0.14, 0.14, 0.05]), HEAD, [0, 0, 0.5]),
   ]
-  for (const s of [-1, 1] as const)
+  for (const s of [-1, 1] as const) {
     l.push(
       P(
         lump(ball(0.036, 10), '#fff36b', [0.135, s * 0.05, 0.63], [0, 0, 0], [0.45, 1.1, 1.4]),
@@ -515,6 +526,7 @@ const cloak = () => {
       P(piece('#d7c0ff', [0.15, s * 0.175, 0.335], [0.032, 0.032, 0.032]), CAPE, [0, 0, 0.5], [0.15, -0.2]),
       P(piece('#2a1370', [0.04, s * 0.08, 0.03], [0.065, 0.045, 0.032]), s < 0 ? LEG_L : LEG_R, [0, s * 0.08, L]),
     )
+  }
   return weld(l)
 }
 export const creatures = { grey, marine, blob, saucer, cloak }

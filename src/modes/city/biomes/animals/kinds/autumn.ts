@@ -51,16 +51,17 @@ const moose = (c: Clay) => {
       const m = p(-0.025, 0.17, 0.085)
       const n = p(-0.025, 0.172, 0.068)
       rim.forEach((a, i) => {
-        const b = rim[(i + 1) % rim.length]
-        c.flat(s > 0 ? [m, a, b] : [m, b, a], '#c9ab7c').flat(s > 0 ? [n, b, a] : [n, a, b], '#a5875c')
+        const b = rim[(i + 1) % rim.length]!
+        c.sheet(s > 0 ? [m, a, b] : [m, b, a], '#c9ab7c').sheet(s > 0 ? [n, b, a] : [n, a, b], '#a5875c')
       })
       for (const [i, l, y, h] of [
         [1, 0.09, 0.17, 0.11],
         [2, 0.05, 0.28, 0.18],
         [3, -0.035, 0.32, 0.215],
         [4, -0.12, 0.28, 0.19],
-      ] as const)
-        c.rod(rim[i], p(l, y, h), 0.012, 0.002, '#d8bc8c', 5)
+      ] as const) {
+        c.rod(rim[i]!, p(l, y, h), 0.012, 0.002, '#d8bc8c', 5)
+      }
     })
   })
   tail(
@@ -160,7 +161,7 @@ const hedgehog = (c: Clay) => {
   q.ears(-0.004, 0.02, 0.014, 0.014, 0.011, 0.8, '#9a7c60')
   // Four flutes would do. It has four hundred.
   const rows = c.far ? 3 : 7
-  for (let i = 0; i < rows; i++)
+  for (let i = 0; i < rows; i++) {
     for (let k = 0; k < (c.far ? 5 : 9); k++) {
       const u = (i / (rows - 1) - 0.5) * 2
       const v = ((k + (i % 2) * 0.5) / (c.far ? 4.5 : 8.5) - 0.5) * 2.7
@@ -178,6 +179,7 @@ const hedgehog = (c: Clay) => {
         4,
       )
     }
+  }
 }
 const fox = (c: Clay) => {
   const q = quad(c, {
@@ -293,7 +295,7 @@ const stag = (c: Clay, horns: boolean) => {
           [2, 0.2, [-0.1, 0.145, 0.235]],
           [2, 0.5, [0.03, 0.09, 0.24]],
         ] as const) {
-          const [a, b] = [way[i], way[i + 1]]
+          const [a, b] = [way[i]!, way[i + 1]!]
           c.rod(
             [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
             q.at(e[0], s * e[1], e[2]),
@@ -346,11 +348,12 @@ const turkey = (c: Clay) => {
         [0.02, 0.12, 0.008, 0.02, '#6a4428'],
         [0.12, 0.14, 0.02, 0.022, '#1f1512'],
         [0.14, 0.16, 0.022, 0.018, '#e6d2ac'],
-      ] as const)
-        c.flat([p(r0, -w0), p(r1, -w1), p(r1, w1), p(r0, w0)], col).flat(
+      ] as const) {
+        c.sheet([p(r0, -w0), p(r1, -w1), p(r1, w1), p(r0, w0)], col).sheet(
           [p(r0, w0), p(r1, w1), p(r1, -w1), p(r0, -w0)],
           col,
         )
+      }
     }
   })
 }

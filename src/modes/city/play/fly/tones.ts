@@ -1,9 +1,10 @@
+import { must } from '../../../../core/must'
 import { audio } from '../../../../core/sound'
 
 /* All that is heard while you fly, made here. Everything goes through one gain, so that leaving is silence. */
 let hiss: AudioBuffer | null = null
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36]
-const note = (n: number, base = 392) => base * 2 ** (SCALE[Math.min(SCALE.length - 1, Math.max(0, n))] / 12)
+const note = (n: number, base = 392) => base * 2 ** (SCALE[Math.min(SCALE.length - 1, Math.max(0, n))]! / 12)
 
 interface Voice {
   gain: GainNode
@@ -13,9 +14,9 @@ interface Voice {
 }
 
 export class Tones {
-  private out: GainNode
-  private ctx: AudioContext
-  private on: Array<Voice> = []
+  private readonly out: GainNode
+  private readonly ctx: AudioContext
+  private readonly on: Array<Voice> = []
   private wind?: Voice
   private rush?: Voice
   private motor?: { a: Voice; b: Voice; air: Voice; beat: OscillatorNode; depth: GainNode }
@@ -29,7 +30,9 @@ export class Tones {
     if (!hiss) {
       hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
       const d = hiss.getChannelData(0)
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      for (let i = 0; i < d.length; i++) {
+        d[i] = Math.random() * 2 - 1
+      }
     }
   }
   private noise(type: BiquadFilterType, f: number, q = 0.8): Voice {
@@ -95,8 +98,8 @@ export class Tones {
     const { a, b, air, beat, depth } = this.motor
     const jet = kind === 'jet'
     const f = (kind === 'heavy' ? 58 : 78) * (0.82 + 0.75 * power) * (1 - strain * 0.12)
-    this.to(a.osc!.frequency, jet ? 210 + 260 * power : f)
-    this.to(b.osc!.frequency, jet ? 105 + 60 * power : f / 2)
+    this.to(must(a.osc, 'osc').frequency, jet ? 210 + 260 * power : f)
+    this.to(must(b.osc, 'osc').frequency, jet ? 105 + 60 * power : f / 2)
     this.to(a.filter.frequency, jet ? 900 : 380 + 900 * power)
     this.to(a.gain.gain, (jet ? 0.008 : 0.034 + 0.03 * power) * volume)
     this.to(b.gain.gain, (jet ? 0.004 : 0.03) * volume)
@@ -107,12 +110,18 @@ export class Tones {
   }
   /** Everything that hums stops humming. */
   hush() {
-    for (const v of this.on) this.to(v.gain.gain, 0, 0.12)
-    if (this.motor) this.to(this.motor.depth.gain, 0, 0.1)
+    for (const v of this.on) {
+      this.to(v.gain.gain, 0, 0.12)
+    }
+    if (this.motor) {
+      this.to(this.motor.depth.gain, 0, 0.1)
+    }
   }
 
   private tone(f: number, at: number, len: number, vol: number, type: OscillatorType = 'sine', to = f) {
-    if (vol < 0.0005) return
+    if (vol < 0.0005) {
+      return
+    }
     const { ctx } = this
     const [o, g] = [ctx.createOscillator(), ctx.createGain()]
     const t = ctx.currentTime + at
@@ -127,7 +136,9 @@ export class Tones {
     o.stop(t + len + 0.05)
   }
   private burst(type: BiquadFilterType, f: number, at: number, len: number, vol: number, to = f, q = 0.8) {
-    if (vol < 0.0005) return
+    if (vol < 0.0005) {
+      return
+    }
     const { ctx } = this
     const s = ctx.createBufferSource()
     s.buffer = hiss
@@ -166,7 +177,9 @@ export class Tones {
     }
   }
   sad() {
-    for (const [i, f] of [392, 370, 349, 262].entries()) this.tone(f, i * 0.16, 0.3, 0.05, 'triangle', f * 0.97)
+    for (const [i, f] of [392, 370, 349, 262].entries()) {
+      this.tone(f, i * 0.16, 0.3, 0.05, 'triangle', f * 0.97)
+    }
   }
   throwIt(power: number) {
     this.burst('bandpass', 500, 0, 0.35, 0.16 + 0.2 * power, 2400, 1)
@@ -178,8 +191,9 @@ export class Tones {
     this.burst('highpass', 3600, 0, 0.09, vol, 5200)
   }
   crumple() {
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < 7; i++) {
       this.burst('highpass', 1800 + Math.random() * 3000, i * 0.045 + Math.random() * 0.03, 0.06, 0.16 * (1 - i * 0.1))
+    }
   }
   land() {
     this.burst('lowpass', 420, 0, 0.16, 0.2, 120)
@@ -203,7 +217,9 @@ export class Tones {
   }
   gun(heavy = false) {
     const t = this.ctx.currentTime
-    if (t < this.gunAt) return
+    if (t < this.gunAt) {
+      return
+    }
     this.gunAt = t + 0.03
     this.burst('bandpass', heavy ? 700 : 1300, 0, 0.07, heavy ? 0.2 : 0.13, heavy ? 240 : 420)
     this.tone(heavy ? 150 : 230, 0, 0.055, 0.07, 'square', 70)
@@ -236,22 +252,24 @@ export class Tones {
     this.tone(160, 0, 0.4, 0.08, 'sawtooth', 420)
   }
   zap() {
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 6; i++) {
       this.tone(900 + Math.random() * 2400, i * 0.035, 0.05, 0.07, 'sawtooth', 300 + Math.random() * 900)
+    }
   }
   magnet(on: boolean) {
     this.tone(on ? 130 : 190, 0, 0.3, 0.14, 'sawtooth', on ? 200 : 90)
   }
   beep(n = 0) {
-    this.tone(n ? 1320 : 880, 0, n ? 0.4 : 0.13, 0.08, 'square')
+    this.tone(n !== 0 ? 1320 : 880, 0, n !== 0 ? 0.4 : 0.13, 0.08, 'square')
   }
   alarm() {
     this.tone(520, 0, 0.22, 0.06, 'sawtooth', 700)
     this.tone(520, 0.3, 0.22, 0.06, 'sawtooth', 700)
   }
   cheer(vol = 1) {
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       this.burst('bandpass', 900 + Math.random() * 900, i * 0.07, 0.7, 0.05 * vol, 1200 + Math.random() * 700, 2.2)
+    }
   }
   click() {
     this.tone(660, 0, 0.05, 0.05, 'square', 880)
@@ -263,7 +281,9 @@ export class Tones {
     this.to(this.out.gain, 0, 0.1)
     const { on, motor } = this
     setTimeout(() => {
-      for (const v of on) v.source.stop()
+      for (const v of on) {
+        v.source.stop()
+      }
       motor?.beat.stop()
       this.out.disconnect()
     }, 600)

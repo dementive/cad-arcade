@@ -138,7 +138,7 @@ export const ball = (
 ) =>
   paint(
     new SphereGeometry(r, o.n ?? 12, Math.ceil((o.n ?? 12) * 0.7))
-      .scale(...(o.s ?? ([1, 1, 1] as P3)))
+      .scale(...(o.s ?? ([1, 1, 1] satisfies P3)))
       .translate(x, y, z),
     color,
     o.glow ?? 0,

@@ -18,7 +18,9 @@ const cello = (mk: Mk, x: number, y: number, z: number) =>
     // The top plate a shade lighter, with f-holes, a bridge and strings.
     mk.ball(0.0115, 0, 0.07, 0.003, 0.033, 0.043, '#a8532a', 0, 12)
     mk.ball(0.0075, 0, 0.125, 0.003, 0.024, 0.031, '#a8532a', 0, 12)
-    for (const s of [-1, 1]) mk.plank([0.0155, s * 0.014, 0.088], [0.0157, s * 0.016, 0.07], 0.003, 0.0012, dark, 0, 0)
+    for (const s of [-1, 1]) {
+      mk.plank([0.0155, s * 0.014, 0.088], [0.0157, s * 0.016, 0.07], 0.003, 0.0012, dark, 0, 0)
+    }
     mk.box(0.0185, 0, 0.083, 0.003, 0.022, 0.009, C.cream, 0, 0.001)
     mk.box(0.019, 0, 0.049, 0.004, 0.02, 0.007, dark, 0, 0.001)
     // Neck, fingerboard, pegbox and scroll.
@@ -30,8 +32,9 @@ const cello = (mk: Mk, x: number, y: number, z: number) =>
       mk.rod([-0.031, s * 0.01, 0.268], [-0.031, s * 0.016, 0.268], 0.0025, dark)
       mk.rod([-0.034, s * 0.01, 0.282], [-0.034, s * 0.016, 0.282], 0.0025, dark)
     }
-    for (const k of [-1.5, -0.5, 0.5, 1.5])
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
       mk.rod([0.019 + 0.0, k * 0.003, 0.052], [-0.019 + 0.002, k * 0.0022, 0.262], 0.0004, '#d6d2c4', 0.0004, 0, 3)
+    }
   })
 /** An acoustic guitar lying across a lap: body on the thigh, neck pointing along +x. */
 const guitar = (mk: Mk, x: number, y: number, z: number, a: number) =>
@@ -81,7 +84,7 @@ const buskers: Scene = {
       mk.at(0, 0.036, 0.016, 0, () => mk.plank([-0.085, 0, 0], [0.085, 0, 0.04], 0.002, 0.0012, '#2a2420'))
       for (let i = 0; i < 14; i++) {
         const [px, py] = [-0.06 + ((i * 29) % 12) * 0.01, -0.02 + ((i * 17) % 9) * 0.005]
-        mk.cyl(px, py, 0.0155 + (i % 3) * 0.001, 0.0055, 0.0012, COIN[i % 4], 0.0055, 0, 8)
+        mk.cyl(px, py, 0.0155 + (i % 3) * 0.001, 0.0055, 0.0012, COIN[i % 4]!, 0.0055, 0, 8)
       }
       mk.box(0.02, 0.01, 0.0165, 0.02, 0.012, 0.0006, '#7da07a', 0, 0)
     })
@@ -112,7 +115,7 @@ const buskers: Scene = {
     }))
     people.push({ x: -0.3, y: -0.19, z: 0, h: 0, does: 'sit', ink: { top: '#2f2f3a' }, who: 'she' })
     people.push({ x: -0.3, y: 0.19, z: 0.0, h: -0.12, does: 'sit', ink: { top: '#6b8e5a' } })
-    people[people.length - 1].z = 0
+    people[people.length - 1]!.z = 0
     return {
       mk,
       people,
@@ -154,7 +157,7 @@ const VIEW = ink(280, 220, (c, w, h) => {
     [150, 28, 60],
     [90, 70, 80],
     [190, 62, 50],
-  ]) {
+  ] as const) {
     c.beginPath()
     c.moveTo(x, y)
     c.lineTo(x + l, y - 3)
@@ -177,7 +180,7 @@ const VIEW = ink(280, 220, (c, w, h) => {
   })
   c.fillStyle = '#ffd98a'
   for (let i = 0; i < 46; i++) {
-    const b = blocks[i % blocks.length]
+    const b = blocks[i % blocks.length]!
     c.fillRect(
       b[0] + 5 + ((i * 11) % Math.max(10, b[2] - 10)),
       h * 0.66 - b[1] + 8 + ((i * 17) % Math.max(10, b[1] - 12)),
@@ -237,7 +240,9 @@ const painter: Scene = {
     const tilt = 0.17
     // The easel: two legs in front, one behind, a tray and a clamp; the canvas leans against it.
     const wood = '#b48a55'
-    for (const s of [-1, 1]) mk.rod([-0.07, s * 0.075, 0], [-0.045, s * 0.012, 0.37], 0.0048, wood, 0.0042, 0, 6)
+    for (const s of [-1, 1]) {
+      mk.rod([-0.07, s * 0.075, 0], [-0.045, s * 0.012, 0.37], 0.0048, wood, 0.0042, 0, 6)
+    }
     mk.rod([0.12, 0, 0], [-0.04, 0, 0.36], 0.0048, wood, 0.0042, 0, 6)
     mk.box(-0.044, 0, 0.345, 0.02, 0.04, 0.03, C.woodDark, 0, 0.003)
     mk.rod([-0.066, -0.05, 0.13], [-0.066, 0.05, 0.13], 0.0025, wood)
@@ -248,17 +253,19 @@ const painter: Scene = {
     const up: V3 = [Math.sin(tilt), 0, Math.cos(tilt)]
     const mid: V3 = [-0.064, 0, 0.225]
     const along = (k: number, y: number): V3 => [mid[0] + up[0] * k, y, mid[2] + up[2] * k]
+    const edge = (p: V3): V3 => [p[0] - nx * -0.005, p[1], p[2]]
     mk.plank(along(-h0 / 2, 0), along(h0 / 2, 0), w0, 0.004, '#efe8d6', 0, 0.001)
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
       mk.plank(
-        [...along(-h0 / 2, s * (w0 / 2 - 0.004))].map((v, i) => v - nx * -0.005 * (i === 0 ? 1 : 0)) as V3,
-        [...along(h0 / 2, s * (w0 / 2 - 0.004))].map((v, i) => v - nx * -0.005 * (i === 0 ? 1 : 0)) as V3,
+        edge(along(-h0 / 2, s * (w0 / 2 - 0.004))),
+        edge(along(h0 / 2, s * (w0 / 2 - 0.004))),
         0.007,
         0.007,
         '#c9a56e',
         0,
         0.001,
       )
+    }
     for (const k of [-1, 1]) {
       const [p, q] = [along(k * (h0 / 2 - 0.004), -w0 / 2), along(k * (h0 / 2 - 0.004), w0 / 2)]
       mk.plank([p[0] + 0.005, p[1], p[2]], [q[0] + 0.005, q[1], q[2]], 0.007, 0.007, '#c9a56e', 0, 0.001)
@@ -271,16 +278,18 @@ const painter: Scene = {
     mk.sign(OTHER, [0.256, -0.3, 0.032], [-0.8, 0, 0.5], 0.065, 0.055)
     stool(mk, -0.3, 0.32, 0.1, C.woodDark, 0.035)
     mk.box(-0.3, 0.32, 0.1, 0.07, 0.05, 0.012, '#6a4a30', 0, 0.003)
-    for (const [i, col] of ['#c0392b', '#e0a030', '#2f6fa0', '#3f7f4a', '#f2efe6'].entries())
+    for (const [i, col] of ['#c0392b', '#e0a030', '#2f6fa0', '#3f7f4a', '#f2efe6'].entries()) {
       mk.ball(-0.325 + i * 0.012, 0.32, 0.116, 0.005, 0.005, 0.003, col, 0, 5)
+    }
     mk.cyl(-0.28, 0.34, 0.112, 0.012, 0.022, '#aab6b0', 0.012, 0, 8)
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       mk.rod(
         [-0.28 + (i - 1.5) * 0.004, 0.34, 0.13],
         [-0.28 + (i - 1.5) * 0.009, 0.34 + (i % 2) * 0.003, 0.17],
         0.0012,
         '#6b3a1c',
       )
+    }
     return {
       mk,
       hit: { at: [-0.1, 0, 0.25], size: 0.6 },

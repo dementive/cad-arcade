@@ -1,12 +1,14 @@
 // Merges the plain meshes of a model into one, so it costs one draw call, keeping each one's color, metalness and roughness.
 
+import { must } from '../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
-  type Material,
+  Material,
   Matrix3,
   Matrix4,
   Mesh,
+  type MeshBasicMaterial,
   type MeshStandardMaterial,
   type Object3D,
   Vector3,
@@ -14,11 +16,11 @@ import {
 
 /** Takes its color, its metalness and its roughness from the corners of what it is on. */
 export const finished = (material: MeshStandardMaterial) => {
-  const { onBeforeCompile } = material
+  const before = material.onBeforeCompile.bind(material)
   const key = material.customProgramCacheKey()
   material.vertexColors = true
   material.onBeforeCompile = (shader, gl) => {
-    onBeforeCompile.call(material, shader, gl)
+    before(shader, gl)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 finish; varying vec2 vFinish;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;')
@@ -38,8 +40,9 @@ const p = new Vector3()
 
 /** Materials with this name are told apart by nothing but color, metalness and roughness. */
 export const PLAIN = 'plain'
-type Plain = Mesh<BufferGeometry, MeshStandardMaterial>
-const isPlain = (o: Object3D): o is Plain => o instanceof Mesh && (o.material as Material).name === PLAIN
+type Plain = Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>
+const isPlain = (o: Object3D): o is Plain =>
+  o instanceof Mesh && o.material instanceof Material && o.material.name === PLAIN
 
 /**
  * Makes one mesh of everything plain under `root`, which costs one draw where there were dozens.
@@ -49,13 +52,19 @@ export const weld = (root: Object3D, material: Mesh['material'], loose: Array<Ob
   const list: Array<Plain> = []
   const collect = (o: Object3D) => {
     for (const child of o.children) {
-      if (loose.includes(child)) continue
-      if (isPlain(child)) list.push(child)
+      if (loose.includes(child)) {
+        continue
+      }
+      if (isPlain(child)) {
+        list.push(child)
+      }
       collect(child)
     }
   }
   collect(root)
-  if (!list.length) return null
+  if (list.length === 0) {
+    return null
+  }
   root.updateWorldMatrix(true, true)
   toRoot.copy(root.matrixWorld).invert()
   const count = list.reduce((n, { geometry: g }) => n + g.getAttribute('position').count, 0)
@@ -87,15 +96,19 @@ export const weld = (root: Object3D, material: Mesh['material'], loose: Array<Ob
       color[(v + i) * 3] = m.color.r * (cs?.getX(i) ?? 1)
       color[(v + i) * 3 + 1] = m.color.g * (cs?.getY(i) ?? 1)
       color[(v + i) * 3 + 2] = m.color.b * (cs?.getZ(i) ?? 1)
-      finish[(v + i) * 2] = m.metalness ?? 0
-      finish[(v + i) * 2 + 1] = m.roughness ?? 1
+      finish[(v + i) * 2] = 'metalness' in m ? m.metalness : 0
+      finish[(v + i) * 2 + 1] = 'roughness' in m ? m.roughness : 1
     }
     const n = g.index?.count ?? ps.count
-    for (let i = 0; i < n; i++) index[c + i] = v + (g.index ? g.index.getX(i) : i)
+    for (let i = 0; i < n; i++) {
+      index[c + i] = v + (g.index ? g.index.getX(i) : i)
+    }
     v += ps.count
     c += n
     // What hangs on it stays where it is.
-    for (const child of [...mesh.children]) mesh.parent!.attach(child)
+    for (const child of mesh.children.slice()) {
+      must(mesh.parent, 'parent').attach(child)
+    }
     mesh.removeFromParent()
   }
   const g = new BufferGeometry()

@@ -2,7 +2,8 @@
 export const load = <T extends object>(game: string, part: string, fresh: T): T => {
   try {
     const s = localStorage.getItem(`fly.${game}.${part}`)
-    return s ? { ...fresh, ...JSON.parse(s) } : fresh
+    const saved: unknown = s ? JSON.parse(s) : null
+    return typeof saved === 'object' && saved !== null ? { ...fresh, ...saved } : fresh
   } catch {
     return fresh
   }

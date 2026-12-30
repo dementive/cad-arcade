@@ -68,7 +68,9 @@ export class Land {
   sparks: Array<{ x: number; y: number; z: number; r: number }> = []
   /** Where big birds circle: a peak, a tall tree. */
   roosts: Array<{ x: number; y: number; z: number; r: number }> = []
-  constructor(readonly f: Field) {
+  readonly f: Field
+  constructor(f: Field) {
+    this.f = f
     this.top = new Float32Array(f.nx * f.ny).fill(NaN)
   }
   /** The height at a place, between cells too; NaN off the country. */
@@ -76,10 +78,12 @@ export class Land {
     const { f, top } = this
     const [u, v] = [(x - f.ox) / f.c - 0.5, (y - f.oy) / f.c - 0.5]
     const [i, j] = [Math.floor(u), Math.floor(v)]
-    if (i < 0 || j < 0 || i >= f.nx - 1 || j >= f.ny - 1) return NaN
+    if (i < 0 || j < 0 || i >= f.nx - 1 || j >= f.ny - 1) {
+      return NaN
+    }
     const n = i + f.nx * j
     const [a, b] = [u - i, v - j]
-    return (top[n] * (1 - a) + top[n + 1] * a) * (1 - b) + (top[n + f.nx] * (1 - a) + top[n + f.nx + 1] * a) * b
+    return (top[n]! * (1 - a) + top[n + 1]! * a) * (1 - b) + (top[n + f.nx]! * (1 - a) + top[n + f.nx + 1]! * a) * b
   }
 }
 
@@ -98,7 +102,9 @@ export const shoreOf = (p: Pond, x: number, y: number) => {
       0.045 * Math.sin(5 * a + p.seed * 4.1))
   // Along the long way one step of `u` is `long` steps of ground.
   const round = (d - r) * (d > 1e-6 ? Math.hypot(u * p.long, v) / d : 1)
-  if (!p.wall) return round
+  if (!p.wall) {
+    return round
+  }
   // The way to the wall runs from the middle of the pool to just inside the wall.
   const [on, off] = [dx * p.wall.x + dy * p.wall.y, Math.abs(dy * p.wall.x - dx * p.wall.y) - p.wall.half]
   const past = Math.max(-on, on - p.wall.far - 0.4)
@@ -140,8 +146,10 @@ export const outline = (p: Pond, over = 0.08, n = 72): Array<P2> => {
 /** What of the country throws a shadow: hills, not lawns. By its lowest corner, its highest, and the number of one of them. */
 export const casts = (land: Land) => {
   const ends: Array<number> = []
-  for (const q of land.sheets) ends.push((ends.at(-1) ?? 0) + q.pos.length / 3)
-  return (_low: number, high: number, corner: number) => high > land.sheets[ends.findIndex((e) => corner < e)].low
+  for (const q of land.sheets) {
+    ends.push((ends.at(-1) ?? 0) + q.pos.length / 3)
+  }
+  return (_low: number, high: number, corner: number) => high > land.sheets[ends.findIndex((e) => corner < e)]!.low
 }
 
 /** The country as one mesh. */
@@ -155,7 +163,9 @@ export const landMesh = (land: Land, u: Uniforms, glow: GroundUniforms) => {
     pos.set(q.pos, at * 3)
     nor.set(q.nor, at * 3)
     mix.set(q.mix, at * 4)
-    for (const i of q.index) index[to++] = i + at
+    for (const i of q.index) {
+      index[to++] = i + at
+    }
     at += q.pos.length / 3
   }
   g.setAttribute('position', new BufferAttribute(pos, 3))
@@ -226,7 +236,7 @@ export const landMesh = (land: Land, u: Uniforms, glow: GroundUniforms) => {
 /** Lava: dark plates that drift on something bright. */
 export const lavaMesh = (pools: Land['lava'], u: Uniforms) => {
   const pos: Array<number> = []
-  for (const p of pools)
+  for (const p of pools) {
     for (let i = 0; i < 40; i++) {
       const at = (k: number) => {
         const a = (k / 40) * Math.PI * 2
@@ -235,6 +245,7 @@ export const lavaMesh = (pools: Land['lava'], u: Uniforms) => {
       }
       pos.push(p.x, p.y, p.z, ...at(i), ...at(i + 1))
     }
+  }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
   g.computeVertexNormals()

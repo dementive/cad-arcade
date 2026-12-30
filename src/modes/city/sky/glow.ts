@@ -7,7 +7,6 @@ import {
   PlaneGeometry,
   RGBAFormat,
   ShaderMaterial,
-  type Texture,
   UnsignedByteType,
   type Vector3,
   Vector4,
@@ -71,7 +70,7 @@ void main(){
 `
 
 export class Glow {
-  private map = new WebGLRenderTarget(SIDE, SIDE, {
+  private readonly map = new WebGLRenderTarget(SIDE, SIDE, {
     format: RGBAFormat,
     type: UnsignedByteType,
     minFilter: LinearFilter,
@@ -80,12 +79,12 @@ export class Glow {
     generateMipmaps: false,
   })
   readonly out
-  private m: ShaderMaterial
-  private quad: Mesh
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly m: ShaderMaterial
+  private readonly quad: Mesh
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   constructor(u: Uniforms, mid: Vector3, base: number, reach: number) {
     this.out = {
-      uFolds: { value: this.map.texture as Texture },
+      uFolds: { value: this.map.texture },
       uFoldBox: { value: new Vector4(mid.x, mid.y, 1 / 3000, 1 / 2600) },
       /** How bright, how high their hem is, how tall they are. */
       uGlow: { value: new Vector4(0, base + 110, 330, 0) },

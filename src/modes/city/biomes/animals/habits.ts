@@ -1,6 +1,6 @@
 import type { Pose } from './cast'
 import type { Around, Being, Herd, Way } from './mind'
-import { type Trunk } from './terrain'
+import type { Trunk } from './terrain'
 import { coop, crow, plop, rummage, wallow } from './habits-farm'
 import { dive, flock, herd, hover, round } from './habits-field'
 import { climb, lurk, ride } from './habits-tree'

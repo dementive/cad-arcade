@@ -1,5 +1,6 @@
 // The park's scene: the poured park, sun, crowd, collectible letters and the beacon.
 
+import { must } from '../../core/must'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import {
@@ -53,7 +54,9 @@ export const ParkMesh = ({ site: { park, uniforms, paint } }: { site: Site }) =>
     () => () => {
       metal.dispose()
       concrete.dispose()
-      for (const m of pieces) m.material.dispose()
+      for (const m of pieces) {
+        m.material.dispose()
+      }
     },
     [metal, concrete, pieces],
   )
@@ -78,8 +81,9 @@ export const ParkMesh = ({ site: { park, uniforms, paint } }: { site: Site }) =>
 
 export const hexNut = (r: number, h: number) => {
   const s = new Shape()
-  for (let i = 0; i < 6; i++)
-    s[i ? 'lineTo' : 'moveTo'](Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r)
+  for (let i = 0; i < 6; i++) {
+    s[i !== 0 ? 'lineTo' : 'moveTo'](Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r)
+  }
   const hole = new Shape()
   hole.absarc(0, 0, r * 0.55, 0, Math.PI * 2, true)
   s.holes.push(hole)
@@ -101,7 +105,7 @@ export const Sun = ({ sim }: { sim: Sim }) => {
     // Whole steps, or the shadow edges crawl.
     const snap = (x: number) => Math.round(x / 4) * 4
     target.position.set(snap(sim.p.x), snap(sim.p.y), sim.park.floorZ + 10)
-    light.current!.position.copy(target.position).addScaledVector(SUN, 160)
+    must(light.current, 'current').position.copy(target.position).addScaledVector(SUN, 160)
     target.updateMatrixWorld()
   })
   return (
@@ -141,6 +145,7 @@ const FAR_ENOUGH = 6 * M
 
 /** Hex nuts who came to watch. They hop when something good happens, and fly when you hit them. */
 export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) => {
+  'use no memo' // changes three.js objects and the live game in frames
   const { park } = sim
   const crowd = useMemo(() => {
     const random = seeded(11)
@@ -157,22 +162,26 @@ export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) =>
     const center = park.floor.reduce((t, f) => t.add(f), new Vector3()).divideScalar(park.floor.length)
     const f = park.field
     for (const rail of park.rails) {
-      if (!park.rim || rail.z < park.rim.z - 1) continue
+      if (!park.rim || rail.z < park.rim.z - 1) {
+        continue
+      }
       for (let d = 0; d < rail.length; d += 5.5) {
         const at = railPoint(rail, d + random() * 3)
         const out = at.clone().sub(center).setZ(0).normalize()
         for (const r of [3.4, 7]) {
           const spot = at.clone().addScaledVector(out, r + random() * 1.5)
-          if (random() < 0.35 || Math.abs(f.at(spot)) > 0.35 || people.some((o) => o.home.distanceTo(spot) < 3.4))
+          if (random() < 0.35 || Math.abs(f.at(spot)) > 0.35 || people.some((o) => o.home.distanceTo(spot) < 3.4)) {
             continue
+          }
           // Somewhere to stand, all the way round.
           if (
             [0, 1, 2, 3].some(
               (i) =>
                 Math.abs(f.xyz(spot.x + Math.cos(i * 1.57) * 1.8, spot.y + Math.sin(i * 1.57) * 1.8, spot.z)) > 0.4,
             )
-          )
+          ) {
             continue
+          }
           const look = Math.atan2(center.y - spot.y, center.x - spot.x)
           people.push({
             p: spot.clone(),
@@ -192,8 +201,8 @@ export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) =>
     body.translate(0, 0, -0.5)
     body.rotateY(Math.PI / 2)
     body.translate(0, 0, 1.5)
-    const legs = mergeGeometries([-0.35, 0.35].map((y) => new BoxGeometry(0.4, 0.35, 0.8).translate(0, y, 0.35)))!
-    const eyes = mergeGeometries([-0.24, 0.24].map((y) => new SphereGeometry(0.2, 8, 6).translate(0.45, y, 1.55)))!
+    const legs = mergeGeometries([-0.35, 0.35].map((y) => new BoxGeometry(0.4, 0.35, 0.8).translate(0, y, 0.35)))
+    const eyes = mergeGeometries([-0.24, 0.24].map((y) => new SphereGeometry(0.2, 8, 6).translate(0.45, y, 1.55)))
     const back = new CylinderGeometry(0.62, 0.62, 0.7, 14).rotateZ(Math.PI / 2).translate(0, 0, 1.5)
     const make = (g: typeof legs, material: MeshStandardMaterial | MeshBasicMaterial, shadow = false) => {
       const mesh = new InstancedMesh(g, material, Math.max(1, people.length))
@@ -203,20 +212,20 @@ export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) =>
       return mesh
     }
     const meshes = [
-      make(body as typeof legs, new MeshStandardMaterial({ metalness: 0.7, roughness: 0.28 }), true),
+      make(body, new MeshStandardMaterial({ metalness: 0.7, roughness: 0.28 }), true),
       make(legs, new MeshStandardMaterial({ color: '#2a2233', roughness: 0.8 })),
       make(eyes, new MeshBasicMaterial({ color: '#eaffa0', toneMapped: false })),
       make(back, new MeshBasicMaterial({ color: '#120c18' })),
     ]
     const palette = ['#d8a64a', '#c4ccd8', '#c4ccd8', '#ff5a3c', '#12b5a6', '#ffc531', '#ff5fa2']
-    people.forEach((_, i) => meshes[0].setColorAt(i, new Color(palette[(random() * palette.length) | 0])))
+    people.forEach((_, i) => meshes[0]!.setColorAt(i, new Color(palette[(random() * palette.length) | 0])))
     return { people, meshes }
   }, [park])
   useEffect(
     () => () => {
       for (const mesh of crowd.meshes) {
         mesh.geometry.dispose()
-        ;(mesh.material as MeshBasicMaterial).dispose()
+        mesh.material.dispose()
         mesh.dispose()
       }
     },
@@ -229,14 +238,14 @@ export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) =>
     hype.current = Math.max(0, hype.current - dt * 0.35)
     const t = time.current
     crowd.people.forEach((n, i) => {
-      if (!n.away && n.p.distanceTo(sim.p) < 3.2 && sim.v.length() > 8) {
+      if (n.away === 0 && n.p.distanceTo(sim.p) < 3.2 && sim.v.length() > 8) {
         n.v
           .copy(sim.v)
           .multiplyScalar(0.8)
           .add(p.set(0, 0, 30 + Math.random() * 20))
         n.away = 5
       }
-      if (n.away) {
+      if (n.away !== 0) {
         n.away = Math.max(0, n.away - dt)
         n.v.z -= 80 * dt
         n.p.addScaledVector(n.v, dt)
@@ -247,26 +256,33 @@ export const Crowd = ({ sim, hype }: { sim: Sim; hype: { current: number } }) =>
           n.p.addScaledVector(p, -d)
           n.v.addScaledVector(p, -n.v.dot(p) * 1.5).multiplyScalar(0.7)
         }
-        if (!n.away) {
+        if (n.away === 0) {
           n.p.copy(n.home)
           n.v.set(0, 0, 0)
           n.spin = 0
         }
       }
-      const hop = n.away
-        ? 0
-        : Math.abs(Math.sin(t * (4 + hype.current * 6) + n.phase)) * (0.12 + Math.min(1, hype.current) * 2.6)
+      const hop =
+        n.away !== 0
+          ? 0
+          : Math.abs(Math.sin(t * (4 + hype.current * 6) + n.phase)) * (0.12 + Math.min(1, hype.current) * 2.6)
       const face = Math.atan2(sim.p.y - n.p.y, sim.p.x - n.p.x)
-      q.setFromAxisAngle(Z, n.away ? n.turn : face)
-      if (n.spin) q.multiply(q2.setFromAxisAngle(p.set(0.3, 1, 0).normalize(), n.spin))
+      q.setFromAxisAngle(Z, n.away !== 0 ? n.turn : face)
+      if (n.spin !== 0) {
+        q.multiply(q2.setFromAxisAngle(p.set(0.3, 1, 0).normalize(), n.spin))
+      }
       m.compose(
         p.copy(n.p).addScaledVector(Z, hop),
         q,
         s.setScalar(n.p.distanceToSquared(camera.position) < 36 ? 1e-4 : n.size),
       )
-      for (const mesh of crowd.meshes) mesh.setMatrixAt(i, m)
+      for (const mesh of crowd.meshes) {
+        mesh.setMatrixAt(i, m)
+      }
     })
-    for (const mesh of crowd.meshes) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of crowd.meshes) {
+      mesh.instanceMatrix.needsUpdate = true
+    }
   })
   return (
     <>
@@ -294,11 +310,11 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
   const glyphs = useMemo(
     () =>
       sim.park.letters.map(({ char }) => {
-        const rows = GLYPHS[char].split(' ')
+        const rows = GLYPHS[char]!.split(' ')
         const size = 0.92
-        const w = rows[0].length
+        const w = rows[0]!.length
         const boxes = rows.flatMap((row, y) =>
-          [...row].flatMap((c, x) =>
+          Array.from(row).flatMap((c, x) =>
             c === '#'
               ? [
                   new BoxGeometry(size * 1.001, size * 0.95, size * 1.001).translate(
@@ -310,7 +326,7 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
               : [],
           ),
         )
-        return mergeGeometries(boxes)!
+        return mergeGeometries(boxes)
       }),
     [sim],
   )
@@ -320,7 +336,9 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
   }, [])
   useEffect(
     () => () => {
-      for (const g of glyphs) g.dispose()
+      for (const g of glyphs) {
+        g.dispose()
+      }
       socketGeometry.dispose()
     },
     [glyphs, socketGeometry],
@@ -328,23 +346,25 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
   useFrame(({ camera }) => {
     const t = sim.time
     letters.current.forEach((g, i) => {
-      if (!g) return
+      if (!g) {
+        return
+      }
       const got = sim.letters[i]
       const want = got ? 0 : 1
       g.scale.setScalar(g.scale.x + (want - g.scale.x) * 0.18)
       // Never in the way of the camera.
       g.visible = g.scale.x > 0.03 && g.position.distanceTo(camera.position) > 8
       g.rotation.z = t * 2.1 + i + (got ? (1 - g.scale.x) * 9 : 0)
-      g.position.z = sim.park.letters[i].position.z + Math.sin(t * 2.6 + i) * 0.35
+      g.position.z = sim.park.letters[i]!.position.z + Math.sin(t * 2.6 + i) * 0.35
     })
-    socket.current!.visible = !sim.secret
-    socket.current!.rotation.z = t * 1.4
+    must(socket.current, 'current').visible = !sim.secret
+    must(socket.current, 'current').rotation.z = t * 1.4
   })
   return (
     <>
       {sim.park.letters.map((l, i) => (
         <group key={i} position={l.position} ref={(g) => void (letters.current[i] = g)}>
-          <mesh geometry={glyphs[i]} castShadow>
+          <mesh geometry={glyphs[i]!} castShadow>
             <meshStandardMaterial
               color="#ffc531"
               emissive="#ff9d00"
@@ -372,6 +392,7 @@ export const Pickups = ({ sim }: { sim: Sim }) => {
 
 /** A label on a stick of light over the next line of the traveler. */
 export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: boolean }) => {
+  'use no memo' // changes three.js objects and the live game in frames
   const group = useRef<Group>(null)
   const shown = useRef<Stop | undefined>(undefined)
   const label = useRef(0)
@@ -400,16 +421,18 @@ export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: bool
     [map, tag, beam],
   )
   useFrame(({ camera, size }) => {
-    const g = group.current!
+    const g = must(group.current, 'current')
     const stop = on ? orders.stop : undefined
     g.visible = !!stop
-    if (!stop) return void ((shown.current = undefined), (label.current = 0))
+    if (!stop) {
+      return void ((shown.current = undefined), (label.current = 0))
+    }
     if (stop !== shown.current) {
       shown.current = stop
-      const c = canvas.getContext('2d')!
+      const c = must(canvas.getContext('2d'))
       c.clearRect(0, 0, 512, 128)
       c.font = '60px Skate, Impact, sans-serif'
-      const text = stop.ops.length ? stop.name : orders.stops.indexOf(stop) + 1 + '. ' + stop.name
+      const text = stop.ops.length !== 0 ? stop.name : `${orders.stops.indexOf(stop) + 1}. ${stop.name}`
       const wide = Math.min(490, c.measureText(text).width + 44)
       c.fillStyle = '#ffc531'
       c.beginPath()
@@ -429,7 +452,9 @@ export const Beacon = ({ sim, orders, on }: { sim: Sim; orders: Orders; on: bool
         for (let d = 6; d < r.length - 5; d += 8) {
           railPoint(r, d, p)
           const far = p.distanceToSquared(sim.p)
-          if (far < near) [near] = [far, g.position.copy(p)]
+          if (far < near) {
+            ;[near] = [far, g.position.copy(p)]
+          }
         }
       }
     }

@@ -1,3 +1,4 @@
+import { isRecord } from '../../../../core/must'
 /** The Build game: put houses, paths and walls down on the bare part and watch a town live in them. */
 
 import { Group, Mesh } from 'three'
@@ -9,6 +10,7 @@ import { first } from './first'
 import { Chalk, Dust } from './fx'
 import { Ground, Nature } from './ground'
 import { Hands } from './hands'
+import { isRound, isStrings, itemOf, wayOf } from './kept'
 import { Life } from './life'
 import type { Item, Way } from './item'
 import { Clay, Mason } from './mason'
@@ -54,7 +56,7 @@ export class Build extends Game {
   readonly hands: Hands
   readonly icons: Icons
   readonly life: Life
-  clip = 0.3
+  override clip = 0.3
   tool = 'house'
   /** Points count, and what stands stands. */
   scored = true
@@ -83,7 +85,7 @@ export class Build extends Game {
           .near(x, y, 0.4)
           .some(
             (i) =>
-              !KINDS[i.kind].thin &&
+              !KINDS[i.kind]!.thin &&
               z > i.z - 0.5 &&
               this.town.inside(x, y, 0.35)?.id === i.id &&
               z < this.town.topOf(i, x, y) + 0.4,
@@ -246,7 +248,7 @@ export class Build extends Game {
     const { files } = await listLocal()
     const now = new URLSearchParams(location.search).get('part')
     if (!files.length) return
-    const next = files[(files.indexOf(now ?? '') + 1) % files.length]
+    const next = files[(files.indexOf(now ?? '') + 1) % files.length]!
     const url = new URL(location.href)
     url.searchParams.set('part', next)
     url.searchParams.set('mode', 'city')
@@ -273,7 +275,7 @@ export class Build extends Game {
     this.round = deal(this.round, id)
     this.cheer = false
     sounds.pack()
-    this.tool = PACKS.find((p) => p.id === id)!.gives[0][0]
+    this.tool = PACKS.find((p) => p.id === id)!.gives[0]![0]
     this.hands.floors = 0
     this.hands.chosen = null
     if (this.round.score >= this.round.goal) this.next2()
@@ -290,7 +292,7 @@ export class Build extends Game {
     const was = this.ties.get(p.item.id) ?? 0
     this.ties.set(p.item.id, l.length)
     if (this.town.loading || l.length <= was || clock.value < 3) return
-    const [x, y, z] = l[l.length - 1].at
+    const [x, y, z] = l[l.length - 1]!.at
     window.setTimeout(() => {
       this.dust.petals(x, y, z + 0.3, 14)
       this.dust.stars(x, y, z + 0.4, 9)
@@ -301,7 +303,7 @@ export class Build extends Game {
   private party() {
     window.setTimeout(() => {
       this.home()
-      const l = [...this.town.items.values()].filter((i) => !KINDS[i.kind].thin).sort((a, b) => b.h - a.h)
+      const l = [...this.town.items.values()].filter((i) => !KINDS[i.kind]!.thin).sort((a, b) => b.h - a.h)
       if (!l.length) return
       const [x, y] = [l.reduce((s, i) => s + i.x, 0) / l.length, l.reduce((s, i) => s + i.y, 0) / l.length]
       this.life.gladden(
@@ -393,7 +395,7 @@ export class Build extends Game {
     }
     const { rest } = this.hands
     const at: Aim | null =
-      KINDS[i.kind].on === 'cliff' ? { x: i.x, y: i.y, z: i.z + 0.4, item: null, cliff: rest?.cliff ?? null } : rest
+      KINDS[i.kind]!.on === 'cliff' ? { x: i.x, y: i.y, z: i.z + 0.4, item: null, cliff: rest?.cliff ?? null } : rest
     this.before = this.round
     this.asked = ''
     const list = points(this.town, i, settle(this.town, i, false, at), at)
@@ -603,38 +605,19 @@ export class Build extends Game {
     this.ended = false
     this.best = Number(localStorage.getItem(this.slot('best'))) || 0
     try {
-      const s = JSON.parse(localStorage.getItem(this.slot(this.scored ? 'round' : 'free')) ?? 'null')
-      if (!s) return null
-      const items = (s.items as Array<Array<never>>)
-        .map(([id, kind, x, y, z, turn, l, d, h, look, seed]): Item => ({
-          id,
-          kind,
-          x,
-          y,
-          z,
-          turn,
-          l,
-          d,
-          h,
-          look,
-          seed,
-        }))
+      const s: unknown = JSON.parse(localStorage.getItem(this.slot(this.scored ? 'round' : 'free')) ?? 'null')
+      if (!isRecord(s) || !Array.isArray(s['items']) || !Array.isArray(s['ways'])) return null
+      const items = s['items']
+        .map(itemOf)
+        .filter((i): i is Item => i !== undefined)
         .filter((i) => KINDS[i.kind])
-      const ways = (s.ways as Array<Array<never>>).map(([id, kind, pts, w, h, look, seed]): Way => ({
-        id,
-        kind,
-        pts,
-        w,
-        h,
-        look,
-        seed,
-      }))
+      const ways = s['ways'].map(wayOf).filter((w): w is Way => w !== undefined)
       this.town.loading = true
       this.town.restore({ items, ways })
-      this.seed = s.seed ?? this.seed
-      if (this.scored && s.round) {
-        this.round = s.round
-        this.lastPacks = s.last ?? []
+      if (typeof s['seed'] === 'number') this.seed = s['seed']
+      if (this.scored && isRound(s['round'])) {
+        this.round = s['round']
+        this.lastPacks = isStrings(s['last']) ? s['last'] : []
         if (this.round.over) this.ended = true
       }
       if (items.length) {
@@ -662,7 +645,7 @@ export class Build extends Game {
       const some = [first]
       for (let n = 0; n < some.length; n++)
         for (const o of open)
-          if (Math.hypot(o.x - some[n].x, o.y - some[n].y) < 16 && Math.abs(o.z - some[n].z) < 14) {
+          if (Math.hypot(o.x - some[n]!.x, o.y - some[n]!.y) < 16 && Math.abs(o.z - some[n]!.z) < 14) {
             open.delete(o)
             some.push(o)
           }
@@ -675,15 +658,15 @@ export class Build extends Game {
     }
     const b = [Infinity, Infinity, -Infinity, -Infinity]
     for (const i of l) {
-      b[0] = Math.min(b[0], i.x)
-      b[1] = Math.min(b[1], i.y)
-      b[2] = Math.max(b[2], i.x)
-      b[3] = Math.max(b[3], i.y)
+      b[0] = Math.min(b[0]!, i.x)
+      b[1] = Math.min(b[1]!, i.y)
+      b[2] = Math.max(b[2]!, i.x)
+      b[3] = Math.max(b[3]!, i.y)
     }
     this.eye.set(
-      (b[0] + b[2]) / 2,
-      (b[1] + b[3]) / 2,
-      Math.max(16, Math.hypot(b[2] - b[0], b[3] - b[1]) * 1.05 + 8),
+      (b[0]! + b[2]!) / 2,
+      (b[1]! + b[3]!) / 2,
+      Math.max(16, Math.hypot(b[2]! - b[0]!, b[3]! - b[1]!) * 1.05 + 8),
       this.eye.yaw,
       0.6,
       false,
@@ -747,7 +730,7 @@ export class Build extends Game {
       this.before = null
       this.done.pop()
       this.play(last, true)
-      this.tool = cardOf(last.items[0][2]!.kind)
+      this.tool = cardOf(last.items[0]![2]!.kind)
       sounds.puff()
       this.save(true)
       this.tell()
@@ -778,14 +761,14 @@ export class Build extends Game {
   }
   get canUndo() {
     return this.scored
-      ? (this.before && !this.round.over) || !!(this.done.length && !this.done[this.done.length - 1].items.length)
+      ? (this.before && !this.round.over) || !!(this.done.length && !this.done[this.done.length - 1]!.items.length)
       : this.done.length > 0
   }
   get canRedo() {
     return this.undone.length > 0
   }
 
-  get help(): Array<[string, string]> {
+  override get help(): Array<[string, string]> {
     return [
       ['Drag', 'Pull a house up from the ground'],
       ['↑ ↓', 'Floors, or the mouse wheel'],
@@ -798,8 +781,8 @@ export class Build extends Game {
       ...(this.scored ? [['1–9', 'Pick a card from the bar'] as [string, string]] : []),
     ]
   }
-  get pause() {
-    return { restart: this.scored ? () => this.again() : undefined }
+  override get pause() {
+    return this.scored ? { restart: () => this.again() } : {}
   }
   private key = (e: KeyboardEvent) => {
     if (this.paused || (e.target as HTMLElement).tagName === 'INPUT') return
@@ -840,7 +823,7 @@ export class Build extends Game {
       if (id !== null && !this.scored) this.away(id)
     }
   }
-  back() {
+  override back() {
     if (this.bare) {
       this.photo(false)
       return true
@@ -925,8 +908,8 @@ export class Build extends Game {
     this.onFrame?.()
   }
   /** The display keeps its marks on the picture. */
-  onFrame?: () => void
-  end() {
+  onFrame?: (() => void) | undefined
+  override end() {
     window.removeEventListener('keydown', this.key)
     window.removeEventListener('pagehide', this.bye)
     document.documentElement.classList.remove('build-photo')

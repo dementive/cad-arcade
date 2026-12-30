@@ -37,11 +37,11 @@ const elephant = (c: Clay) => {
           [-0.09, 0.22, -0.17],
           [-0.02, 0.13, -0.15],
           [0, 0.1, -0.04],
-        ] as Array<V3>
+        ] satisfies Array<V3>
       ).map(([l, y, h]) => q.at(l, s * y, h))
       const m = q.at(-0.065, s * 0.18, -0.01)
       p.forEach((a, i) =>
-        c.flat(s > 0 ? [m, a, p[(i + 1) % p.length]] : [m, p[(i + 1) % p.length], a], i > 3 ? '#b59a94' : '#9c9895'),
+        c.sheet(s > 0 ? [m, a, p[(i + 1) % p.length]!] : [m, p[(i + 1) % p.length]!, a], i > 3 ? '#b59a94' : '#9c9895'),
       )
       c.horn(
         [q.at(0.09, s * 0.06, -0.08), q.at(0.16, s * 0.078, -0.13), q.at(0.22, s * 0.075, -0.1)],
@@ -58,9 +58,9 @@ const elephant = (c: Clay) => {
         [0.15, 0, -0.27],
         [0.12, 0, -0.35],
         [0.14, 0, -0.39],
-      ] as Array<V3>
+      ] satisfies Array<V3>
     ).map(([l, y, h]) => q.at(l, y, h))
-    c.horn(way, 0.066, 0.024, (a) => (Math.floor(a * 14) % 2 ? g : d), 9)
+    c.horn(way, 0.066, 0.024, (a) => (Math.floor(a * 14) % 2 !== 0 ? g : d), 9)
   })
   tail(
     c,
@@ -228,7 +228,7 @@ const zebra = (c: Clay) => {
           0.02,
           0.008,
           0.042,
-          i % 2 ? '#f3f0ea' : '#1d1b1c',
+          i % 2 !== 0 ? '#f3f0ea' : '#1d1b1c',
           -0.012,
         )
       }
@@ -276,7 +276,7 @@ const rhino = (c: Clay) => {
       .horn([q.at(0.07, 0, 0.035), q.at(0.078, 0, 0.07), q.at(0.07, 0, 0.1)], 0.021, 0.003, '#b9b09e', 7),
   )
   // Plates, like a machine cover.
-  for (const x of [-0.11, 0.09])
+  for (const x of [-0.11, 0.09]) {
     c.loft(
       [
         [x - 0.012, 0, 0.255, 0.126, 0.137],
@@ -285,6 +285,7 @@ const rhino = (c: Clay) => {
       d,
       12,
     )
+  }
   tail(
     c,
     q.tail,

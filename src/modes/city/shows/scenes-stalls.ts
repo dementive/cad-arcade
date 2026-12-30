@@ -1,8 +1,8 @@
 /** Market scenes: a balloon seller, a book market and a flower stall. */
 
-import { TAU } from './strokes'
+import {} from './strokes'
 import { Cloth, C, hue, ink, type Made, Mk, type Piece, place, type Scene, Strand, type V3 } from './scenes-kit'
-import { aBoard, crate, face, parasol, stool } from './scenes-props'
+import { aBoard, crate, parasol, stool } from './scenes-props'
 
 // ---------------------------------------------------------------- used books
 
@@ -40,7 +40,7 @@ const row = (mk: Mk, x: number, y0: number, z: number, n: number, seed: number, 
   for (let i = 0; i < n; i++) {
     const w = 0.006 + ((i * 7 + seed) % 5) * 0.0016
     const hh = h * (0.82 + (((i * 5 + seed) % 6) / 6) * 0.3)
-    const c = SPINES[(i * 3 + seed) % SPINES.length]
+    const c = SPINES[(i * 3 + seed) % SPINES.length]!
     mk.box(x, y + w / 2, z, 0.032, w, hh, c, 0, 0.0012)
     mk.box(x + 0.0165, y + w / 2, z + hh * 0.7, 0.001, w * 0.9, 0.003, '#e8d28a', 0, 0)
     y += w + 0.0004
@@ -56,17 +56,18 @@ const bookMarket: Scene = {
     // A trestle table with books lying and leaning, a rolling bookcase, a rack, a deckchair.
     mk.at(0, 0, 0, 0, () => {
       mk.box(0, 0, 0.138, 0.2, 0.52, 0.012, C.pine, 0, 0.003)
-      for (const y of [-0.22, 0.22])
+      for (const y of [-0.22, 0.22]) {
         for (const s of [-1, 1]) {
           mk.rod([s * 0.08, y, 0], [0, y, 0.138], 0.005, C.woodDark)
         }
+      }
       mk.box(0, 0, 0.07, 0.01, 0.46, 0.008, C.woodDark, 0, 0.002)
       let i = 0
       for (const [y, n] of [
         [-0.23, 6],
         [-0.06, 5],
         [0.1, 7],
-      ] as Array<[number, number]>) {
+      ] satisfies Array<[number, number]>) {
         for (let k = 0; k < n; k++) {
           const hh = 0.006 + 0.002 * ((i++ * 5) % 4)
           mk.box(
@@ -76,7 +77,7 @@ const bookMarket: Scene = {
             0.07,
             0.04,
             hh,
-            SPINES[i % SPINES.length],
+            SPINES[i % SPINES.length]!,
             0,
             0.0015,
           )
@@ -87,7 +88,7 @@ const bookMarket: Scene = {
         [-0.17, 7, 1],
         [0.0, 5, 4],
         [0.16, 8, 7],
-      ] as Array<[number, number, number]>) {
+      ] satisfies Array<[number, number, number]>) {
         let z = 0.15
         for (let k = 0; k < n; k++) {
           const t = 0.009 + 0.0035 * ((k * 3) % 3)
@@ -98,7 +99,7 @@ const bookMarket: Scene = {
             0.062 - 0.002 * (k % 3),
             0.045,
             t,
-            SPINES[(c0 + k) % SPINES.length],
+            SPINES[(c0 + k) % SPINES.length]!,
             0,
             0.0015,
           )
@@ -118,7 +119,7 @@ const bookMarket: Scene = {
       }
       // Books on stands at the back.
       for (const y of [-0.15, 0.05, 0.2]) {
-        mk.plank([-0.06, y, 0.15], [-0.075, y, 0.215], 0.05, 0.005, SPINES[Math.floor((y + 1) * 9) % 10], 0, 0.0012)
+        mk.plank([-0.06, y, 0.15], [-0.075, y, 0.215], 0.05, 0.005, SPINES[Math.floor((y + 1) * 9) % 10]!, 0, 0.0012)
         mk.rod([-0.077, y, 0.215], [-0.04, y, 0.15], 0.0015, C.steel)
       }
     })
@@ -127,17 +128,24 @@ const bookMarket: Scene = {
     // A rolling bookcase: a frame, three shelves full of spines, a sign above.
     mk.at(-0.42, -0.5, 0, 0.9, () => {
       mk.box(0, 0, 0.02, 0.07, 0.34, 0.01, C.woodDark, 0, 0.002)
-      for (const y of [-0.165, 0.165]) mk.box(0, y, 0.02, 0.07, 0.01, 0.3, C.woodDark, 0, 0.003)
-      for (let s = 0; s < 4; s++) mk.box(0, 0, 0.02 + s * 0.095, 0.07, 0.33, 0.007, C.wood, 0, 0.002)
+      for (const y of [-0.165, 0.165]) {
+        mk.box(0, y, 0.02, 0.07, 0.01, 0.3, C.woodDark, 0, 0.003)
+      }
+      for (let s = 0; s < 4; s++) {
+        mk.box(0, 0, 0.02 + s * 0.095, 0.07, 0.33, 0.007, C.wood, 0, 0.002)
+      }
       mk.box(-0.034, 0, 0.02, 0.004, 0.33, 0.3, '#5a4028', 0, 0.001)
-      for (let s = 0; s < 3; s++) row(mk, 0.0, -0.15, 0.027 + s * 0.095, 24, s * 5, 0.07)
+      for (let s = 0; s < 3; s++) {
+        row(mk, 0.0, -0.15, 0.027 + s * 0.095, 24, s * 5, 0.07)
+      }
       for (const [x, y] of [
         [-0.02, -0.14],
         [-0.02, 0.14],
         [0.02, -0.14],
         [0.02, 0.14],
-      ])
+      ] as const) {
         mk.cyl(x, y, 0.004, 0.011, 0.016, C.dark, 0.011, 0, 8)
+      }
     })
     // A deckchair with a reader in it.
     mk.at(0.5, -0.3, 0, 2.2, () => {
@@ -150,21 +158,20 @@ const bookMarket: Scene = {
       }
       // The canvas sling in stripes.
       for (let i = 0; i < 6; i++) {
-        const c = i % 2 ? C.cream : '#d86a38'
-        const a: V3 = [-0.1 + i * 0.03, 0, 0]
-        void a
+        const c = i % 2 !== 0 ? C.cream : '#d86a38'
         mk.plank([0.07 - i * 0.024, 0, 0.088 - i * 0.0], [0.07 - i * 0.024 - 0.024, 0, 0.083], 0.1, 0.003, c, 0, 0.001)
       }
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 4; i++) {
         mk.plank(
           [-0.01 - i * 0.026, 0, 0.088 + i * 0.026 * 0.9],
           [-0.036 - i * 0.026, 0, 0.088 + (i + 1) * 0.026 * 0.9],
           0.1,
           0.003,
-          i % 2 ? C.cream : '#d86a38',
+          i % 2 !== 0 ? C.cream : '#d86a38',
           0,
           0.001,
         )
+      }
       mk.box(0.07, 0, 0.138, 0.012, 0.12, 0.007, wood, 0, 0.002)
       // The book, open on the lap.
       mk.plank([0.055, 0, 0.12], [0.09, 0, 0.145], 0.052, 0.008, '#a8392f', 0, 0.002)
@@ -178,9 +185,11 @@ const bookMarket: Scene = {
     mk.box(0.31, -0.02, 0.17, 0.012, 0.2, 0.06, '#e8dcc0', 0, 0.002)
     mk.sign(BOOKS, [0.3085, -0.02, 0.2], [-1, 0, 0], 0.01, 0.01)
     crate(mk, 0.44, 0.34, 0.3, 0.12, 0.08, 0.06)
-    for (let i = 0; i < 6; i++) mk.box(0.44, 0.34 + (i - 2.5) * 0.011, 0.012, 0.075, 0.008, 0.04, SPINES[i], 0, 0.001)
+    for (let i = 0; i < 6; i++) {
+      mk.box(0.44, 0.34 + (i - 2.5) * 0.011, 0.012, 0.075, 0.008, 0.04, SPINES[i]!, 0, 0.001)
+    }
     // Bunting along the awning pole: one cloth of little flags.
-    const bunting = new Cloth(0.7, 0.05, 20, 1, (i) => ['#d9453a', '#f0c030', '#2f7fc0', '#efe6cd'][i % 4])
+    const bunting = new Cloth(0.7, 0.05, 20, 1, (i) => ['#d9453a', '#f0c030', '#2f7fc0', '#efe6cd'][i % 4]!)
     const pieces: Array<Piece> = [
       {
         geo: bunting.geo,
@@ -191,8 +200,6 @@ const bookMarket: Scene = {
         },
       },
     ]
-    void stool
-    void face
     return {
       mk,
       pieces,
@@ -267,13 +274,16 @@ const bunch = (mk: Mk, x: number, y: number, z: number, kind: number, color: str
       z + 0.1 + 0.02 * (1 - r / 0.03) + (i % 3) * 0.005,
     ]
     mk.rod([x + Math.cos(a) * 0.006, y + Math.sin(a) * 0.006, z + 0.035], [hx, hy, hz], 0.0012, '#4f7a3c', 0.0012, 0, 4)
-    if (kind === 0) mk.ball(hx, hy, hz + 0.004, 0.0085, 0.0085, 0.009, color, 0, 7)
-    else if (kind === 1) {
+    if (kind === 0) {
+      mk.ball(hx, hy, hz + 0.004, 0.0085, 0.0085, 0.009, color, 0, 7)
+    } else if (kind === 1) {
       mk.cyl(hx, hy, hz, 0.011, 0.003, color, 0.011, 0, 8)
       mk.ball(hx, hy, hz + 0.003, 0.006, 0.006, 0.003, '#6a4a1c', 0, 5)
-    } else if (kind === 2) mk.cyl(hx, hy, hz, 0.005, 0.014, color, 0.009, 0, 6)
-    else if (kind === 3) mk.rod([hx, hy, hz - 0.012], [hx, hy, hz + 0.014], 0.003, color, 0.0012, 0, 5)
-    else {
+    } else if (kind === 2) {
+      mk.cyl(hx, hy, hz, 0.005, 0.014, color, 0.009, 0, 6)
+    } else if (kind === 3) {
+      mk.rod([hx, hy, hz - 0.012], [hx, hy, hz + 0.014], 0.003, color, 0.0012, 0, 5)
+    } else {
       mk.ball(hx, hy, hz + 0.004, 0.0085, 0.0085, 0.004, '#f4f0e4', 0, 7)
       mk.ball(hx, hy, hz + 0.0065, 0.0035, 0.0035, 0.002, '#f0c030', 0, 5)
     }
@@ -306,31 +316,34 @@ const flowerStall: Scene = {
       mk.box(-0.03 - s * 0.045 + 0.026, 0, 0.0, 0.002, 0.6, 0.04 + s * 0.045, C.woodDark, 0, 0)
     }
     let k = 0
-    for (let s = 0; s < 3; s++)
+    for (let s = 0; s < 3; s++) {
       for (let i = 0; i < 4; i++) {
-        const [kind, c] = cols[k % cols.length]
+        const [kind, c] = cols[k % cols.length]!
         bunch(mk, -0.03 - s * 0.045, -0.22 + i * 0.145 + (s % 2) * 0.02, 0.04 + s * 0.045, kind, c, k)
         k++
       }
+    }
     mk.box(0.12, 0.0, 0.0, 0.1, 0.6, 0.15, '#a8794a', 0, 0.004)
     mk.box(0.12, 0.0, 0.15, 0.12, 0.64, 0.012, '#c9a46a', 0, 0.003)
     // Bunches wrapped in paper lie on the counter.
     for (let i = 0; i < 4; i++) {
       mk.plank([0.1, -0.2 + i * 0.12, 0.17], [0.14, -0.2 + i * 0.12 + 0.01, 0.19], 0.03, 0.01, '#efe6cd', 0, 0.002)
-      mk.ball(0.145, -0.2 + i * 0.12 + 0.012, 0.195, 0.014, 0.014, 0.01, cols[(i * 5) % cols.length][1], 0, 6)
+      mk.ball(0.145, -0.2 + i * 0.12 + 0.012, 0.195, 0.014, 0.014, 0.01, cols[(i * 5) % cols.length]![1], 0, 6)
     }
     mk.ring(0.12, 0.24, 0.165, 0.011, 0.0025, '#8a5a30', 'y')
-    for (const s of [-1, 1]) mk.rod([0.17, s * 0.3, 0.0], [0.17, s * 0.3, 0.4], 0.0045, C.woodDark)
+    for (const s of [-1, 1]) {
+      mk.rod([0.17, s * 0.3, 0.0], [0.17, s * 0.3, 0.4], 0.0045, C.woodDark)
+    }
     for (let i = 0; i < 10; i++) {
       const y = -0.3 + (i + 0.5) * 0.06
-      mk.plank([0.17, y, 0.4], [0.03, y, 0.32], 0.06, 0.004, i % 2 ? C.cream : '#4a8a5a', 0, 0.0008)
-      mk.ball(0.172, y, 0.395, 0.03, 0.0035, 0.015, i % 2 ? C.cream : '#4a8a5a', 0, 7)
+      mk.plank([0.17, y, 0.4], [0.03, y, 0.32], 0.06, 0.004, i % 2 !== 0 ? C.cream : '#4a8a5a', 0, 0.0008)
+      mk.ball(0.172, y, 0.395, 0.03, 0.0035, 0.015, i % 2 !== 0 ? C.cream : '#4a8a5a', 0, 7)
     }
     mk.sign(FLOWERS, [0.172, 0, 0.35], [1, 0, 0.0], 0.0001, 0.0001)
     aBoard(mk, PRICE, 0.45, -0.3, 0.8)
     // Buckets on the ground in front, and a wheelbarrow of petals.
     for (let i = 0; i < 3; i++) {
-      const [kind, c] = cols[(i * 4 + 3) % cols.length]
+      const [kind, c] = cols[(i * 4 + 3) % cols.length]!
       bunch(mk, 0.34 + (i % 2) * 0.05, 0.12 + i * 0.12, 0, kind, c, i + 20)
     }
     const people: Made['people'] = [
@@ -364,7 +377,7 @@ const balloonSeller: Scene = {
     const mk = new Mk()
     stool(mk, -0.25, 0.25, 0.09, C.woodDark)
     mk.box(0.3, -0.25, 0, 0.1, 0.07, 0.05, '#b8985a', 0, 0.003)
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       mk.ball(
         0.3 + (i - 1.5) * 0.02,
         -0.25,
@@ -376,6 +389,7 @@ const balloonSeller: Scene = {
         0,
         6,
       )
+    }
     flowersTree(mk)
     const hand: V3 = [0.03, -0.065, 0.31]
     const cols = [
@@ -423,18 +437,19 @@ const balloonSeller: Scene = {
         geo: g,
         at: [0, 0, 0],
         run: (o, t) => {
-          const b = st[i]
+          const b = st[i]!
           if (i === 0 && t.time > next) {
             const k = Math.floor(Math.random() * N)
-            if (!st[k].loose) {
-              st[k].loose = t.time
-              st[k].x = 0
+            if (st[k]!.loose === 0) {
+              st[k]!.loose = t.time
+              st[k]!.x = 0
               next = t.time + 18 + Math.random() * 25
-            } else next = t.time + 4
+            } else {
+              next = t.time + 4
+            }
           }
-          let [x, y, z] = [0, 0, 0]
           const sway = 0.02 + 0.05 * t.wind
-          if (b.loose) {
+          if (b.loose !== 0) {
             // Away: it rises and drifts downwind, and shrinks as it gets small.
             const u = t.time - b.loose
             if (u === 0 || b.x === 0) {
@@ -458,9 +473,9 @@ const balloonSeller: Scene = {
           const grow = Math.min(1, (t.time - b.born) / 1.5)
           o.scale.setScalar(Math.max(0.02, grow * grow * (3 - 2 * grow)))
           const a = b.a + 0.12 * Math.sin(t.time * 0.9 + i)
-          x = hand[0] + Math.cos(a) * b.r + t.wx * sway * 0.6 + 0.012 * Math.sin(t.time * 1.4 + i * 2)
-          y = hand[1] + Math.sin(a) * b.r + t.wy * sway * 0.6 + 0.012 * Math.cos(t.time * 1.1 + i)
-          z = hand[2] + b.len * (0.98 - 0.02 * t.wind)
+          const x = hand[0] + Math.cos(a) * b.r + t.wx * sway * 0.6 + 0.012 * Math.sin(t.time * 1.4 + i * 2)
+          const y = hand[1] + Math.sin(a) * b.r + t.wy * sway * 0.6 + 0.012 * Math.cos(t.time * 1.1 + i)
+          const z = hand[2] + b.len * (0.98 - 0.02 * t.wind)
           place(o, x, y, z, 0, 0.1 * Math.sin(t.time * 1.2 + i), 0.1 * Math.sin(t.time * 0.9 + i * 3))
           b.x = x
           b.y = y
@@ -476,8 +491,8 @@ const balloonSeller: Scene = {
           o.scale.set(1, 1, 1)
           // Each cord, from the hand to the balloon: four points.
           for (let i = 0; i < N; i++) {
-            const b = st[i]
-            const [tx, ty, tz] = b.loose ? [hand[0], hand[1], hand[2]] : [b.x, b.y, b.z - 0.046]
+            const b = st[i]!
+            const [tx, ty, tz] = b.loose !== 0 ? [hand[0], hand[1], hand[2]] : [b.x, b.y, b.z - 0.046]
             for (let k = 0; k < 4; k++) {
               const u = k / 3
               cords.set(
@@ -510,11 +525,6 @@ const balloonSeller: Scene = {
     }
   },
 }
-const flowersTree = (mk: Mk) => {
-  void mk
-}
+const flowersTree = (_mk: Mk) => {}
 
 export { balloonSeller, bookMarket, flowerStall }
-void TAU
-void BOOKS
-void face

@@ -2,6 +2,7 @@
  * Every building family. A quarter picks a palette of two or three quiet wall colours, one kind of roof and one accent,
  * so a district reads as one thing from afar; what varies inside it is the silhouette.
  */
+import { or } from '../../../core/must'
 import type { Biome } from '../biomes/biome'
 import { PINE } from '../ground/flora'
 import type { Rng } from '../streets/grid'
@@ -125,7 +126,7 @@ const LOOKS: Array<Look> = [
     flat: 0.25,
   },
 ]
-let now = LOOKS[0]
+let now = LOOKS[0]!
 /** Copper and lead: too shiny and a spire looks like a hole. */
 export const ROOF: Style = [0, 0, 0.6, 0.2]
 export const TRIM = '#ddd6c8'
@@ -147,8 +148,8 @@ export const quarter = (x: number, y: number, z: number, seed = 0, among?: Array
   const [i, j, k] = [Math.floor(x / c), Math.floor(y / c), Math.floor(z / c)]
   let best = Infinity
   let pick = 0
-  for (let a = -1; a <= 1; a++)
-    for (let b = -1; b <= 1; b++)
+  for (let a = -1; a <= 1; a++) {
+    for (let b = -1; b <= 1; b++) {
       for (let d = -1; d <= 1; d++) {
         const [u, v, w] = [i + a, j + b, k + d]
         const q = (u + jumble(u, v, w, 1)) * c - x
@@ -160,13 +161,18 @@ export const quarter = (x: number, y: number, z: number, seed = 0, among?: Array
           pick = jumble(u, v, w, 4 + (seed % 97))
         }
       }
-  if (among) return district(among[Math.floor(pick * among.length * 0.9999)])
+    }
+  }
+  if (among) {
+    district(among[Math.floor(pick * among.length * 0.9999)]!)
+    return
+  }
   // Red roofs are still the most common.
-  now = LOOKS[pick < 0.24 ? 0 : 1 + Math.floor(((pick - 0.24) / 0.76) * (LOOKS.length - 1) * 0.9999)]
+  now = LOOKS[pick < 0.24 ? 0 : 1 + Math.floor(((pick - 0.24) / 0.76) * (LOOKS.length - 1) * 0.9999)]!
 }
 /** The palettes by name, for whoever would rather choose one than leave it to `quarter`. */
 export const DISTRICTS = { old: 0, whitewash: 1, brick: 2, harbour: 3, garden: 4, sandstone: 5, modern: 6 } as const
-export const district = (name: keyof typeof DISTRICTS) => void (now = LOOKS[DISTRICTS[name]])
+export const district = (name: keyof typeof DISTRICTS) => void (now = LOOKS[DISTRICTS[name]]!)
 const SNOW = ['#eef3f8', '#e6eef5', '#f2f6fa']
 const THATCH = ['#c0a058', '#b3924c', '#cbae68']
 /** What they build with elsewhere: for rows on brackets and along walls, where the houses of a biome's own do not fit. */
@@ -301,12 +307,14 @@ const COUNTRY: Partial<Record<Biome, Look>> = {
 /** The way they build out there. False in town, and where nobody ever built anything. */
 export const country = (b: Biome) => {
   const look = COUNTRY[b]
-  if (look) now = look
+  if (look) {
+    now = look
+  }
   return !!look
 }
 export interface Built {
   h: number
-  name?: string
+  name?: string | undefined
 }
 type Sort = readonly [
   kind: 'oak' | 'beech' | 'linden' | 'plane' | 'birch' | 'poplar' | 'maple',
@@ -333,11 +341,11 @@ export const treeParts = (k: Kit, x: number, y: number, s: number, rng: Rng, con
   const shape = conifer ? 'fir' : rng.pick(now.trees)
   const turn = rng.range(0, 6)
   const wide = rng.range(0.92, 1.1)
-  if (shape === 'fir')
+  if (shape === 'fir') {
     k.plant('spruce', x, y, 0, s * 1.45, rng.pick(PINE), { bark: '#5b4636', turn, wide: wide * 1.15 })
-  else if (shape === 'palm')
+  } else if (shape === 'palm') {
     k.plant('coconut', x, y, 0, s * 1.4, rng.pick(['#64863c', '#587c38']), { second: '#a98d58', bark: '#9a8a74', turn })
-  else {
+  } else {
     const [kind, bark, tall] = rng.pick(shape === 'poplar' ? TALL : shape === 'oak' ? WIDE : ROUND)
     k.plant(kind, x, y, 0, s * tall, rng.chance(0.05) ? rng.pick(AUTUMN) : rng.pick(LEAVES), { bark, turn, wide })
   }
@@ -350,9 +358,11 @@ export const tree = (k: Kit, x: number, y: number, z: number, s: number, rng: Rn
 export const streetTree = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) => {
   k.trees.push([x, y, s])
   k.at(x, y, z, rng.range(0, 6), rng.next()).put('box', 0, 0, 0, 0.17, 0.17, 0.006, '#6f6455')
-  if (rng.chance(now.trees.includes('poplar') ? 0.4 : 0.15))
+  if (rng.chance(now.trees.includes('poplar') ? 0.4 : 0.15)) {
     k.plant('birch', 0, 0, 0, s * 1.55, rng.pick(LEAVES), { bark: '#ddd6c4', wide: 0.9 })
-  else k.plant('street', 0, 0, 0, s * 1.34, rng.pick(LEAVES), { bark: '#6b5e50', wide: rng.range(0.92, 1.1) })
+  } else {
+    k.plant('street', 0, 0, 0, s * 1.34, rng.pick(LEAVES), { bark: '#6b5e50', wide: rng.range(0.92, 1.1) })
+  }
 }
 /** A street lamp at the current object's origin, leaning over +x. Its light on the ground comes from the glow map. */
 export const lampParts = (k: Kit, h = 0.78) => {
@@ -393,14 +403,15 @@ export const roofJunk = (k: Kit, z: number, w: number, d: number, rng: Rng) => {
   // The way up, and one thing people do with a roof.
   k.put('box', x, y, z, 0.26, 0.2, 0.2, '#aba69b')
   if (roll < 0.2) {
-    const [a, b] = [-x || 0.2, -y * 0.8]
+    const [a, b] = [or(-x, 0.2), -y * 0.8]
     for (const [i, j] of [
       [-0.1, -0.1],
       [0.1, -0.1],
       [0.1, 0.1],
       [-0.1, 0.1],
-    ])
+    ] as const) {
       k.put('box', a + i, b + j, z, 0.025, 0.025, 0.18, '#4a4038')
+    }
     k.put('cyl', a, b, z + 0.17, 0.32, 0.32, 0.3, rng.pick(TANK), PLANKS)
     k.put('cone', a, b, z + 0.47, 0.36, 0.36, 0.13, '#5b5f63')
   } else if (roll < 0.36) {
@@ -408,7 +419,9 @@ export const roofJunk = (k: Kit, z: number, w: number, d: number, rng: Rng) => {
     k.put('leaf', w * 0.2, -d * 0.18, z, 0.28, 0.28, 0.3, rng.pick(LEAVES))
     k.put('leaf', -w * 0.22, -d * 0.1, z, 0.22, 0.22, 0.22, rng.pick(LEAVES))
   } else if (roll < 0.52) {
-    for (let i = -1; i <= 1; i++) k.put('wedge', 0, i * d * 0.24, z + 0.01, w * 0.62, d * 0.16, 0.09, '#1c2740', SOLAR)
+    for (let i = -1; i <= 1; i++) {
+      k.put('wedge', 0, i * d * 0.24, z + 0.01, w * 0.62, d * 0.16, 0.09, '#1c2740', SOLAR)
+    }
   } else if (roll < 0.62) {
     k.put('box', -x, -y, z, 0.7 * Math.min(1, w), 0.4 * Math.min(1, d), 0.03, '#e6e0d4')
     k.put('box', -x, -y, z + 0.022, 0.6 * Math.min(1, w), 0.3 * Math.min(1, d), 0.015, '#4aa7b8', lamp(0.7))
@@ -444,7 +457,9 @@ export const block = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
   const wide = (q: number) => (row ? 1 : q)
   const L = now
   const own = colors === L.walls
-  if (own && !row && w > 1.7 && d > 1.3 && h > 1.4 && rng.chance(0.05)) return civic(k, w, d, h, rng)
+  if (own && !row && w > 1.7 && d > 1.3 && h > 1.4 && rng.chance(0.05)) {
+    return civic(k, w, d, h, rng)
+  }
   const c = rng.pick(colors)
   const mat = own ? L.mat : 1
   const roof = rng.pick(L.roofs)
@@ -461,7 +476,9 @@ export const block = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
     k.put('box', 0, 0, h - 0.02, w * wide(1.06), d * 1.06, 0.06, TRIM)
     k.put('taper', 0, 0, h + 0.04, w * 1.0, d * 1.0, 0.4, roof, SLATES)
     const n = Math.max(1, Math.round(w / 0.55))
-    for (let i = 0; i < n; i++) dormer(k, ((i + 0.5) / n - 0.5) * w * 0.86, -d * 0.42, h + 0.05, c, roof)
+    for (let i = 0; i < n; i++) {
+      dormer(k, ((i + 0.5) / n - 0.5) * w * 0.86, -d * 0.42, h + 0.05, c, roof)
+    }
     chimney(k, w * 0.3, 0.06 * d, h + 0.4, 0.2)
     top = h + 0.6
   } else if (kind < (flat ? 0.2 : 0.56)) {
@@ -483,8 +500,11 @@ export const block = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
     k.put('box', 0, 0, h, w * wide(1.03), d * 1.03, 0.05, TRIM)
     const floors = Math.round(h / 0.42)
     const n = Math.max(1, Math.floor(w / 0.75))
-    for (let f = 1; f < floors; f++)
-      for (let i = 0; i < n; i++) balcony(k, ((i + 0.5) / n - 0.5) * w, -d / 2, (f * h) / floors, 0.42, accent)
+    for (let f = 1; f < floors; f++) {
+      for (let i = 0; i < n; i++) {
+        balcony(k, ((i + 0.5) / n - 0.5) * w, -d / 2, (f * h) / floors, 0.42, accent)
+      }
+    }
     roofJunk(k, h + 0.05, w * 0.9, d * 0.9, rng)
   } else if (kind < 0.86) {
     // The top floor steps back behind a terrace.
@@ -513,17 +533,25 @@ export const block = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
   }
   if (shop) {
     awning(k, 0, -d * 0.5, 0.33, w * 0.86, accent, rng.chance(0.55))
-    if (rng.chance(0.25))
-      for (const s of [-1, 1]) k.put('leaf', s * w * 0.4, -d * 0.5 - 0.1, 0, 0.13, 0.13, 0.2, rng.pick(LEAVES))
-  } else k.put('box', 0, -d * 0.5 - 0.05, 0, 0.26, 0.12, 0.04, TRIM)
-  if (rng.chance(0.09) && h > 1.5 && !row)
+    if (rng.chance(0.25)) {
+      for (const s of [-1, 1]) {
+        k.put('leaf', s * w * 0.4, -d * 0.5 - 0.1, 0, 0.13, 0.13, 0.2, rng.pick(LEAVES))
+      }
+    }
+  } else {
+    k.put('box', 0, -d * 0.5 - 0.05, 0, 0.26, 0.12, 0.04, TRIM)
+  }
+  if (rng.chance(0.09) && h > 1.5 && !row) {
     k.put('box', w * 0.5 + 0.07, -d * 0.36, h * 0.35, 0.11, 0.035, h * 0.4, rng.pick(NEON), lamp(2, 0.06))
+  }
   return { h: top }
 }
 export const house = (k: Kit, w: number, d: number, h: number, rng: Rng, colors = now.walls, row = false): Built => {
   const L = now
   const own = colors === L.walls
-  if (own && L.flat && rng.chance(L.flat)) return cube(k, w, d, h, rng, L, row)
+  if (own && L.flat !== 0 && rng.chance(L.flat)) {
+    return cube(k, w, d, h, rng, L, row)
+  }
   const c = rng.pick(colors)
   const roof = rng.pick(own ? L.roofs : ROOFS)
   const accent = rng.pick(L.accents)
@@ -540,7 +568,9 @@ export const house = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
   const porch = (wide: number) => {
     k.put('wedge', door, -d / 2 - 0.12, 0.34, wide, 0.26, 0.09, roof, SLATES)
     k.put('box', door, -d / 2 - 0.12, 0, wide, 0.26, 0.035, TRIM)
-    for (const s of [-1, 1]) k.put('box', door + (s * wide) / 2 - s * 0.03, -d / 2 - 0.23, 0, 0.03, 0.03, 0.35, TRIM)
+    for (const s of [-1, 1]) {
+      k.put('box', door + (s * wide) / 2 - s * 0.03, -d / 2 - 0.23, 0, 0.03, 0.03, 0.35, TRIM)
+    }
   }
   let top = h
   if (make === 'hip') {
@@ -582,8 +612,9 @@ export const house = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
     // One slope, big panes, a timber wing.
     k.put('house', 0, 0, 0, w, d, h, c, face(rng.pick([0, 2]), mat, 0.42, 0.4, 0.5))
     k.put('wedge', 0, 0, h, w * 1.1, d * 1.12, d * 0.24, roof, rng.chance(0.4) ? SOLAR : RIBS)
-    if (w > 0.8)
+    if (w > 0.8) {
       k.put('house', -w * 0.36, -d * 0.42, 0, w * 0.4, d * 0.4, h * 0.55, '#a4825c', face(0, 6, 0.42, 0.4, 0.5))
+    }
     top += d * 0.24
   } else {
     const rh = d * rng.range(0.42, 0.6)
@@ -592,19 +623,26 @@ export const house = (k: Kit, w: number, d: number, h: number, rng: Rng, colors 
     k.put('roof', 0, 0, h + 0.015, w * 0.97, d * 1.18, rh, roof)
     chimney(k, w * rng.pick([-0.34, 0.34]), d * 0.14, h + rh * 0.3, rh * 0.85)
     const extra = rng.next()
-    if (extra < 0.3 && w > 0.75) dormer(k, w * 0.16, -d * 0.36, h + rh * 0.12, c, roof)
-    else if (extra < 0.6 && w > 0.8) {
+    if (extra < 0.3 && w > 0.75) {
+      dormer(k, w * 0.16, -d * 0.36, h + rh * 0.12, c, roof)
+    } else if (extra < 0.6 && w > 0.8) {
       // A wing towards the street.
       k.put('house', -w * 0.24, -d * 0.44, 0, w * 0.46, d * 0.5, h * 0.92, c, body)
       k.put('roof', -w * 0.24, -d * 0.36, h * 0.92, d * 0.66, w * 0.52, rh * 0.72, roof, MATTE, Math.PI / 2)
     }
-    if (extra > 0.5) porch(0.34)
-    else k.put('box', door, -d * 0.5 - 0.06, 0, 0.2, 0.12, 0.04, TRIM)
+    if (extra > 0.5) {
+      porch(0.34)
+    } else {
+      k.put('box', door, -d * 0.5 - 0.06, 0, 0.2, 0.12, 0.04, TRIM)
+    }
     top += rh
   }
   // Something green by the wall.
-  if (rng.chance(0.4)) k.put('box', w * 0.34, -d / 2 - 0.09, 0, w * 0.26, 0.09, 0.1, '#58733a', GREENS)
-  else if (rng.chance(0.2)) k.put('box', -w * 0.32, -d / 2 - 0.03, 0.42, 0.24, 0.05, 0.04, accent, SMOOTH)
+  if (rng.chance(0.4)) {
+    k.put('box', w * 0.34, -d / 2 - 0.09, 0, w * 0.26, 0.09, 0.1, '#58733a', GREENS)
+  } else if (rng.chance(0.2)) {
+    k.put('box', -w * 0.32, -d / 2 - 0.03, 0.42, 0.24, 0.05, 0.04, accent, SMOOTH)
+  }
   return { h: top }
 }
 /** A flat-roofed white cube with a terrace, for cliffs. Front faces -y. */
@@ -622,7 +660,9 @@ export const cube = (k: Kit, w: number, d: number, h: number, rng: Rng, look?: L
     k.put('box', 0, -d * 0.5 + 0.02, t, w, 0.035, 0.08, c, SMOOTH)
     // Shade on poles.
     k.put('box', -w * 0.24, -d * 0.24, t + 0.32, w * 0.42, d * 0.4, 0.02, '#a08058', PLANKS)
-    for (const x of [-0.43, -0.05]) k.put('box', w * x, -d * 0.42, t, 0.025, 0.025, 0.32, '#a08058')
+    for (const x of [-0.43, -0.05]) {
+      k.put('box', w * x, -d * 0.42, t, 0.025, 0.025, 0.32, '#a08058')
+    }
     k.put('leaf', w * 0.4, -d * 0.36, t, 0.18, 0.18, 0.2, rng.pick(LEAVES))
   } else if (kind < 0.58) {
     k.put('house', 0, 0, 0, w, d, h, c, body)
@@ -636,7 +676,7 @@ export const cube = (k: Kit, w: number, d: number, h: number, rng: Rng, look?: L
   } else {
     k.put('house', 0, 0, 0, w, d, h, c, body)
     k.put('box', -w * 0.26, d * 0.2, h, w * 0.34, d * 0.4, 0.26, c, SMOOTH)
-    if (rng.chance(0.5))
+    if (rng.chance(0.5)) {
       k.put('cyl', w * 0.2, -d * 0.2, h, 0.02, 0.02, 0.3, TRIM).put(
         'cone',
         w * 0.2,
@@ -647,13 +687,20 @@ export const cube = (k: Kit, w: number, d: number, h: number, rng: Rng, look?: L
         0.1,
         rng.pick(['#e8e0d0', blue]),
       )
-    if (rng.chance(0.5)) k.put('leaf', -w * 0.1, -d * 0.3, h, 0.2, 0.2, 0.22, rng.pick(LEAVES))
+    }
+    if (rng.chance(0.5)) {
+      k.put('leaf', -w * 0.1, -d * 0.3, h, 0.2, 0.2, 0.22, rng.pick(LEAVES))
+    }
   }
   // Outside stairs up one side.
-  if (!row && rng.chance(0.3))
-    for (let i = 0; i < 5; i++)
+  if (!row && rng.chance(0.3)) {
+    for (let i = 0; i < 5; i++) {
       k.put('box', w * 0.5 + 0.06, d * (0.4 - i * 0.15), 0, 0.12, d * 0.16, h * 0.5 * (1 - i / 5), c, SMOOTH)
-  if (rng.chance(0.35)) awning(k, 0, -d * 0.5, 0.32, Math.min(0.5, w * 0.6), blue, false)
+    }
+  }
+  if (rng.chance(0.35)) {
+    awning(k, 0, -d * 0.5, 0.32, Math.min(0.5, w * 0.6), blue, false)
+  }
   return { h }
 }
 /** A town hall, a library, a museum: steps, columns, and a dome, a clock tower or a pediment. */
@@ -667,11 +714,14 @@ const civic = (k: Kit, w: number, d: number, h: number, rng: Rng): Built => {
   // The portico.
   const pw = Math.min(w * 0.6, 2)
   const n = 6
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     k.put('cyl', ((i + 0.5) / n - 0.5) * pw, -d * 0.42, 0.12, 0.1, 0.1, hh * 0.8, '#e6dfd0', SMOOTH)
+  }
   k.put('box', 0, -d * 0.38, 0.12 + hh * 0.8, pw * 1.06, d * 0.2, 0.1, TRIM)
   k.put('roof', 0, -d * 0.36, 0.22 + hh * 0.8, d * 0.26, pw * 1.1, 0.3, c, SMOOTH, Math.PI / 2)
-  for (let i = 0; i < 3; i++) k.put('box', 0, -d * 0.5 - 0.05 - i * 0.05, 0, pw, 0.1, 0.1 - i * 0.03, '#cbc3b2')
+  for (let i = 0; i < 3; i++) {
+    k.put('box', 0, -d * 0.5 - 0.05 - i * 0.05, 0, pw, 0.1, 0.1 - i * 0.03, '#cbc3b2')
+  }
   const z = hh + 0.2
   if (kind < 0.4) {
     const r = Math.min(w, d) * 0.5
@@ -690,8 +740,9 @@ const civic = (k: Kit, w: number, d: number, h: number, rng: Rng): Built => {
       [0, 0.255, 0],
       [0.255, 0, 1],
       [-0.255, 0, 1],
-    ])
-      k.put('box', x, y, z + 0.8, t ? 0.02 : 0.28, t ? 0.28 : 0.02, 0.28, '#f4ecd6', lamp(1.6, 0.05))
+    ] as const) {
+      k.put('box', x, y, z + 0.8, t !== 0 ? 0.02 : 0.28, t !== 0 ? 0.28 : 0.02, 0.28, '#f4ecd6', lamp(1.6, 0.05))
+    }
     k.put('box', 0, 0, z + 1.2, 0.58, 0.58, 0.05, TRIM)
     k.put('spire', 0, 0, z + 1.25, 0.54, 0.54, 0.8, '#4f8577', ROOF)
     return { h: z + 2 }

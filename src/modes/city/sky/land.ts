@@ -10,6 +10,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { Steps } from '../plan/pace'
+import { must } from '../../../core/must'
 import { NEAR, PEAK, placeOf, Terrain, WIDE } from './land-bake'
 import { drawTowns, TOWN_SIZE } from './land-towns'
 
@@ -204,14 +205,14 @@ vec4 landView(vec3 eye, vec3 d, inout float t, float fp, vec3 L, float shadow, v
 export class Land {
   /** Where the places are, for whoever wants to look at them. */
   spots: Array<{ x: number; y: number; big: boolean }> = []
-  readonly uniforms: Record<string, { value: unknown }> = {
-    uLandNear: { value: null },
-    uLandWide: { value: null },
-    uLandBound: { value: null },
-    uLandTown: { value: null },
+  readonly uniforms = {
+    uLandNear: { value: null as Texture | null },
+    uLandWide: { value: null as Texture | null },
+    uLandBound: { value: null as Texture | null },
+    uLandTown: { value: null as Texture | null },
     uLandC: { value: new Vector2() },
   }
-  private terrain = new Terrain()
+  private readonly terrain = new Terrain()
   private town: DataTexture | null = null
   dispose() {
     this.terrain.dispose()
@@ -219,18 +220,20 @@ export class Land {
   }
   *bake(gl: WebGLRenderer, seed: number): Steps {
     const { c, feat } = placeOf(seed)
-    ;(this.uniforms.uLandC.value as Vector2).copy(c)
+    this.uniforms.uLandC.value.copy(c)
     yield* this.terrain.bake(gl, c, seed, feat)
-    this.uniforms.uLandNear.value = this.terrain.near.texture
-    this.uniforms.uLandWide.value = this.terrain.wide.texture
-    this.uniforms.uLandBound.value = this.terrain.bound.texture
+    this.uniforms.uLandNear.value = must(this.terrain.near, 'near map').texture
+    this.uniforms.uLandWide.value = must(this.terrain.wide, 'wide map').texture
+    this.uniforms.uLandBound.value = must(this.terrain.bound, 'bound map').texture
     yield
-    let look: Float32Array | null = null
+    const seen: { look: Float32Array | null } = { look: null }
     yield this.terrain.probe(gl).then((d) => {
-      look = d
+      seen.look = d
     })
-    if (!look) return
-    const { data, spots } = drawTowns(look, c, seed)
+    if (!seen.look) {
+      return
+    }
+    const { data, spots } = drawTowns(seen.look, c, seed)
     this.spots = spots
     const tex = new DataTexture(data, TOWN_SIZE, TOWN_SIZE, RGFormat, UnsignedByteType)
     tex.minFilter = LinearMipmapLinearFilter
@@ -241,6 +244,6 @@ export class Land {
     tex.needsUpdate = true
     this.town?.dispose()
     this.town = tex
-    this.uniforms.uLandTown.value = tex as Texture
+    this.uniforms.uLandTown.value = tex
   }
 }

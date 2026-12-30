@@ -1,3 +1,4 @@
+import { must, or } from '../../../core/must'
 import {
   type BufferGeometry,
   Color,
@@ -24,10 +25,10 @@ import { BEARS, type Icy } from './frost'
 
 const TAU = Math.PI * 2
 const Z = new Vector3(0, 0, 1)
-const _m = new Matrix4()
-const _q = new Quaternion()
-const _p = new Vector3()
-const _s = new Vector3()
+const m_ = new Matrix4()
+const q_ = new Quaternion()
+const p_ = new Vector3()
+const s_ = new Vector3()
 const WHITE = '#ffffff'
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -54,7 +55,7 @@ const fisherGeometry = () => {
           .scale(1.8, 0.5, 0.4)
           .rotateZ(0.5 + i * 0.5)
           .translate(0.2 + i * 0.05, 0.22 - i * 0.06, 0.012),
-        i % 2 ? '#9fb4bc' : '#c9d4d8',
+        i % 2 !== 0 ? '#9fb4bc' : '#c9d4d8',
       ),
     ),
     // What the hole was made with.
@@ -106,7 +107,7 @@ const smootherGeometry = () =>
     paint(new TorusGeometry(0.034, 0.006, 6, 18).rotateY(-0.5).translate(-0.04, 0, 0.305), '#17181b'),
     ...[0, 1, 2].flatMap((i) => [
       pipe(-0.09 + i * 0.022, -0.105, 0.15, -0.096 + i * 0.022, -0.107, 0.235, STEEL, 0.004),
-      orb(-0.096 + i * 0.022, -0.107, 0.239, 0.017, 0.017, 0.017, ['#d8432e', '#e8b02c', '#2f6fb0'][i]),
+      orb(-0.096 + i * 0.022, -0.107, 0.239, 0.017, 0.017, 0.017, ['#d8432e', '#e8b02c', '#2f6fb0'][i]!),
     ]),
     // Its rail at the back, and the tank with hot water.
     ...[-1, 1].map((s) => pipe(-0.235, s * 0.12, 0.155, -0.235, s * 0.12, 0.27, STEEL, 0.006)),
@@ -133,7 +134,7 @@ const smootherGeometry = () =>
         ...Array.from({ length: 12 }, (_, i) =>
           box(0, 0, 0, 0.006, 0.012, 0.006, '#c9d0d4').translate(
             x + Math.cos((i / 12) * TAU) * 0.06,
-            s * (i % 2 ? 0.14 : 0.16),
+            s * (i % 2 !== 0 ? 0.14 : 0.16),
             0.06 + Math.sin((i / 12) * TAU) * 0.06 - 0.003,
           ),
         ),
@@ -178,7 +179,7 @@ export interface Ice {
   y: number
   room: (x: number, y: number) => number
   spot: (least: number, up?: number) => P2 | null
-  icy?: Icy
+  icy?: Icy | undefined
   boats: ReadonlyArray<{ x: number; y: number }>
 }
 export interface Skater {
@@ -220,17 +221,16 @@ export class Rink {
   readonly smoothers: Array<Fixture> = []
   /** Where on it one sits. */
   readonly seat = SEAT
-  private rods?: InstancedMesh
-  private machines?: InstancedMesh
-  private ready: Array<Ice>
-  private next = new Map<Ice, number>()
+  private readonly rods?: InstancedMesh
+  private readonly machines?: InstancedMesh
+  private readonly ready: Array<Ice>
+  private readonly next = new Map<Ice, number>()
   private clock = 0
-  constructor(
-    ices: Array<Ice>,
-    material: Material,
-    private u: Uniforms,
-    private rng: Rng,
-  ) {
+  private readonly u: Uniforms
+  private readonly rng: Rng
+  constructor(ices: Array<Ice>, material: Material, u: Uniforms, rng: Rng) {
+    this.u = u
+    this.rng = rng
     // The biggest first: there are only so many skates.
     this.ready = ices.filter((q) => q.icy?.freezes && q.most > 0.9).sort((a, b) => b.most - a.most)
     const make = (g: BufferGeometry, m: Material, n: number, name: string) => {
@@ -239,7 +239,9 @@ export class Rink {
       mesh.castShadow = mesh.receiveShadow = true
       mesh.frustumCulled = mesh.visible = false
       mesh.name = name
-      for (let i = 0; i < n; i++) mesh.setColorAt(i, new Color(JACKETS[i % JACKETS.length]))
+      for (let i = 0; i < n; i++) {
+        mesh.setColorAt(i, new Color(JACKETS[i % JACKETS.length]))
+      }
       this.group.add(mesh)
       return mesh
     }
@@ -251,27 +253,34 @@ export class Rink {
         // Facing open ice: the hole is out there.
         const out = (a: number) => (p ? on.room(p[0] + Math.cos(a) * 0.45, p[1] + Math.sin(a) * 0.45) : 0)
         const a = Array.from({ length: 8 }, (_, i) => (i / 8) * TAU + rng.range(-0.3, 0.3)).filter((q) => out(q) > 0.45)
-        if (p && a.length && clear(p, 0.4))
+        if (p && a.length !== 0 && clear(p, 0.4)) {
           this.fishers.push({ on, x: p[0], y: p[1], a: rng.pick(a), size: 0, r: 0.42, seed: rng.next() })
+        }
       }
       if (this.smoothers.length < 3 && on.most > 2.4) {
         const p = on.spot(1.2)
-        if (p) this.smoothers.push({ on, x: p[0], y: p[1], a: rng.range(0, TAU), size: 0, r: 0.45, seed: rng.next() })
+        if (p) {
+          this.smoothers.push({ on, x: p[0], y: p[1], a: rng.range(0, TAU), size: 0, r: 0.45, seed: rng.next() })
+        }
       }
     }
-    if (this.fishers.length) this.rods = make(fisherGeometry(), material, this.fishers.length, 'ice-fishers')
-    if (this.smoothers.length) {
+    if (this.fishers.length !== 0) {
+      this.rods = make(fisherGeometry(), material, this.fishers.length, 'ice-fishers')
+    }
+    if (this.smoothers.length !== 0) {
       this.machines = make(smootherGeometry(), material, this.smoothers.length, 'ice-smoothers')
-      this.smoothers.forEach((_, i) => this.machines!.setColorAt(i, new Color('#f4f2ea')))
+      this.smoothers.forEach((_, i) => must(this.machines, 'machines').setColorAt(i, new Color('#f4f2ea')))
     }
   }
   private bears(o: Ice) {
     return !!o.icy && o.icy.ice > BEARS && o.icy.broken < 0.2
   }
   update(dt: number, night: number) {
-    if (!this.ready.length || !dt) return
+    if (this.ready.length === 0 || dt === 0) {
+      return
+    }
     const { rng } = this
-    const first = !this.clock
+    const first = this.clock === 0
     this.clock += dt
     const wild = this.u.uGale.value.z > 0.8
     let left = MOST
@@ -285,32 +294,47 @@ export class Rink {
       const wait = (this.next.get(on) ?? 0) - dt
       this.next.set(on, wait)
       if (here.length < n && (first || wait < 0) && this.skaters.length < MOST) {
-        for (let i = here.length; i < (first ? n : here.length + 1); i++) this.come(on, first)
+        for (let i = here.length; i < (first ? n : here.length + 1); i++) {
+          this.come(on, first)
+        }
         this.next.set(on, rng.range(0.5, 2.6))
       }
       // The last to come is the first to go.
-      if (here.length > n)
-        for (const q of here.slice(n))
+      if (here.length > n) {
+        for (const q of here.slice(n)) {
           if (q.act !== 'off') {
             q.act = 'off'
             q.t = 6
           }
+        }
+      }
     }
-    for (const q of this.skaters) this.skate(q, dt)
-    for (let i = this.skaters.length - 1; i >= 0; i--)
-      if (this.skaters[i].act === 'off' && this.skaters[i].size <= 0) this.skaters.splice(i, 1)
+    for (const q of this.skaters) {
+      this.skate(q, dt)
+    }
+    for (let i = this.skaters.length - 1; i >= 0; i--) {
+      if (this.skaters[i]!.act === 'off' && this.skaters[i]!.size <= 0) {
+        this.skaters.splice(i, 1)
+      }
+    }
     this.stand(this.fishers, this.rods, dt, first)
-    for (const q of this.smoothers) if (q.size > 0.9) this.smooth(q, dt)
+    for (const q of this.smoothers) {
+      if (q.size > 0.9) {
+        this.smooth(q, dt)
+      }
+    }
     this.stand(this.smoothers, this.machines, dt, first)
   }
   private stand(all: Array<Fixture>, mesh: InstancedMesh | undefined, dt: number, first: boolean) {
-    if (!mesh) return
+    if (!mesh) {
+      return
+    }
     all.forEach((q, i) => {
-      const there = this.bears(q.on) && q.on.icy!.ice > 0.9 ? 1 : 0
-      q.size = first ? there : clamp(q.size + (there ? 1 : -1) * dt * 1.6, 0, 1)
+      const there = this.bears(q.on) && must(q.on.icy, 'icy').ice > 0.9 ? 1 : 0
+      q.size = first ? there : clamp(q.size + (there !== 0 ? 1 : -1) * dt * 1.6, 0, 1)
       mesh.setMatrixAt(
         i,
-        _m.compose(_p.set(q.x, q.y, q.on.z + 0.004), _q.setFromAxisAngle(Z, q.a), _s.setScalar(q.size)),
+        m_.compose(p_.set(q.x, q.y, q.on.z + 0.004), q_.setFromAxisAngle(Z, q.a), s_.setScalar(q.size)),
       )
     })
     mesh.visible = all.some((q) => q.size > 0)
@@ -325,10 +349,13 @@ export class Rink {
         q &&
         Math.hypot(q[0] - on.x, q[1] - on.y) < on.most + 6 &&
         this.skaters.every((o) => Math.hypot(o.x - q[0], o.y - q[1]) > 0.3)
-      )
+      ) {
         p = q
+      }
     }
-    if (!p) return
+    if (!p) {
+      return
+    }
     const young = rng.chance(0.28)
     this.skaters.push({
       on,
@@ -356,8 +383,11 @@ export class Rink {
     const { on } = q
     q.t -= dt
     const gone = q.act === 'off'
-    if (gone && (q.t < 0 || on.room(q.x, q.y) < 0.22 || on.icy!.ice < 0.6)) q.size = Math.max(0, q.size - dt * 2.5)
-    else if (!gone) q.size = Math.min(1, q.size + dt * 2.5)
+    if (gone && (q.t < 0 || on.room(q.x, q.y) < 0.22 || must(on.icy, 'icy').ice < 0.6)) {
+      q.size = Math.max(0, q.size - dt * 2.5)
+    } else if (!gone) {
+      q.size = Math.min(1, q.size + dt * 2.5)
+    }
     if (q.act === 'down') {
       q.v *= Math.exp(-dt * 0.9)
       q.w *= Math.exp(-dt * 0.8)
@@ -374,7 +404,7 @@ export class Rink {
       }
     } else {
       const [dx, dy] = [q.x - on.x, q.y - on.y]
-      const r = Math.hypot(dx, dy) || 0.01
+      const r = or(Math.hypot(dx, dy), 0.01)
       const drift = Math.sin(q.seed * 90 + this.clock * 0.35) * 0.5 + Math.sin(q.seed * 300 + this.clock * 0.9) * 0.22
       let a = gone
         ? Math.atan2(dy, dx)
@@ -392,18 +422,35 @@ export class Rink {
       const shun = (x: number, y: number, keep: number) => {
         const [ex, ey] = [x - q.x, y - q.y]
         const d = Math.hypot(ex, ey)
-        if (d > keep + 0.35 || d < 0.001) return
+        if (d > keep + 0.35 || d < 0.001) {
+          return
+        }
         const side = wrap(Math.atan2(ey, ex) - q.a)
-        if (Math.abs(side) > 1.5) return
+        if (Math.abs(side) > 1.5) {
+          return
+        }
         a = q.a + (side > 0 ? -1.2 : 1.2)
         hard = 2.6
         slow = Math.min(slow, d < keep ? 0.35 : 0.8)
       }
-      for (const o of this.skaters) if (o !== q && o.on === on) shun(o.x, o.y, 0.16)
-      for (const o of on.boats) shun(o.x, o.y, 0.5)
-      for (const o of this.fishers)
-        if (o.on === on && o.size) shun(o.x + Math.cos(o.a) * 0.2, o.y + Math.sin(o.a) * 0.2, 0.42)
-      for (const o of this.smoothers) if (o.on === on && o.size) shun(o.x, o.y, 0.5)
+      for (const o of this.skaters) {
+        if (o !== q && o.on === on) {
+          shun(o.x, o.y, 0.16)
+        }
+      }
+      for (const o of on.boats) {
+        shun(o.x, o.y, 0.5)
+      }
+      for (const o of this.fishers) {
+        if (o.on === on && o.size !== 0) {
+          shun(o.x + Math.cos(o.a) * 0.2, o.y + Math.sin(o.a) * 0.2, 0.42)
+        }
+      }
+      for (const o of this.smoothers) {
+        if (o.on === on && o.size !== 0) {
+          shun(o.x, o.y, 0.5)
+        }
+      }
       q.w += (clamp(wrap(a - q.a) * 1.7, -hard, hard) - q.w) * Math.min(1, dt * 4)
       const want = q.pace * slow * (1 - 0.3 * Math.min(1, Math.abs(q.w) / 2.5))
       q.v += (want - q.v) * Math.min(1, dt * (want > q.v ? 0.7 : 1.6))
@@ -415,7 +462,9 @@ export class Rink {
         } else if (rng.chance(0.6) && on.room(q.x, q.y) > 0.5) {
           q.act = 'spin'
           q.t = 3
-        } else q.t = rng.range(8, 30)
+        } else {
+          q.t = rng.range(8, 30)
+        }
       }
     }
     q.a += q.w * dt
@@ -433,7 +482,7 @@ export class Rink {
   private smooth(q: Fixture, dt: number) {
     const { on } = q
     const [dx, dy] = [q.x - on.x, q.y - on.y]
-    const r = Math.hypot(dx, dy) || 0.01
+    const r = or(Math.hypot(dx, dy), 0.01)
     const most = Math.min(on.most - 0.75, 6)
     const ring = 0.7 + (most - 0.7) * (0.5 + 0.5 * Math.cos(this.clock * 0.02 + q.seed * 6))
     let a = Math.atan2(dy, dx) + Math.PI / 2 + clamp((r - ring) * 1.2, -0.9, 0.9)
@@ -456,25 +505,28 @@ export class Rink {
     if (on.room(x, y) > Math.min(0.35, on.room(q.x, q.y))) {
       q.x = x
       q.y = y
-    } else q.a += dt * 0.6
+    } else {
+      q.a += dt * 0.6
+    }
   }
   /** Whom one can click on. */
   *seen(): Generator<{ at: Vector3; size: number; card: Card; follow: Followed }> {
     const say = (seed: number, all: Array<string>) =>
-      all[Math.floor((seed * 97 + performance.now() / 9000) % all.length)]
+      all[Math.floor((seed * 97 + performance.now() / 9000) % all.length)]!
+    const isSkater = (q: { x: number; y: number; a: number; on: Ice }): q is Skater => 'size' in q
     const along = (q: { x: number; y: number; a: number; on: Ice }, distance: number): Followed => {
       const [p, dir] = [new Vector3(), new Vector3(Math.cos(q.a), Math.sin(q.a), 0)]
       return {
         distance,
         position: () => {
-          dir.lerp(_s.set(Math.cos(q.a), Math.sin(q.a), 0), 0.03).normalize()
+          dir.lerp(s_.set(Math.cos(q.a), Math.sin(q.a), 0), 0.03).normalize()
           return { p: p.set(q.x, q.y, q.on.z + 0.2), dir }
         },
-        gone: () => 'size' in q && !(q as Skater).size,
+        gone: () => isSkater(q) && q.size === 0,
       }
     }
     const at = (q: { x: number; y: number; on: Ice }) => new Vector3(q.x, q.y, q.on.z + 0.18)
-    for (const q of this.skaters)
+    for (const q of this.skaters) {
       yield {
         at: at(q),
         size: 0.15,
@@ -495,8 +547,9 @@ export class Rink {
                   : 'Skating',
         },
       }
-    for (const q of this.fishers)
-      if (q.size)
+    }
+    for (const q of this.fishers) {
+      if (q.size !== 0) {
         yield {
           at: at(q),
           size: 0.24,
@@ -511,8 +564,10 @@ export class Rink {
             live: () => 'Waiting for a bite',
           },
         }
-    for (const q of this.smoothers)
-      if (q.size)
+      }
+    }
+    for (const q of this.smoothers) {
+      if (q.size !== 0) {
         yield {
           at: at(q),
           size: 0.34,
@@ -527,5 +582,7 @@ export class Rink {
             live: () => 'On the finishing pass',
           },
         }
+      }
+    }
   }
 }

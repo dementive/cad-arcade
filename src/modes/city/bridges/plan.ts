@@ -1,5 +1,5 @@
+import { must, or } from '../../../core/must'
 import { Matrix4, Vector3 } from 'three'
-import type { Biome } from '../biomes/biome'
 import { type Glow, inPolygon, type Mayor, overlap, PLAZA, quad } from '../plan/build'
 import { type Ground, pathTo, snap } from '../places/climb'
 import { cumulative, lineSample } from '../streets/roads'
@@ -7,7 +7,7 @@ import { contours, edt, type P2, type Plateau, resample, Rng, smoothLoop } from 
 import { BLOCKS } from '../render/kit'
 import { cards } from '../plan/lore'
 import { along } from '../streets/mapper'
-import type { Steps } from '../plan/pace'
+import { atOnce, type Steps } from '../plan/pace'
 import type { Region } from '../plan/planner'
 import { lineOf } from '../streets/streetplan'
 import type { Pt } from '../streets/streetmap'
@@ -31,18 +31,18 @@ export interface Ask {
   b: P2
   z: number
   half: number
-  road?: number
+  road?: number | undefined
   load: Load
   /** The ground at its ends is this far below the deck. */
   up: number
   /** How much straight water there is on either side, so that a boat could come by and have it opened. */
-  opens?: [number, number]
+  opens?: [number, number] | undefined
   /** Rails lie there already. */
-  laid?: boolean
-  street?: Bridge['street']
+  laid?: boolean | undefined
+  street?: Bridge['street'] | undefined
   /** Not this kind. */
-  not?: Array<string>
-  only?: Array<string>
+  not?: Array<string> | undefined
+  only?: Array<string> | undefined
 }
 interface Planned {
   ask: Ask
@@ -58,12 +58,12 @@ interface State {
   rng: Rng
   water: Float32Array
   seen: number
-  levels?: Array<Level>
+  levels?: Array<Level> | undefined
 }
 const known = new WeakMap<Mayor, State>()
 const stateOf = (m: Mayor): State => {
   let s = known.get(m)
-  if (!s)
+  if (!s) {
     known.set(
       m,
       (s = {
@@ -74,6 +74,7 @@ const stateOf = (m: Mayor): State => {
         seen: 0,
       }),
     )
+  }
   return s
 }
 
@@ -85,7 +86,11 @@ const waterAt = (m: Mayor, n: number) => {
   if (all.length !== s.seen) {
     s.seen = all.length
     s.water.fill(-Infinity)
-    for (const w of level.waters) for (const c of w.cells) s.water[c] = w.z
+    for (const w of level.waters) {
+      for (const c of w.cells) {
+        s.water[c] = w.z
+      }
+    }
     for (const w of level.moats) {
       const pts = w.loops.flat()
       const [x0, x1, y0, y1] = [
@@ -94,24 +99,35 @@ const waterAt = (m: Mayor, n: number) => {
         Math.min(...pts.map((p) => p[1])),
         Math.max(...pts.map((p) => p[1])),
       ]
-      for (let y = y0; y <= y1; y += f.c)
+      for (let y = y0; y <= y1; y += f.c) {
         for (let x = x0; x <= x1; x += f.c) {
           const c = f.at(x, y)
-          if (c >= 0 && w.loops.reduce((q, l) => q !== inPolygon(x, y, l), false)) s.water[c] = w.z
+          if (c >= 0 && w.loops.reduce((q, l) => q !== inPolygon(x, y, l), false)) {
+            s.water[c] = w.z
+          }
         }
+      }
     }
   }
-  return s.water[n]
+  return s.water[n]!
 }
 /** What is under a place: the part, or the water on it. Null beside the part, where nothing is. */
-export const under = (m: Mayor, x: number, y: number): { z: number; on: On; bed?: number } | null => {
+export const under = (m: Mayor, x: number, y: number): { z: number; on: On; bed?: number | undefined } | null => {
   const n = m.f.at(x, y)
-  if (n < 0 || m.f.height[n] === -Infinity) return null
+  if (n < 0 || m.f.height[n] === -Infinity) {
+    return null
+  }
   const w = waterAt(m, n)
-  return w > m.f.height[n] - 0.02 ? { z: w, on: 'water', bed: m.f.height[n] } : { z: m.f.height[n], on: 'ground' }
+  return w > m.f.height[n]! - 0.02 ? { z: w, on: 'water', bed: m.f.height[n]! } : { z: m.f.height[n]!, on: 'ground' }
 }
 
-const frame = ({ a, b }: Pick<Ask, 'a' | 'b'>) => {
+const frame = ({
+  a,
+  b,
+}: {
+  a: readonly [number, number, ...Array<number>]
+  b: readonly [number, number, ...Array<number>]
+}) => {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1])
   const [dx, dy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]
   return {
@@ -132,10 +148,13 @@ const spanOf = (m: Mayor, q: Ask, seed: number): Span => {
       : { z: -FAR, on: 'ground' as const }
   }
   let deep = 0
-  for (let x = Math.min(0.8, long / 3); x <= long - Math.min(0.8, long / 3) + 1e-6; x += 0.4)
-    for (const y of [-q.half * 0.8, 0, q.half * 0.8]) deep = Math.max(deep, -down(x, y).z)
+  for (let x = Math.min(0.8, long / 3); x <= long - Math.min(0.8, long / 3) + 1e-6; x += 0.4) {
+    for (const y of [-q.half * 0.8, 0, q.half * 0.8]) {
+      deep = Math.max(deep, -down(x, y).z)
+    }
+  }
   const mid = down(long / 2, 0)
-  const biome = m.level.biomes.at(...to(-0.6, 0), q.z) as Biome
+  const biome = m.level.biomes.at(...to(-0.6, 0), q.z)
   return {
     long,
     half: q.half,
@@ -149,7 +168,7 @@ const spanOf = (m: Mayor, q: Ask, seed: number): Span => {
     rng: new Rng(seed),
     down,
     wall: (end, z) => {
-      const way = end ? 1 : -1
+      const way = end !== 0 ? 1 : -1
       // Over the whole width: a wall is not always square to the bridge.
       const at = [-q.half, 0, q.half].map((y) => {
         const [x0, y0] = to(long / 2, y)
@@ -163,9 +182,12 @@ const spanOf = (m: Mayor, q: Ask, seed: number): Span => {
 
 /** How far a point is from a stretch of line. */
 const fromLine = (p: P2, a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
-  const [x, y] = [b[0] - a[0], b[1] - a[1]]
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)))
-  return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1])
+  const [x, y] = [b[0]! - a[0]!, b[1]! - a[1]!]
+  const t = Math.max(
+    0,
+    Math.min(1, ((p[0] - a[0]!) * x + (p[1] - a[1]!) * y) / (x * x + y * y !== 0 ? x * x + y * y : 1)),
+  )
+  return Math.hypot(a[0]! + x * t - p[0], a[1]! + y * t - p[1])
 }
 /**
  * Can something stand here? `w` along the bridge and `d` across it. On level ground nobody else has, and not in a road, against a
@@ -175,16 +197,23 @@ export const stands = (m: Mayor, q: Ask, x: number, y: number, w: number, d: num
   const { f, level } = m
   const { to, angle } = frame(q)
   const mid = under(m, ...to(x, y))
-  if (!mid || mid.z > q.z + 0.02) return false
+  if (!mid || mid.z > q.z + 0.02) {
+    return false
+  }
   const [i, j] = [Math.max(1, Math.ceil(w / 0.22)), Math.max(1, Math.ceil(d / 0.22))]
-  for (let a = 0; a <= i; a++)
+  for (let a = 0; a <= i; a++) {
     for (let b = 0; b <= j; b++) {
       const [px, py] = to(x + (a / i - 0.5) * w, y + (b / j - 0.5) * d)
       const g = under(m, px, py)
       const n = f.at(px, py)
-      if (!g || g.on !== mid.on || Math.abs(g.z - mid.z) > 0.12) return false
-      if (g.on === 'ground' && (m.occ[n] || m.road[n] < 0.1 || (m.lot[n] !== -1 && m.lot[n] < -0.1))) return false
+      if (!g || g.on !== mid.on || Math.abs(g.z - mid.z) > 0.12) {
+        return false
+      }
+      if (g.on === 'ground' && ((m.occ[n] ?? 0) !== 0 || m.road[n]! < 0.1 || (m.lot[n] !== -1 && m.lot[n]! < -0.1))) {
+        return false
+      }
     }
+  }
   const p = to(x, y)
   // Nor under the wheels of whoever drives along the wall tops.
   if (
@@ -194,19 +223,21 @@ export const stands = (m: Mayor, q: Ask, x: number, y: number, w: number, d: num
         (!e.bridge || mid.z > e.z - 0.5) &&
         e.path.some(([u, v]) => Math.hypot(u - p[0], v - p[1]) < 0.94),
     )
-  )
+  ) {
     return false
+  }
   const plot = quad(...p, angle, w + 0.3, d + 0.3)
   if (
     m.plots.hits(plot, mid.z) ||
     m.streets.edges.some(
       (e) =>
         !e.tunnel &&
-        Math.abs(e.zs[0] - mid.z) < 1 &&
+        Math.abs(e.zs[0]! - mid.z) < 1 &&
         e.path.some(([u, v]) => Math.hypot(u - p[0], v - p[1]) < lineOf(e.cls) + Math.max(w, d) / 2 + 0.05),
     )
-  )
+  ) {
     return false
+  }
   // Some paths are on the map before they are on the ground.
   if (
     m.map.rails.some(
@@ -220,17 +251,21 @@ export const stands = (m: Mayor, q: Ask, x: number, y: number, w: number, d: num
             fromLine(p, [u, v], all[i + 1] ?? [u, v]) < r.width / 2 + Math.max(w, d) / 2,
         ),
     )
-  )
+  ) {
     return false
-  if (level.berths.some((v) => Math.hypot(v.x - p[0], v.y - p[1]) < 1.4)) return false
+  }
+  if (level.berths.some((v) => Math.hypot(v.x - p[0], v.y - p[1]) < 1.4)) {
+    return false
+  }
   // Things that hang on the walls, and whatever goes up and down them.
   const r = Math.max(w, d) / 2 + 0.3
   if (
     level.spots.some(
       (s) => s.bracket && s.z < q.z + 1 && s.z + s.h > mid.z && Math.hypot(s.x - p[0], s.y - p[1]) < s.r + r,
     )
-  )
+  ) {
     return false
+  }
   return !level.lifts.some((l) => Math.hypot(l.x + l.nx * 0.6 - p[0], l.y + l.ny * 0.6 - p[1]) < 1.1 + r)
 }
 
@@ -240,13 +275,23 @@ export const stands = (m: Mayor, q: Ask, x: number, y: number, w: number, d: num
  */
 const sensible = (m: Mayor, q: Ask, s: Span, x: number, y: number, wide: number) => {
   const drop = -s.down(x, y).z
-  if (drop <= 0.8) return true
-  if (drop > wide * SLENDER) return false
-  if (drop < 3) return true
+  if (drop <= 0.8) {
+    return true
+  }
+  if (drop > wide * SLENDER) {
+    return false
+  }
+  if (drop < 3) {
+    return true
+  }
   const [px, py] = frame(q).to(x, y)
-  for (let i = 0; i < 8; i++)
-    for (const d of [0.7, 1.4])
-      if (m.f.heightAt(px + Math.cos(i * 0.785) * d, py + Math.sin(i * 0.785) * d) > q.z - 1.2) return false
+  for (let i = 0; i < 8; i++) {
+    for (const d of [0.7, 1.4]) {
+      if (m.f.heightAt(px + Math.cos(i * 0.785) * d, py + Math.sin(i * 0.785) * d) > q.z - 1.2) {
+        return false
+      }
+    }
+  }
   return true
 }
 
@@ -264,10 +309,12 @@ const choose = (m: Mayor, q: Ask, s: Span): { kind: Kind; at: Array<number> } | 
       s.long <= k.long[1] &&
       s.deep >= k.deep[0] &&
       s.deep <= k.deep[1] &&
-      (!k.wet || s.water !== null) &&
-      (!k.opens || (q.opens && Math.min(...q.opens) > (k.id === 'swing' ? Math.max(1.7, s.long / 2 - s.half) : 1.7))) &&
+      (k.wet !== true || s.water !== null) &&
+      (k.opens !== true ||
+        (q.opens !== undefined &&
+          Math.min(...q.opens) > (k.id === 'swing' ? Math.max(1.7, s.long / 2 - s.half) : 1.7))) &&
       !q.not?.includes(k.id) &&
-      (!q.only || q.only.includes(k.id)),
+      (q.only === undefined || q.only.includes(k.id)),
   )
     .map((k) => ({
       k,
@@ -278,17 +325,18 @@ const choose = (m: Mayor, q: Ask, s: Span): { kind: Kind; at: Array<number> } | 
           st.rng.range(0.7, 1.3)) /
         (1 + (st.used.get(k.id) ?? 0)) ** 2,
     }))
-    .filter((v) => v.w > 0 || q.only)
+    .filter((v) => v.w > 0 || q.only !== undefined)
     .sort((a, b) => b.w - a.w)
   for (const { k } of list) {
     if (
-      k.bank &&
-      [-k.bank, s.long + k.bank].some((x) => {
+      (k.bank ?? 0) !== 0 &&
+      [-(k.bank ?? 0), s.long + (k.bank ?? 0)].some((x) => {
         const g = s.down(x, 0)
         return g.on !== 'ground' || g.z < -0.8 || g.z > 0.3
       })
-    )
+    ) {
       continue
+    }
     let walled = true
     if (k.walls) {
       const deep = k.walls(s)
@@ -299,13 +347,19 @@ const choose = (m: Mayor, q: Ask, s: Span): { kind: Kind; at: Array<number> } | 
           return p === null || r === null || p < -0.5 || p > 1.8 || Math.abs(p - r) > 0.8
         })
       )
-      if (!walled && !k.piered) continue
+      if (!walled && !k.piered) {
+        continue
+      }
     }
-    if (!k.legs) return { kind: k, at: [] }
+    if (!k.legs) {
+      return { kind: k, at: [] }
+    }
     const { ways, pair, wide } = k.legs(s)
     for (const at of ways) {
       // An arch without pillars needs the walls.
-      if (!walled && !at.length) continue
+      if (!walled && at.length === 0) {
+        continue
+      }
       const ok = at.every((x) =>
         pair
           ? [-1, 1].every(
@@ -315,7 +369,9 @@ const choose = (m: Mayor, q: Ask, s: Span): { kind: Kind; at: Array<number> } | 
             )
           : stands(m, q, x, 0, wide + 0.24, s.half * 2 + 0.3) && sensible(m, q, s, x, 0, wide),
       )
-      if (ok) return { kind: k, at }
+      if (ok) {
+        return { kind: k, at }
+      }
     }
   }
   return null
@@ -334,10 +390,13 @@ export const plan = (m: Mayor, q: Ask): Bridge | null => {
       const u = x * dx + y * dy
       return u > -1 && u < long + 1 && Math.abs(y * dx - x * dy) < q.half + 0.8 && l.high > q.z - 1 && l.low < q.z + 2
     })
-  )
+  ) {
     return null
+  }
   const got = choose(m, q, s)
-  if (!got) return null
+  if (!got) {
+    return null
+  }
   const { kind, at } = got
   const { angle, to } = frame(q)
   const used = st.used.get(kind.id) ?? 0
@@ -347,7 +406,7 @@ export const plan = (m: Mayor, q: Ask): Bridge | null => {
   const bridge: Bridge = {
     id: st.planned.length,
     kind: kind.id,
-    name: used < n ? kind.names[used] : `${kind.names[used % n]}, Op ${Math.floor(used / n) + 1}0`,
+    name: used < n ? kind.names[used]! : `${kind.names[used % n]!}, Op ${Math.floor(used / n) + 1}0`,
     icon: kind.icon,
     load: q.load,
     a: [...q.a, q.z],
@@ -366,8 +425,8 @@ export const plan = (m: Mayor, q: Ask): Bridge | null => {
     gap: kind.opens ? [-0.55, s.long + 0.55] : null,
     sail: kind.opens
       ? {
-          from: -q.half - q.opens![0] + 0.8,
-          to: q.half + q.opens![1] - 0.8,
+          from: -q.half - must(q.opens, 'opens')[0] + 0.8,
+          to: q.half + must(q.opens, 'opens')[1] - 0.8,
           lane: s.long * (kind.id === 'swing' ? 0.25 : kind.id === 'caliper' ? 0.66 : 0.5),
           water: s.water ?? -s.deep,
         }
@@ -376,25 +435,33 @@ export const plan = (m: Mayor, q: Ask): Bridge | null => {
     rails: [],
   }
   const legs = kind.legs?.(s)
-  if (legs)
-    for (const x of at)
+  if (legs) {
+    for (const x of at) {
       for (const e of legs.pair ? [-1, 1] : [0]) {
         const [p, wide] = [to(x, e * (s.half + 0.22)), legs.wide + 0.4]
         const deep = legs.pair ? wide : s.half * 2 + 0.3
         m.take(quad(...p, angle, wide, deep), under(m, ...p)?.z ?? q.z)
         // No path goes through a pier.
-        for (let u = -wide / 2; u <= wide / 2; u += m.f.c * 0.7)
+        for (let u = -wide / 2; u <= wide / 2; u += m.f.c * 0.7) {
           for (let v = -deep / 2; v <= deep / 2; v += m.f.c * 0.7) {
             const c = m.f.at(...to(x + u, e * (s.half + 0.22) + v))
-            if (c >= 0) m.occ[c] = 1
+            if (c >= 0) {
+              m.occ[c] = 1
+            }
           }
+        }
       }
+    }
+  }
   // Under it there is only so much room.
-  for (let x = 0; x <= s.long; x += 0.2)
+  for (let x = 0; x <= s.long; x += 0.2) {
     for (let y = -q.half - 0.3; y <= q.half + 0.3; y += 0.2) {
       const c = m.f.at(...to(x, y))
-      if (c >= 0) m.roof[c] = Math.min(m.roof[c], q.z + z(x) - m.f.height[c] - 0.7)
+      if (c >= 0) {
+        m.roof[c] = Math.min(m.roof[c]!, q.z + z(x) - m.f.height[c]! - 0.7)
+      }
     }
+  }
   st.planned.push({ ask: q, kind, span: s, at, bridge, seed })
   return bridge
 }
@@ -407,11 +474,11 @@ export function* draw(m: Mayor): Steps {
     const span = spanOf(m, ask, seed)
     const made = make(kind, { ...span, biome: b.biome }, at, b.z)
     // High up, the ends need something under them too.
-    if (ask.up > 0.5)
+    if (ask.up > 0.5) {
       for (const [x, k] of [
         [0, 1],
         [span.long, -1],
-      ]) {
+      ] as const) {
         const g = span.down(x - k * 0.3, 0)
         if (g.z > -6) {
           made.still.box(
@@ -427,21 +494,23 @@ export function* draw(m: Mayor): Steps {
           made.legs.push({ x: x - k * 0.3, y: 0, z: g.z, on: g.on })
         }
       }
+    }
     Object.assign(b, { still: made.still, moving: made.moving, legs: made.legs, top: made.still.high() })
     const [ax, ay, az] = b.a
     const angle = Math.atan2(b.b[1] - ay, b.b[0] - ax)
     dress(level.kit, made, ax, ay, az, angle)
     const { to } = frame(ask)
-    for (const l of made.lights)
+    for (const l of made.lights) {
       level.glows.push({
         x: to(l.x, l.y)[0],
         y: to(l.x, l.y)[1],
         z: az + l.z,
         a: Math.min(1, l.wide * 0.5),
       } satisfies Glow)
+    }
     const [x, y] = to(b.long / 2, 0)
     const place = m.place(
-      `${b.deep > 1 && !span.water ? 'gap' : 'slot'}, ${span.size} mm across${b.deep > 1 && b.deep < FAR ? `, ${m.mm(b.deep)} deep` : ''}`,
+      `${b.deep > 1 && (span.water ?? 0) === 0 ? 'gap' : 'slot'}, ${span.size} mm across${b.deep > 1 && b.deep < FAR ? `, ${m.mm(b.deep)} deep` : ''}`,
       `${b.name}. Somebody measured first`,
       x,
       y,
@@ -458,14 +527,15 @@ export function* draw(m: Mayor): Steps {
       b.name,
       { use: 'park', place, bracket: true },
     )
-    cards.set(b.name, SIGNS[b.kind])
+    cards.set(b.name, SIGNS[b.kind]!)
     level.bridges.push(b)
   }
-  for (const b of level.bridges)
+  for (const b of level.bridges) {
     if (b.sail) {
       fairway(m, b)
       yield
     }
+  }
   // The best of them get a button, one of a kind.
   const worth = (b: Bridge) =>
     b.long * 0.6 +
@@ -475,7 +545,9 @@ export function* draw(m: Mayor): Steps {
     (['caliper', 'dial', 'clamp', 'chain', 'blocks', 'ice', 'roots', 'covered', 'moon'].includes(b.kind) ? 6 : 0)
   const seen = new Set<string>()
   for (const b of [...level.bridges].sort((p, q) => worth(q) - worth(p))) {
-    if (seen.size >= 7 || seen.has(b.kind) || b.kind === 'girder') continue
+    if (seen.size >= 7 || seen.has(b.kind) || b.kind === 'girder') {
+      continue
+    }
     seen.add(b.kind)
     const [dx, dy] = [(b.b[0] - b.a[0]) / b.long, (b.b[1] - b.a[1]) / b.long]
     const [x, y] = [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2]
@@ -484,7 +556,9 @@ export function* draw(m: Mayor): Steps {
       let n = 0
       for (let d = 2; d < 16; d += 2) {
         const h = m.f.heightAt(x - dy * s * d, y + dx * s * d)
-        if (!(h > b.a[2] + 1)) n++
+        if (!(h > b.a[2] + 1)) {
+          n++
+        }
       }
       return n
     }
@@ -503,52 +577,69 @@ export function* draw(m: Mayor): Steps {
 
 /** By now there may be a jetty, a boardwalk or a slipway in the water: the boat turns before it, or the bridge stays shut. */
 const fairway = (m: Mayor, b: Bridge) => {
-  const sail = b.sail!
+  const sail = must(b.sail, 'sail')
   const water = b.a[2] + sail.water
-  const { dx, dy } = frame(b as never)
+  const { dx, dy } = frame(b)
   const local = (x: number, y: number) => [(x - b.a[0]) * dx + (y - b.a[1]) * dy, (y - b.a[1]) * dx - (x - b.a[0]) * dy]
   const block = (x: number, y: number, along: number, across: number) => {
-    const [u, v] = local(x, y)
-    if (Math.abs(u - sail.lane) > along + 0.35 || Math.abs(v) < b.half + 0.5) return
-    if (v > 0) sail.to = Math.min(sail.to, v - across - 0.9)
-    else sail.from = Math.max(sail.from, v + across + 0.9)
+    const [u = 0, v = 0] = local(x, y)
+    if (Math.abs(u - sail.lane) > along + 0.35 || Math.abs(v) < b.half + 0.5) {
+      return
+    }
+    if (v > 0) {
+      sail.to = Math.min(sail.to, v - across - 0.9)
+    } else {
+      sail.from = Math.max(sail.from, v + across + 0.9)
+    }
   }
   for (const [shape, { m: at }] of Object.entries(m.level.kit.bins)) {
-    if (shape === 'pool') continue
+    if (shape === 'pool') {
+      continue
+    }
     for (let i = 0; i < at.length; i += 16) {
-      const [z, h] = [at[i + 14], at[i + 10]]
-      if (Math.max(z, z + h) < water + 0.15 || Math.min(z, z + h) > water + 2) continue
-      const [ax, ay, bx, by] = [at[i], at[i + 1], at[i + 4], at[i + 5]]
+      const [z, h] = [at[i + 14]!, at[i + 10]!]
+      if (Math.max(z, z + h) < water + 0.15 || Math.min(z, z + h) > water + 2) {
+        continue
+      }
+      const [ax, ay, bx, by] = [at[i]!, at[i + 1]!, at[i + 4]!, at[i + 5]!]
       block(
-        at[i + 12],
-        at[i + 13],
+        at[i + 12]!,
+        at[i + 13]!,
         (Math.abs(ax * dx + ay * dy) + Math.abs(bx * dx + by * dy)) / 2,
         (Math.abs(ay * dx - ax * dy) + Math.abs(by * dx - bx * dy)) / 2,
       )
     }
   }
-  for (const r of m.map.rails)
-    if (!r.dead && !b.rails.includes(r.id))
+  for (const r of m.map.rails) {
+    if (!r.dead && !b.rails.includes(r.id)) {
       for (let s = 0; s <= r.path.length; s += 0.4) {
         const p = along(r.path, s)
-        if (Math.abs(p.z - water) < 1.2) block(p.x, p.y, r.width / 2, r.width / 2)
+        if (Math.abs(p.z - water) < 1.2) {
+          block(p.x, p.y, r.width / 2, r.width / 2)
+        }
       }
+    }
+  }
   // And a river does not go straight on for ever.
   const wet = (v: number) =>
     [-0.3, 0, 0.3].every(
       (u) => under(m, b.a[0] + dx * (sail.lane + u) - dy * v, b.a[1] + dy * (sail.lane + u) + dx * v)?.on === 'water',
     )
-  for (let v = b.half + 0.3; v < sail.to + 0.8; v += 0.2)
+  for (let v = b.half + 0.3; v < sail.to + 0.8; v += 0.2) {
     if (!wet(v)) {
       sail.to = v - 0.9
       break
     }
-  for (let v = -b.half - 0.3; v > sail.from - 0.8; v -= 0.2)
+  }
+  for (let v = -b.half - 0.3; v > sail.from - 0.8; v -= 0.2) {
     if (!wet(v)) {
       sail.from = v + 0.9
       break
     }
-  if (sail.to < b.half + 0.8 || sail.from > -b.half - 0.8) b.sail = undefined
+  }
+  if (sail.to < b.half + 0.8 || sail.from > -b.half - 0.8) {
+    b.sail = undefined
+  }
 }
 
 // ------------------------------------------------------------------ streets
@@ -557,9 +648,11 @@ const fairway = (m: Mayor, b: Bridge) => {
 export const streetBridges = (m: Mayor) => {
   const o = { x: 0, y: 0, dx: 0, dy: 0 }
   for (const [i, e] of m.streets.edges.entries()) {
-    if (!e.bridge) continue
+    if (!e.bridge) {
+      continue
+    }
     const wide = lineOf(e.cls) + 0.1
-    const z = e.zs[0]
+    const z = e.zs[0]!
     // Only as long as it has to be: from where one side of it would get its feet wet.
     const low = (s: number) => {
       lineSample(e.path, e.at, s, o)
@@ -569,8 +662,12 @@ export const streetBridges = (m: Mayor) => {
       })
     }
     let [s0, s1] = e.bridge
-    while (s0 < s1 - 1 && !low(s0 + 0.3)) s0 += 0.1
-    while (s1 > s0 + 1 && !low(s1 - 0.3)) s1 -= 0.1
+    while (s0 < s1 - 1 && !low(s0 + 0.3)) {
+      s0 += 0.1
+    }
+    while (s1 > s0 + 1 && !low(s1 - 0.3)) {
+      s1 -= 0.1
+    }
     e.bridge = [s0, s1]
     const at = (s: number): P2 => {
       lineSample(e.path, e.at, s, o)
@@ -589,14 +686,19 @@ export const streetBridges = (m: Mayor) => {
       opens: channel(m, a, b, wide),
       street: { edge: i, from: s0 },
     })
-    if (!b0) continue
+    if (!b0) {
+      continue
+    }
     e.over = b0
     // More points, so that the street bends as the deck does.
     e.path = e.path.flatMap((p, k): Array<P2> => {
       const q = e.path[k + 1]
-      const n = q ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.4) : 1
+      if (!q) {
+        return [p]
+      }
+      const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.4)
       return Array.from({ length: Math.max(1, n) }, (_, j): P2 =>
-        j ? [p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n] : p,
+        j !== 0 ? [p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n] : p,
       )
     })
     e.at = cumulative(e.path)
@@ -615,11 +717,14 @@ const channel = (m: Mayor, a: P2, b: P2, half: number): [number, number] => {
       const p = to(long * x, y)
       return under(m, ...p)?.on === 'water' && !line.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.6)
     })
-  return [-1, 1].map((s) => {
+  const reach = (s: number) => {
     let d = 0
-    while (d < 12 + half && wet(s * d)) d += 0.25
+    while (d < 12 + half && wet(s * d)) {
+      d += 0.25
+    }
     return Math.max(0, d - half)
-  }) as [number, number]
+  }
+  return [reach(-1), reach(1)]
 }
 
 // ------------------------------------------------------------------ on foot
@@ -631,10 +736,10 @@ interface Level {
   z: number
   ps: Array<Plateau>
   area: number
-  seen?: { d: Float32Array | Float64Array; rim: Array<P2> }
+  seen?: { d: Float32Array | Float64Array; rim: Array<P2> } | undefined
 }
 interface Banks {
-  level?: Level
+  level?: Level | undefined
 
   inside: (n: number) => boolean
   /** Water or lower ground: a bridge could cross it. */
@@ -643,21 +748,21 @@ interface Banks {
   z: number
   /** Feet are this far above the ground. */
   up: number
-  core?: P2
+  core?: P2 | undefined
   most: number
   long: number
   /** For something other than feet: how far back from the brink there has to be free ground, and how far to its sides besides the way itself. Which of these a chord meets is in its `fits`. */
-  needs?: Array<{ room: number; beside: Array<number> }>
+  needs?: Array<{ room: number; beside: Array<number> }> | undefined
   /** Good enough even where the way round is short. */
-  sight?: boolean
+  sight?: boolean | undefined
 }
 interface Chord {
   a: P2
   b: P2
   long: number
   score: number
-  /** Up some stairs first, and over the railway along the brink. */ over?: boolean
-  fits?: Array<boolean>
+  /** Up some stairs first, and over the railway along the brink. */ over?: boolean | undefined
+  fits?: Array<boolean> | undefined
 }
 /** Under a bridge over the railway there is room for a train. */
 const OVER = 1.5
@@ -676,43 +781,55 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
   }
   const inland = () => {
     const free = new Uint8Array(w * h)
-    for (let j = 0; j < h; j++)
+    for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const [x, y] = [i + x0, j + y0]
-        if (x >= 0 && y >= 0 && x < f.nx && y < f.ny && g.inside(x + f.nx * y)) free[i + w * j] = 1
+        if (x >= 0 && y >= 0 && x < f.nx && y < f.ny && g.inside(x + f.nx * y)) {
+          free[i + w * j] = 1
+        }
       }
+    }
     return edt(free, w, h)
   }
   const d = g.level?.seen?.d ?? inland()
   yield
   const gap = (n: number) => {
     const c = n < 0 ? -1 : cell(n)
-    return c < 0 ? 0 : d[c] * f.c
+    return c < 0 ? 0 : d[c]! * f.c
   }
   const at = (x: number, y: number) => gap(f.at(x, y))
   const smooth = (x: number, y: number) =>
     (at(x + 0.13, y + 0.13) + at(x - 0.13, y + 0.13) + at(x + 0.13, y - 0.13) + at(x - 0.13, y - 0.13)) / 4
   const out = (x: number, y: number): P2 => {
     const [u, v] = [smooth(x - 0.4, y) - smooth(x + 0.4, y), smooth(x, y - 0.4) - smooth(x, y + 0.4)]
-    const l = Math.hypot(u, v) || 1
+    const l = or(Math.hypot(u, v), 1)
     return [u / l, v / l]
   }
   const rim =
     g.level?.seen?.rim ??
-    contours(f, gap, 0.42, g.box as never)
+    contours(f, gap, 0.42, g.box)
       .filter((l) => l.length > 10)
       .flatMap((l) => smoothLoop(resample(l, 1, true), 2))
-  if (g.level) g.level.seen = { d, rim }
+  if (g.level) {
+    g.level.seen = { d, rim }
+  }
   yield
   const track = m.level.rail && Math.abs(m.level.railZ - g.z) < 1 ? m.level.rail : []
   const landing = (x: number, y: number, dx: number, dy: number, room = 1.2, beside: Array<number> = []) => {
     // Room to step off it. The first half step is a bank, which is nobody's as long as it is not the railway's.
-    for (let s = 0; s <= room; s += 0.24)
+    for (let s = 0; s <= room; s += 0.24) {
       for (const t of [-0.36, 0, 0.36, ...beside]) {
         const n = f.at(x - dx * s - dy * t, y - dy * s + dx * t)
-        if (n < 0 || !g.inside(n) || (m.occ[n] && (s > 0.4 || m.occ[n] === 2)) || (m.lot[n] !== -1 && m.lot[n] < -0.1))
+        if (
+          n < 0 ||
+          !g.inside(n) ||
+          ((m.occ[n] ?? 0) !== 0 && (s > 0.4 || m.occ[n] === 2)) ||
+          (m.lot[n] !== -1 && m.lot[n]! < -0.1)
+        ) {
           return false
+        }
       }
+    }
     return (
       !track.some(([u, v]) => Math.abs(u - x) < 1.1 && Math.abs(v - y) < 1.1) &&
       !m.plots.hits(quad(x - dx * 0.6, y - dy * 0.6, Math.atan2(dy, dx), 1.2, 0.8), g.z)
@@ -720,20 +837,27 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
   }
   /** Room for stairs behind the railway. */
   const behind = (x: number, y: number, dx: number, dy: number) => {
-    for (let s = 0; s <= BACK + RUN + 0.9; s += 0.24)
+    for (let s = 0; s <= BACK + RUN + 0.9; s += 0.24) {
       for (const t of [-0.5, -0.2, 0.2, 0.5]) {
         const n = f.at(x - dx * s - dy * t, y - dy * s + dx * t)
-        if (n < 0 || !g.inside(n) || (s > BACK - 0.15 && (m.occ[n] || (m.lot[n] !== -1 && m.lot[n] < -0.1))))
+        if (
+          n < 0 ||
+          !g.inside(n) ||
+          (s > BACK - 0.15 && ((m.occ[n] ?? 0) !== 0 || (m.lot[n] !== -1 && m.lot[n]! < -0.1)))
+        ) {
           return false
+        }
       }
+    }
     if (
       track.some(([u, v]) => {
         const [a, b] = [u - x + dx * (BACK + 0.3), v - y + dy * (BACK + 0.3)]
         const s = -a * dx - b * dy
         return s > -0.6 && s < RUN + 1.2 && Math.abs(-a * dy + b * dx) < 0.9
       })
-    )
+    ) {
       return false
+    }
     return !m.plots.hits(quad(x - dx * 1.9, y - dy * 1.9, Math.atan2(dy, dx), 4, 1.1), g.z)
   }
   // Not through the screen of an open-air theater, nor over a match.
@@ -741,7 +865,9 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
   const found: Array<Chord> = []
   let k = 0
   for (const [x, y] of rim) {
-    if (++k % 60 === 0) yield
+    if (++k % 60 === 0) {
+      yield
+    }
     const [nx, ny] = out(x, y)
     for (const turn of [0, 0.3, -0.3, 0.6, -0.6]) {
       const [c, s] = [Math.cos(turn), Math.sin(turn)]
@@ -755,38 +881,57 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
           end = wet ? q : 0
           break
         }
-        if (v > 0.05) continue
+        if (v > 0.05) {
+          continue
+        }
         // Over water or a drop, and nothing taller in the way of whoever walks here, on either side.
         const over = [-0.5, 0, 0.5].map((t) => f.at(px - dy * t, py + dx * t))
         // A rounded edge is neither here nor there.
-        if (!over.every((c) => c < 0 || g.inside(c) || g.low(c) || (!f.comp[c] && f.height[c] < g.z + 0.05))) break
-        if (over.every((c) => c < 0 || g.low(c))) wet = true
+        if (
+          !over.every((c) => c < 0 || g.inside(c) || g.low(c) || ((f.comp[c] ?? 0) === 0 && f.height[c]! < g.z + 0.05))
+        ) {
+          break
+        }
+        if (over.every((c) => c < 0 || g.low(c))) {
+          wet = true
+        }
       }
       // On to more level ground straight ahead: then it is so to the left and right as well.
-      if (!turn && !wet) break
+      if (turn === 0 && !wet) {
+        break
+      }
       if (
         end < 1.9 ||
         busy.some((q) => {
           const s = Math.max(0, Math.min(end, (q.x - x) * dx + (q.y - y) * dy))
           return Math.hypot(x + dx * s - q.x, y + dy * s - q.y) < q.r + 0.4
         })
-      )
+      ) {
         continue
+      }
       const b: P2 = [x + dx * end, y + dy * end]
       const [ux, uy] = out(...b)
       // It has to arrive as straight as it left.
-      if (-(ux * dx + uy * dy) < 0.72) continue
+      if (-(ux * dx + uy * dy) < 0.72) {
+        continue
+      }
       if (g.needs) {
         const fits = g.needs.map(
           ({ room, beside }) => landing(x, y, dx, dy, room, beside) && landing(...b, -dx, -dy, room, beside),
         )
-        if (!fits.some(Boolean)) continue
+        if (!fits.some(Boolean)) {
+          continue
+        }
         found.push({ a: [x, y], b, long: end, score: 0, fits })
         break
       }
       const plain = landing(x, y, dx, dy) && landing(...b, -dx, -dy)
-      if (!plain && !(track.length && end + 2 * BACK < g.long && behind(x, y, dx, dy) && behind(...b, -dx, -dy)))
+      if (
+        !plain &&
+        !(track.length !== 0 && end + 2 * BACK < g.long && behind(x, y, dx, dy) && behind(...b, -dx, -dy))
+      ) {
         continue
+      }
       found.push(
         plain
           ? { a: [x, y], b, long: end, score: 0 }
@@ -801,13 +946,20 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
       break
     }
   }
-  if (!found.length || g.needs) return found
+  if (found.length === 0 || g.needs) {
+    return found
+  }
   // What it saves: the way round, as far as anybody would walk.
   const step = 4
   const [cw, ch] = [Math.ceil(w / step), Math.ceil(h / step)]
   const open = new Uint8Array(cw * ch)
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) if (d[i + w * j] > 1) open[Math.floor(i / step) + cw * Math.floor(j / step)] = 1
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      if (d[i + w * j]! > 1) {
+        open[Math.floor(i / step) + cw * Math.floor(j / step)] = 1
+      }
+    }
+  }
   const small = (p: P2) => {
     const c = cell(f.at(...p))
     return Math.floor((c % w) / step) + cw * Math.floor(Math.floor(c / w) / step)
@@ -815,14 +967,22 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
   const walk = (from: P2) => {
     const far = new Float32Array(cw * ch).fill(Infinity)
     const queue = [small(from)]
-    far[queue[0]] = 0
+    far[queue[0]!] = 0
     for (let i = 0; i < queue.length; i++) {
-      const n = queue[i]
-      if (far[n] > 90) break
+      const n = queue[i]!
+      if (far[n]! > 90) {
+        break
+      }
       for (const e of [1, -1, cw, -cw]) {
         const q = n + e
-        if (q >= 0 && q < far.length && open[q] && far[q] === Infinity && Math.abs((q % cw) - (n % cw)) < 2) {
-          far[q] = far[n] + step * f.c
+        if (
+          q >= 0 &&
+          q < far.length &&
+          (open[q] ?? 0) !== 0 &&
+          far[q] === Infinity &&
+          Math.abs((q % cw) - (n % cw)) < 2
+        ) {
+          far[q] = far[n]! + step * f.c
           queue.push(q)
         }
       }
@@ -841,8 +1001,10 @@ function* chords(m: Mayor, g: Banks): Steps<Array<Chord>> {
   const best: Array<Chord> = []
   for (const c of thin.slice(0, 160)) {
     yield
-    const round = Math.min(90, walk(c.a)[small(c.b)])
-    if (round < c.long * 1.5 + 5 && !g.sight) continue
+    const round = Math.min(90, walk(c.a)[small(c.b)]!)
+    if (round < c.long * 1.5 + 5 && !g.sight) {
+      continue
+    }
     best.push({
       ...c,
       score:
@@ -863,7 +1025,7 @@ const footbridge = (m: Mayor, a: P2, b: P2, z: number, up: number, more: Partial
   const { long, dx, dy, to } = frame({ a, b })
   const off = over ? RUN + 0.6 : 0.5
   const ends: Array<P2> = [to(-off, 0), to(long + off, 0)]
-  const [n0, n1] = ends.map(([x, y]) => map.walkNode(x, y, z + up))
+  const [n0 = 0, n1 = 0] = ends.map(([x, y]) => map.walkNode(x, y, z + up))
   const back = () => {
     map.drop(n1)
     map.drop(n0)
@@ -878,10 +1040,13 @@ const footbridge = (m: Mayor, a: P2, b: P2, z: number, up: number, more: Partial
         Math.abs(q.a[2] - z) < 2 && overlap(flat, quad(...o.to(q.long / 2, 0), o.angle, q.long + 1, q.half * 2 + 0.4))
       )
     })
-  )
+  ) {
     return back()
+  }
   // Both ends lead somewhere, or it is not built.
-  if (![n0, n1].every((n) => pathTo(m, n, { dry: true, own: 0.9, far: 18 }))) return back()
+  if (![n0, n1].every((n) => pathTo(m, n, { dry: true, own: 0.9, far: 18 }) !== null)) {
+    return back()
+  }
   const high = over ? OVER : up + 0.03
   const bridge = plan(m, {
     a,
@@ -893,7 +1058,9 @@ const footbridge = (m: Mayor, a: P2, b: P2, z: number, up: number, more: Partial
     ...more,
     ...(over ? { only: TALL, opens: undefined } : {}),
   })
-  if (!bridge) return back()
+  if (!bridge) {
+    return back()
+  }
   const n = Math.max(2, Math.ceil(long / 0.35))
   const deck = Array.from({ length: n + 1 }, (_, i): Pt => {
     const x = (long * i) / n
@@ -914,7 +1081,7 @@ const footbridge = (m: Mayor, a: P2, b: P2, z: number, up: number, more: Partial
     0.5,
   )
   bridge.rails.push(rail.id)
-  for (const [node, x, s] of [
+  for (const [node = 0, x, s] of [
     [n0, 0, 1],
     [n1, long, -1],
   ] as const) {
@@ -923,8 +1090,10 @@ const footbridge = (m: Mayor, a: P2, b: P2, z: number, up: number, more: Partial
       m.take(quad(...to(x - s * (RUN / 2 + 0.3), 0), Math.atan2(dy, dx), RUN + 0.7, 1), z)
       stairs(level.kit, [...to(x - s * (RUN + 0.1), 0), z + 0.02], [...to(x - s * 0.08, 0), z + high], 0.62)
       level.plates.strip([to(x - s * (RUN + 0.9), 0), to(x - s * (RUN + 0.05), 0)], z + up + 0.03, 0.24, 0.03, PLAZA)
-    } else level.plates.strip([to(x - s * 0.8, 0), to(x + s * 0.05, 0)], z + up + 0.03, 0.24, 0.03, PLAZA)
-    if (!pathTo(m, node, { own: 0.9, far: 18 })) {
+    } else {
+      level.plates.strip([to(x - s * 0.8, 0), to(x + s * 0.05, 0)], z + up + 0.03, 0.24, 0.03, PLAZA)
+    }
+    if (pathTo(m, node, { own: 0.9, far: 18 }) === null) {
       rail.dead = true
       break
     }
@@ -939,7 +1108,9 @@ function* cross(m: Mayor, g: Banks): Steps<number> {
   const st = stateOf(m)
   let tries = 0
   for (const c of list) {
-    if (made >= g.most || tries > 24) break
+    if (made >= g.most || tries > 24) {
+      break
+    }
     const mid: P2 = [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2]
     if (
       st.planned.some(({ bridge: { a, b, long } }) => {
@@ -952,11 +1123,14 @@ function* cross(m: Mayor, g: Banks): Steps<number> {
           )
         )
       })
-    )
+    ) {
       continue
+    }
     tries++
     yield
-    if (footbridge(m, c.a, c.b, g.z, g.up, { opens: c.over ? undefined : channel(m, c.a, c.b, 0.4) }, c.over)) made++
+    if (footbridge(m, c.a, c.b, g.z, g.up, { opens: c.over ? undefined : channel(m, c.a, c.b, 0.4) }, c.over)) {
+      made++
+    }
   }
   return made
 }
@@ -964,41 +1138,50 @@ function* cross(m: Mayor, g: Banks): Steps<number> {
 /** Where the railway comes to water it gets a bridge as well. */
 const railBridges = (m: Mayor) => {
   const { rail, railZ } = m.level
-  if (!rail) return
+  if (!rail) {
+    return
+  }
   const n = rail.length
   const wet = rail.map(([x, y]) => {
     const g = under(m, x, y)
     return !g || g.on === 'water' || g.z < railZ - 0.3
   })
   const from = wet.indexOf(false)
-  if (from < 0) return
+  if (from < 0) {
+    return
+  }
   for (let i = 0; i < n; i++) {
     const a = (from + i) % n
-    if (wet[a] || !wet[(a + 1) % n]) continue
+    if (wet[a] || !wet[(a + 1) % n]) {
+      continue
+    }
     let k = 1
-    while (wet[(a + k) % n] && k < n) k++
+    while (wet[(a + k) % n] && k < n) {
+      k++
+    }
     i += k - 1
     // The rails are there already, and where they bend the bridge does not: it is as much wider as they leave the straight line.
-    const [p, q] = [rail[a], rail[(a + k) % n]]
-    const wide = Math.max(...Array.from({ length: k }, (_, j) => fromLine(rail[(a + j) % n], p, q)))
+    const [p, q] = [rail[a]!, rail[(a + k) % n]!]
+    const wide = Math.max(...Array.from({ length: k }, (_, j) => fromLine(rail[(a + j) % n]!, p, q)))
     plan(m, { a: p, b: q, z: railZ + 0.04, half: 0.5 + wide, load: 'rail', up: 0.04, laid: true })
   }
 }
 
 /** Over a lake, from beach to beach. `rim`: how far out in the water a cell is. */
 export const overLake = (m: Mayor, p: Plateau, rim: (n: number) => number) => {
-  for (const _ of cross(m, {
-    inside: (n) => m.f.comp[n] === p.id + 1 && rim(n) < -0.32,
-    low: (n) => m.f.comp[n] === p.id + 1,
-    box: p,
-    z: p.z,
-    up: 0.12,
-    core: p.spot,
-    most: p.area > 2600 ? 2 : 1,
-    long: 34,
-    sight: true,
-  }))
-    void _
+  atOnce(
+    cross(m, {
+      inside: (n) => m.f.comp[n] === p.id + 1 && rim(n) < -0.32,
+      low: (n) => m.f.comp[n] === p.id + 1,
+      box: p,
+      z: p.z,
+      up: 0.12,
+      core: p.spot,
+      most: p.area > 2600 ? 2 : 1,
+      long: 34,
+      sight: true,
+    }),
+  )
 }
 
 /** Footbridges in every town: over its river, its slots and its pockets. */
@@ -1008,13 +1191,15 @@ export function* footbridges(m: Mayor, regions: Array<Region>): Steps {
   // Neighbors that are level with each other count as one: the best bridges join two towns.
   for (const level of levels(m)) {
     const rs = regions.filter((r) => Math.abs(r.z - level.z) < 0.06)
-    if (!rs.length) continue
+    if (rs.length === 0) {
+      continue
+    }
     const area = rs.reduce((n, r) => n + r.ps.reduce((n, p) => n + p.area, 0), 0)
     yield* cross(m, {
       ...groundOf(m, level),
-      low: (n) => !!m.wet[n] || f.height[n] < level.z - 0.35,
+      low: (n) => !((m.wet[n] ?? 0) === 0) || f.height[n]! < level.z - 0.35,
       up: 0.12,
-      core: rs[0].core,
+      core: rs[0]!.core,
       most: Math.min(8, Math.max(2, Math.round(area / 1300))),
       long: 34,
     })
@@ -1022,15 +1207,21 @@ export function* footbridges(m: Mayor, regions: Array<Region>): Steps {
 }
 const levels = (m: Mayor): Array<Level> => {
   const st = stateOf(m)
-  if (st.levels) return st.levels
+  if (st.levels) {
+    return st.levels
+  }
   const all: Array<Level> = []
   for (const p of m.f.plateaus) {
-    if (p.area < 30 || p.step) continue
+    if (p.area < 30 || p.step) {
+      continue
+    }
     const g = all.find((q) => Math.abs(q.z - p.z) < 0.06)
     if (g) {
       g.ps.push(p)
       g.area += p.area
-    } else all.push({ z: p.z, ps: [p], area: p.area })
+    } else {
+      all.push({ z: p.z, ps: [p], area: p.area })
+    }
   }
   return (st.levels = all.sort((a, b) => b.area - a.area))
 }
@@ -1040,7 +1231,7 @@ const groundOf = (m: Mayor, level: Level) => {
     level,
     z: level.z,
     box: around(level.ps),
-    inside: (n: number) => n >= 0 && ids.has(m.f.comp[n]) && !m.wet[n],
+    inside: (n: number) => n >= 0 && ids.has(m.f.comp[n]!) && (m.wet[n] ?? 0) === 0,
   }
 }
 const around = (all: Array<Box>): Box => ({
@@ -1058,10 +1249,12 @@ export function* pondBridges(m: Mayor): Steps {
     .map((s) => ({ x: s.x, y: s.y, z: s.z, r: s.r - 0.28 }))
   let made = 0
   for (const p of ponds) {
-    if (made > 3) return
+    if (made > 3) {
+      return
+    }
     for (let i = 0; i < 8; i++) {
       yield
-      const t = ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 8 + m.luck * 3
+      const t = ((i % 2 !== 0 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 8 + m.luck * 3
       const [dx, dy] = [Math.cos(t) * p.r, Math.sin(t) * p.r]
       if (footbridge(m, [p.x - dx, p.y - dy], [p.x + dx, p.y + dy], p.z, 0.05)) {
         made++
@@ -1078,7 +1271,9 @@ export const bridged = (m: Mayor, g: Ground, h: Ground) => {
     return q.ps.some((p) => p.id === id)
   }
   return stateOf(m).planned.some(({ ask, bridge }) => {
-    if (ask.load !== 'feet' || !bridge.rails.some((id) => m.map.rails.some((r) => r.id === id && !r.dead))) return false
+    if (ask.load !== 'feet' || !bridge.rails.some((id) => m.map.rails.some((r) => r.id === id && !r.dead))) {
+      return false
+    }
     const { to, long } = frame(ask)
     const [a, b] = [to(-0.4, 0), to(long + 0.4, 0)]
     return (on(g, a) && on(h, b)) || (on(g, b) && on(h, a))
@@ -1088,28 +1283,33 @@ export const bridged = (m: Mayor, g: Ground, h: Ground) => {
 /** From ground that nothing leads to yet straight over to some that is joined, if they are level. */
 export const leap = (m: Mayor, g: Ground, h: Ground) => {
   const { f } = m
-  if (Math.abs(g.z - h.z) > 0.1) return false
+  if (Math.abs(g.z - h.z) > 0.1) {
+    return false
+  }
   const [mine, theirs] = [new Set(g.ps.map((p) => p.id)), new Set(h.ps.map((p) => p.id))]
   const free = (x: number, y: number, dx: number, dy: number, ids: Set<number>) => {
-    for (let s = 0.1; s <= 1; s += 0.24)
+    for (let s = 0.1; s <= 1; s += 0.24) {
       for (const t of [-0.3, 0, 0.3]) {
         const n = f.at(x - dx * s - dy * t, y - dy * s + dx * t)
-        if (n < 0 || !ids.has(f.comp[n] - 1) || m.occ[n] === 1 || (m.lot[n] !== -1 && m.lot[n] < -0.1)) return false
+        if (n < 0 || !ids.has(f.comp[n]! - 1) || m.occ[n] === 1 || (m.lot[n] !== -1 && m.lot[n]! < -0.1)) {
+          return false
+        }
       }
+    }
     return true
   }
   const tries: Array<{ a: P2; b: P2; long: number }> = []
   for (const p of g.ps) {
-    const rim = contours(f, (n) => (f.comp[n] === p.id + 1 ? f.dist[n] : 0), Math.min(0.4, p.inradius * 0.5), p)
+    const rim = contours(f, (n) => (f.comp[n] === p.id + 1 ? f.dist[n]! : 0), Math.min(0.4, p.inradius * 0.5), p)
       .filter((l) => l.length > 8)
       .flatMap((l) =>
         smoothLoop(resample(l, 0.8, true), 2).map((q, i, all): [P2, P2] => {
-          const [a, b] = [all[(i + all.length - 1) % all.length], all[(i + 1) % all.length]]
-          const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+          const [a, b] = [all[(i + all.length - 1) % all.length]!, all[(i + 1) % all.length]!]
+          const d = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1)
           return [q, [(b[1] - a[1]) / d, -(b[0] - a[0]) / d]]
         }),
       )
-    for (const [[x, y], [nx, ny]] of rim)
+    for (const [[x, y], [nx, ny]] of rim) {
       for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
         const [c, s] = [Math.cos(turn), Math.sin(turn)]
         const [dx, dy] = [nx * c - ny * s, nx * s + ny * c]
@@ -1120,30 +1320,43 @@ export const leap = (m: Mayor, g: Ground, h: Ground) => {
             end = open ? q : 0
             break
           }
-          if (theirs.has(id) || (mine.has(id) && !open)) continue
+          if (theirs.has(id) || (mine.has(id) && !open)) {
+            continue
+          }
           if (
             ![-0.45, 0, 0.45].every((t) => {
               const n = f.at(x + dx * q - dy * t, y + dy * q + dx * t)
-              return n < 0 || f.height[n] < g.z - 0.3 || theirs.has(f.comp[n] - 1) || mine.has(f.comp[n] - 1)
+              return n < 0 || f.height[n]! < g.z - 0.3 || theirs.has(f.comp[n]! - 1) || mine.has(f.comp[n]! - 1)
             })
-          )
+          ) {
             break
-          if (f.heightAt(x + dx * q, y + dy * q) < g.z - 0.3) open = true
+          }
+          if (f.heightAt(x + dx * q, y + dy * q) < g.z - 0.3) {
+            open = true
+          }
         }
         const b: P2 = [x + dx * end, y + dy * end]
-        if (end > 1.8 && free(x, y, dx, dy, mine) && free(...b, -dx, -dy, theirs))
+        if (end > 1.8 && free(x, y, dx, dy, mine) && free(...b, -dx, -dy, theirs)) {
           tries.push({ a: [x, y], b, long: end })
+        }
       }
+    }
   }
   tries.sort((p, q) => p.long - q.long)
   const [z, up] = [Math.max(g.z, h.z), Math.max(g.up ?? 0.12, h.up ?? 0.12)]
   // The shortest first, and then others well away from it.
   const seen: Array<P2> = []
   for (const t of tries) {
-    if (seen.length > 7) break
-    if (seen.some((q) => Math.hypot(q[0] - t.a[0], q[1] - t.a[1]) < 2.5)) continue
+    if (seen.length > 7) {
+      break
+    }
+    if (seen.some((q) => Math.hypot(q[0] - t.a[0], q[1] - t.a[1]) < 2.5)) {
+      continue
+    }
     seen.push(t.a)
-    if (footbridge(m, t.a, t.b, z, up)) return true
+    if (footbridge(m, t.a, t.b, z, up)) {
+      return true
+    }
   }
   return false
 }
@@ -1153,11 +1366,13 @@ export function* grand(m: Mayor): Steps {
   const { f, level } = m
   let [train, water] = [false, false]
   for (const g of levels(m).slice(0, 4)) {
-    if (train && water) break
+    if (train && water) {
+      break
+    }
     yield
     const banks: Banks = {
       ...groundOf(m, g),
-      low: (n) => f.height[n] > -Infinity && f.height[n] < g.z - 2,
+      low: (n) => f.height[n]! > -Infinity && f.height[n]! < g.z - 2,
       up: 0.1,
       most: 1,
       long: 58,
@@ -1167,7 +1382,9 @@ export function* grand(m: Mayor): Steps {
       ],
     }
     const all = yield* chords(m, banks)
-    if (!all.length) continue
+    if (all.length === 0) {
+      continue
+    }
     const clear = (c: Chord) =>
       !stateOf(m).planned.some(({ bridge: { a, b, long } }) =>
         overlap(
@@ -1182,11 +1399,13 @@ export function* grand(m: Mayor): Steps {
         ),
       )
     if (!train) {
-      const list = all.filter((c) => c.fits![0] && c.long > 7 && clear(c)).sort((a, b) => b.long - a.long)
+      const list = all.filter((c) => must(c.fits, 'fits')[0] && c.long > 7 && clear(c)).sort((a, b) => b.long - a.long)
       for (const c of list.slice(0, 12)) {
         yield
         const b = plan(m, { a: c.a, b: c.b, z: g.z + 0.1, half: 0.5, load: 'rail', up: 0.1, not: ['girder', 'truss'] })
-        if (!b) continue
+        if (!b) {
+          continue
+        }
         train = true
         const { to, long, angle } = frame(c)
         const k = level.kit
@@ -1196,10 +1415,14 @@ export function* grand(m: Mayor): Steps {
         ] as const) {
           k.at(...to(x, 0), g.z + 0.1, angle + turn, 0.5)
           k.put('box', 2.3, 0, -0.12, 4.6, 0.9, 0.12, '#8d8272').put('box', 4.5, 0, 0, 0.12, 0.7, 0.24, '#b63a2e')
-          for (const s of [-0.2, 0.2]) k.put('box', 2.3, s, 0.02, 4.4, 0.045, 0.05, '#c3c7cc', [0, 0, 0.35, 0.7])
-          for (let u = 0.2; u < 4.4; u += 0.4) k.put('box', u, 0, -0.01, 0.09, 0.66, 0.03, '#6a5140')
+          for (const s of [-0.2, 0.2]) {
+            k.put('box', 2.3, s, 0.02, 4.4, 0.045, 0.05, '#c3c7cc', [0, 0, 0.35, 0.7])
+          }
+          for (let u = 0.2; u < 4.4; u += 0.4) {
+            k.put('box', u, 0, -0.01, 0.09, 0.66, 0.03, '#6a5140')
+          }
           halt(k, 0.9, 4.4)
-          m.take(quad(...to(x + (turn ? -2.3 : 2.3), turn ? 0.4 : -0.4), angle, 4.8, 2.2), g.z)
+          m.take(quad(...to(x + (turn !== 0 ? -2.3 : 2.3), turn !== 0 ? 0.4 : -0.4), angle, 4.8, 2.2), g.z)
         }
         level.shuttles.push({
           a: new Vector3(...to(-4.3, 0), g.z + 0.12),
@@ -1215,14 +1438,18 @@ export function* grand(m: Mayor): Steps {
     }
     if (!water) {
       const list = all
-        .filter((c) => c.fits![1] && c.long > 6 && clear(c))
+        .filter((c) => must(c.fits, 'fits')[1] && c.long > 6 && clear(c))
         .sort((a, b) => Math.abs(a.long - 18) - Math.abs(b.long - 18))
       for (const c of list.slice(0, 12)) {
         yield
-        if (!plan(m, { a: c.a, b: c.b, z: g.z + 0.32, half: 0.42, load: 'water', up: 0.32 })) continue
+        if (!plan(m, { a: c.a, b: c.b, z: g.z + 0.32, half: 0.42, load: 'water', up: 0.32 })) {
+          continue
+        }
         water = true
         const { to, long, angle } = frame(c)
-        for (const x of [-0.85, long + 0.85]) m.take(quad(...to(x, 0), angle, 1.7, 1.5), g.z)
+        for (const x of [-0.85, long + 0.85]) {
+          m.take(quad(...to(x, 0), angle, 1.7, 1.5), g.z)
+        }
         break
       }
     }

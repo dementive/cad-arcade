@@ -1,8 +1,9 @@
+import { isMesh } from '../../../../core/surface'
+import { must } from '../../../../core/must'
 import { type FC, useEffect, useRef, useState } from 'react'
 import { Messages } from '../../ui/talk'
-import { Group, InstancedMesh, Matrix4, type Mesh, Vector3 } from 'three'
-import type { Play } from '../play'
-import { Game, type Stage } from '../play'
+import { Group, InstancedMesh, Matrix4, Vector3 } from 'three'
+import { type Play, Game, type Stage } from '../play'
 import { solidOf, type Solid } from '../solid'
 import { Bag, drop as dropAll, outdoors } from './bits'
 import { Icon } from '../../../../core/icons'
@@ -50,9 +51,10 @@ interface Best {
   orders: number
 }
 const load = (): Best => {
-  const n = { lap: {}, score: 0, run: {}, nuts: {}, drove: [], orders: 0 }
+  const n: Best = { lap: {}, score: 0, run: {}, nuts: {}, drove: [], orders: 0 }
   try {
-    return { ...n, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return typeof saved === 'object' && saved !== null ? { ...n, ...saved } : n
   } catch {
     return n
   }
@@ -63,12 +65,14 @@ export class Nuts {
   readonly group = new Group()
   list: Array<{ p: Vector3; i: number }> = []
   total = 0
-  private meshes: Array<InstancedMesh> = []
+  private readonly meshes: Array<InstancedMesh> = []
   constructor(d: Drive, mid: Vector3, had: Array<number>, n = 24) {
     const l = d.spots('car', mid, n, 6, 24, 4711)
     this.total = l.length
     l.forEach((p, i) => {
-      if (!had.includes(i)) this.list.push({ p, i })
+      if (!had.includes(i)) {
+        this.list.push({ p, i })
+      }
     })
     const six = (r: number): Array<[number, number]> =>
       Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3) * r, Math.sin((k * Math.PI) / 3) * r])
@@ -76,7 +80,7 @@ export class Nuts {
       .cut(six(0.13), -0.045, 0.09, '#ffc23c', 'metal', { rx: Math.PI / 2, bevel: 0.012, y: 0.045 })
       .tin(0, 0, -0.049, 0.066, 0.098, '#3a2a10', 'matte', { rx: Math.PI / 2, n: 20 })
       .done(true, 1)
-    for (const o of [...one.children] as Array<Mesh>) {
+    for (const o of one.children.filter(isMesh)) {
       const m = new InstancedMesh(o.geometry, o.material, Math.max(1, l.length))
       m.frustumCulled = false
       m.castShadow = m.receiveShadow = true
@@ -87,16 +91,20 @@ export class Nuts {
   step(t: number, at: Vector3, r: number): number {
     let got = -1
     let n = 0
-    for (const q of [...this.list]) {
+    for (const q of this.list) {
       const far = Math.hypot(q.p.x - at.x, q.p.y - at.y)
       if (far < r && Math.abs(q.p.z - at.z) < 0.9) {
         this.list = this.list.filter((e) => e !== q)
         got = q.i
         continue
       }
-      if (far > 45) continue
-      _m.makeRotationZ(t * 2.2 + q.i).setPosition(q.p.x, q.p.y, q.p.z + 0.26 + Math.sin(t * 2.6 + q.i) * 0.02)
-      for (const m of this.meshes) m.setMatrixAt(n, _m)
+      if (far > 45) {
+        continue
+      }
+      m_.makeRotationZ(t * 2.2 + q.i).setPosition(q.p.x, q.p.y, q.p.z + 0.26 + Math.sin(t * 2.6 + q.i) * 0.02)
+      for (const m of this.meshes) {
+        m.setMatrixAt(n, m_)
+      }
       n++
     }
     for (const m of this.meshes) {
@@ -106,15 +114,35 @@ export class Nuts {
     return got
   }
 }
-const _m = new Matrix4()
+const m_ = new Matrix4()
 
+/** Where the speech bubbles go, and a new look at them twice a second. */
+const useBubbles = (says: Bubbles) => {
+  'use no memo' // hands its element to the live game
+  const ref = useRef<HTMLDivElement>(null)
+  const [, set] = useState(0)
+  useEffect(() => {
+    says.el = ref.current
+    const t = setInterval(() => set((n) => n + 1), 500)
+    return () => {
+      clearInterval(t)
+      says.el = null
+    }
+  }, [says])
+  return ref
+}
+
+// oxlint-disable-next-line react/prefer-function-component -- a game that owns live state; only its HUD is a component
 class Free extends Game {
   drive: Drive
   eye: Eye
   says = new Bubbles()
   best = load()
   nuts: Nuts
-  dares: Dares
+  private readonly dared: Dares | undefined
+  private get dares(): Dares {
+    return must(this.dared, 'dares')
+  }
   part: string
   kind: Kind = 'car'
   can: Array<Kind>
@@ -127,8 +155,8 @@ class Free extends Game {
   bar = false
   private still = 0
   done: { text: string; sub: string } | null = null
-  private taken: { taken?: boolean } | null = null
-  private off: Array<() => void> = []
+  private readonly taken: { taken?: boolean | undefined } | null = null
+  private readonly off: Array<() => void> = []
   chase: Chase | null = null
   private wide = 1
   private aside = 0
@@ -138,11 +166,10 @@ class Free extends Game {
   private freeze = 0
   /** Until it looks again who else is here. */
   private ask = 0
-  constructor(
-    stage: Stage,
-    readonly solid: Solid,
-  ) {
+  readonly solid: Solid
+  constructor(stage: Stage, solid: Solid) {
     super(stage)
+    this.solid = solid
     const { world, camera, el } = stage
     outdoors(world.u)
     this.look = anybody(Math.floor(Math.random() * 900))
@@ -151,27 +178,33 @@ class Free extends Game {
     this.eye = new Eye(camera, solid)
     this.part = `${world.part.size.x.toFixed(1)}-${world.part.size.y.toFixed(1)}-${world.part.size.z.toFixed(1)}`
     const from = world.wheel
-    const sim = [...world.towns].sort((a, b) => b.sim.map.buildings.length - a.sim.map.buildings.length)[0].sim
+    const sim = [...world.towns].sort((a, b) => b.sim.map.buildings.length - a.sim.map.buildings.length)[0]!.sim
     const mid = new Vector3()
     // In front of a shop, one with a road to it.
     const doors = sim.map.buildings.filter((q) => ['shop', 'cafe', 'office', 'civic'].includes(q.use))
     let near = Infinity
-    for (const b of doors.length ? doors.slice(0, 60) : sim.map.buildings.slice(0, 60)) {
+    for (const b of doors.length !== 0 ? doors.slice(0, 60) : sim.map.buildings.slice(0, 60)) {
       const q = new Vector3(b.door.x, b.door.y, b.door.z)
       const d = this.drive.lane(q)?.d ?? 1e6
       if (d < near) {
         near = d
         mid.copy(q)
       }
-      if (d < 6) break
+      if (d < 6) {
+        break
+      }
     }
-    if (near === Infinity) mid.copy(world.part.center).setZ(world.part.max.z)
-    if (from) mid.copy(from.p)
+    if (near === Infinity) {
+      mid.copy(world.part.center).setZ(world.part.max.z)
+    }
+    if (from) {
+      mid.copy(from.p)
+    }
     this.drive.build([mid], 12)
     this.nuts = new Nuts(this.drive, mid, this.best.nuts[this.part] ?? [])
     this.drive.root.add(this.nuts.group)
-    this.can = ALL.filter((k) => k !== 'train' || this.drive.rail).filter(
-      (k) => k !== 'boat' || this.drive.place('boat', mid),
+    this.can = ALL.filter((k) => k !== 'train' || this.drive.rail !== null).filter(
+      (k) => k !== 'boat' || this.drive.place('boat', mid) !== null,
     )
     this.drive.onBack = (why) =>
       this.say(
@@ -184,19 +217,25 @@ class Free extends Game {
     this.drive.onRun = (r) => {
       if (r.what === 'lap') {
         const was = this.best.lap[this.part]
-        const first = !was || r.t < was
-        if (first) this.best.lap[this.part] = Math.round(r.t * 10) / 10
+        const had = was ?? 0
+        const first = had === 0 || r.t < had
+        if (first) {
+          this.best.lap[this.part] = Math.round(r.t * 10) / 10
+        }
         this.drive.score += Math.round(r.score * 1500)
         this.done = {
-          text: first && was ? 'Track record' : `${r.t.toFixed(1)} s around`,
+          text: first && had !== 0 ? 'Track record' : `${r.t.toFixed(1)} s around`,
           sub: first
-            ? was
-              ? `${r.t.toFixed(1)} s. It was ${was}`
+            ? had !== 0
+              ? `${r.t.toFixed(1)} s. It was ${had}`
               : 'The first one is always a record'
-            : `The record is ${was} s`,
+            : `The record is ${had} s`,
         }
-        if (first) sfx.win()
-        else sfx.up()
+        if (first) {
+          sfx.win()
+        } else {
+          sfx.up()
+        }
         this.save()
         this.tell()
         setTimeout(() => {
@@ -213,8 +252,11 @@ class Free extends Game {
         text: r.t < r.par * 0.7 ? 'Rapid move' : r.t < r.par ? 'In tolerance' : 'Delivered. Eventually',
         sub: `${r.t.toFixed(1)} s · +${s}${s > was ? ' · your best' : ''}`,
       }
-      if (s > was) sfx.win()
-      else sfx.up()
+      if (s > was) {
+        sfx.win()
+      } else {
+        sfx.up()
+      }
       this.save()
       this.tell()
       setTimeout(() => {
@@ -234,35 +276,48 @@ class Free extends Game {
       from.v.taken = true
     }
     // Nowhere to stand here: then on any road there is, and without roads in the air.
-    if (!this.drive.rig)
+    if (!this.seated()) {
       for (const { sim: q } of world.towns) {
         const l = q.net.lanes.find((o) => !o.turn && o.t.length > 1.5 && !q.net.dark(o))
-        if (!l) continue
+        if (!l) {
+          continue
+        }
         const o = l.t.at(l.t.length / 2, { x: 0, y: 0, z: 0, dx: 1, dy: 0 })
         this.get('car', new Vector3(o.x, o.y, o.z))
-        if (this.drive.rig) break
+        if (this.seated()) {
+          break
+        }
       }
-    if (!this.drive.rig) this.get('heli', mid)
-    this.dares = new Dares(this.drive, this.best.orders)
+    }
+    if (!this.seated()) {
+      this.get('heli', mid)
+    }
+    this.dared = new Dares(this.drive, this.best.orders)
     this.talk.say(this.dares.text.title)
     this.drive.onHit = (v) => {
-      if (v > 0.6) this.dares.hit()
-      if (v > 1.4) this.rude += 0.8
+      if (v > 0.6) {
+        this.dares.hit()
+      }
+      if (v > 1.4) {
+        this.rude += 0.8
+      }
     }
     this.drive.onScare = () => {
       this.rude += 1
     }
     let held: { x: number; y: number } | null = null
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => {
-      el.addEventListener(k, f as EventListener, { passive: false })
-      this.off.push(() => el.removeEventListener(k, f as EventListener))
+      el.addEventListener(k, f, { passive: false })
+      this.off.push(() => el.removeEventListener(k, f))
     }
     on('pointerdown', (e) => {
       held = { x: e.clientX, y: e.clientY }
       el.setPointerCapture(e.pointerId)
     })
     on('pointermove', (e) => {
-      if (!held) return
+      if (!held) {
+        return
+      }
       this.eye.drag(e.clientX - held.x, e.clientY - held.y)
       held = { x: e.clientX, y: e.clientY }
     })
@@ -277,7 +332,7 @@ class Free extends Game {
   zoom = 1
   /** All vehicles, to choose from. */
   garage = false
-  private thumb = new Thumb()
+  private readonly thumb = new Thumb()
   private get roads() {
     return !['heli', 'boat', 'train'].includes(this.kind)
   }
@@ -292,21 +347,30 @@ class Free extends Game {
       /* Private window. */
     }
   }
-  get(kind: Kind, near: Vector3, at?: { p: Vector3; h: number; color?: string; own?: Own }) {
+  /** Whether the vehicle has been put on the road. */
+  private seated() {
+    return this.drive.rig !== null
+  }
+  get(kind: Kind, near: Vector3, at?: { p: Vector3; h: number; color?: string | undefined; own?: Own | undefined }) {
     const p = at && kind !== 'train' ? at : this.drive.place(kind, near)
-    if (!p) return sfx.no()
+    if (!p) {
+      sfx.no()
+      return
+    }
     this.kind = kind
     const r = this.drive.take(kind, this.look, p.p, p.h, at?.color, at?.own)
-    if (!this.best.drove.includes(kind)) this.best.drove.push(kind)
+    if (!this.best.drove.includes(kind)) {
+      this.best.drove.push(kind)
+    }
     this.eye.snap(r.p, r.h)
-    this.dares?.suit()
+    this.dared?.suit()
     this.eye.pitch = 0.3
     this.drove = this.tipAt = 0
     this.tell()
   }
   next(n: number) {
     const i = this.can.indexOf(this.kind)
-    this.get(this.can[(i + n + this.can.length) % this.can.length], this.drive.rig!.p)
+    this.get(this.can[(i + n + this.can.length) % this.can.length]!, must(this.drive.rig, 'rig').p)
     sfx.click()
   }
   /** Once around the town, as near to the edge as there are roads. */
@@ -317,23 +381,27 @@ class Free extends Game {
       this.tell()
       return
     }
-    const r = d.rig!
+    const r = must(d.rig, 'rig')
     const { net } = d.near(r.p).sim
     const o = { x: 0, y: 0, z: 0, dx: 1, dy: 0 }
     const all: Array<Vector3> = []
-    for (const l of net.lanes)
-      if (!l.turn && !net.dark(l))
+    for (const l of net.lanes) {
+      if (!l.turn && !net.dark(l)) {
         for (let s = 0.8; s < l.t.length - 0.6; s += 1.6) {
           l.t.at(s, o)
           all.push(new Vector3(o.x, o.y, o.z))
         }
-    const mid = all.reduce((m, p) => m.add(p), new Vector3()).divideScalar(all.length || 1)
+      }
+    }
+    const mid = all.reduce((m, p) => m.add(p), new Vector3()).divideScalar(all.length !== 0 ? all.length : 1)
     const N = 12
     const rim: Array<{ p: Vector3; k: number } | null> = Array.from({ length: N }, () => null)
     for (const p of all) {
       const k = Math.hypot(p.x - mid.x, p.y - mid.y)
       const i = Math.floor(((Math.atan2(p.y - mid.y, p.x - mid.x) / (Math.PI * 2) + 1) % 1) * N)
-      if (k > (rim[i]?.k ?? 3) && d.clear(p.x, p.y, p.z)) rim[i] = { p, k }
+      if (k > (rim[i]?.k ?? 3) && d.clear(p.x, p.y, p.z)) {
+        rim[i] = { p, k }
+      }
     }
     // The way one is looking anyway.
     const side = (r.p.x - mid.x) * Math.sin(r.h) - (r.p.y - mid.y) * Math.cos(r.h) >= 0 ? 1 : -1
@@ -343,13 +411,20 @@ class Free extends Game {
     for (let q = 1; q <= N; q++) {
       const p = rim[(from + side * q + N * 2) % N]?.p
       const was = stops.at(-1) ?? r.p
-      if (!p || p.distanceTo(was) < 5) continue
+      if (!p || p.distanceTo(was) < 5) {
+        continue
+      }
       const way = d.far(this.kind, was, p)
-      if (!d.roadsAt(was).line(was, p) || way > p.distanceTo(was) * 2.6 + 6) continue
+      if (!d.roadsAt(was).line(was, p) || way > p.distanceTo(was) * 2.6 + 6) {
+        continue
+      }
       stops.push(p)
       far += way
     }
-    if (stops.length < 4) return this.say('No lap possible here')
+    if (stops.length < 4) {
+      this.say('No lap possible here')
+      return
+    }
     d.start(new Run(stops, 4 + (far * 1.5) / (r.spec.top * 0.66), 'lap'))
     sfx.good()
     this.tell()
@@ -361,13 +436,16 @@ class Free extends Game {
       this.tell()
       return
     }
-    const r = d.rig!
+    const r = must(d.rig, 'rig')
     const n = this.kind === 'train' ? 3 : 5
     const l = d.spots(this.kind, r.p, n, this.kind === 'heli' ? 14 : 9, this.kind === 'heli' ? 34 : 24)
-    if (l.length < 2) return this.say('No parcels around here')
+    if (l.length < 2) {
+      this.say('No parcels around here')
+      return
+    }
     let far = 0
     l.forEach((p, i) => {
-      far += d.far(this.kind, i ? l[i - 1] : r.p, p)
+      far += d.far(this.kind, i !== 0 ? l[i - 1]! : r.p, p)
     })
     d.start(
       new Run(
@@ -388,7 +466,7 @@ class Free extends Game {
       ? '[Space] up, [C] down'
       : this.kind === 'train'
         ? '[Space] brake'
-        : SPECS[this.kind].hop
+        : (SPECS[this.kind].hop ?? 0) !== 0
           ? '[Space] jump'
           : this.kind === 'digger'
             ? '[Space] dig'
@@ -397,14 +475,26 @@ class Free extends Game {
   private tips(dt: number, driving: boolean, stuck: boolean) {
     const { keys } = this.stage
     const { talk } = this
-    if (driving) talk.done('[W] [A] [S] [D] to drive')
-    if (keys.down('Space')) talk.done(this.slide)
-    if (keys.down('ShiftLeft', 'ShiftRight')) talk.done('[Shift] rapid')
-    if (keys.down('KeyH')) talk.done('[H] horn')
-    if (keys.down('KeyR')) talk.done('[R] if you are stuck')
+    if (driving) {
+      talk.done('[W] [A] [S] [D] to drive')
+    }
+    if (keys.down('Space')) {
+      talk.done(this.slide)
+    }
+    if (keys.down('ShiftLeft', 'ShiftRight')) {
+      talk.done('[Shift] rapid')
+    }
+    if (keys.down('KeyH')) {
+      talk.done('[H] horn')
+    }
+    if (keys.down('KeyR')) {
+      talk.done('[R] if you are stuck')
+    }
     this.stuck = stuck ? this.stuck + dt : 0
     // Eight seconds is as long as one stays: the next comes after.
-    if (this.drove < this.tipAt) return
+    if (this.drove < this.tipAt) {
+      return
+    }
     const list: Array<[number, string]> = [
       [0, '[W] [A] [S] [D] to drive'],
       [10, this.slide],
@@ -416,13 +506,17 @@ class Free extends Game {
       talk.ask(next[1])
       this.tipAt = next[0] + 9
     }
-    if (this.stuck > 2.5) talk.ask('[R] if you are stuck')
+    if (this.stuck > 2.5) {
+      talk.ask('[R] if you are stuck')
+    }
   }
   frame(dt: number) {
     const { keys, camera, el, world } = this.stage
-    if (develop(this.stage.gl, world, this.can)) this.tell()
+    if (develop(this.stage.gl, world, this.can)) {
+      this.tell()
+    }
     const d = this.drive
-    const r = d.rig!
+    const r = must(d.rig, 'rig')
     const heli = this.kind === 'heli'
     const go = {
       x: keys.x(),
@@ -432,9 +526,13 @@ class Free extends Game {
       boost: keys.down('ShiftLeft', 'ShiftRight'),
       up: heli ? (keys.down('Space') ? 1 : 0) - (keys.down('KeyC', 'ControlLeft') ? 1 : 0) : 0,
     }
-    if (r.spec.hop) go.hand = keys.down('Space') && r.air < 0.05 && Math.abs(go.x) > 0
-    const driving = !!(go.y || go.x)
-    if (driving) this.drove += dt
+    if ((r.spec.hop ?? 0) !== 0) {
+      go.hand = keys.down('Space') && r.air < 0.05 && Math.abs(go.x) > 0
+    }
+    const driving = go.y !== 0 || go.x !== 0
+    if (driving) {
+      this.drove += dt
+    }
     this.tips(dt, driving, go.y > 0 && r.speed < 0.3)
     // The bar of vehicles: open while the car stands, gone as soon as it goes.
     if (driving) {
@@ -446,18 +544,30 @@ class Free extends Game {
     } else if (r.speed < 0.1 && !this.bar && (this.still += dt) > 3) {
       this.bar = true
       this.tell()
-    } else if (r.speed >= 0.1) this.still = 0
+    } else if (r.speed >= 0.1) {
+      this.still = 0
+    }
     if ((this.freeze -= dt) > 0) {
       go.x = go.y = 0
       go.hand = !heli
       go.boost = false
     }
     d.step(dt, go)
-    if (keys.hit('KeyQ')) this.next(-1)
-    if (keys.hit('KeyE')) this.next(1)
-    if (keys.hit('KeyP')) this.parcels()
-    if (keys.hit('KeyL') && this.roads) this.lap()
-    if (keys.hit('KeyR')) r.rescue('stuck')
+    if (keys.hit('KeyQ')) {
+      this.next(-1)
+    }
+    if (keys.hit('KeyE')) {
+      this.next(1)
+    }
+    if (keys.hit('KeyP')) {
+      this.parcels()
+    }
+    if (keys.hit('KeyL') && this.roads) {
+      this.lap()
+    }
+    if (keys.hit('KeyR')) {
+      r.rescue('stuck')
+    }
     hear(camera)
     this.thumb.step(dt, keys.hit('KeyH') || keys.down('KeyH'), this.kind, r)
     if (keys.hit('KeyN')) {
@@ -489,7 +599,7 @@ class Free extends Game {
       sfx.coin(3)
       d.fx.burst(r.p.x, r.p.y, r.p.z + 0.4, 18)
       this.save()
-      if (!this.nuts.list.length) {
+      if (this.nuts.list.length === 0) {
         sfx.win()
         this.say('Every golden nut found')
       }
@@ -501,26 +611,29 @@ class Free extends Game {
     if ((this.ask -= dt) < 0) {
       this.ask = 0.15
       const l: Array<number> = []
-      for (const t of world.towns)
-        for (const c of t.sim.cars.list)
+      for (const t of world.towns) {
+        for (const c of t.sim.cars.list) {
           if (
             c.state !== 'off' &&
             !c.taken &&
             Math.abs(c.x - r.p.x) < 6 &&
             Math.abs(c.y - r.p.y) < 6 &&
             Math.abs(c.z - r.p.z) < 2
-          )
+          ) {
             l.push(c.x, c.y, c.z)
+          }
+        }
+      }
       this.eye.others = l
     }
     // Room for who is behind you.
     this.wide += ((this.chase ? 1.45 : 1) - this.wide) * (1 - Math.exp(-dt * 2.2))
     const [fx, fy] = v > 1 && r.f > 0 ? [r.v.x, r.v.y] : [Math.cos(r.h), Math.sin(r.h)]
     // From behind one would not see what it digs.
-    this.aside += ((r.dig ? 1 : 0) - this.aside) * (1 - Math.exp(-dt * (r.dig ? 6 : 1.1)))
-    if (this.kind === 'train')
+    this.aside += ((r.dig !== 0 ? 1 : 0) - this.aside) * (1 - Math.exp(-dt * (r.dig !== 0 ? 6 : 1.1)))
+    if (this.kind === 'train') {
       this.eye.ride(dt, trackOf(this.solid, world), r.s, this.zoom, Math.min(1.2, v / r.spec.top))
-    else
+    } else {
       this.eye.follow(
         dt,
         r.p,
@@ -529,6 +642,7 @@ class Free extends Game {
         r.spec.lift,
         r.spec.far * this.zoom * this.wide,
       )
+    }
     if (d.shake > 0.02) {
       camera.position.x += (Math.random() - 0.5) * d.shake * 0.06
       camera.position.z += (Math.random() - 0.5) * d.shake * 0.06
@@ -549,40 +663,50 @@ class Free extends Game {
       !this.chase &&
       land &&
       !d.run &&
-      ((this.rude > 5 && this.calm < 0) || (this.dares.now.id === 'lose' && this.calm < 16)) &&
-      (Chase.can(d) || !(this.calm = 17))
+      ((this.rude > 5 && this.calm < 0) || (this.dares.now.id === 'lose' && this.calm < 16))
     ) {
-      this.chase = new Chase(d)
-      this.rude = 0
-      this.say('Inspection is after you')
+      if (Chase.can(d)) {
+        this.chase = new Chase(d)
+        this.rude = 0
+        this.say('Inspection is after you')
+      } else {
+        this.calm = 17
+      }
     }
     const c = this.chase
-    if (!c) return
-    if (!land) c.over = 'lost'
+    if (!c) {
+      return
+    }
+    if (!land) {
+      c.over = 'lost'
+    }
     c.step(dt)
     d.after = c.over ? null : c
-    if (!c.over) return
+    if (!c.over) {
+      return
+    }
     if (c.over === 'lost') {
       d.lost++
       d.score += 500
       if (this.dares.now.id !== 'lose') {
-        this.done = { text: 'Lost them', sub: `${LOST[Math.floor(Math.random() * LOST.length)]} · +500` }
+        this.done = { text: 'Lost them', sub: `${LOST[Math.floor(Math.random() * LOST.length)]!} · +500` }
         sfx.win()
       }
     } else {
       this.freeze = 1.6
       d.chain = { pts: 0, mult: 0, t: 0 }
-      this.done = { text: 'Held for measuring', sub: HELD[Math.floor(Math.random() * HELD.length)] }
+      this.done = { text: 'Held for measuring', sub: HELD[Math.floor(Math.random() * HELD.length)]! }
       sfx.bad()
     }
     const { done } = this
-    if (done)
+    if (done) {
       setTimeout(() => {
         if (this.done === done) {
           this.done = null
           this.tell()
         }
       }, 3000)
+    }
     c.end()
     this.chase = null
     this.calm = 22
@@ -590,19 +714,14 @@ class Free extends Game {
     this.tell()
   }
   Hud: FC = () => {
+    // 'use no memo': reads the live game while drawing.
+    'use no memo'
     this.use()
-    const ref = useRef<HTMLDivElement>(null)
-    const [, set] = useState(0)
-    useEffect(() => {
-      this.says.el = ref.current
-      const t = setInterval(() => set((n) => n + 1), 500)
-      return () => {
-        clearInterval(t)
-        this.says.el = null
-      }
-    }, [])
+    // oxlint-disable-next-line react-hooks/rules-of-hooks -- the HUD is a component kept as a field of the game
+    const ref = useBubbles(this.says)
     const s = SPECS[this.kind]
     const running = !!this.drive.run
+    const lap = this.best.lap[this.part] ?? 0
     const got = this.nuts.total - this.nuts.list.length
     const photo = (k: Kind, w: number) => {
       const u = pictures.get(k)
@@ -627,7 +746,7 @@ class Free extends Game {
                 on={k === this.kind}
                 onClick={() => {
                   this.garage = false
-                  this.get(k, this.drive.rig!.p)
+                  this.get(k, must(this.drive.rig, 'rig').p)
                   sfx.click()
                 }}
               />
@@ -636,6 +755,7 @@ class Free extends Game {
         )}
         {!this.bar && !running && (
           <button
+            type="button"
             className="ride-pill"
             aria-label="Vehicles and runs"
             title="Vehicles and runs"
@@ -653,6 +773,7 @@ class Free extends Game {
         {this.bar && (
           <Dock label="Vehicles">
             <button
+              type="button"
               className="step"
               aria-label="The one before (Q)"
               title="The one before (Q)"
@@ -662,6 +783,7 @@ class Free extends Game {
               <kbd>Q</kbd>
             </button>
             <button
+              type="button"
               className="dock-ride"
               aria-expanded={this.garage}
               title="All vehicles"
@@ -675,6 +797,7 @@ class Free extends Game {
               <b>{this.drive.rig?.name ?? s.name}</b>
             </button>
             <button
+              type="button"
               className="step"
               aria-label="The next one (E)"
               title="The next one (E)"
@@ -701,7 +824,7 @@ class Free extends Game {
                 icon={<Icon n="flag-checkered" tone="sky" size={28} />}
                 label="Lap"
                 hot="L"
-                title={this.best.lap[this.part] ? `The record is ${this.best.lap[this.part]} s` : 'Once around'}
+                title={lap !== 0 ? `The record is ${lap} s` : 'Once around'}
                 onClick={() => this.lap()}
               />
             )}
@@ -722,31 +845,41 @@ class Free extends Game {
       </div>
     )
   }
-  back() {
-    if (!this.garage) return false
+  override back() {
+    if (!this.garage) {
+      return false
+    }
     this.garage = false
     this.tell()
     return true
   }
-  get help(): Array<[string, string]> {
+  override get help(): Array<[string, string]> {
     const k = this.kind
     return [
       ['W A S D', 'Drive'],
       [
         'Space',
-        k === 'heli' ? 'Up' : k === 'train' ? 'Brake' : SPECS[k].hop ? 'Jump' : k === 'digger' ? 'Dig' : 'Slide',
+        k === 'heli'
+          ? 'Up'
+          : k === 'train'
+            ? 'Brake'
+            : (SPECS[k].hop ?? 0) !== 0
+              ? 'Jump'
+              : k === 'digger'
+                ? 'Dig'
+                : 'Slide',
       ],
-      ...(k === 'heli' ? [['C', 'Down'] as [string, string]] : []),
+      ...(k === 'heli' ? [['C', 'Down'] satisfies [string, string]] : []),
       ['Shift', 'Rapid'],
       ['H', 'Horn'],
       ['R', 'Back to the last good spot'],
       ['Q E', 'Another vehicle'],
       ['P', 'Parcels'],
-      ...(this.roads ? [['L', 'Once around the town'] as [string, string]] : []),
+      ...(this.roads ? [['L', 'Once around the town'] satisfies [string, string]] : []),
       ['N', 'Another dare'],
     ]
   }
-  get pause() {
+  override get pause() {
     const { title, how } = this.dares.text
     return {
       note: `Dare: ${title}${how ? `, ${how}` : ''}`,
@@ -760,12 +893,16 @@ class Free extends Game {
       },
     }
   }
-  end() {
+  override end() {
     this.chase?.end()
     this.thumb.stop()
     this.save()
-    for (const f of this.off) f()
-    if (this.taken) this.taken.taken = false
+    for (const f of this.off) {
+      f()
+    }
+    if (this.taken) {
+      this.taken.taken = false
+    }
     this.stage.world.wheel = null
     this.says.clear()
     dropAll(this.nuts.group)

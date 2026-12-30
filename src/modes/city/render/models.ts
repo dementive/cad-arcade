@@ -2,6 +2,7 @@
  * Everything that moves, as geometry with its own paint (see `moverMaterial`). x is forward, z is up, wheels at z = 0.
  * White paint takes the instance's colour, GLASS shines like glass, and CABIN is glass with a light on behind it at night.
  */
+import { must } from '../../../core/must'
 import { standing } from '../people/still'
 import {
   BufferAttribute,
@@ -9,12 +10,15 @@ import {
   type ColorRepresentation,
   CylinderGeometry,
   LatheGeometry,
+  Quaternion,
   TorusGeometry,
   Vector2,
+  Vector3,
 } from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GEAR } from '../world/flight'
 import { paint } from './kit'
+const Z = new Vector3(0, 0, 1)
 const WHITE = '#ffffff'
 const GLASS = '#121a28'
 /** Paint alpha for windows of things with people in them. */
@@ -29,7 +33,7 @@ export const merge = (l: Array<BufferGeometry>) =>
         g.deleteAttribute('uv')
         return g.index ? g.toNonIndexed() : g
       }),
-    )!,
+    ),
     1e-4,
   )
 export const faces = (
@@ -44,8 +48,8 @@ export const faces = (
     new BufferAttribute(
       new Float32Array(
         f
-          .flatMap((q) => Array.from({ length: q.length - 2 }, (_, i) => [q[0], q[i + 1], q[i + 2]]).flat())
-          .flatMap((i) => v[i]),
+          .flatMap((q) => Array.from({ length: q.length - 2 }, (_, i) => [q[0]!, q[i + 1]!, q[i + 2]!]).flat())
+          .flatMap((i) => must(v[i], 'corner')),
       ),
       3,
     ),
@@ -113,8 +117,11 @@ export const pull = (
     profile.map(([y, z]): [number, number, number] => [x, y * sy, z * sz + dz]),
   )
   const f: Array<Array<number>> = []
-  for (let s = 0; s + 1 < stations.length; s++)
-    for (let i = 0; i < n; i++) f.push([s * n + i, (s + 1) * n + i, (s + 1) * n + ((i + 1) % n), s * n + ((i + 1) % n)])
+  for (let s = 0; s + 1 < stations.length; s++) {
+    for (let i = 0; i < n; i++) {
+      f.push([s * n + i, (s + 1) * n + i, (s + 1) * n + ((i + 1) % n), s * n + ((i + 1) % n)])
+    }
+  }
   f.push(
     Array.from({ length: n }, (_, i) => i),
     Array.from({ length: n }, (_, i) => (stations.length - 1) * n + n - 1 - i),
@@ -126,12 +133,14 @@ const wheel = (x: number, y: number, r: number, w = 0.05) => [
   paint(new CylinderGeometry(r * 0.55, r * 0.55, w + 0.008, 6).translate(x, y, r), '#a8adb0'),
 ]
 const wheels = (l: number, w: number, r = 0.075) =>
-  [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].flatMap(([a, b]) => wheel(a * l, b * w, r))
+  (
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const
+  ).flatMap(([a, b]) => wheel(a * l, b * w, r))
 /** Paint alphas for lights that go on and off: see `moverMaterial`. */
 const [LEFT, RIGHT, BRAKE, BLUE, BLUE2, HEAD] = [-11, -12, -13, -14, -15, -16]
 const AMBER = '#8a4210'
@@ -341,8 +350,11 @@ export const boatGeometry = () => {
     [x, w, top],
   ])
   const f: Array<Array<number>> = [[0, 3, 2, 1]]
-  for (let r = 0; r + 1 < ribs.length; r++)
-    for (let i = 0; i < 3; i++) f.push([r * 4 + i, r * 4 + i + 1, (r + 1) * 4 + i + 1, (r + 1) * 4 + i])
+  for (let r = 0; r + 1 < ribs.length; r++) {
+    for (let i = 0; i < 3; i++) {
+      f.push([r * 4 + i, r * 4 + i + 1, (r + 1) * 4 + i + 1, (r + 1) * 4 + i])
+    }
+  }
   const deck = ribs.map(([x, w, top]): [number, number, number, number] => [x, w * 0.9, top - 0.035, 0])
   const dv: Array<[number, number, number]> = deck.flatMap(([x, w, z]): Array<[number, number, number]> => [
     [x, -w, z],
@@ -413,7 +425,7 @@ export const brollyGeometry = () => {
     new BufferAttribute(
       new Float32Array(
         p.flatMap(([x, y], i) => {
-          const [u, v] = p[(i + 1) % 8]
+          const [u, v] = p[(i + 1) % 8]!
           return [
             x * 0.6,
             y * 0.6,
@@ -552,13 +564,15 @@ export const planeGeometry = () => {
     ),
     slab(1.42, 0, 0.09, 0.22, 0.3, 0.1, 0.2, 0.09, GLASS, 0, -0.06),
     box(1.5, 0, -0.17, 0.05, 0.12, 0.05, '#fff4d6', 1.9),
-    ...[
-      [1.1, 0],
-      [-0.2, 0.3],
-      [-0.2, -0.3],
-    ].flatMap(([x, y]) => [
+    ...(
+      [
+        [1.1, 0],
+        [-0.2, 0.3],
+        [-0.2, -0.3],
+      ] as const
+    ).flatMap(([x, y]) => [
       box(x, y, -0.4, 0.045, 0.045, 0.2, STEEL),
-      ...(y ? [-0.045, 0.045] : [0]).flatMap((v) =>
+      ...(y !== 0 ? [-0.045, 0.045] : [0]).flatMap((v) =>
         wheel(x, y + v, 0.07, 0.05).map((g) => g.translate(0, 0, -GEAR.down)),
       ),
     ]),
@@ -590,15 +604,16 @@ export const jibGeometry = () => {
       new CylinderGeometry(t, t, l, 4)
         .rotateZ(-Math.PI / 2)
         .rotateY(-Math.atan2(b[2] - a[2], b[0] - a[0]))
-        .translate(m[0], m[1], m[2]),
+        .translate(m[0]!, m[1]!, m[2]!),
       y,
     )
   }
-  for (let i = 0; i < 16; i++)
+  for (let i = 0; i < 16; i++) {
     parts.push(
-      bar([i * 0.3 - 0.3, (i % 2 ? 1 : -1) * 0.05, 0.015], [i * 0.3, 0, 0.25], 0.011),
-      bar([i * 0.3, 0, 0.25], [i * 0.3 + 0.3, (i % 2 ? 1 : -1) * 0.05, 0.015], 0.011),
+      bar([i * 0.3 - 0.3, (i % 2 !== 0 ? 1 : -1) * 0.05, 0.015], [i * 0.3, 0, 0.25], 0.011),
+      bar([i * 0.3, 0, 0.25], [i * 0.3 + 0.3, (i % 2 !== 0 ? 1 : -1) * 0.05, 0.015], 0.011),
     )
+  }
   // Stays from the peak.
   parts.push(bar([0, 0, 1.03], [3.4, 0, 0.26], 0.01), bar([0, 0, 1.03], [-1.8, 0, 0.05], 0.01))
   return merge(parts)
@@ -610,12 +625,14 @@ export const gondolaGeometry = () =>
     slab(0, 0, -0.66, 0.44, 0.44, 0.6, 0.6, 0.12, WHITE),
     box(0, 0, -0.54, 0.6, 0.6, 0.07, WHITE),
     box(0, 0, -0.47, 0.54, 0.54, 0.2, GLASS, CABIN),
-    ...[
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ].map(([x, y]) => box(x * 0.27, y * 0.27, -0.47, 0.03, 0.03, 0.2, WHITE)),
+    ...(
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const
+    ).map(([x, y]) => box(x * 0.27, y * 0.27, -0.47, 0.03, 0.03, 0.2, WHITE)),
     slab(0, 0, -0.27, 0.66, 0.66, 0.36, 0.36, 0.1, WHITE),
     box(0, 0, -0.17, 0.05, 0.05, 0.17, STEEL),
     box(0, 0, -0.03, 0.06, 0.8, 0.05, STEEL),
@@ -659,3 +676,26 @@ export const farWagon = () =>
     box(0, 0, 0.3, 1.74, 0.49, 0.16, GLASS, CABIN),
     box(0, 0, 0.46, 1.76, 0.46, 0.12, WHITE),
   ])
+
+/** A round bar from one place to another. */
+export const bar = (
+  a: [number, number, number],
+  b: [number, number, number],
+  r0: number,
+  r1: number,
+  color: string,
+  code = 0,
+  sides = 6,
+) => {
+  const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+  const l = d.length()
+  return paint(
+    new CylinderGeometry(r1, r0, l, sides)
+      .rotateX(Math.PI / 2)
+      .translate(0, 0, l / 2)
+      .applyQuaternion(new Quaternion().setFromUnitVectors(Z, d.divideScalar(l)))
+      .translate(...a),
+    color,
+    code,
+  )
+}

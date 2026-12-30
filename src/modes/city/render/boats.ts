@@ -3,8 +3,8 @@ import { sitting } from '../people/still'
 import { type BufferGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, TorusGeometry } from 'three'
 import { crew } from '../biomes/kits/rolling'
 import { paint } from './kit'
-import { box, faces, merge, slab } from './models'
-import { bar, hinged, lump } from '../world/wildlife'
+import { bar, box, faces, merge, slab } from './models'
+import { hinged, lump } from '../world/wildlife'
 import { TAU } from '../sim/geom'
 const WHITE = '#ffffff'
 
@@ -23,16 +23,17 @@ const hull = (
   ])
   const side: Array<Array<number>> = [[0, 3, 2, 1]]
   const inner: Array<Array<number>> = [[1, 2, 3, 0]]
-  for (let r = 0; r + 1 < ribs.length; r++)
+  for (let r = 0; r + 1 < ribs.length; r++) {
     for (let i = 0; i < 3; i++) {
       side.push([r * 4 + i, r * 4 + i + 1, (r + 1) * 4 + i + 1, (r + 1) * 4 + i])
       inner.push([r * 4 + i, (r + 1) * 4 + i, (r + 1) * 4 + i + 1, r * 4 + i + 1])
     }
+  }
   const rim = [-1, 1].flatMap((s) =>
     ribs
       .slice(1)
       .map(([x, w, top], i) =>
-        bar([ribs[i][0], s * ribs[i][1], ribs[i][2]], [x, s * w, top], 0.012, 0.012, trim, 0, 4),
+        bar([ribs[i]![0], s * ribs[i]![1], ribs[i]![2]], [x, s * w, top], 0.012, 0.012, trim, 0, 4),
       ),
   )
   return [
@@ -298,19 +299,21 @@ export const whale = () => {
   ]
   const parts: Array<BufferGeometry> = []
   for (let i = 0; i + 1 < ribs.length; i++) {
-    const [[x0, r0, z0], [x1, r1, z1]] = [ribs[i], ribs[i + 1]]
+    const [[x0, r0, z0], [x1, r1, z1]] = [ribs[i]!, ribs[i + 1]!]
     const n = 14
-    const v = [
-      [x0, r0, z0],
-      [x1, r1, z1],
-    ].flatMap(([x, r, z]) =>
+    const v = (
+      [
+        [x0, r0, z0],
+        [x1, r1, z1],
+      ] as const
+    ).flatMap(([x, r, z]) =>
       Array.from({ length: n }, (_, k): [number, number, number] => [
         x,
         Math.cos((k / n) * TAU) * r,
         z + Math.sin((k / n) * TAU) * r * 0.9,
       ]),
     )
-    for (let k = 0; k < n; k++)
+    for (let k = 0; k < n; k++) {
       parts.push(
         faces(
           v,
@@ -318,6 +321,7 @@ export const whale = () => {
           Math.sin(((k + 0.5) / n) * TAU) < -0.25 ? '#dfe6e8' : '#4d6b80',
         ),
       )
+    }
   }
   return merge([
     ...parts,

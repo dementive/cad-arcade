@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import {
   DoubleSide,
   InstancedBufferAttribute,
@@ -32,15 +33,15 @@ type P2 = [number, number]
 const round = (p: Array<P2>, times: number): Array<P2> => {
   let q = p
   for (let k = 0; k < times; k++) {
-    const out: Array<P2> = [q[0]]
+    const out: Array<P2> = [q[0]!]
     for (let i = 0; i + 1 < q.length; i++) {
-      const [a, b] = [q[i], q[i + 1]]
+      const [a, b] = [q[i]!, q[i + 1]!]
       out.push(
         [a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25],
         [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75],
       )
     }
-    out.push(q[q.length - 1])
+    out.push(q[q.length - 1]!)
     q = out
   }
   return q
@@ -48,7 +49,7 @@ const round = (p: Array<P2>, times: number): Array<P2> => {
 /** Between the end of one line and the start of the next: a curve that leaves the way the plane was going and arrives the way it will go. */
 const swing = (a: P2, ta: P2, b: P2, tb: P2): Array<P2> => {
   const m = Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.1 + 7
-  const [da, db] = [Math.hypot(ta[0], ta[1]) || 1, Math.hypot(tb[0], tb[1]) || 1]
+  const [da, db] = [or(Math.hypot(ta[0], ta[1]), 1), or(Math.hypot(tb[0], tb[1]), 1)]
   return Array.from({ length: 24 }, (_, i) => {
     const t = (i + 1) / 25
     const [h00, h10, h01, h11] = [
@@ -60,7 +61,7 @@ const swing = (a: P2, ta: P2, b: P2, tb: P2): Array<P2> => {
     return [
       h00 * a[0] + h10 * m * (ta[0] / da) + h01 * b[0] + h11 * m * (tb[0] / db),
       h00 * a[1] + h10 * m * (ta[1] / da) + h01 * b[1] + h11 * m * (tb[1] / db),
-    ] as P2
+    ] satisfies P2
   })
 }
 const heart = (size: number): Stroke => ({
@@ -70,7 +71,7 @@ const heart = (size: number): Stroke => ({
       16 * Math.sin(t) ** 3 * size,
       0,
       (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) * size,
-    ] as V3
+    ] satisfies V3
   }),
 })
 
@@ -126,7 +127,9 @@ export const skywriter: Event = {
   *open(h, group) {
     const { part } = h
     const air = h.weather(part.center.x, part.center.y)
-    if (air.wind > 0.65) return null
+    if (air.wind > 0.65) {
+      return null
+    }
     // The plane of the writing stands beside the part, across the way the watcher looks, and the writing reads from left to right for him.
     // We look from a side with the sun beside the writing, so that the smoke has a lit edge and a shaded one.
     const sun = h.u.uSunDir.value
@@ -135,11 +138,14 @@ export const skywriter: Event = {
     const right = new Vector3(-ey, ex, 0)
     const into = new Vector3(-ex, -ey, 0)
     let high = part.max.z
-    for (let i = 0; i <= 12; i++)
+    for (let i = 0; i <= 12; i++) {
       for (let j = 0; j <= 6; j++) {
         const a = h.above(part.min.x + (part.size.x * i) / 12, part.min.y + (part.size.y * j) / 6)
-        if (Number.isFinite(a)) high = Math.max(high, a)
+        if (Number.isFinite(a)) {
+          high = Math.max(high, a)
+        }
       }
+    }
     const reach = Math.max(part.size.x, part.size.y) / 2
     const mid = new Vector3(
       part.center.x + into.x * (reach * 0.35 + 14),
@@ -160,18 +166,18 @@ export const skywriter: Event = {
     const on: Array<boolean> = []
     const lines = strokes.map((s) =>
       round(
-        s.p.map(([x, , z]) => [x, z] as P2),
+        s.p.map(([x, , z]) => [x, z] satisfies P2),
         2,
       ),
     )
     const tangent = (l: Array<P2>, end: boolean): P2 => {
-      const [a, b] = end ? [l[l.length - 2], l[l.length - 1]] : [l[0], l[1]]
+      const [a, b] = end ? [l[l.length - 2]!, l[l.length - 1]!] : [l[0]!, l[1]!]
       return [b[0] - a[0], b[1] - a[1]]
     }
-    const first = lines[0][0]
+    const first = lines[0]![0]!
     pts.push([first[0] - LEAD, first[1]])
     on.push(false)
-    pts.push(...swing([first[0] - LEAD, first[1]], [1, 0], first, tangent(lines[0], false)))
+    pts.push(...swing([first[0] - LEAD, first[1]], [1, 0], first, tangent(lines[0]!, false)))
     on.push(...new Array<boolean>(24).fill(false))
     lines.forEach((l, i) => {
       for (const p of l) {
@@ -180,27 +186,30 @@ export const skywriter: Event = {
       }
       const next = lines[i + 1]
       if (next) {
-        const s = swing(l[l.length - 1], tangent(l, true), next[0], tangent(next, false))
+        const s = swing(l[l.length - 1]!, tangent(l, true), next[0]!, tangent(next, false))
         pts.push(...s)
         on.push(...s.map(() => false))
       }
     })
-    const lastEnd = lines[lines.length - 1][lines[lines.length - 1].length - 1]
-    const out = swing(lastEnd, tangent(lines[lines.length - 1], true), [lastEnd[0] + LEAD, lastEnd[1] + 30], [1, 0.1])
+    const lastEnd = lines[lines.length - 1]![lines[lines.length - 1]!.length - 1]!
+    const out = swing(lastEnd, tangent(lines[lines.length - 1]!, true), [lastEnd[0] + LEAD, lastEnd[1] + 30], [1, 0.1])
     pts.push(...out, [lastEnd[0] + LEAD, lastEnd[1] + 30])
     on.push(...out.map(() => false), false)
     const cum = new Float32Array(pts.length)
-    for (let i = 1; i < pts.length; i++)
-      cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
-    const total = cum[pts.length - 1]
+    for (let i = 1; i < pts.length; i++) {
+      cum[i] = cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])
+    }
+    const total = cum[pts.length - 1]!
     const where = (s: number, o: P2, tan: P2) => {
       let i = 1
-      while (i < pts.length - 1 && cum[i] < s) i++
-      const t = Math.min(1, Math.max(0, (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1])))
-      o[0] = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t
-      o[1] = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t
-      tan[0] = pts[i][0] - pts[i - 1][0]
-      tan[1] = pts[i][1] - pts[i - 1][1]
+      while (i < pts.length - 1 && cum[i]! < s) {
+        i++
+      }
+      const t = Math.min(1, Math.max(0, (s - cum[i - 1]!) / Math.max(1e-6, cum[i]! - cum[i - 1]!)))
+      o[0] = pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * t
+      o[1] = pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * t
+      tan[0] = pts[i]![0] - pts[i - 1]![0]
+      tan[1] = pts[i]![1] - pts[i - 1]![1]
       return on[i] && on[i - 1]
     }
 
@@ -210,16 +219,18 @@ export const skywriter: Event = {
       [0, 0],
     ]
     const puffs: Array<number> = []
-    const _v = new Vector3()
+    const v_ = new Vector3()
     for (let s = LEAD * 0.9; s < total; s += GAP) {
-      if (!where(s, p2, t2)) continue
-      const l = Math.hypot(t2[0], t2[1]) || 1
+      if (!where(s, p2, t2)) {
+        continue
+      }
+      const l = or(Math.hypot(t2[0], t2[1]), 1)
       const [x, z] = [p2[0] - (t2[0] / l) * 1.3, p2[1] - (t2[1] / l) * 1.3]
-      at(x, z, _v)
+      at(x, z, v_)
       puffs.push(
-        _v.x + (h.rng.next() - 0.5) * 0.18,
-        _v.y + (h.rng.next() - 0.5) * 0.18,
-        _v.z + (h.rng.next() - 0.5) * 0.18,
+        v_.x + (h.rng.next() - 0.5) * 0.18,
+        v_.y + (h.rng.next() - 0.5) * 0.18,
+        v_.z + (h.rng.next() - 0.5) * 0.18,
         s / SPEED,
       )
     }
@@ -230,7 +241,9 @@ export const skywriter: Event = {
     geometry.setAttribute('position', quad.getAttribute('position'))
     geometry.setAttribute('aP', new InstancedBufferAttribute(new Float32Array(puffs), 4))
     const rnd = new Float32Array(count * 4)
-    for (let i = 0; i < rnd.length; i++) rnd[i] = h.rng.next()
+    for (let i = 0; i < rnd.length; i++) {
+      rnd[i] = h.rng.next()
+    }
     geometry.setAttribute('aR', new InstancedBufferAttribute(rnd, 4))
     geometry.instanceCount = count
     const wind = Math.max(0.25, air.wind * 1.4)
@@ -271,26 +284,30 @@ export const skywriter: Event = {
     const [x, y, z] = [new Vector3(), new Vector3(), new Vector3()]
     let t = 0
     let side = 1
-    const done = puffs[puffs.length - 1]
+    const done = puffs[puffs.length - 1]!
     uniforms.uDone.value = done
     const end = done + HOLD + MELT + 1
     const flyAt = (time: number, dt: number) => {
       const s = Math.min(total - 0.01, SPEED * time)
       where(s, p2, t2)
-      const l = Math.hypot(t2[0], t2[1]) || 1
+      const l = or(Math.hypot(t2[0], t2[1]), 1)
       at(p2[0], p2[1], pos)
       // Along its line, wings across the plane of the writing, upright; flying the other way it rolls over rather than turn its back on the sky.
       x.set(0, 0, 0)
         .addScaledVector(right, t2[0] / l)
         .addScaledVector(Y_UP, t2[1] / l)
-      if (Math.abs(t2[0] / l) > 0.35) side = t2[0] > 0 ? 1 : -1
+      if (Math.abs(t2[0] / l) > 0.35) {
+        side = t2[0] > 0 ? 1 : -1
+      }
       y.copy(into).multiplyScalar(side)
       z.crossVectors(x, y).normalize()
       y.crossVectors(z, x).normalize()
       basis.makeBasis(x, y, z)
       was.copy(q)
       q.setFromRotationMatrix(basis)
-      if (dt > 0 && time > 0.2) q.slerpQuaternions(was, q, 1 - Math.exp(-dt * 7))
+      if (dt > 0 && time > 0.2) {
+        q.slerpQuaternions(was, q, 1 - Math.exp(-dt * 7))
+      }
     }
     flyAt(0, 0)
     return {

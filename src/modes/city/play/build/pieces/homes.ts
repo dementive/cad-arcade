@@ -292,15 +292,15 @@ export const terrace: Kind = {
       k.piece(`t${r}`, 0, v, 0, r * 0.06, true)
       for (let c = 0; c < cols; c++) {
         const [u0, u1] = [-i.l / 2 + (c / cols) * i.l, -i.l / 2 + ((c + 1) / cols) * i.l]
-        const top = Math.max(hs[c], hs[c + 1]) + 0.12
+        const top = Math.max(hs[c]!, hs[c + 1]!) + 0.12
         const mid = (u0 + u1) / 2
         k.of(M.stone, '#a89d88').box(
           mid,
           v,
-          Math.min(hs[c], hs[c + 1]) - 1.1,
+          Math.min(hs[c]!, hs[c + 1]!) - 1.1,
           u1 - u0 + 0.02,
           deep + 0.02,
-          top - Math.min(hs[c], hs[c + 1]) + 1.05,
+          top - Math.min(hs[c]!, hs[c + 1]!) + 1.05,
           0,
           true,
         )
@@ -455,11 +455,11 @@ export const garden: Kind = {
             const [fx, fy] = [x - bw / 2 + ((u + 0.5) / n) * bw, y - bd / 2 + ((v + 0.5) / m) * bd]
             if (s.taken(...global(i, fx, fy))) continue
             k.leaves(fx, fy, z + 0.12, 0.11, 0.11, 0.07, 6, 0.09, u * 9 + v + i.seed, green)
-            k.leaves(fx, fy, z + 0.2, 0.1, 0.1, 0.05, 6, 0.07, u * 7 + v + i.seed + 2, [c[(u + v) % 2]], M.petal)
+            k.leaves(fx, fy, z + 0.2, 0.1, 0.1, 0.05, 6, 0.07, u * 7 + v + i.seed + 2, [c[(u + v) % 2]!], M.petal)
           }
         k.piece(`top${p}${q}`, p * (a - 0.35), q * (b - 0.35), 0, 0.3)
         const [tx, ty] = [p * (a - 0.32), q * (b - 0.32)]
-        k.of(M.leaf, green[0], 0.45).ball(tx, ty, low(i, s, tx, ty) + 0.42, 0.24, 0.24, 0.34, 0.1, 1, 7)
+        k.of(M.leaf, green[0]!, 0.45).ball(tx, ty, low(i, s, tx, ty) + 0.42, 0.24, 0.24, 0.34, 0.1, 1, 7)
         k.leaves(tx, ty, low(i, s, tx, ty) + 0.42, 0.28, 0.28, 0.4, 70, 0.09, i.seed + p + q * 3, green)
       }
     for (let side = 0; side < 4; side++) {
@@ -474,8 +474,8 @@ export const garden: Kind = {
             s.taken(
               ...global(
                 i,
-                FRAMES[side][0][0] * u - FRAMES[side][1][0] * half,
-                FRAMES[side][0][1] * u - FRAMES[side][1][1] * half,
+                FRAMES[side]![0][0] * u - FRAMES[side]![1][0] * half,
+                FRAMES[side]![0][1] * u - FRAMES[side]![1][1] * half,
               ),
             )
           )
@@ -483,7 +483,7 @@ export const garden: Kind = {
           if (q % 4 === 0) k.piece(`h${side}${q}`, u, 0, 0, 0.15 + q * 0.01, true)
           const [gx, gy] = side === 0 ? [u, -half] : side === 1 ? [half, u] : side === 2 ? [-u, half] : [-half, -u]
           const z = low(i, s, gx, gy)
-          k.of(M.leaf, green[0], 0.45).box(u, 0, z - 0.05, w / n + 0.02, 0.16, 0.26)
+          k.of(M.leaf, green[0]!, 0.45).box(u, 0, z - 0.05, w / n + 0.02, 0.16, 0.26)
           k.leaves(u, 0, z + 0.13, (w / n) * 0.6, 0.13, 0.16, 16, 0.08, q + side * 40 + i.seed, green)
         }
       })

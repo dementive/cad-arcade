@@ -14,14 +14,14 @@ import type { Part } from '../../core/part'
 import { raycast } from '../../core/surface'
 import { AIR, at, mod, type Path, PLATE, V } from './path'
 
-const _r = new Vector3()
-const _b = new Vector3()
-const _m = new Matrix4()
+const r_ = new Vector3()
+const b_ = new Vector3()
+const m_ = new Matrix4()
 /** Rotation of something that faces `forward` with `up` up. Models face -Z, Y up. */
 export const face = (forward: Vector3, up: Vector3, out = new Quaternion()) => {
-  _r.crossVectors(forward, up).normalize()
-  _b.crossVectors(_r, up).normalize()
-  return out.setFromRotationMatrix(_m.makeBasis(_r, up, _b))
+  r_.crossVectors(forward, up).normalize()
+  b_.crossVectors(r_, up).normalize()
+  return out.setFromRotationMatrix(m_.makeBasis(r_, up, b_))
 }
 
 /** How thick a plate is where the road hangs in the air. */
@@ -41,23 +41,25 @@ export const roadGeometry = (paths: Array<Path>) => {
     const kerb = [0, 1].map((side) => {
       const raw = Array.from(p.bend, (_, i) => {
         let sum = 0
-        for (let k = -5; k <= 5; k++) sum += p.bend[p.closed ? mod(i + k, p.n) : Math.min(p.n - 1, Math.max(0, i + k))]
-        return Math.abs(sum / 11) > 0.03 || (sum / 11) * (side ? 1 : -1) > 0.022 ? 1 : 0
+        for (let k = -5; k <= 5; k++) {
+          sum += p.bend[p.closed ? mod(i + k, p.n) : Math.min(p.n - 1, Math.max(0, i + k))]!
+        }
+        return Math.abs(sum / 11) > 0.03 || (sum / 11) * (side !== 0 ? 1 : -1) > 0.022 ? 1 : 0
       })
       return raw
     })
-    const y = p.id ? 0.045 : 0.07
+    const y = p.id !== 0 ? 0.045 : 0.07
     const base = pos.length / 3
     const count = p.closed ? p.n + 1 : p.n
     for (let k = 0; k < count; k++) {
       const i = k % p.n
       for (let c = 0; c < 7; c++) {
-        const t = [-1, -0.72, -0.36, 0, 0.36, 0.72, 1][c] * p.half[i]
-        q.copy(p.C[i]).addScaledVector(p.S[i], t).addScaledVector(p.N[i], y)
+        const t = [-1, -0.72, -0.36, 0, 0.36, 0.72, 1][c]! * p.half[i]!
+        q.copy(p.C[i]!).addScaledVector(p.S[i]!, t).addScaledVector(p.N[i]!, y)
         pos.push(q.x, q.y, q.z)
-        nor.push(p.N[i].x, p.N[i].y, p.N[i].z)
+        nor.push(p.N[i]!.x, p.N[i]!.y, p.N[i]!.z)
         uv.push(t, k * p.ds)
-        road.push(p.half[i], p.kind[i] === PLATE ? 1 : 0, kerb[0][i], kerb[1][i])
+        road.push(p.half[i]!, p.kind[i] === PLATE ? 1 : 0, kerb[0]![i]!, kerb[1]![i]!)
       }
       if (k + 1 < count && p.kind[i] !== AIR && p.kind[(k + 1) % p.n] !== AIR) {
         for (let c = 0; c < 6; c++) {
@@ -80,18 +82,23 @@ export const roadGeometry = (paths: Array<Path>) => {
 export const slabGeometry = (paths: Array<Path>) => {
   const out: Array<number> = []
   const quad = (a: Vector3, b: Vector3, c: Vector3, d: Vector3) => {
-    for (const p of [a, b, c, a, c, d]) out.push(p.x, p.y, p.z)
+    for (const p of [a, b, c, a, c, d]) {
+      out.push(p.x, p.y, p.z)
+    }
   }
   for (const p of paths) {
     const point = (i: number, t: number, y: number) =>
-      p.C[i]
-        .clone()
-        .addScaledVector(p.S[i], t * p.half[i])
-        .addScaledVector(p.N[i], y)
+      p.C[i]!.clone()
+        .addScaledVector(p.S[i]!, t * p.half[i]!)
+        .addScaledVector(p.N[i]!, y)
     for (let i = 0; i < segments(p); i++) {
       const j = next(p, i)
-      if (p.kind[i] !== PLATE && p.kind[j] !== PLATE) continue
-      if (p.kind[i] === AIR || p.kind[j] === AIR) continue
+      if (p.kind[i] !== PLATE && p.kind[j] !== PLATE) {
+        continue
+      }
+      if (p.kind[i] === AIR || p.kind[j] === AIR) {
+        continue
+      }
       const [al, ar, bl, br] = [point(i, -1, 0.06), point(i, 1, 0.06), point(j, -1, 0.06), point(j, 1, 0.06)]
       const [dl, dr, el, er] = [point(i, -1, -SLAB), point(i, 1, -SLAB), point(j, -1, -SLAB), point(j, 1, -SLAB)]
       quad(dl, al, bl, el)
@@ -100,8 +107,12 @@ export const slabGeometry = (paths: Array<Path>) => {
       // The ends, where it stops in mid-air.
       const before = p.closed ? mod(i - 1, p.n) : Math.max(0, i - 1)
       const after = next(p, j)
-      if (p.kind[before] === AIR) quad(al, dl, dr, ar)
-      if (p.kind[after] === AIR) quad(br, er, el, bl)
+      if (p.kind[before] === AIR) {
+        quad(al, dl, dr, ar)
+      }
+      if (p.kind[after] === AIR) {
+        quad(br, er, el, bl)
+      }
     }
   }
   const g = new BufferGeometry()
@@ -118,25 +129,24 @@ export const fenceGeometry = (paths: Array<Path>) => {
   const q = new Quaternion()
   for (const p of paths) {
     for (const side of [0, 1] as const) {
-      const sign = side ? 1 : -1
+      const sign = side !== 0 ? 1 : -1
       const place = (i: number, y: number) =>
-        p.C[i]
-          .clone()
-          .addScaledVector(p.S[i], sign * (p.half[i] - 0.12))
-          .addScaledVector(p.N[i], y)
+        p.C[i]!.clone()
+          .addScaledVector(p.S[i]!, sign * (p.half[i]! - 0.12))
+          .addScaledVector(p.N[i]!, y)
       const first = p.closed
         ? Math.max(
             0,
-            p.rail[side].findIndex((x, i) => !x && p.rail[side][next(p, i)] === 1),
+            p.rail[side].findIndex((x, i) => x === 0 && p.rail[side][next(p, i)] === 1),
           )
         : 0
       let run: Array<number> = []
       const flush = () => {
         if (run.length > 4) {
           const pts = [
-            place(run[0], 0.1),
+            place(run[0]!, 0.1),
             ...run.filter((_, k) => k % 3 === 1).map((i) => place(i, 0.95)),
-            place(run[run.length - 1], 0.1),
+            place(run[run.length - 1]!, 0.1),
           ]
           const tube = new TubeGeometry(new CatmullRomCurve3(pts), pts.length * 2, 0.1, 5).toNonIndexed()
           tube.deleteAttribute('uv')
@@ -144,7 +154,7 @@ export const fenceGeometry = (paths: Array<Path>) => {
           for (let k = 2; k < run.length - 1; k += 7) {
             const g = pin.clone()
             g.deleteAttribute('uv')
-            g.applyMatrix4(_m.compose(place(run[k], 0.3), q.setFromUnitVectors(V(0, 1, 0), p.N[run[k]]), V(1, 1, 1)))
+            g.applyMatrix4(m_.compose(place(run[k]!, 0.3), q.setFromUnitVectors(V(0, 1, 0), p.N[run[k]!]!), V(1, 1, 1)))
             pins.push(g)
           }
         }
@@ -152,13 +162,16 @@ export const fenceGeometry = (paths: Array<Path>) => {
       }
       for (let k = 1; k <= p.n; k++) {
         const i = p.closed ? (first + k) % p.n : k - 1
-        if (p.rail[side][i] && p.kind[i] !== AIR) run.push(i)
-        else flush()
+        if ((p.rail[side][i] ?? 0) !== 0 && p.kind[i] !== AIR) {
+          run.push(i)
+        } else {
+          flush()
+        }
       }
       flush()
     }
   }
-  return wires.length ? mergeGeometries([...wires, ...pins]) : null
+  return wires.length !== 0 ? mergeGeometries([...wires, ...pins]) : null
 }
 
 /** Rods from plates high above something down to it, where they are in nobody's way. */
@@ -169,22 +182,29 @@ export const legGeometry = (paths: Array<Path>, world: Part) => {
     let since = 99
     for (let i = 0; i < p.n; i++) {
       since++
-      if (p.kind[i] !== PLATE || p.N[i].z < 0.75 || since < 26) continue
+      if (p.kind[i] !== PLATE || p.N[i]!.z < 0.75 || since < 26) {
+        continue
+      }
       for (const side of [-1, 1]) {
-        const from = p.C[i]
-          .clone()
-          .addScaledVector(p.S[i], side * p.half[i] * 0.72)
-          .addScaledVector(p.N[i], -SLAB)
+        const from = p.C[i]!.clone()
+          .addScaledVector(p.S[i]!, side * p.half[i]! * 0.72)
+          .addScaledVector(p.N[i]!, -SLAB)
         const hit = raycast(world, from, down, 90)
-        if (!hit || hit.distance < 3 || hit.normal.z < 0.6) continue
+        if (!hit || hit.distance < 3 || hit.normal.z < 0.6) {
+          continue
+        }
         const [a, b] = [from.z, hit.point.z]
         const clear = paths.every((o) =>
           o.C.every((c, k) => {
-            if (c.z > a - 0.5 || c.z < b - 0.2 || (o === p && Math.abs(k - i) < 5)) return true
-            return Math.hypot(c.x - from.x, c.y - from.y) > o.half[k] + 1
+            if (c.z > a - 0.5 || c.z < b - 0.2 || (o === p && Math.abs(k - i) < 5)) {
+              return true
+            }
+            return Math.hypot(c.x - from.x, c.y - from.y) > o.half[k]! + 1
           }),
         )
-        if (!clear) continue
+        if (!clear) {
+          continue
+        }
         since = 0
         const long = a - b
         rods.push(
@@ -200,7 +220,7 @@ export const legGeometry = (paths: Array<Path>, world: Part) => {
       }
     }
   }
-  return rods.length ? mergeGeometries(rods) : null
+  return rods.length !== 0 ? mergeGeometries(rods) : null
 }
 
 /** A patch that follows the road from `a` to `b` mm, `half` wide around `t`, `y` above it. */
@@ -220,7 +240,9 @@ export const strip = (p: Path, a: number, b: number, t: number, half: number, y:
       nor.push(n.x, n.y, n.z)
       uv.push((side + 1) / 2, i / steps)
     }
-    if (i < steps) list.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2)
+    if (i < steps) {
+      list.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2)
+    }
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))

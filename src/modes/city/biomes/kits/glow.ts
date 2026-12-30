@@ -69,13 +69,13 @@ const shroom = (
   k.bar('stub', [x, y, z], [x + lean, y, z + h * 0.8], w * 0.24, STALK, [0.5, 0.06, 0.9, 0])
     .put('cap', x + lean, y, z + h * 0.66, w, w, h * 0.38, c, style)
     .put('cyl', x + lean, y, z + h * 0.655, w * 0.8, w * 0.8, 0.012, c, GLOW)
-  if (w > 0.24)
+  if (w > 0.24) {
     around(6, w * 0.32, (u, v, _a, i) =>
       k.put(
         'ball',
-        x + lean + u * (i % 2 ? 1 : 0.55),
-        y + v * (i % 2 ? 1 : 0.55),
-        z + h * (i % 2 ? 0.925 : 1.0),
+        x + lean + u * (i % 2 !== 0 ? 1 : 0.55),
+        y + v * (i % 2 !== 0 ? 1 : 0.55),
+        z + h * (i % 2 !== 0 ? 0.925 : 1.0),
         w * 0.13,
         w * 0.13,
         w * 0.07,
@@ -83,6 +83,7 @@ const shroom = (
         GLOW,
       ),
     )
+  }
 }
 /** A cluster of crystals, up or down. */
 const crystals = (k: Kit, x: number, y: number, z: number, s: number, c: string, up = 1) => {
@@ -92,7 +93,7 @@ const crystals = (k: Kit, x: number, y: number, z: number, s: number, c: string,
     [2.4, 0.18, 0.76, 0.2],
     [4.1, 0.17, 0.56, 0.18],
     [5.3, 0.24, 0.4, 0.15],
-  ]) {
+  ] as const) {
     const q = tip(a, up > 0 ? r * 1.5 : Math.PI - r * 1.5)
     k.put(
       'gem',
@@ -103,7 +104,7 @@ const crystals = (k: Kit, x: number, y: number, z: number, s: number, c: string,
       w * s,
       h * s + 0.1,
       c,
-      r ? DIM : GLOW,
+      r !== 0 ? DIM : GLOW,
       q,
     )
   }
@@ -141,8 +142,19 @@ const trees = [
         [0.62, 0.68, 1],
         [0.92, 0.5, 0],
         [1.14, 0.34, 1],
-      ])
-        k.put('cap', 0, 0, z, w, w, 0.2, i ? d : c, CAP).put('cyl', 0, 0, z, w * 0.82, w * 0.82, 0.012, i ? d : c, GLOW)
+      ] as const) {
+        k.put('cap', 0, 0, z, w, w, 0.2, i !== 0 ? d : c, CAP).put(
+          'cyl',
+          0,
+          0,
+          z,
+          w * 0.82,
+          w * 0.82,
+          0.012,
+          i !== 0 ? d : c,
+          GLOW,
+        )
+      }
     },
     'flat',
   ),
@@ -180,7 +192,7 @@ const trees = [
           k.bar('cyl', p, q, 0.13 - j * 0.022, WOOD)
           p = q
         }
-        k.put('ball', p[0], p[1], p[2] - 0.03, 0.08, 0.08, 0.1, HUES[i], BRIGHT)
+        k.put('ball', p[0], p[1], p[2] - 0.03, 0.08, 0.08, 0.1, HUES[i]!, BRIGHT)
       }
     },
     'under',
@@ -200,18 +212,19 @@ const trees = [
           rng.range(0.5, 1.2),
         ]
         k.put('cyl', x, y, 0.03, 0.025, 0.025, -l, '#4f8a6a')
-        for (let j = 1; j * 0.24 < l; j++)
+        for (let j = 1; j * 0.24 < l; j++) {
           k.put(
             'ball',
-            x + (j % 2 ? 0.03 : -0.03),
+            x + (j % 2 !== 0 ? 0.03 : -0.03),
             y,
             -j * 0.24,
             0.07,
             0.05,
             0.05,
-            j % 3 ? '#5fae7a' : c,
-            j % 3 ? MATTE : BRIGHT,
+            j % 3 !== 0 ? '#5fae7a' : c,
+            j % 3 !== 0 ? MATTE : BRIGHT,
           )
+        }
       }
     },
     'under',
@@ -228,8 +241,9 @@ const plants = [
       [-0.15, 0.1, 0.17, 0.3],
       [0.05, -0.17, 0.13, 0.2],
       [-0.13, -0.11, 0.11, 0.16],
-    ])
+    ] as const) {
       shroom(k, x, y, -0.06, w, h, c)
+    }
   }),
   thing('Star moss', 'slope', 0.38, 0.14, 4, (k) => {
     k.put('lumps', 0, 0, -0.07, 0.6, 0.54, 0.14, '#3f6a5a')
@@ -241,7 +255,7 @@ const plants = [
       [0, 0, 0.62, 0, TEAL],
       [0.12, 0.08, 0.42, 2, AQUA],
       [-0.12, -0.05, 0.36, 4, VIOLET],
-    ] as Array<[number, number, number, number, string]>) {
+    ] satisfies Array<[number, number, number, number, string]>) {
       const at = (t: number): [number, number, number] => {
         const q = t < 0.45 ? 0 : (t - 0.45) / 0.55
         const u = t < 0.45 ? 0 : 0.22 * s * (1 - q * 0.75)
@@ -252,8 +266,9 @@ const plants = [
         ]
         return [x + Math.cos(a) * h, y + Math.sin(a) * h, v - 0.06]
       }
-      for (let i = 0; i < 12; i++)
+      for (let i = 0; i < 12; i++) {
         k.bar('cyl', at(i / 12), at((i + 1.15) / 12), (0.1 - i * 0.004) * (0.5 + s * 0.6), c, DIM)
+      }
       const e = at(1)
       k.put('ball', e[0], e[1], e[2], 0.09 * s + 0.03, 0.09 * s + 0.03, 0.09 * s + 0.03, c, BRIGHT)
     }
@@ -263,7 +278,7 @@ const plants = [
       [0, 0, 0.36, 0.3],
       [0.2, 0.08, 0.2, 0.2],
       [-0.16, 0.12, 0.52, 0.22],
-    ]) {
+    ] as const) {
       const c = rng.pick([PINK, VIOLET, AQUA])
       line(k, x, y, l, 0.014, '#8a86a8')
       k.put('dome', x, y, -l - s * 0.4, s, s, s * 0.9, c, GLOW)
@@ -279,49 +294,53 @@ const plants = [
       [0.16, -0.02, 0.4],
       [-0.16, -0.1, 0.44],
       [0.06, -0.26, 0.3],
-    ])
+    ] as const) {
       k.put('cap', x, 0, z, w, w * 1.1, 0.12, c, CAP).put('cyl', x, 0, z - 0.004, w * 0.8, w * 0.88, 0.01, c, GLOW)
+    }
   }),
 ]
 
 const rocks = [
   thing('Crystal cluster', 'slope', 0.42, 0.9, 5, (k, rng) => {
     crystals(k, 0, 0, 0, 0.95, rng.pick(HUES))
-    k.put('rock', 0.05, 0.06, -0.16, 0.6, 0.5, 0.3, ROCK[0])
+    k.put('rock', 0.05, 0.06, -0.16, 0.6, 0.5, 0.3, ROCK[0]!)
   }),
   thing('Crystal chandelier', 'under', 0.46, 0.95, 4, (k, rng) => {
     crystals(k, 0, 0, 0, 1.0, rng.pick(HUES), -1)
-    k.put('lumps', 0, 0, 0.05, 0.7, 0.6, -0.16, ROCK[1], SMOOTH)
+    k.put('lumps', 0, 0, 0.05, 0.7, 0.6, -0.16, ROCK[1]!, SMOOTH)
   }),
   thing('Dripstones', 'under', 0.46, 0.95, 5, (k, rng) => {
     for (let i = 0; i < 7; i++) {
       const [x, y] = [Math.cos(i * 2.4) * (0.02 + i * 0.05), Math.sin(i * 2.4) * (0.02 + i * 0.05)]
-      const l = i ? rng.range(0.24, 0.66) : 0.9
-      k.put('cone', x, y, 0.05, 0.24 - i * 0.012, 0.24 - i * 0.012, -l, ROCK[i % 3])
-      if (i % 3 === 0) k.put('ball', x, y, -l + 0.03, 0.045, 0.045, 0.075, TEAL, BRIGHT)
+      const l = i !== 0 ? rng.range(0.24, 0.66) : 0.9
+      k.put('cone', x, y, 0.05, 0.24 - i * 0.012, 0.24 - i * 0.012, -l, ROCK[i % 3]!)
+      if (i % 3 === 0) {
+        k.put('ball', x, y, -l + 0.03, 0.045, 0.045, 0.075, TEAL, BRIGHT)
+      }
     }
   }),
   thing('Geode', 'slope', 0.46, 0.66, 2, (k, rng) => {
     const c = rng.pick([VIOLET, PINK, AQUA])
-    k.put('rock', 0, 0.08, -0.14, 0.86, 0.66, 0.8, ROCK[0], MATTE, 0.4)
+    k.put('rock', 0, 0.08, -0.14, 0.86, 0.66, 0.8, ROCK[0]!, MATTE, 0.4)
       .put('ball', 0, -0.13, 0.26, 0.54, 0.24, 0.5, c, GLOW)
       .put('ring', 0, -0.16, 0.26, 0.6, 0.56, 0.06, '#d8d4e8', SMOOTH, FRONT)
     for (let i = 0; i < 7; i++) {
       const a = i * 0.9
-      const r = i ? 0.15 : 0
+      const r = i !== 0 ? 0.15 : 0
       k.put('gem', Math.cos(a) * r, -0.17, 0.26 + Math.sin(a) * r, 0.09, 0.09, 0.2, '#f4ecff', GLOW, FRONT)
     }
   }),
   thing('Bottomless puddle', 'flat', 0.5, 0.24, 3, (k) => {
-    k.put('tube', 0, 0, -0.1, 0.8, 0.66, 0.13, ROCK[2], SMOOTH).put('tube', 0, 0, 0.03, 0.7, 0.57, 0.012, TEAL, DIM)
+    k.put('tube', 0, 0, -0.1, 0.8, 0.66, 0.13, ROCK[2]!, SMOOTH).put('tube', 0, 0, 0.03, 0.7, 0.57, 0.012, TEAL, DIM)
     around(8, 0.42, (x, y, a, i) =>
-      k.put('rock', x, y * 0.86, -0.1, 0.2, 0.17, 0.19 + (i % 3) * 0.05, ROCK[i % 3], MATTE, a),
+      k.put('rock', x, y * 0.86, -0.1, 0.2, 0.17, 0.19 + (i % 3) * 0.05, ROCK[i % 3]!, MATTE, a),
     )
     for (const [x, y] of [
       [0.1, 0.05],
       [-0.14, -0.06],
-    ])
+    ] as const) {
       k.put('ring', x, y, 0.042, 0.2, 0.16, 0.01, '#d8fff8', GLOW)
+    }
   }),
   thing('Ore that winks', 'cliff', 0.44, 0.36, 3, (k, rng) => {
     const c = rng.pick([AMBER, AQUA, LIME])
@@ -329,10 +348,11 @@ const rocks = [
       [-0.12, 0.04, 0.4],
       [0.18, 0.12, 0.34],
       [0.06, -0.18, 0.3],
-    ])
-      k.put('rock', x, 0.03, z - s / 2, s, 0.26, s, ROCK[1], MATTE, x * 7)
+    ] as const) {
+      k.put('rock', x, 0.03, z - s / 2, s, 0.26, s, ROCK[1]!, MATTE, x * 7)
         .put('gem', x, -0.08, z - 0.02, 0.09, 0.09, 0.16, c, BRIGHT, FRONT)
         .put('gem', x + 0.09, -0.06, z + 0.06, 0.06, 0.06, 0.12, c, BRIGHT, FRONT)
+    }
   }),
 ]
 
@@ -345,7 +365,7 @@ const props = [
     5,
     (k, rng) => {
       const c = rng.pick([AMBER, TEAL])
-      k.put('stub', 0, 0, -0.2, 0.14, 0.14, 0.3, ROCK[1], SMOOTH)
+      k.put('stub', 0, 0, -0.2, 0.14, 0.14, 0.3, ROCK[1]!, SMOOTH)
         .put('cyl', 0, 0, 0, 0.045, 0.045, 0.6, STALK)
         .put('cap', 0, 0, 0.58, 0.34, 0.34, 0.24, c, BRIGHT)
     },
@@ -358,10 +378,12 @@ const props = [
     0.42,
     3,
     (k) => {
-      k.put('stub', 0, 0, -0.1, 0.3, 0.3, 0.17, ROCK[2], SMOOTH)
+      k.put('stub', 0, 0, -0.1, 0.3, 0.3, 0.17, ROCK[2]!, SMOOTH)
         .put('cyl', 0, 0, 0.07, 0.22, 0.22, 0.26, '#c8f0e0', lamp(1.6, 0.18))
         .put('cyl', 0, 0, 0.33, 0.24, 0.24, 0.05, BRASS, METAL)
-      for (let i = 0; i < 6; i++) fly(k, Math.cos(i * 2.1) * 0.13, Math.sin(i * 2.1) * 0.13, 0.12 + i * 0.05)
+      for (let i = 0; i < 6; i++) {
+        fly(k, Math.cos(i * 2.1) * 0.13, Math.sin(i * 2.1) * 0.13, 0.12 + i * 0.05)
+      }
     },
     { shine: [[0, 0, 0, 0.7]] },
   ),
@@ -382,7 +404,7 @@ const props = [
             0.17,
             0.17,
             0.19,
-            [AMBER, PINK, TEAL, AMBER, VIOLET][(i + rng.int(0, 1)) % 5],
+            [AMBER, PINK, TEAL, AMBER, VIOLET][(i + rng.int(0, 1)) % 5]!,
             BRIGHT,
           )
           .put('cyl', x, y, z - 0.03, 0.08, 0.08, 0.02, IRON),
@@ -391,19 +413,24 @@ const props = [
     { shine: [[0, 0, -0.3, 0.9]] },
   ),
   thing('Mine cart of gems', 'flat', 0.44, 0.5, 2, (k) => {
-    for (const y of [-0.13, 0.13]) k.put('box', 0, y, -0.02, 0.84, 0.03, 0.05, IRON, METAL)
+    for (const y of [-0.13, 0.13]) {
+      k.put('box', 0, y, -0.02, 0.84, 0.03, 0.05, IRON, METAL)
+    }
     row(5, 0.7, (x) => k.put('box', x, 0, -0.06, 0.08, 0.4, 0.06, WOOD, PLANKS))
-    for (const x of [-0.15, 0.15])
-      for (const s of [-1, 1])
+    for (const x of [-0.15, 0.15]) {
+      for (const s of [-1, 1]) {
         k.put('cyl', x, s * 0.13, 0.1, 0.15, 0.15, 0.03, IRON, METAL, s > 0 ? turned(0, -Math.PI / 2) : FRONT)
+      }
+    }
     k.put('taper', 0, 0, 0.36, 0.58, 0.38, -0.24, '#7a6a5a', PLANKS).put('box', 0, 0, 0.34, 0.6, 0.4, 0.03, IRON, METAL)
     for (const [x, y, c, a] of [
       [-0.16, 0.04, PINK, 0.4],
       [0.02, -0.06, TEAL, 0],
       [0.16, 0.06, AMBER, 2],
       [-0.04, 0.09, VIOLET, 4],
-    ] as Array<[number, number, string, number]>)
+    ] satisfies Array<[number, number, string, number]>) {
       k.put('gem', x, y, 0.28, 0.17, 0.17, 0.26, c, GLOW, tip(a, 0.4))
+    }
   }),
   thing(
     'Echo point',
@@ -437,9 +464,13 @@ const props = [
     (k) => {
       // Eat fast.
       k.put('box', 0, 0, 0.03, 0.8, 0.8, -0.05, '#e8503a', SMOOTH)
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 4; j++)
-          if ((i + j) % 2) k.put('box', -0.3 + i * 0.2, -0.3 + j * 0.2, -0.018, 0.2, 0.2, -0.008, '#fbf4e8', SMOOTH)
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          if ((i + j) % 2 !== 0) {
+            k.put('box', -0.3 + i * 0.2, -0.3 + j * 0.2, -0.018, 0.2, 0.2, -0.008, '#fbf4e8', SMOOTH)
+          }
+        }
+      }
       k.put('box', 0.2, 0.18, -0.03, 0.26, 0.2, -0.16, '#b8844a', PLANKS)
         .put('ring', 0.2, 0.18, -0.2, 0.2, 0.2, 0.03, '#b8844a', MATTE, turned(0, Math.PI / 2))
         .put('cyl', -0.18, 0.1, -0.03, 0.2, 0.2, -0.015, '#fbfaf4')
@@ -456,8 +487,12 @@ const props = [
     1.3,
     2,
     (k) => {
-      for (const x of [-0.13, 0.13]) k.put('box', x, 0, 0.05, 0.022, 0.022, -1.35, '#c8b48a')
-      for (let i = 0; i < 9; i++) k.put('box', 0, 0, -0.1 - i * 0.14, 0.32, 0.045, 0.025, WOOD)
+      for (const x of [-0.13, 0.13]) {
+        k.put('box', x, 0, 0.05, 0.022, 0.022, -1.35, '#c8b48a')
+      }
+      for (let i = 0; i < 9; i++) {
+        k.put('box', 0, 0, -0.1 - i * 0.14, 0.32, 0.045, 0.025, WOOD)
+      }
       lantern(k, 0.18, 0, -1.26, 0.08, AMBER, IRON, 5)
     },
     { most: 6 },
@@ -469,10 +504,16 @@ const props = [
     0.44,
     1,
     (k) => {
-      for (const y of [-0.13, 0.13]) k.bar('box', [-0.4, y * 1.3, 0.18], [0.4, y * 0.8, 0.18], 0.045, WOOD)
-      for (const x of [-0.34, 0.34]) for (const y of [-0.13, 0.13]) k.put('box', x, y, -0.1, 0.045, 0.045, 0.3, WOOD)
-      row(7, 0.7, (x, i) => k.put('box', x, 0, 0.2, 0.08, 0.46 - i * 0.035, 0.05, HUES[i % 5], GLOW))
-      for (const s of [-1, 1])
+      for (const y of [-0.13, 0.13]) {
+        k.bar('box', [-0.4, y * 1.3, 0.18], [0.4, y * 0.8, 0.18], 0.045, WOOD)
+      }
+      for (const x of [-0.34, 0.34]) {
+        for (const y of [-0.13, 0.13]) {
+          k.put('box', x, y, -0.1, 0.045, 0.045, 0.3, WOOD)
+        }
+      }
+      row(7, 0.7, (x, i) => k.put('box', x, 0, 0.2, 0.08, 0.46 - i * 0.035, 0.05, HUES[i % 5]!, GLOW))
+      for (const s of [-1, 1]) {
         k.bar('cyl', [s * 0.1, -0.3, 0.42], [s * 0.05, -0.02, 0.28], 0.018, STALK).put(
           'ball',
           s * 0.05,
@@ -483,6 +524,7 @@ const props = [
           0.06,
           '#e8503a',
         )
+      }
     },
     { most: 2 },
   ),
@@ -513,9 +555,9 @@ const capHouse = (k: Kit, x: number, y: number, w: number, h: number, c: string,
   around(8, w * 0.42, (u, v, _a, i) =>
     k.put(
       'ball',
-      x + u * (i % 2 ? 1.08 : 0.6),
-      y + v * (i % 2 ? 1.08 : 0.6),
-      h * (i % 2 ? 0.87 : 1.01),
+      x + u * (i % 2 !== 0 ? 1.08 : 0.6),
+      y + v * (i % 2 !== 0 ? 1.08 : 0.6),
+      h * (i % 2 !== 0 ? 0.87 : 1.01),
       w * 0.17,
       w * 0.17,
       w * 0.08,
@@ -545,7 +587,7 @@ const houses = [
       capHouse(k, 0, 0.04, 0.8, 1.05, c)
       door(k, -0.06, -0.24, 0, '#7a4e32', 0.19, 0.34)
       k.put('ball', 0.18, -0.2, 0.26, 0.13, 0.08, 0.13, AMBER, BRIGHT)
-      k.put('box', -0.06, -0.32, -0.2, 0.24, 0.12, 0.225, ROCK[1], SMOOTH)
+      k.put('box', -0.06, -0.32, -0.2, 0.24, 0.12, 0.225, ROCK[1]!, SMOOTH)
       shroom(k, 0.4, -0.3, -0.05, 0.17, 0.3, c)
     },
     { shine: [[0, -0.5, 0.1, 0.8]] },
@@ -564,10 +606,13 @@ const houses = [
       for (const [x, z] of [
         [0.04, 0.56],
         [-0.3, 0.6],
-      ])
+      ] as const) {
         k.put('ball', x, -0.21, z, 0.14, 0.09, 0.14, AMBER, BRIGHT)
+      }
       k.put('box', -0.12, -0.3, 0.44, 0.5, 0.2, 0.03, WOOD, PLANKS)
-      for (const x of [-0.34, -0.12, 0.1]) k.put('box', x, -0.39, 0.47, 0.02, 0.02, 0.12, WOOD)
+      for (const x of [-0.34, -0.12, 0.1]) {
+        k.put('box', x, -0.39, 0.47, 0.02, 0.02, 0.12, WOOD)
+      }
       k.put('box', -0.12, -0.39, 0.58, 0.5, 0.025, 0.025, WOOD)
     },
     { shine: [[0, -0.7, 0.1, 0.9]] },
@@ -602,9 +647,9 @@ const houses = [
         [-0.44, -0.3],
         [0.44, -0.3],
         [0.2, -0.36],
-      ]) {
+      ] as const) {
         k.put('ball', x, y, -1.2, 0.09, 0.08, 0.15, '#2e2a38').put('ball', x, y, -1.3, 0.07, 0.07, 0.07, '#2e2a38')
-        for (const s of [-1, 1])
+        for (const s of [-1, 1]) {
           k.put('tri', x + s * 0.06, y, -1.27, 0.1, 0.02, 0.17, '#3e3850', MATTE, turned(0, 0, s * 0.3)).put(
             'cone',
             x + s * 0.02,
@@ -615,6 +660,7 @@ const houses = [
             -0.04,
             '#2e2a38',
           )
+        }
       }
       k.put('box', 0, -0.31, -0.98, 0.2, 0.03, 0.34, AMBER, GLOW)
     },
@@ -640,8 +686,12 @@ const houses = [
       )
       crystals(k, -0.1, 0.12, 0.76, 0.5, PINK)
       board(k, -0.1, -0.22, 0.44, 0.6, 0.12, '#5a4a7a', AMBER)
-      for (const s of [-1, 1]) k.bar('tube', [0.46, -0.3, 0.3], [0.46, -0.3 + s * 0.06, 0.3], 0.36, ROCK[2], SMOOTH)
-      for (const x of [0.36, 0.56]) k.bar('box', [x, -0.3, 0.04], [0.46, -0.3, 0.32], 0.05, WOOD)
+      for (const s of [-1, 1]) {
+        k.bar('tube', [0.46, -0.3, 0.3], [0.46, -0.3 + s * 0.06, 0.3], 0.36, ROCK[2]!, SMOOTH)
+      }
+      for (const x of [0.36, 0.56]) {
+        k.bar('box', [x, -0.3, 0.04], [0.46, -0.3, 0.32], 0.05, WOOD)
+      }
       k.put('gem', 0.46, -0.3, 0.48, 0.13, 0.13, 0.2, AQUA, BRIGHT)
       door(k, -0.2, -0.2, 0.08, '#7a4e32')
     },
@@ -655,19 +705,23 @@ const houses = [
     1,
     (k) => {
       foot(k, 1.0, 1.2, ROCK[0], 0.08)
-      k.put('box', 0, 0.08, 0.08, 0.76, 0.9, 0.56, ROCK[1], BLOCKS)
+      k.put('box', 0, 0.08, 0.08, 0.76, 0.9, 0.56, ROCK[1]!, BLOCKS)
         .put('roof', 0, 0.08, 0.64, 1.0, 0.92, 0.5, '#4a5a8a', SMOOTH, Math.PI / 2)
-        .put('box', 0, -0.4, 0.08, 0.32, 0.16, 0.98, ROCK[1], BLOCKS)
+        .put('box', 0, -0.4, 0.08, 0.32, 0.16, 0.98, ROCK[1]!, BLOCKS)
         .put('gem', 0, -0.4, 1.0, 0.34, 0.34, 0.74, TEAL, GLOW)
       for (const [x, z, s] of [
         [0, 0.68, 0.17],
         [-0.25, 0.3, 0.13],
         [0.25, 0.3, 0.13],
-      ])
-        k.put('box', x, x ? -0.375 : -0.485, z, s, 0.02, s * 1.8, x < 0 ? PINK : x > 0 ? AMBER : AQUA, BRIGHT)
+      ] as const) {
+        k.put('box', x, x !== 0 ? -0.375 : -0.485, z, s, 0.02, s * 1.8, x < 0 ? PINK : x > 0 ? AMBER : AQUA, BRIGHT)
+      }
       door(k, 0, -0.48, 0.08, '#5a4a7a', 0.2, 0.38)
-      for (const s of [-1, 1])
-        for (const y of [-0.1, 0.26]) k.put('box', s * 0.385, y, 0.24, 0.02, 0.13, 0.28, y > 0 ? VIOLET : LIME, BRIGHT)
+      for (const s of [-1, 1]) {
+        for (const y of [-0.1, 0.26]) {
+          k.put('box', s * 0.385, y, 0.24, 0.02, 0.13, 0.28, y > 0 ? VIOLET : LIME, BRIGHT)
+        }
+      }
     },
     { most: 1, shine: [[0, -0.8, 0.1, 1]] },
   ),
@@ -710,7 +764,9 @@ const houses = [
         .put('cone', 0, 0.12, 1.22, 0.42, 0.42, 0.14, IRON)
         .put('hex', 0, 0.12, 0.87, 0.34, 0.34, 0.04, IRON)
       k.bar('box', [-0.4, -0.3, 0.5], [0.4, -0.3, 0.5], 0.03, IRON)
-      for (const s of [-1, 1]) k.put('box', s * 0.42, -0.3, 0, 0.04, 0.04, 0.52, WOOD)
+      for (const s of [-1, 1]) {
+        k.put('box', s * 0.42, -0.3, 0, 0.04, 0.04, 0.52, WOOD)
+      }
       row(4, 0.6, (x, i) => lantern(k, x, -0.3, 0.32 - (i % 2) * 0.05, 0.08, [TEAL, AMBER, PINK, LIME][i], IRON, 5))
       door(k, -0.08, -0.17, 0.06, '#7a4e32', 0.18, 0.34)
     },
@@ -727,7 +783,7 @@ const wonders = [
     1,
     (k, rng) => {
       // Property tax is also negative.
-      k.put('tube', 0, 0, 0.1, 3.8, 3.8, -0.26, ROCK[0], SMOOTH).put(
+      k.put('tube', 0, 0, 0.1, 3.8, 3.8, -0.26, ROCK[0]!, SMOOTH).put(
         'tube',
         0,
         0,
@@ -745,22 +801,28 @@ const wonders = [
           [0, d / 2, 0],
           [w / 2, 0, 1],
           [-w / 2, 0, 1],
-        ])
-          for (let j = 0; j + 1 < l / 0.36; j++)
-            for (const u of [-0.24, 0.24])
+        ] as const) {
+          for (let j = 0; j + 1 < l / 0.36; j++) {
+            for (const u of [-0.24, 0.24]) {
               k.put(
                 'box',
-                x + dx + (tx ? 0 : u * w),
-                y + dy + (tx ? u * d : 0),
+                x + dx + (tx !== 0 ? 0 : u * w),
+                y + dy + (tx !== 0 ? u * d : 0),
                 -0.36 - j * 0.38,
-                tx ? 0.03 : 0.13,
-                tx ? 0.13 : 0.03,
+                tx !== 0 ? 0.03 : 0.13,
+                tx !== 0 ? 0.13 : 0.03,
                 -0.18,
                 AMBER,
                 BRIGHT,
               )
-        if (spire) k.put('spire', x, y, -0.2 - l, w * 1.24, d * 1.24, -spire, roof, SMOOTH)
-        else k.put('hip', x, y, -0.2 - l, w * 1.24, d * 1.24, -0.32, roof, PLANKS)
+            }
+          }
+        }
+        if (spire !== 0) {
+          k.put('spire', x, y, -0.2 - l, w * 1.24, d * 1.24, -spire, roof, SMOOTH)
+        } else {
+          k.put('hip', x, y, -0.2 - l, w * 1.24, d * 1.24, -0.32, roof, PLANKS)
+        }
       }
       h(0, 0, 0.66, 0.66, 1.7, '#8a86a8', '#4a5a9a', 1.2)
       h(-0.86, -0.4, 0.56, 0.5, 0.9, '#c8a88a', '#a84a4a')
@@ -771,7 +833,7 @@ const wonders = [
       h(0.1, 1.15, 0.5, 0.46, 0.8, '#a8b8c0', '#3a7a7a')
       for (let i = 0; i < 9; i++) {
         const a = i * 0.698 + 0.3
-        const c = HUES[i % 5]
+        const c = HUES[i % 5]!
         k.put('cyl', Math.cos(a) * 1.5, Math.sin(a) * 1.5, -0.2, 0.06, 0.06, -0.24, STALK).put(
           'dome',
           Math.cos(a) * 1.5,
@@ -785,7 +847,7 @@ const wonders = [
         )
       }
       rope(k, [-0.86, -0.4, -1.3], [0.84, -0.5, -1.5], 0.34, 0.02, '#8a86a8', 8, (x, y, z, i) =>
-        k.put('ball', x, y, z - 0.07, 0.12, 0.12, 0.13, HUES[(i + rng.int(0, 1)) % 5], BRIGHT),
+        k.put('ball', x, y, z - 0.07, 0.12, 0.12, 0.13, HUES[(i + rng.int(0, 1)) % 5]!, BRIGHT),
       )
     },
     {
@@ -805,8 +867,8 @@ const wonders = [
     1,
     (k) => {
       // Every casting has a small void in it somewhere. This one got a chandelier.
-      k.put('lumps', 0, 0, 0.1, 2.8, 2.6, -0.5, ROCK[0], SMOOTH)
-      for (const a of [0.4, 2.5, 4.6])
+      k.put('lumps', 0, 0, 0.1, 2.8, 2.6, -0.5, ROCK[0]!, SMOOTH)
+      for (const a of [0.4, 2.5, 4.6]) {
         k.bar(
           'cyl',
           [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0],
@@ -815,12 +877,13 @@ const wonders = [
           BRASS,
           METAL,
         )
+      }
       k.put('gem', 0, 0, -1.3, 1.2, 1.2, -2.25, PINK, GLOW)
         .put('gem', 0, 0, -1.32, 1.2, 1.2, 0.8, PINK, GLOW)
         .put('ring', 0, 0, -1.46, 1.36, 1.36, 0.09, BRASS, METAL)
         .put('ring', 0, 0, -2.5, 1.5, 1.5, 0.07, BRASS, METAL)
-      around(8, 0.84, (x, y, a, i) => {
-        k.put('gem', x, y, -1.5, 0.22, 0.22, -0.8 - (i % 2) * 0.3, HUES[i % 5], GLOW).bar(
+      around(8, 0.84, (x, y, _a, i) => {
+        k.put('gem', x, y, -1.5, 0.22, 0.22, -0.8 - (i % 2) * 0.3, HUES[i % 5]!, GLOW).bar(
           'cyl',
           [x * 0.76, y * 0.76, -1.44],
           [x, y, -1.5],
@@ -828,9 +891,8 @@ const wonders = [
           BRASS,
           METAL,
         )
-        void a
       })
-      around(12, 1.1, (x, y, _a, i) => k.put('cone', x, y, 0, 0.26, 0.26, -0.5 - (i % 3) * 0.3, ROCK[i % 3]))
+      around(12, 1.1, (x, y, _a, i) => k.put('cone', x, y, 0, 0.26, 0.26, -0.5 - (i % 3) * 0.3, ROCK[i % 3]!))
       around(6, 0.76, (x, y) => k.put('ball', x, y, -2.5, 0.16, 0.16, 0.16, AMBER, BRIGHT), 0.3)
     },
     { most: 1, shine: [[0, 0, -2, 2]] },
@@ -843,8 +905,8 @@ const wonders = [
     1,
     (k) => {
       // Rules everything the light does not touch. Has a very good pension.
-      k.put('tube', 0, 0, -0.5, 2.6, 2.6, 0.56, ROCK[1], BLOCKS)
-        .put('tube', 0, 0, 0.06, 2.2, 2.2, 0.12, ROCK[0], SMOOTH)
+      k.put('tube', 0, 0, -0.5, 2.6, 2.6, 0.56, ROCK[1]!, BLOCKS)
+        .put('tube', 0, 0, 0.06, 2.2, 2.2, 0.12, ROCK[0]!, SMOOTH)
         .put('stub', 0, 0, 0.1, 1.3, 1.2, 1.5, STALK, [0.5, 0.05, 0.9, 0])
         .put('ball', 0, 0, 0.5, 1.5, 1.36, 0.9, STALK, [0.5, 0.05, 0.9, 0])
         .put('stub', 0, 0, 1.2, 1.2, 1.1, 0.7, STALK, [0.5, 0.05, 0.9, 0])
@@ -856,9 +918,9 @@ const wonders = [
         (x, y, _a, i) =>
           k.put(
             'ball',
-            x * (i % 2 ? 1.12 : 0.6),
-            y * (i % 2 ? 1.1 : 0.6),
-            i % 2 ? 2.16 : 2.62,
+            x * (i % 2 !== 0 ? 1.12 : 0.6),
+            y * (i % 2 !== 0 ? 1.1 : 0.6),
+            i % 2 !== 0 ? 2.16 : 2.62,
             0.36,
             0.36,
             0.2,
@@ -867,13 +929,14 @@ const wonders = [
           ),
         0.2,
       )
-      for (const s of [-1, 1])
+      for (const s of [-1, 1]) {
         k.put('ball', s * 0.24, -0.55, 1.14, 0.22, 0.12, 0.28, '#ffffff')
           .put('ball', s * 0.22, -0.61, 1.12, 0.12, 0.06, 0.16, '#23262b')
           .put('ball', s * 0.4, -0.52, 0.9, 0.17, 0.09, 0.12, PINK, DIM)
           .bar('cyl', [s * 0.6, -0.1, 0.9], [s * 0.84, -0.36, 0.62], 0.2, STALK)
           .put('ball', s * 0.86, -0.4, 0.6, 0.26, 0.26, 0.26, STALK)
           .put('ball', s * 0.34, -0.56, 0.2, 0.46, 0.5, 0.28, '#8a5a40')
+      }
       k.bar('cyl', [-0.13, -0.62, 0.9], [0, -0.66, 0.84], 0.05, '#7a3a40').bar(
         'cyl',
         [0.13, -0.62, 0.9],
@@ -885,7 +948,7 @@ const wonders = [
       around(7, 0.37, (x, y, _a, i) =>
         k
           .put('cone', x, y + 0.06, 2.96, 0.2, 0.2, 0.32, BRASS, METAL)
-          .put('ball', x, y + 0.06, 3.3, 0.1, 0.1, 0.1, HUES[i % 5], BRIGHT),
+          .put('ball', x, y + 0.06, 3.3, 0.1, 0.1, 0.1, HUES[i % 5]!, BRIGHT),
       )
       k.bar('cyl', [0.92, -0.44, 0.06], [0.92, -0.44, 1.5], 0.07, BRASS, METAL).put(
         'gem',
@@ -898,8 +961,10 @@ const wonders = [
         TEAL,
         BRIGHT,
       )
-      steps(k, 0, -1.2, 0.06, 2, 0.9, ROCK[2])
-      for (const s of [-1, 1]) shroom(k, s * 1.14, -0.5, 0.05, 0.4, 0.6, HUES[s + 2])
+      steps(k, 0, -1.2, 0.06, 2, 0.9, ROCK[2]!)
+      for (const s of [-1, 1]) {
+        shroom(k, s * 1.14, -0.5, 0.05, 0.4, 0.6, HUES[s + 2]!)
+      }
     },
     {
       most: 1,
@@ -957,12 +1022,14 @@ const glowbus = () =>
       [-1, 1].map((s) => slab(x, s * 0.182, 0.22, 0.04, 0.02, 0.04, 0.02, 0.15, WHITE, 0, -s * 0.014)),
     ),
     orb(0, 0, 0.37, 1.04, 0.5, 0.32, WHITE),
-    ...[
-      [-0.36, 0.08],
-      [-0.12, -0.1],
-      [0.14, 0.09],
-      [0.36, -0.06],
-    ].map(([x, y]) => orb(x, y, 0.505 - x * x * 0.42, 0.16, 0.14, 0.06, '#fffaf0', -11)),
+    ...(
+      [
+        [-0.36, 0.08],
+        [-0.12, -0.1],
+        [0.14, 0.09],
+        [0.36, -0.06],
+      ] as const
+    ).map(([x, y]) => orb(x, y, 0.505 - x * x * 0.42, 0.16, 0.14, 0.06, '#fffaf0', -11)),
     ...lamps(0.55, 0.13, 0.14, -0.55),
   ])
 const rides: Array<Ride> = [

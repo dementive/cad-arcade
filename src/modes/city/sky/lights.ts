@@ -26,25 +26,38 @@ export class Lights {
   onThunder: (after: number, near: number) => void = () => {}
   /** Something was struck. */
   onStrike: (at: Vector3) => void = () => {}
-  private bolt: Mesh
-  private spot: BufferAttribute
-  private next: BufferAttribute
-  private wide: BufferAttribute
+  private readonly bolt: Mesh
+  private readonly boltOn = { value: 0 }
+  private readonly spot: BufferAttribute
+  private readonly next: BufferAttribute
+  private readonly wide: BufferAttribute
   private flash = 9
   private wait = 3
-  private stars: Mesh
+  private readonly stars: Mesh
   private fly: Array<{ p: Vector3; v: Vector3; t: number; life: number; size: number }> = []
-  private starAt: InstancedBufferAttribute
-  private starTo: InstancedBufferAttribute
+  private readonly starAt: InstancedBufferAttribute
+  private readonly starTo: InstancedBufferAttribute
   private nextStar = 6
+  readonly u: Uniforms
+  readonly weather: Weather
+  readonly volume: Volume
+  readonly min: Vector3
+  readonly max: Vector3
+  readonly top: (x: number, y: number) => number
   constructor(
-    readonly u: Uniforms,
-    readonly weather: Weather,
-    readonly volume: Volume,
-    readonly min: Vector3,
-    readonly max: Vector3,
-    readonly top: (x: number, y: number) => number,
+    u: Uniforms,
+    weather: Weather,
+    volume: Volume,
+    min: Vector3,
+    max: Vector3,
+    top: (x: number, y: number) => number,
   ) {
+    this.u = u
+    this.weather = weather
+    this.volume = volume
+    this.min = min
+    this.max = max
+    this.top = top
     // One bolt at a time, its forks written into the same room each time it strikes.
     const g = new BufferGeometry()
     this.spot = new BufferAttribute(new Float32Array(FORKS * 4 * 3), 3).setUsage(DynamicDrawUsage)
@@ -63,7 +76,7 @@ export class Lights {
           transparent: true,
           depthWrite: false,
           side: DoubleSide,
-          uniforms: { on: { value: 0 }, uPixel: u.uPixel },
+          uniforms: { on: this.boltOn, uPixel: u.uPixel },
           vertexShader: `attribute vec3 aTo; attribute vec2 aWide; varying float vS, vK; uniform float uPixel;
         void main(){ vec4 a = viewMatrix * vec4(position, 1.), b = viewMatrix * vec4(aTo, 1.); vec2 d = normalize(b.xy - a.xy + 1e-5); vS = sign(aWide.x); vK = abs(aWide.y);
           float w = max(abs(aWide.x), uPixel * -a.z * 1.6 * vK); a.xy += vec2(-d.y, d.x) * w * vS; gl_Position = projectionMatrix * a; }`,
@@ -79,7 +92,9 @@ export class Lights {
     const s = new InstancedBufferGeometry()
     const card = new PlaneGeometry(1, 1)
     s.index = card.index
-    for (const k of ['position', 'uv']) s.setAttribute(k, card.getAttribute(k))
+    for (const k of ['position', 'uv']) {
+      s.setAttribute(k, card.getAttribute(k))
+    }
     this.starAt = new InstancedBufferAttribute(new Float32Array(STARS * 4), 4).setUsage(DynamicDrawUsage)
     this.starTo = new InstancedBufferAttribute(new Float32Array(STARS * 4), 4).setUsage(DynamicDrawUsage)
     s.setAttribute('aAt', this.starAt)
@@ -111,8 +126,9 @@ export class Lights {
   private glimmer(x: number, y: number) {
     const { volume } = this
     const { storm } = volume
-    if (storm.w > 0.5 && Math.random() < 0.6)
-      [x, y] = [storm.x + (Math.random() - 0.5) * storm.z * 0.3, storm.y + (Math.random() - 0.5) * storm.z * 0.3]
+    if (storm.w > 0.5 && Math.random() < 0.6) {
+      ;[x, y] = [storm.x + (Math.random() - 0.5) * storm.z * 0.3, storm.y + (Math.random() - 0.5) * storm.z * 0.3]
+    }
     this.bolt.geometry.setDrawRange(0, 0)
     this.flash = 0
     volume.bolt.set(x, y, volume.base + volume.thick * (0.3 + Math.random() * 1.4), 0)
@@ -127,23 +143,27 @@ export class Lights {
       const [a, r] = [i * 2.4, Math.sqrt(i / 60) * 14]
       const [u, v] = [x + Math.cos(a) * r, y + Math.sin(a) * r]
       const z = top(u, v)
-      if (z > best.z + r * 0.4 || !Number.isFinite(best.z)) best = { x: u, y: v, z }
+      if (z > best.z + r * 0.4 || !Number.isFinite(best.z)) {
+        best = { x: u, y: v, z }
+      }
     }
-    if (!Number.isFinite(best.z)) best.z = this.min.z - 30
+    if (!Number.isFinite(best.z)) {
+      best.z = this.min.z - 30
+    }
     const from = new Vector3(best.x + (Math.random() - 0.5) * 26, best.y + (Math.random() - 0.5) * 26, volume.base + 4)
     const to = new Vector3(best.x, best.y, best.z)
     let n = 0
     const line = (a: Vector3, b: Vector3, w: number, k: number, forks: number) => {
       // Halve it again and again, each middle a bit off.
       let pts = [a, b]
-      for (let round = 0, off = a.distanceTo(b) * 0.13; round < (forks ? 5 : 3); round++, off *= 0.52)
+      for (let round = 0, off = a.distanceTo(b) * 0.13; round < (forks !== 0 ? 5 : 3); round++, off *= 0.52) {
         pts = pts.flatMap((p, i) =>
           i < pts.length - 1
             ? [
                 p,
                 p
                   .clone()
-                  .lerp(pts[i + 1], 0.5)
+                  .lerp(pts[i + 1]!, 0.5)
                   .add(
                     new Vector3(Math.random() - 0.5, Math.random() - 0.5, (Math.random() - 0.5) * 0.5).multiplyScalar(
                       off * 2,
@@ -152,30 +172,33 @@ export class Lights {
               ]
             : [p],
         )
+      }
       for (let i = 0; i < pts.length - 1 && n < FORKS; i++, n++) {
         const t = i / pts.length
-        const at = w * (1 - t * (forks ? 0.3 : 0.85))
-        ;[
-          [pts[i], -1],
-          [pts[i], 1],
-          [pts[i + 1], -1],
-          [pts[i + 1], 1],
-        ].forEach(([p, s], c) => {
-          const [q, r] = [p as Vector3, c < 2 ? pts[i + 1] : pts[i + 1].clone().multiplyScalar(2).sub(pts[i])]
+        const at = w * (1 - t * (forks !== 0 ? 0.3 : 0.85))
+        const corners: Array<[Vector3, number]> = [
+          [pts[i]!, -1],
+          [pts[i]!, 1],
+          [pts[i + 1]!, -1],
+          [pts[i + 1]!, 1],
+        ]
+        corners.forEach(([q, s], c) => {
+          const r = c < 2 ? pts[i + 1]! : pts[i + 1]!.clone().multiplyScalar(2).sub(pts[i]!)
           spot.setXYZ(n * 4 + c, q.x, q.y, q.z)
           next.setXYZ(n * 4 + c, r.x, r.y, r.z)
-          wide.setXY(n * 4 + c, at * (s as number), k)
+          wide.setXY(n * 4 + c, at * s, k)
         })
-        if (forks && i > 3 && Math.random() < 0.22 && forks-- > 0)
+        if (forks !== 0 && i > 3 && Math.random() < 0.22 && forks-- > 0) {
           line(
-            pts[i],
-            pts[i]
-              .clone()
-              .add(new Vector3((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34, -(8 + Math.random() * 20))),
+            pts[i]!,
+            pts[i]!.clone().add(
+              new Vector3((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 34, -(8 + Math.random() * 20)),
+            ),
             w * 0.5,
             k * 0.5,
             0,
           )
+        }
       }
     }
     line(from, to, 0.26, 1, 6)
@@ -186,7 +209,9 @@ export class Lights {
     this.u.uBolt.value.set((from.x + to.x) / 2, (from.y + to.y) / 2, from.z * 0.6 + to.z * 0.4, 0)
     const far = this.u.uEye.value.distanceTo(to)
     this.onThunder(far / 62, Math.max(0.12, 1 - far / 420))
-    if (Number.isFinite(top(to.x, to.y))) this.onStrike(to)
+    if (Number.isFinite(top(to.x, to.y))) {
+      this.onStrike(to)
+    }
   }
 
   update(dt: number, eye: Vector3, night: number) {
@@ -200,10 +225,15 @@ export class Lights {
           min.x + (Math.random() * 1.3 - 0.15) * (max.x - min.x),
           min.y + (Math.random() * 1.3 - 0.15) * (max.y - min.y),
         ]
-        if (w.at(x, y).storm < 0.7) continue
+        if (w.at(x, y).storm < 0.7) {
+          continue
+        }
         // Most of it stays in the clouds and only shows as a light in them.
-        if (Math.random() < 0.45) this.glimmer(x, y)
-        else this.strike(x, y)
+        if (Math.random() < 0.45) {
+          this.glimmer(x, y)
+        } else {
+          this.strike(x, y)
+        }
         break
       }
     }
@@ -219,7 +249,7 @@ export class Lights {
           ) * Math.min(1, (1 - t) * 6)
         : 0
     this.bolt.visible = on > 0.02
-    ;(this.bolt.material as ShaderMaterial).uniforms.on.value = on
+    this.boltOn.value = on
     volume.bolt.w = on
     u.uBolt.value.w = on * 1.7
 
@@ -247,7 +277,7 @@ export class Lights {
       this.star(eye)
     }
     this.stars.visible = this.fly.length > 0
-    if (this.fly.length || this.starAt.getW(0) > 0) {
+    if (this.fly.length !== 0 || this.starAt.getW(0) > 0) {
       for (let i = 0; i < STARS; i++) {
         const s = this.fly[i]
         if (!s) {
@@ -265,7 +295,7 @@ export class Lights {
       this.starAt.needsUpdate = this.starTo.needsUpdate = true
     }
   }
-  private way = Math.random() * 6
+  private readonly way = Math.random() * 6
   /** Behind the part, from where you stand, and all from about the same corner of the sky. */
   private star(eye: Vector3) {
     const mid = this.min.clone().add(this.max).multiplyScalar(0.5)
@@ -274,7 +304,9 @@ export class Lights {
     look.normalize()
     const side = new Vector3(-look.y, look.x, 0).normalize()
     const up = new Vector3().crossVectors(side, look).multiplyScalar(-1)
-    if (up.z < 0) up.negate()
+    if (up.z < 0) {
+      up.negate()
+    }
     const p = eye
       .clone()
       .addScaledVector(look, far)

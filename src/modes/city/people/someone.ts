@@ -1,3 +1,4 @@
+import { must } from '../../../core/must'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -47,42 +48,44 @@ class Bones extends Skeleton {
     /* Done in `Body.stand`. */
   }
 }
-if (BONES * 4 > SIDE * SIDE) throw new Error('Too many bones')
-const _i = new Matrix4()
+if (BONES * 4 > SIDE * SIDE) {
+  throw new Error('Too many bones')
+}
+const i_ = new Matrix4()
 export class Body extends SkinnedMesh {
   readonly rig: Rig
   build: Build = PLAIN
-  constructor(
-    readonly frame: Frame,
-    m: BufferGeometry,
-    material: Material,
-  ) {
+  readonly frame: Frame
+  constructor(frame: Frame, m: BufferGeometry, material: Material) {
     super(m, material)
+    this.frame = frame
     this.rig = new Rig(frame)
     this.bindMode = 'detached'
-    this.bind(new Bones(), _i)
+    this.bind(new Bones(), i_)
     this.boundingSphere = new Sphere(new Vector3(0, 0, 0.9), 1.6)
     this.castShadow = this.receiveShadow = true
   }
   stand(s: Stance) {
     const k = this.skeleton
-    this.rig.pose(s, this.build, k.boneMatrices as Float32Array)
-    k.boneTexture!.needsUpdate = true
+    this.rig.pose(s, this.build, must(k.boneMatrices, 'boneMatrices'))
+    must(k.boneTexture, 'boneTexture').needsUpdate = true
   }
   /** Where a corner is with the bones as they stand now, for whoever wants to know how large somebody is. */
   override applyBoneTransform<T extends Vector3 | Vector4>(i: number, v: T): T {
     const [m, ids, ws] = [
-      this.skeleton.boneMatrices as Float32Array,
+      must(this.skeleton.boneMatrices, 'boneMatrices'),
       this.geometry.getAttribute('skinIndex'),
       this.geometry.getAttribute('skinWeight'),
     ]
     let [x, y, z] = [0, 0, 0]
     for (let k = 0; k < 4; k++) {
       const [w, o] = [ws.getComponent(i, k), ids.getComponent(i, k) * 16]
-      if (!w) continue
-      x += w * (m[o] * v.x + m[o + 4] * v.y + m[o + 8] * v.z + m[o + 12])
-      y += w * (m[o + 1] * v.x + m[o + 5] * v.y + m[o + 9] * v.z + m[o + 13])
-      z += w * (m[o + 2] * v.x + m[o + 6] * v.y + m[o + 10] * v.z + m[o + 14])
+      if (w === 0) {
+        continue
+      }
+      x += w * (m[o]! * v.x + m[o + 4]! * v.y + m[o + 8]! * v.z + m[o + 12]!)
+      y += w * (m[o + 1]! * v.x + m[o + 5]! * v.y + m[o + 9]! * v.z + m[o + 13]!)
+      z += w * (m[o + 2]! * v.x + m[o + 6]! * v.y + m[o + 10]! * v.z + m[o + 14]!)
     }
     v.x = x
     v.y = y

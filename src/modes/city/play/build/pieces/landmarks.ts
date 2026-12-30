@@ -50,7 +50,7 @@ export const tower: Kind = {
     }
     const ds = s.doors[0]?.side ?? 0
     onSide(k, ds, (ds % 2 ? w : d) / 2, () => {
-      doorAt(k, 'd', 0, 0, dr, { drop: 0.1 - low(i, s, [0, w, 0, -w][ds], [-d, 0, d, 0][ds]), w: 0.32 })
+      doorAt(k, 'd', 0, 0, dr, { drop: 0.1 - low(i, s, [0, w, 0, -w][ds]!, [-d, 0, d, 0][ds]!), w: 0.32 })
       lampAt(k, 'dl', 0.32, 0.65)
     })
     for (let q = 0; q < 4; q++)
@@ -186,7 +186,7 @@ export const observatory: Kind = {
       green: [],
       beam: '#5a4230',
     }
-    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side] : -Math.PI / 2
+    const da = s.doors[0] ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][s.doors[0].side]! : -Math.PI / 2
     for (let f = 0; f < i.h; f++)
       for (let q = 0; q < 6; q++) {
         const a = da + (q * Math.PI) / 3
@@ -337,7 +337,7 @@ export const oak: Kind = {
       const n = 6
       for (let q = 0; q < n; q++) {
         const [z, r] = [h * (0.2 + (q / n) * 0.75), h * 0.24 * (1 - q / (n + 0.4))]
-        k.of(M.leaf, green[0], 0.42).lathe(
+        k.of(M.leaf, green[0]!, 0.42).lathe(
           0,
           0,
           z - r * 0.35,
@@ -356,7 +356,7 @@ export const oak: Kind = {
             [Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0.7],
             0.15 + h * 0.02,
             hash(e, 4) * 6.28,
-            green[e % green.length],
+            green[e % green.length]!,
             M.leaf,
             0.7 + 0.5 * hash(e, 5),
           )

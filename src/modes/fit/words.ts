@@ -1,5 +1,5 @@
 // What the rivals say, the level names and the end-of-round summaries.
-import { factsOf, type Words, pickFor } from '../../core/shoptalk'
+import { factsOf, pickFor } from '../../core/shoptalk'
 import type { Part } from '../../core/part'
 import type { Side } from './sides'
 
@@ -124,7 +124,7 @@ const LINES: Record<Rival, Record<When, Array<string>>> = {
 
 /** Something that is true of this part and of what just happened. Empty when nothing is. */
 export const lineOf = (who: Rival, when: When, part: Part, more: Record<string, string | undefined>): string => {
-  const said = pickFor(LINES[who][when], { ...factsOf(part), ...more } as Words)
+  const said = pickFor(LINES[who][when], { ...factsOf(part), ...more })
   return said.charAt(0).toUpperCase() + said.slice(1)
 }
 
@@ -201,7 +201,7 @@ export const rowsOf = (s: Score): Array<[string, string, string, string]> => {
       'Companies closed',
       'All',
       String(s.beat),
-      s.beat > 8 ? 'See Legal' : s.beat > 2 ? 'Restructured' : s.beat ? 'Regrettable' : 'Good neighbor',
+      s.beat > 8 ? 'See Legal' : s.beat > 2 ? 'Restructured' : s.beat !== 0 ? 'Regrettable' : 'Good neighbor',
     ],
     ['Cycle time', '6:00', clock, s.time < 270 ? 'Who approved this feed?' : s.time < 420 ? 'As quoted' : 'Over quote'],
   ]

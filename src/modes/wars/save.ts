@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import { type KindId, KINDS, type LevelId, type PerkId, PERKS, type Upgrades } from './roster'
 
 /** What is kept between visits. Anything that does not read back as expected is started again. */
@@ -23,24 +24,33 @@ const fresh = (): Saved => ({
 const num = (v: unknown, most = 1e7) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0
 
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+const isLevel = (v: unknown): v is LevelId => v === 'easy' || v === 'normal' || v === 'hard'
+
 export const load = (): Saved => {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (!raw || typeof raw !== 'object') return fresh()
-    const up = raw.up && typeof raw.up === 'object' ? raw.up : {}
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    if (!isRec(raw)) {
+      return fresh()
+    }
+    const up: Record<string, unknown> = isRec(raw.up) ? raw.up : {}
     const rungs: Record<string, number> = {}
-    if (raw.rungs && typeof raw.rungs === 'object')
-      for (const [k, v] of Object.entries(raw.rungs)) rungs[k] = num(v, 999)
+    if (isRec(raw.rungs)) {
+      for (const [k, v] of Object.entries(raw.rungs)) {
+        rungs[k] = num(v, 999)
+      }
+    }
+    const twists = up.twists
     return {
       hours: num(raw.hours),
       up: {
         income: num(up.income, 5),
         walls: num(up.walls, 5),
         start: num(up.start, 5),
-        twists: Array.isArray(up.twists) ? KINDS.map((k) => k.id).filter((id) => up.twists.includes(id)) : [],
+        twists: Array.isArray(twists) ? KINDS.map((k) => k.id).filter((id) => twists.includes(id)) : [],
       },
       rungs,
-      level: ['easy', 'normal', 'hard'].includes(raw.level) ? raw.level : 'normal',
+      level: isLevel(raw.level) ? raw.level : 'normal',
       battles: num(raw.battles),
       wins: num(raw.wins),
     }
@@ -60,7 +70,7 @@ export const wipe = (): Saved => {
   store(s)
   return s
 }
-export const perkPrice = (s: Saved, id: PerkId) => PERKS.find((p) => p.id === id)!.costs[s.up[id]] as number | undefined
+export const perkPrice = (s: Saved, id: PerkId) => must(PERKS.find((p) => p.id === id)).costs[s.up[id]]
 export const buyPerk = (s: Saved, id: PerkId): Saved => {
   const price = perkPrice(s, id)
   return price === undefined || s.hours < price
@@ -68,7 +78,7 @@ export const buyPerk = (s: Saved, id: PerkId): Saved => {
     : { ...s, hours: s.hours - price, up: { ...s.up, [id]: s.up[id] + 1 } }
 }
 export const buyTwist = (s: Saved, id: KindId): Saved => {
-  const { cost } = KINDS.find((k) => k.id === id)!.twist
+  const { cost } = must(KINDS.find((k) => k.id === id)).twist
   return s.up.twists.includes(id) || s.hours < cost
     ? s
     : { ...s, hours: s.hours - cost, up: { ...s.up, twists: [...s.up.twists, id] } }

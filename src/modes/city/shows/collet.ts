@@ -53,7 +53,9 @@ const holder = () => {
       0.16,
     ),
   )
-  for (const s of [-1, 1]) g.push(skin(blk(0.07, 0.1, 0.05, 0.004).translate(s * 0.29, 0, 0.14), '#0b0c0d', 0, 0.7))
+  for (const s of [-1, 1]) {
+    g.push(skin(blk(0.07, 0.1, 0.05, 0.004).translate(s * 0.29, 0, 0.14), '#0b0c0d', 0, 0.7))
+  }
   g.push(
     skin(
       lathe(
@@ -142,13 +144,13 @@ const collet = () => {
     const a = (i / 16) * Math.PI * 2
     const [c, s] = [Math.cos(a), Math.sin(a)]
     // a slit follows the surface, a hair proud of it
-    const pts: Array<number> = i % 2 ? [0.26, 0.36, 1.0] : [0, 0.36, 0.76]
-    for (let k = 1; k < pts.length; k++)
+    const pts: Array<number> = i % 2 !== 0 ? [0.26, 0.36, 1.0] : [0, 0.36, 0.76]
+    for (let k = 1; k < pts.length; k++) {
       g.push(
         skin(
           rod(
-            [c * (R(pts[k - 1]) + 0.002), s * (R(pts[k - 1]) + 0.002), pts[k - 1]],
-            [c * (R(pts[k]) + 0.002), s * (R(pts[k]) + 0.002), pts[k]],
+            [c * (R(pts[k - 1]!) + 0.002), s * (R(pts[k - 1]!) + 0.002), pts[k - 1]!],
+            [c * (R(pts[k]!) + 0.002), s * (R(pts[k]!) + 0.002), pts[k]!],
             0.0085,
             5,
           ),
@@ -157,6 +159,7 @@ const collet = () => {
           0.9,
         ),
       )
+    }
   }
   return g
 }
@@ -273,17 +276,25 @@ const hedge = (a: number, b: number) => {
       const q = 2.5 + (r - 2.5) * k + bump * Math.sign(r - 2.5)
       pos.push(Math.cos(t) * q, Math.sin(t) * q, z * (0.8 + 0.2 * k) + (z > 0.3 ? bump : 0))
     })
-    if (i < n)
+    if (i < n) {
       for (let j = 0; j < m - 1; j++) {
         const [p, o] = [i * m + j, (i + 1) * m + j]
         idx.push(p, p + 1, o, p + 1, o + 1, o)
       }
+    }
   }
   for (const [at, turn] of [
     [0, 1],
     [n * m, 0],
-  ])
-    for (let j = 1; j < m - 1; j++) turn ? idx.push(at, at + j + 1, at + j) : idx.push(at, at + j, at + j + 1)
+  ] as const) {
+    for (let j = 1; j < m - 1; j++) {
+      if (turn !== 0) {
+        idx.push(at, at + j + 1, at + j)
+      } else {
+        idx.push(at, at + j, at + j + 1)
+      }
+    }
+  }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
   g.setIndex(idx)
@@ -296,7 +307,9 @@ export const collets: Fixture = {
   label: 'Toolholder garden',
   *raise(h, group: Group) {
     const spot = yield* settle(h, group, 'collets', 2.8, [1, 0.86, 0.72, 0.6, 0.5])
-    if (!spot) return null
+    if (!spot) {
+      return null
+    }
     const u = h.u
     const main = stuff(u)
     const S: Array<BufferGeometry> = []
@@ -362,15 +375,16 @@ export const collets: Fixture = {
       0,
       0.95,
     )
-    for (const a of SPOKES)
+    for (const a of SPOKES) {
       add(at(blk(0.46, 2.4, 0.04, 0), Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0, a - Math.PI / 2), '#cfc2a2', 0, 0.95)
+    }
     add(at(ring(0.8, 0.012, 64, 6), 0, 0, 0.046), BRASS, 0.9, 0.3)
     add(at(ring(0.52, 0.007, 64, 6), 0, 0, 0.046), BRASS, 0.9, 0.3)
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2
       add(
         at(
-          blk(0.025, i % 2 ? 0.26 : 0.4, 0.008, 0.002),
+          blk(0.025, i % 2 !== 0 ? 0.26 : 0.4, 0.008, 0.002),
           Math.cos(a) * 0.65,
           Math.sin(a) * 0.65,
           0.046,
@@ -390,10 +404,14 @@ export const collets: Fixture = {
       if (gap && from >= 0) {
         S.push(skin(hedge((from / steps) * Math.PI * 2, (i / steps) * Math.PI * 2), '#3f7139', 0, 0.95))
         from = -1
-        if (i >= steps) break
+        if (i >= steps) {
+          break
+        }
       }
       // Begin after a gap, so that no piece is cut in two at the start of the circle.
-      else if (!gap && from < 0 && i < steps && i > 0 && gapAt(((i - 1) / steps) * Math.PI * 2)) from = i
+      else if (!gap && from < 0 && i < steps && i > 0 && gapAt(((i - 1) / steps) * Math.PI * 2)) {
+        from = i
+      }
     }
     yield
 
@@ -404,10 +422,10 @@ export const collets: Fixture = {
     const turning: Array<{ node: Group; w: number; axis: 'x' | 'y' | 'z' }> = []
     for (let i = 0; i < 6; i++) {
       const a = Math.PI / 6 + (i / 6) * Math.PI * 2
-      const [x, y, hh] = [Math.cos(a) * 1.38, Math.sin(a) * 1.38, heights[i]]
-      add(at(blk(0.84, 0.84, 0.05, 0.01, 0.02), x, y, 0.03), tones[i], 0, 0.7)
-      add(at(blk(0.7, 0.7, hh, 0.012, 0.02), x, y, 0.08), tones[i], 0.05, 0.55)
-      add(at(blk(0.78, 0.78, 0.05, 0.01, 0.02), x, y, 0.08 + hh), tones[i], 0.05, 0.5)
+      const [x, y, hh] = [Math.cos(a) * 1.38, Math.sin(a) * 1.38, heights[i]!]
+      add(at(blk(0.84, 0.84, 0.05, 0.01, 0.02), x, y, 0.03), tones[i]!, 0, 0.7)
+      add(at(blk(0.7, 0.7, hh, 0.012, 0.02), x, y, 0.08), tones[i]!, 0.05, 0.55)
+      add(at(blk(0.78, 0.78, 0.05, 0.01, 0.02), x, y, 0.08 + hh), tones[i]!, 0.05, 0.5)
       add(
         at(
           blk(0.22, 0.008, 0.08, 0.002),
@@ -425,12 +443,14 @@ export const collets: Fixture = {
     }
     const face = (i: number) => Math.PI / 6 + (i / 6) * Math.PI * 2 - Math.PI / 2
     const sculpt = (i: number, geos: Array<BufferGeometry>) => {
-      const p = placed[i]
-      for (const g of geos) S.push(at(g, p.x, p.y, p.z, face(i)))
+      const p = placed[i]!
+      for (const g of geos) {
+        S.push(at(g, p.x, p.y, p.z, face(i)))
+      }
     }
     // the ones that turn get a node of their own, `lift` high, and spin about their own axis
     const mover = (i: number, geos: Array<BufferGeometry>, w: number, axis: 'x' | 'y' | 'z', lift = 0) => {
-      const p = placed[i]
+      const p = placed[i]!
       const outer = new Group()
       outer.position.set(p.x, p.y, p.z)
       outer.rotation.z = face(i)
@@ -531,7 +551,9 @@ export const collets: Fixture = {
     sculpt(5, cs)
     // ---- a lantern in the middle, a lectern at one way in
     const LP: V3 = [0, 0, 0]
-    for (const g of lantern(1.5)) S.push(at(g, LP[0], LP[1], 0.045))
+    for (const g of lantern(1.5)) {
+      S.push(at(g, LP[0], LP[1], 0.045))
+    }
     const plaque = lectern(
       u,
       [
@@ -543,12 +565,14 @@ export const collets: Fixture = {
       0.74,
       0.3,
     )
-    const way = SPOKES[0] + 0.0
+    const way = SPOKES[0]! + 0.0
     const PL: [number, number] = [
       Math.cos(way) * 2.15 + Math.cos(way + Math.PI / 2) * 0.5,
       Math.sin(way) * 2.15 + Math.sin(way + Math.PI / 2) * 0.5,
     ]
-    for (const g of plaque.place(PL[0], PL[1], 0.03, way - Math.PI / 2)) S.push(g)
+    for (const g of plaque.place(PL[0], PL[1], 0.03, way - Math.PI / 2)) {
+      S.push(g)
+    }
     group.add(plaque.node)
     for (const g of floods(
       [
@@ -558,13 +582,14 @@ export const collets: Fixture = {
         [-0.4, -0.4],
       ],
       0.046,
-    ))
+    )) {
       S.push(g)
+    }
     mesh(fuse(S), main, group)
 
     const look = (i: number) => {
-      const p = placed[i]
-      return [p.x, p.y] as [number, number]
+      const p = placed[i]!
+      return [p.x, p.y] satisfies [number, number]
     }
     const at2 = (r: number, a: number, i: number, does: 'stand' | 'think' | 'phone' | 'talk', who?: 'he' | 'she') => ({
       x: Math.cos(a) * r,
@@ -587,21 +612,27 @@ export const collets: Fixture = {
     const flo = spot.at(0, 0, 0.35)
     const mid = spot.at(0, 0, 0.9)
     const lamp = spot.at(0, 0, 1.7)
-    const _a = new Vector3()
+    const a_ = new Vector3()
     let seen = 0
     return {
       see: { target: mid.clone(), turn: spot.front, distance: 8, up: 0.16 },
       update(dt, time, eye) {
         home.tick(h.hour)
         const far = eye.distanceTo(mid)
-        if (far > 90) return true
-        if (far < 60) h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
-        for (const q of turning) q.node.rotation[q.axis] += dt * q.w
+        if (far > 90) {
+          return true
+        }
+        if (far < 60) {
+          h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        }
+        for (const q of turning) {
+          q.node.rotation[q.axis] += dt * q.w
+        }
         // a glint on the gold now and then
         if (dt > 0 && far < 50 && Math.floor(time * 1.2) !== seen) {
           seen = Math.floor(time * 1.2)
-          const p = placed[[2, 3, 4][seen % 3]]
-          const q = spot.at(p.x, p.y, p.z + 0.7 + Math.random() * 0.5, _a)
+          const p = placed[[2, 3, 4][seen % 3]!]!
+          const q = spot.at(p.x, p.y, p.z + 0.7 + Math.random() * 0.5, a_)
           h.motes.burst('glint', q.x, q.y, q.z, 1, { size: 0.5 })
         }
         if (far < 70) {

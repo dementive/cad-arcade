@@ -1,4 +1,5 @@
 /* Errands for fun and for science: shows, gliders, kites, divers and the station. */
+import { must } from '../../../core/must'
 import { Color } from 'three'
 import { lie, type Lie, type Site, smooth } from './routes'
 import type { Draft } from './traffic'
@@ -32,8 +33,10 @@ export const LEISURE: Array<Errand> = [
       ])
       // It leans back a little, so that it can be read from above as well as from the street.
       const spot = (k: number, i: number) => {
-        if (k < 0 || k >= pics.length) return grid[i]
-        const p = pics[k].at[i % pics[k].at.length]
+        if (k < 0 || k >= pics.length) {
+          return grid[i]!
+        }
+        const p = pics[k]!.at[i % pics[k]!.at.length]!
         return [cx + p[0] * big, cy + p[1] * big * 0.62, cz + p[1] * big * 0.78]
       }
       const [hold, move] = [8, 4]
@@ -66,7 +69,7 @@ export const LEISURE: Array<Errand> = [
         draw: (t, _dt, k) => {
           const n = Math.floor(t / (hold + move)) - 1
           const f = smooth(0, move, t - (n + 1) * (hold + move))
-          const [a, b] = [pics[Math.max(0, n)]?.c ?? pics[0].c, pics[Math.min(pics.length - 1, Math.max(0, n + 1))].c]
+          const [a, b] = [pics[Math.max(0, n)]?.c ?? pics[0]!.c, pics[Math.min(pics.length - 1, Math.max(0, n + 1))]!.c]
           // Straight up first and straight down last: there are houses.
           const [rise, sink] = [n < 0, n === pics.length - 1]
           for (let i = 0; i < COUNT; i++) {
@@ -74,13 +77,13 @@ export const LEISURE: Array<Errand> = [
             const g = smooth(rise ? 0.4 : 0, sink ? 0.6 : 1, g0)
             const up = smooth(sink ? 0.4 : 0, rise ? 0.6 : 1, g0)
             const [p, e] = [spot(n, i), spot(n + 1, i)]
-            l.x = p[0] + (e[0] - p[0]) * g
-            l.y = p[1] + (e[1] - p[1]) * g + Math.sin(g * PI) * ((i % 5) - 2) * 0.8
-            l.z = p[2] + (e[2] - p[2]) * up
+            l.x = p[0]! + (e[0]! - p[0]!) * g
+            l.y = p[1]! + (e[1]! - p[1]!) * g + Math.sin(g * PI) * ((i % 5) - 2) * 0.8
+            l.z = p[2]! + (e[2]! - p[2]!) * up
             q.set(i, l, k * (0.85 + 0.15 * Math.sin(t * 5 + i)), t)
             q.body.setColorAt(i, col.copy(a).lerp(b, g))
           }
-          q.body.instanceColor!.needsUpdate = true
+          must(q.body.instanceColor, 'instanceColor').needsUpdate = true
         },
       }
     },
@@ -92,16 +95,20 @@ export const LEISURE: Array<Errand> = [
     wind: 0.42,
     rain: 0.02,
     *plan(w) {
-      const s = w.sites.cliffs.length ? w.any(w.sites.cliffs.slice(0, 8)) : null
-      if (!s) return null
+      const s = w.sites.cliffs.length !== 0 ? w.any(w.sites.cliffs.slice(0, 8)) : null
+      if (!s) {
+        return null
+      }
       const to = near(
         w,
         w.sites.open.filter((o) => o.z <= s.z + 4),
         s,
         8,
       )
-      if (!to) return null
-      const [dx, dy] = [s.dx!, s.dy!]
+      if (!to) {
+        return null
+      }
+      const [dx, dy] = [must(s.dx, 'dx'), must(s.dy, 'dy')]
       const at = (along: number, out: number, up: number): [number, number, number] => [
         s.x - dy * along + dx * out,
         s.y + dx * along + dy * out,
@@ -134,7 +141,9 @@ export const LEISURE: Array<Errand> = [
         6,
         { speed: 4.4, radius: 5, wide: 1.2, clear: 2, climb: 0.55, lean: 0.55 },
       )
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const g = [w.squad('paraA'), w.squad('paraB'), w.squad('paraC')]
       const l = lie()
       const gap = 7.5
@@ -150,11 +159,11 @@ export const LEISURE: Array<Errand> = [
         count: 3,
         distance: 6.5,
         outside: 0.9,
-        lead: (t, out, i = 0) => void c.at(Math.min(c.time - 0.1, Math.max(0, t - i * gap)), out),
+        lead: (t, out, i = 0) => void c.lieAt(Math.min(c.time - 0.1, Math.max(0, t - i * gap)), out),
         draw: (t, _dt, k) =>
           g.forEach((q, i) => {
             const u = t - i * gap
-            c.at(Math.min(c.time - 0.1, Math.max(0, u)), l)
+            c.lieAt(Math.min(c.time - 0.1, Math.max(0, u)), l)
             l.pitch *= 0.3
             q.set(0, l, k * smooth(0, 1, u) * (1 - smooth(c.time + 1, c.time + 2, u)) * 1.1, t)
           }),
@@ -168,13 +177,20 @@ export const LEISURE: Array<Errand> = [
     wind: 0.45,
     rain: 0.02,
     *plan(w) {
-      const s = w.sites.cliffs.length ? w.any(w.sites.cliffs.slice(0, 10)) : null
-      if (!s) return null
+      const s = w.sites.cliffs.length !== 0 ? w.any(w.sites.cliffs.slice(0, 10)) : null
+      if (!s) {
+        return null
+      }
       const to =
-        (w.any(w.sites.open.filter((o) => o.z < s.z - 1 && Math.hypot(o.x - s.x, o.y - s.y) > 18).slice(0, 6)) as
-          Site | undefined) ?? near(w, w.sites.open, s, 16)
-      if (!to) return null
-      const p = (a: number, o: number): [number, number] => [s.x - s.dy! * a + s.dx! * o, s.y + s.dx! * a + s.dy! * o]
+        w.some(w.sites.open.filter((o) => o.z < s.z - 1 && Math.hypot(o.x - s.x, o.y - s.y) > 18).slice(0, 6)) ??
+        near(w, w.sites.open, s, 16)
+      if (!to) {
+        return null
+      }
+      const p = (a: number, o: number): [number, number] => [
+        s.x - must(s.dy, 'dy') * a + must(s.dx, 'dx') * o,
+        s.y + must(s.dx, 'dx') * a + must(s.dy, 'dy') * o,
+      ]
       const tos = [
         to,
         ...w.sites.open
@@ -232,13 +248,15 @@ export const LEISURE: Array<Errand> = [
           .filter(
             (o) =>
               o.r > 1.8 &&
-              spots(o).every(([x, y]) =>
+              spots(o).every(([x = 0, y = 0]) =>
                 [2, 4, 6, 8, 10].every((k) => w.top(x + dx * k, y + dy * k) < o.z + 0.4 + k * 0.7),
               ),
           )
           .slice(0, 6),
       ) as Site | undefined
-      if (!s) return null
+      if (!s) {
+        return null
+      }
       const kites = [0, 1, 2, 3].map((i) => w.squad(`kite${i}`))
       const kids = w.squad('person', n, ['#e2553a', '#3f8fc4', '#f0c64a', '#7fb84a'])
       yield
@@ -248,8 +266,8 @@ export const LEISURE: Array<Errand> = [
         const g = smooth(1 + i, 8 + i, t)
         const [far, high] = [(7 + i * 1.3) * g + 0.6, (8 + i * 1.7) * g + 0.8]
         const [u, v] = [Math.sin(t * 0.9 + i * 2) * 1.6 * g, Math.sin(t * 1.8 + i * 4) * 0.9 * g]
-        out.x = home[i][0] + dx * far - dy * u
-        out.y = home[i][1] + dy * far + dx * u
+        out.x = home[i]![0]! + dx * far - dy * u
+        out.y = home[i]![1]! + dy * far + dx * u
         out.z = s.z + high + v
         out.yaw = Math.atan2(-dy, -dx)
         out.pitch = 0.5
@@ -269,22 +287,21 @@ export const LEISURE: Array<Errand> = [
         distance: 14,
         outside: 0.8,
         down: 6,
-        lead: (t, out) => {
+        lead: (_t, out) => {
           out.x = s.x + dx * 7
           out.y = s.y + dy * 7
           out.z = s.z + 5
           out.yaw = Math.atan2(dy, dx)
           out.pitch = 0
           out.bank = 0
-          void t
         },
         draw: (t, _dt, k) => {
           // Down they come before anybody goes home.
           const left = f.life - t
           for (let i = 0; i < n; i++) {
             at(Math.min(t, 1 + i + Math.max(0, left - 1.5) * 1.6), l, i)
-            kites[i].set(0, l, k, t)
-            const [x, y] = home[i]
+            kites[i]!.set(0, l, k, t)
+            const [x = 0, y = 0] = home[i]!
             w.ropes.line(x + dx * 0.12, y + dy * 0.12, s.z + 0.26, l.x, l.y, l.z, 0.009, '#f4f4f0')
             l.x = x
             l.y = y
@@ -313,9 +330,10 @@ export const LEISURE: Array<Errand> = [
             w.top(o.x + Math.cos(i * 0.393) * (d + 0.7), o.y + Math.sin(i * 0.393) * (d + 0.7)),
           ).every((z) => z < o.z + 2.5),
         ) ?? 0
-      const s = w.any(w.sites.open.filter((o) => o.r > 1.6 && w.max.z - o.z < 46 && ring(o)).slice(0, 8)) as
-        Site | undefined
-      if (!s) return null
+      const s = w.some(w.sites.open.filter((o) => o.r > 1.6 && w.max.z - o.z < 46 && ring(o) !== 0).slice(0, 8))
+      if (!s) {
+        return null
+      }
       const [wide, low] = [ring(s), Math.max(24, w.max.z - s.z + 6)]
       const high = Math.max(w.max.z + 46, w.busy + 26) + w.lift
       const c = yield* across(w, {
@@ -327,11 +345,13 @@ export const LEISURE: Array<Errand> = [
         climb: 0.3,
         via: [[s.x, s.y, high]],
       })
-      if (!c) return null
+      if (!c) {
+        return null
+      }
       const l = lie()
       let [best, at] = [1e9, 0]
       for (let t = 0; t < c.time; t += 0.2) {
-        c.at(t, l)
+        c.lieAt(t, l)
         const d = Math.hypot(l.x - s.x, l.y - s.y)
         if (d < best) {
           best = d
@@ -347,13 +367,13 @@ export const LEISURE: Array<Errand> = [
       ]
       const plane = w.squad('bush', 1, ['#f0c64a'])
       const start = Array.from({ length: n }, (_, i) => {
-        c.at(jump + i * 0.7, l)
+        c.lieAt(jump + i * 0.7, l)
         return { x: l.x, y: l.y, z: l.z - 0.6 }
       })
       const mid = s.z + low
       const one = (t: number, out: Lie, i: number) => {
         const u = t - jump - i * 0.7
-        const p = start[i]
+        const p = start[i]!
         const [tx, ty] = [s.x + Math.cos(i * 1.57) * wide, s.y + Math.sin(i * 1.57) * wide]
         if (u < free) {
           const k = Math.max(0, u / free)
@@ -393,21 +413,24 @@ export const LEISURE: Array<Errand> = [
         outside: 0.9,
         // The camera jumps out with the first one.
         lead: (t, out, i = 0) => {
-          if (i ? false : t > jump) one(t, out, 0)
-          else if (i && t > c.time) {
+          if (i !== 0 ? false : t > jump) {
+            one(t, out, 0)
+          } else if (i !== 0 && t > c.time) {
             out.x = s.x
             out.y = s.y
             out.z = s.z + 4
-          } else c.at(Math.min(t, c.time - 0.1), out)
+          } else {
+            c.lieAt(Math.min(t, c.time - 0.1), out)
+          }
         },
         draw: (t, _dt, k) => {
-          c.at(Math.min(t, c.time - 0.1), l)
+          c.lieAt(Math.min(t, c.time - 0.1), l)
           plane.set(0, l, k * (1 - smooth(c.time - 1.4, c.time, t)), t)
           for (let i = 0; i < n; i++) {
             const out = t > jump + i * 0.7
             const flying = one(t, l, i)
             bodies.set(i, l, out && !flying ? k * 1.15 : 0, t)
-            open_[i].set(0, l, out && flying ? k * smooth(free, free + 0.6, t - jump - i * 0.7) : 0, t)
+            open_[i]!.set(0, l, out && flying ? k * smooth(free, free + 0.6, t - jump - i * 0.7) : 0, t)
           }
         },
       }

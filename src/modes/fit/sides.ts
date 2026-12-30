@@ -105,14 +105,15 @@ const rgbOf = ([L, a, b]: RGB): RGB => {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const gamma = (v: number) => Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055))
   return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ].map((v) => Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055))) as RGB
+    gamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    gamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    gamma(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ]
 }
 const labOf = (hex: string): RGB => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
   })
@@ -139,14 +140,17 @@ export const YOUR_BLUE = '#2489ff'
 /** Everything but blue: that is you, and nobody else. */
 const PAINTS: Array<RGB> = []
 for (let h = 0; h < 360; h += 20) {
-  if (h >= 230 && h <= 285) continue
+  if (h >= 230 && h <= 285) {
+    continue
+  }
   for (const [l, c] of [
     [0.72, 0.15],
     [0.55, 0.15],
     [0.86, 0.09],
     [0.42, 0.1],
-  ])
+  ] as const) {
     PAINTS.push(lab(l, c, h + (l < 0.6 ? 10 : 0)))
+  }
 }
 PAINTS.push(lab(0.94, 0.01, 90), lab(0.7, 0.012, 90), lab(0.33, 0.012, 60))
 
@@ -164,10 +168,11 @@ export const castFor = (sides: number, random: () => number): Array<Side> => {
       ink: '#ffffff',
     },
   ]
-  for (const [name, style, motto, last, color] of BIG.slice(0, Math.max(0, sides - 1)))
+  for (const [name, style, motto, last, color] of BIG.slice(0, Math.max(0, sides - 1))) {
     cast.push({ name, style, grade: 2, motto, last, color, ink: inkOf(labOf(color)[0]) })
-  while (cast.length < sides && small.length) {
-    const [name, style, motto, last] = small.splice(Math.floor(random() * small.length), 1)[0]
+  }
+  while (cast.length < sides && small.length !== 0) {
+    const [name, style, motto, last] = small.splice(Math.floor(random() * small.length), 1)[0]!
     cast.push({ name, style, grade: random() < 0.3 ? 1 : 0, motto, last, color: '', ink: '' })
   }
   return cast
@@ -177,16 +182,20 @@ export const paintCast = (cast: Array<Side>, places: Array<[number, number, numb
   const left = new Set(PAINTS)
   const has: Array<{ c: RGB; p: [number, number, number] }> = []
   cast.forEach((s, i) => {
-    if (s.color) has.push({ c: labOf(s.color), p: places[i] })
+    if (s.color) {
+      has.push({ c: labOf(s.color), p: places[i]! })
+    }
   })
   cast.forEach((s, i) => {
-    if (s.color) return
-    let best = PAINTS[0]
+    if (s.color) {
+      return
+    }
+    let best = PAINTS[0]!
     let top = -1
-    for (const c of left.size ? left : PAINTS) {
+    for (const c of left.size !== 0 ? left : PAINTS) {
       let v = Infinity
       for (const o of has) {
-        const d = Math.hypot(...o.p.map((x, k) => x - places[i][k]))
+        const d = Math.hypot(...o.p.map((x, k) => x - places[i]![k]!))
         v = Math.min(v, Math.hypot((c[0] - o.c[0]) * 0.9, c[1] - o.c[1], c[2] - o.c[2]) * (1 + d / 45))
       }
       if (v > top) {
@@ -195,7 +204,7 @@ export const paintCast = (cast: Array<Side>, places: Array<[number, number, numb
       }
     }
     left.delete(best)
-    has.push({ c: best, p: places[i] })
+    has.push({ c: best, p: places[i]! })
     s.color = hex(rgbOf(best))
     s.ink = inkOf(best[0])
   })

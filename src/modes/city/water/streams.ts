@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial } from 'three'
 import { SOIL_MAP } from '../biomes/soil'
 import type { GroundUniforms } from '../ground/ground'
@@ -31,31 +32,35 @@ export const streamMesh = (
     q.path.forEach(([x, y, z], i) => {
       // In a lake it goes on below the surface, so that it ends at the shore.
       const lake = ponds.find((p) => Math.abs(p.z - z) < 0.6 && shoreOf(p, x, y) < -0.06)
-      if (lake) z = Math.min(z, lake.z - 0.05)
-      const [a, b] = [q.path[Math.max(0, i - 1)], q.path[Math.min(last, i + 1)]]
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      if (lake) {
+        z = Math.min(z, lake.z - 0.05)
+      }
+      const [a, b] = [q.path[Math.max(0, i - 1)]!, q.path[Math.min(last, i + 1)]!]
+      const l = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1)
       const [dx, dy, dz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]
-      if (i) {
-        const p = q.path[i - 1]
+      if (i !== 0) {
+        const p = q.path[i - 1]!
         const d = Math.hypot(x - p[0], y - p[1], z - p[2])
         along += d
         // Faster where it is steep, and where it is narrow.
         took +=
-          (d / (0.34 + 2 * Math.sqrt(Math.max(0, Math.min(1.2, -dz))))) * Math.min(1.3, Math.max(0.6, q.half[i] / 0.34))
+          (d / (0.34 + 2 * Math.sqrt(Math.max(0, Math.min(1.2, -dz))))) *
+          Math.min(1.3, Math.max(0.6, q.half[i]! / 0.34))
       }
       // Past the water's edge, under the bank. Across in five, or it would be flat.
-      const w = q.half[i] + 0.12
+      const w = q.half[i]! + 0.12
       for (let k = 0; k < 5; k++) {
         const s = k / 2 - 1
         pos.push(x - dy * w * s, y + dx * w * s, z)
-        run.push(w * s, along, took, q.half[i])
+        run.push(w * s, along, took, q.half[i]!)
         way.push(dx, dy, dz)
       }
-      if (i)
+      if (i !== 0) {
         for (let k = 0; k < 4; k++) {
           const m = base + i * 5 + k
           index.push(m - 5, m - 4, m + 1, m - 5, m + 1, m)
         }
+      }
     })
   }
   const g = new BufferGeometry()
@@ -67,7 +72,7 @@ export const streamMesh = (
   const show = iced(g)
   let k = 0
   for (const q of streams) {
-    const [x, y, z] = q.path[q.path.length >> 1]
+    const [x, y, z] = q.path[q.path.length >> 1]!
     const n = q.path.length * 5
     sea.frost.add({ x, y, z, wide: 0.5, climate: climate(x, y, z) }, show(Array.from({ length: n }, (_, i) => k + i)))
     k += n

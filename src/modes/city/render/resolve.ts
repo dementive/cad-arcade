@@ -14,7 +14,8 @@ import {
   OneMinusSrcAlphaFactor,
   type PerspectiveCamera,
   RGBAFormat,
-  ShaderMaterial,
+  type IUniform,
+  type ShaderMaterial,
   SrcAlphaFactor,
   type Texture,
   UnsignedByteType,
@@ -27,6 +28,7 @@ import {
   ZeroFactor,
 } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import { Pass } from '../sky/pass'
 /** How often the shifts start again. */
 const TURNS = 32
 const halton = (i: number, b: number) => {
@@ -60,8 +62,8 @@ export const shine = <M extends Material>(m: M) =>
   })
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
-const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
-  new ShaderMaterial({
+const pass = <U extends Record<string, IUniform>>(fragmentShader: string, uniforms: U) =>
+  new Pass({
     vertexShader: fragmentShader.includes('vUv') ? VERT : 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `precision highp float; varying vec2 vUv;\n${fragmentShader}`,
     uniforms,
@@ -98,9 +100,10 @@ export class Resolve {
     generateMipmaps: false,
   })
   // Ten bits a colour, two for how long it has been there: half the memory to move, and a little noise makes up for the steps.
-  private kept = [0, 1].map(
+  private readonly kept = [0, 1].map(
     () =>
       new WebGLRenderTarget(4, 4, {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- three types the data type as a number, but its WebGL layer also takes the name of the GL constant, which the number for this one is missing
         type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as TextureDataType,
         format: RGBAFormat,
         internalFormat: 'RGB10_A2',
@@ -110,15 +113,15 @@ export class Resolve {
         generateMipmaps: false,
       }),
   )
-  private quad = new FullScreenQuad()
+  private readonly quad = new FullScreenQuad()
   private n = 0
   private fresh = true
-  private view = new Matrix4()
-  private was = new Matrix4()
-  private plain = new Matrix4()
-  private pinWas = new Vector3()
+  private readonly view = new Matrix4()
+  private readonly was = new Matrix4()
+  private readonly plain = new Matrix4()
+  private readonly pinWas = new Vector3()
   private pinned = false
-  private shift = new Vector2()
+  private readonly shift = new Vector2()
   /** For MOVE. */
   readonly out = {
     uBack: { value: new Matrix4() },
@@ -128,7 +131,7 @@ export class Resolve {
     uPin: { value: new Vector4() },
     uWent: { value: new Vector3() },
   }
-  private u = {
+  private readonly u = {
     tNow: { value: null as Texture | null },
     tMove: { value: null as Texture | null },
     tWas: { value: null as Texture | null },
@@ -138,7 +141,7 @@ export class Resolve {
     uFresh: { value: 1 },
     uTurn: { value: 0 },
   }
-  private mLay = pass(
+  private readonly mLay = pass(
     /* glsl */ `
     uniform sampler2D tNow, tWas; uniform highp sampler2D tMove; uniform vec2 uIn, uOut, uShift; uniform float uFresh, uTurn;
     vec3 ycc(vec3 c){ return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0., -.5)), dot(c, vec3(-.25, .5, -.25))); }
@@ -179,7 +182,7 @@ export class Resolve {
     }`,
     this.u,
   )
-  private mShow = pass(
+  private readonly mShow = pass(
     /* glsl */ `
     uniform sampler2D tMap; uniform float uCrisp;
     void main(){
@@ -188,13 +191,13 @@ export class Resolve {
       c = clamp(c + (c - (a + b + d + e) * .25) * uCrisp, min(c, min(min(a, b), min(d, e))), max(c, max(max(a, b), max(d, e))));
       gl_FragColor = vec4(c, 1.);
     }`,
-    { tMap: { value: null }, uCrisp: { value: 0.5 } },
+    { tMap: { value: null as Texture | null }, uCrisp: { value: 0.5 } },
   )
   constructor() {
-    const t = this.now.textures[1]
+    const t = this.now.textures[1]!
     t.type = HalfFloatType
   }
-  get materials() {
+  get materials(): Array<ShaderMaterial> {
     return [this.mLay, this.mShow]
   }
   /** Which of the shifts it is: what is drawn as dots takes other dots each time, and all of them together are smooth. */
@@ -205,8 +208,10 @@ export class Resolve {
   /** `w`, `h`: what is drawn, `W`, `H`: what is shown. */
   size(w: number, h: number, W: number, H: number) {
     this.now.setSize(w, h)
-    if (this.kept[0].width !== W || this.kept[0].height !== H) {
-      for (const t of this.kept) t.setSize(W, H)
+    if (this.kept[0]!.width !== W || this.kept[0]!.height !== H) {
+      for (const t of this.kept) {
+        t.setSize(W, H)
+      }
       this.fresh = true
     }
   }
@@ -215,7 +220,7 @@ export class Resolve {
     this.n = (this.n + 1) % TURNS
     this.plain.copy(camera.projectionMatrix)
     const { width: w, height: h } = this.now
-    this.shift.set(SHIFTS[this.n][0], SHIFTS[this.n][1])
+    this.shift.set(SHIFTS[this.n]![0]!, SHIFTS[this.n]![1]!)
     const e = camera.projectionMatrix.elements
     e[8] -= (2 * this.shift.x) / w
     e[9] -= (2 * this.shift.y) / h
@@ -234,7 +239,9 @@ export class Resolve {
     out.uPin.value.w = 0
     if (pin) {
       const went = out.uWent.value.copy(pin).sub(this.pinWas)
-      if (this.pinned && went.length() < reach * 2) out.uPin.value.set(pin.x, pin.y, pin.z, reach)
+      if (this.pinned && went.length() < reach * 2) {
+        out.uPin.value.set(pin.x, pin.y, pin.z, reach)
+      }
       this.pinWas.copy(pin)
     }
     this.pinned = !!pin
@@ -245,13 +252,13 @@ export class Resolve {
     const { u, kept, now } = this
     u.uFresh.value = +this.fresh
     u.uIn.value.set(now.width, now.height)
-    u.uOut.value.set(kept[0].width, kept[0].height)
+    u.uOut.value.set(kept[0]!.width, kept[0]!.height)
     u.uTurn.value = this.n
-    u.tNow.value = now.textures[0]
-    u.tMove.value = now.textures[1]
-    u.tWas.value = kept[0].texture
-    this.draw(gl, this.mLay, kept[1])
-    this.mShow.uniforms.tMap.value = kept[1].texture
+    u.tNow.value = now.textures[0]!
+    u.tMove.value = now.textures[1]!
+    u.tWas.value = kept[0]!.texture
+    this.draw(gl, this.mLay, kept[1]!)
+    this.mShow.uniforms.tMap.value = kept[1]!.texture
     this.draw(gl, this.mShow, null)
     kept.reverse()
     this.fresh = false
@@ -262,6 +269,8 @@ export class Resolve {
     this.quad.render(gl)
   }
   dispose() {
-    for (const q of [this.now, ...this.kept, this.mLay, this.mShow, this.quad]) q.dispose()
+    for (const q of [this.now, ...this.kept, this.mLay, this.mShow, this.quad]) {
+      q.dispose()
+    }
   }
 }

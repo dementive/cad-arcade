@@ -1,3 +1,5 @@
+import { isMesh } from '../../../../core/surface'
+import { must } from '../../../../core/must'
 import {
   Box3,
   BufferAttribute,
@@ -35,19 +37,21 @@ export const tight = (c: HTMLCanvasElement, W: number, H: number, pad = 0.07) =>
     out.dataset.blank = '1'
     return out
   }
-  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+  const d = must(c.getContext('2d')).getImageData(0, 0, c.width, c.height).data
   let [x0, y0, x1, y1] = [c.width, c.height, 0, 0]
-  for (let y = 0; y < c.height; y++)
-    for (let x = 0; x < c.width; x++)
-      if (d[(y * c.width + x) * 4 + 3] > 6) {
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3]! > 6) {
         x0 = Math.min(x0, x)
         x1 = Math.max(x1, x)
         y0 = Math.min(y0, y)
         y1 = Math.max(y1, y)
       }
+    }
+  }
   const [w, h] = [x1 - x0 + 1, y1 - y0 + 1]
   const k = Math.min((W * (1 - 2 * pad)) / w, (H * (1 - 2 * pad)) / h)
-  const g = out.getContext('2d')!
+  const g = must(out.getContext('2d'))
   g.imageSmoothingQuality = 'high'
   g.drawImage(c, x0, y0, w, h, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k)
   return out
@@ -62,10 +66,16 @@ const room = (cam: PerspectiveCamera, box: Box3, mid: Vector3, dir: Vector3, at:
     cam.updateMatrixWorld()
     let m = 0
     for (let k = 0; k < 8; k++) {
-      v.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(cam)
+      v.set(
+        (k & 1) !== 0 ? box.max.x : box.min.x,
+        (k & 2) !== 0 ? box.max.y : box.min.y,
+        (k & 4) !== 0 ? box.max.z : box.min.z,
+      ).project(cam)
       m = Math.max(m, Math.abs(v.x), Math.abs(v.y))
     }
-    if (m < 0.92) return
+    if (m < 0.92) {
+      return
+    }
     at *= m / 0.86
   }
 }
@@ -103,23 +113,28 @@ export const shoot = (
   gl.autoClear = auto
   rt.dispose()
   const out = new ImageData(W, HIGH)
-  for (let y = 0; y < HIGH; y++)
+  for (let y = 0; y < HIGH; y++) {
     for (let x = 0; x < W; x++) {
       const i = ((HIGH - 1 - y) * W + x) * 4
       const o = (y * W + x) * 4
-      const a = DataUtils.fromHalfFloat(raw[i + 3])
-      if (a <= 0) continue
+      const a = DataUtils.fromHalfFloat(raw[i + 3]!)
+      if (a <= 0) {
+        continue
+      }
       for (let k = 0; k < 3; k++) {
-        const v = Math.max(0, DataUtils.fromHalfFloat(raw[i + k]) / a)
+        const v = Math.max(0, DataUtils.fromHalfFloat(raw[i + k]!) / a)
         const t = v / (1 + v * 0.22)
         out.data[o + k] = 255 * Math.min(1, t <= 0.0031308 ? t * 12.92 : 1.055 * t ** (1 / 2.4) - 0.055)
       }
       out.data[o + 3] = 255 * Math.min(1, a)
     }
+  }
   const c = Object.assign(document.createElement('canvas'), { width: W, height: HIGH })
-  c.getContext('2d')!.putImageData(out, 0, 0)
+  must(c.getContext('2d')).putImageData(out, 0, 0)
   // Now and then a frame gives nothing back: whoever asked asks again.
-  if (!out.data.some((v, i) => i % 4 === 3 && v)) c.dataset.blank = '1'
+  if (!out.data.some((v, i) => i % 4 === 3 && v)) {
+    c.dataset.blank = '1'
+  }
   return c
 }
 
@@ -139,7 +154,7 @@ const craft = (id: PlaneId, a: string, b: string, paint: MeshStandardMaterial) =
   }
   g.add(new Mesh(m.body, paint))
   for (const at of m.props?.at ?? []) {
-    const s = new Mesh(m.props!.geo, paint)
+    const s = new Mesh(must(m.props, 'props').geo, paint)
     s.position.set(...at)
     s.rotation.x = 0.7
     g.add(s)
@@ -151,7 +166,9 @@ const craft = (id: PlaneId, a: string, b: string, paint: MeshStandardMaterial) =
 const taken = new Map<PlaneId, string>()
 export const planePicture = (gl: WebGLRenderer, id: PlaneId, a: string, b: string) => {
   const had = taken.get(id)
-  if (had) return had
+  if (had) {
+    return had
+  }
   const paint = coat()
   const g = craft(id, a, b, paint)
   g.rotation.set(-0.12, -0.1, -0.85, 'ZYX')
@@ -169,10 +186,14 @@ export const planePicture = (gl: WebGLRenderer, id: PlaneId, a: string, b: strin
   )
   const c = tight(shoot(gl, g, cam, '#ffe9c8', '#c4d4ff', 880, 440), 440, 220)
   g.traverse((o) => {
-    if (o instanceof Mesh) o.geometry.dispose()
+    if (isMesh(o)) {
+      o.geometry.dispose()
+    }
   })
   paint.dispose()
-  if (c.dataset.blank) return undefined
+  if (c.dataset.blank) {
+    return undefined
+  }
   const url = c.toDataURL()
   taken.set(id, url)
   return url
@@ -191,7 +212,7 @@ const cloud = (g: CanvasRenderingContext2D, x: number, y: number, s: number, col
       [0.1, -0.28, 0.58],
       [0.62, -0.04, 0.44],
       [1.02, 0.14, 0.3],
-    ]) {
+    ] as const) {
       g.moveTo(x + (dx + r) * s, y + dz * s + dy)
       g.arc(x + dx * s, y + dz * s + dy, r * s, 0, 7)
     }
@@ -204,7 +225,7 @@ export const portraits = (gl: WebGLRenderer, world: World) => {
   cam.up.set(0, 0, 1)
   const page = (paint: (g: CanvasRenderingContext2D) => void) => {
     const c = Object.assign(document.createElement('canvas'), { width: W, height: HIGH })
-    paint(c.getContext('2d')!)
+    paint(must(c.getContext('2d')))
     return c.toDataURL('image/jpeg', 0.9)
   }
   const sky = (g: CanvasRenderingContext2D, top: string, low: string) => {
@@ -220,7 +241,9 @@ export const portraits = (gl: WebGLRenderer, world: World) => {
   const own = new MeshStandardMaterial({ map: plane.material.map, side: 2, roughness: 0.9 })
   const mark = new MeshStandardMaterial({ color: '#ff5a1f', side: 2, roughness: 0.9 })
   plane.group.traverse((o) => {
-    if (o instanceof Mesh) o.material = o.material === plane.material ? own : mark
+    if (o instanceof Mesh) {
+      o.material = o.material === plane.material ? own : mark
+    }
   })
   plane.bend(0.45, 0, 0)
   const a = new Group()
@@ -267,7 +290,9 @@ export const portraits = (gl: WebGLRenderer, world: World) => {
   cam.updateMatrixWorld()
   const two = shoot(gl, b, cam, '#ffd9a0', '#b9c4ff')
   b.traverse((o) => {
-    if (o instanceof Mesh) o.geometry.dispose()
+    if (isMesh(o)) {
+      o.geometry.dispose()
+    }
   })
   paint.dispose()
   const pirates = page((g) => {

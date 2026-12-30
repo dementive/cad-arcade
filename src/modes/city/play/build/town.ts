@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { Group, Mesh, type MeshStandardMaterial, Sphere, Vector3 } from 'three'
 import type { Biome } from '../../biomes/biome'
 import type { World } from '../../world/world'
@@ -30,7 +31,7 @@ interface Part {
   quiet: number
   chunk: number
   held: Array<number>
-  simple?: Clay
+  simple?: Clay | undefined
 }
 interface Slice {
   fine: [number, number]
@@ -84,12 +85,16 @@ export class Town {
   /** How long the last rebuild took, for tests. */
   cost = 0
   private waited = false
-  constructor(
-    readonly world: World,
-    readonly land: Ground,
-    readonly nature: Nature,
-    readonly material: MeshStandardMaterial,
-  ) {}
+  readonly world: World
+  readonly land: Ground
+  readonly nature: Nature
+  readonly material: MeshStandardMaterial
+  constructor(world: World, land: Ground, nature: Nature, material: MeshStandardMaterial) {
+    this.world = world
+    this.land = land
+    this.nature = nature
+    this.material = material
+  }
 
   // ---------------------------------------------------------------- where things are
   private cells(x: number, y: number, r: number) {
@@ -144,7 +149,7 @@ export class Town {
             if (p > r || p < -r || q > r || q < -r) continue
             const [c, n] = [Math.cos(i.turn), Math.sin(i.turn)]
             const [u, v] = [p * c + q * n, q * c - p * n]
-            const e = KINDS[i.kind].round
+            const e = KINDS[i.kind]!.round
               ? Math.hypot(u, v) - i.l / 2
               : Math.max(Math.abs(u) - i.l / 2, Math.abs(v) - i.d / 2)
             if (e < far && e < d) {
@@ -157,7 +162,7 @@ export class Town {
   }
   topOf(i: Item, x: number, y: number) {
     const [u, v] = local(i, x, y)
-    const k = KINDS[i.kind]
+    const k = KINDS[i.kind]!
     return i.z + (k.top ? k.top(i, u, v) : roofOver(shapeOf(i), u, v))
   }
   private site(i: Item): Site {
@@ -178,7 +183,7 @@ export class Town {
         for (const o of around) {
           const [u, v] = local(o, x, y)
           if (Math.abs(u) > o.l / 2 + 0.3 || Math.abs(v) > o.d / 2 + 0.3) continue
-          const k = KINDS[o.kind]
+          const k = KINDS[o.kind]!
           if (k.thin) continue
           const t = o.z + (k.top ? k.top(o, u, v) : roofOver(shapeOf(o), u, v, false))
           if (z < t && z > o.z - 0.2) return true
@@ -219,9 +224,9 @@ export class Town {
     }
     if (this.items.has(i.id)) this.relinkOne(i.id)
     // A line of flags reaches further than an alley, and so do planks along a wall.
-    if (this.hot !== i.id && (FLAGGED.has(i.kind) || KINDS[i.kind].on === 'cliff'))
+    if (this.hot !== i.id && (FLAGGED.has(i.kind) || KINDS[i.kind]!.on === 'cliff'))
       for (const o of this.near(i.x, i.y, LINE, i.id))
-        if (FLAGGED.has(o.kind) || KINDS[o.kind].on === 'cliff') this.dirty.add(o.id)
+        if (FLAGGED.has(o.kind) || KINDS[o.kind]!.on === 'cliff') this.dirty.add(o.id)
   }
   remove(id: number) {
     const i = this.items.get(id)
@@ -250,7 +255,7 @@ export class Town {
     if (was) for (const s of this.wayGrid.values()) s.delete(w.id)
     this.ways.set(w.id, w)
     const cells = new Set<number>()
-    for (let i = 0; i < w.pts.length; i += 2) for (const c of this.cells(w.pts[i], w.pts[i + 1], 1.2)) cells.add(c)
+    for (let i = 0; i < w.pts.length; i += 2) for (const c of this.cells(w.pts[i]!, w.pts[i + 1]!, 1.2)) cells.add(c)
     this.enter(this.wayGrid, w.id, [...cells])
     this.version++
     this.route(w)
@@ -261,7 +266,7 @@ export class Town {
   /** Pots and fences out of the way of a new line. */
   private beside(id: number) {
     const s = this.courses.get(id)?.steps ?? []
-    for (let i = 0; i < s.length; i += 4) for (const o of this.near(s[i].x, s[i].y, 1.3)) this.dirty.add(o.id)
+    for (let i = 0; i < s.length; i += 4) for (const o of this.near(s[i]!.x, s[i]!.y, 1.3)) this.dirty.add(o.id)
   }
   private meets(a: Way, b: Way) {
     if (a.kind === 'path' && b.kind === 'path') return false
@@ -269,15 +274,15 @@ export class Town {
       let q = [Infinity, Infinity, -Infinity, -Infinity]
       for (let i = 0; i < w.pts.length; i += 2)
         q = [
-          Math.min(q[0], w.pts[i]),
-          Math.min(q[1], w.pts[i + 1]),
-          Math.max(q[2], w.pts[i]),
-          Math.max(q[3], w.pts[i + 1]),
+          Math.min(q[0]!, w.pts[i]!),
+          Math.min(q[1]!, w.pts[i + 1]!),
+          Math.max(q[2]!, w.pts[i]!),
+          Math.max(q[3]!, w.pts[i + 1]!),
         ]
       return q
     }
     const [p, q] = [box(a), box(b)]
-    return p[0] < q[2] + 1 && q[0] < p[2] + 1 && p[1] < q[3] + 1 && q[1] < p[3] + 1
+    return p[0]! < q[2]! + 1 && q[0]! < p[2]! + 1 && p[1]! < q[3]! + 1 && q[1]! < p[3]! + 1
   }
   /** Walks a line again and says what it meets. */
   private route(w: Way, from = -1, same = false) {
@@ -287,7 +292,7 @@ export class Town {
       water: (x, y) => land.water(x, y),
       inside: (x, y, far) => {
         const i = this.inside(x, y, far)
-        return i ? { id: i.id, doors: !KINDS[i.kind].noDoor && !KINDS[i.kind].thin } : null
+        return i ? { id: i.id, doors: !KINDS[i.kind]!.noDoor && !KINDS[i.kind]!.thin } : null
       },
       biome: (x, y) => land.biome(x, y),
     })
@@ -303,7 +308,7 @@ export class Town {
             c.gates.push({
               s: i * STEP,
               w: o.w + (w.kind === 'wall' ? 0.25 : 0.35),
-              z: oc.walk[Math.min(oc.walk.length - 1, Math.round(j))],
+              z: oc.walk[Math.min(oc.walk.length - 1, Math.round(j))]!,
               way: o.id,
             })
         void path
@@ -318,14 +323,14 @@ export class Town {
         // The younger one builds the tower.
         if (w.id > o.id) {
           for (const [i] of crossing(c, oc)) {
-            const s = c.steps[Math.round(i)]
+            const s = c.steps[Math.round(i)]!
             add(s.x, s.y, s.z, `x${Math.round(i)}`)
           }
           for (const e of [0, c.steps.length - 1]) {
-            const s = c.steps[e]
+            const s = c.steps[e]!
             if (oc.steps.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < 0.75)) add(s.x, s.y, s.z, e ? 'b' : 'a')
           }
-          for (const q of [oc.steps[0], oc.steps[oc.steps.length - 1]])
+          for (const q of [must(oc.steps[0], 'step'), must(oc.steps[oc.steps.length - 1], 'step')])
             if (c.steps.some((s) => Math.hypot(q.x - s.x, q.y - s.y) < 0.75))
               add(q.x, q.y, q.z, q === oc.steps[0] ? 'c' : 'd')
         }
@@ -337,16 +342,16 @@ export class Town {
       let last = -99
       for (let i = 6; i + 6 < s.length; i++) {
         const [a, b] = [
-          Math.atan2(s[i].y - s[i - 5].y, s[i].x - s[i - 5].x),
-          Math.atan2(s[i + 5].y - s[i].y, s[i + 5].x - s[i].x),
+          Math.atan2(s[i]!.y - s[i - 5]!.y, s[i]!.x - s[i - 5]!.x),
+          Math.atan2(s[i + 5]!.y - s[i]!.y, s[i + 5]!.x - s[i]!.x),
         ]
         const t = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)))
         if (t > 0.95 && i - last > 10) {
           let [m, best] = [i, t]
           for (let j = i; j < Math.min(i + 5, s.length - 6); j++) {
             const [p, q] = [
-              Math.atan2(s[j].y - s[j - 5].y, s[j].x - s[j - 5].x),
-              Math.atan2(s[j + 5].y - s[j].y, s[j + 5].x - s[j].x),
+              Math.atan2(s[j]!.y - s[j - 5]!.y, s[j]!.x - s[j - 5]!.x),
+              Math.atan2(s[j + 5]!.y - s[j]!.y, s[j + 5]!.x - s[j]!.x),
             ]
             const u = Math.abs(Math.atan2(Math.sin(q - p), Math.cos(q - p)))
             if (u > best) {
@@ -355,12 +360,12 @@ export class Town {
             }
           }
           last = m
-          if (!c.towers.some((q) => Math.hypot(q.x - s[m].x, q.y - s[m].y) < 1.2))
-            c.towers.push({ x: s[m].x, y: s[m].y, z: s[m].z, r: 0.5, key: `k${Math.round(m / 6)}` })
+          if (!c.towers.some((q) => Math.hypot(q.x - s[m]!.x, q.y - s[m]!.y) < 1.2))
+            c.towers.push({ x: s[m]!.x, y: s[m]!.y, z: s[m]!.z, r: 0.5, key: `k${Math.round(m / 6)}` })
         }
       }
       // A closed ring as well.
-      const [p, q] = [s[0], s[s.length - 1]]
+      const [p, q] = [s[0]!, s[s.length - 1]!]
       if (
         s.length > 20 &&
         Math.hypot(p.x - q.x, p.y - q.y) < 1 &&
@@ -380,7 +385,7 @@ export class Town {
       if (!same)
         for (const q of gone ? [c, gone] : [c])
           for (let i = 0; i < q.steps.length; i += 4)
-            for (const o of this.near(q.steps[i].x, q.steps[i].y, BESIDE)) ids.add(o.id)
+            for (const o of this.near(q.steps[i]!.x, q.steps[i]!.y, BESIDE)) ids.add(o.id)
       for (const id of ids) this.relinkOne(id)
       for (const o of this.ways.values())
         if (o.id !== from && o.kind !== 'path' && this.meets(o, w)) this.route(o, w.id)
@@ -407,8 +412,8 @@ export class Town {
       const [a, b] = [dx * c + dy * s, dy * c - dx * s]
       const to = [b, -a, -b, a]
       let best = 0
-      for (let k = 1; k < 4; k++) if (e[k] + to[k] * 0.25 > e[best] + to[best] * 0.25) best = k
-      return { side: best, u: [u, v, -u, -v][best] }
+      for (let k = 1; k < 4; k++) if (e[k]! + to[k]! * 0.25 > e[best]! + to[best]! * 0.25) best = k
+      return { side: best, u: [u, v, -u, -v][best]! }
     }
     for (const w of this.ways.values()) {
       const c = w.kind === 'path' && this.courses.get(w.id)
@@ -421,7 +426,7 @@ export class Town {
           if (!link.doors.some((q) => q.side === at.side && Math.abs(q.u - u) < 0.6))
             link.doors.push({ side: at.side, u, lamp: true })
         }
-      const k = KINDS[i.kind]
+      const k = KINDS[i.kind]!
       for (const e of c.through)
         if (e.id === id && !k.noDoor) {
           const [a, b] = [side(e.ax, e.ay, e.bx - e.ax, e.by - e.ay), side(e.bx, e.by, e.ax - e.bx, e.ay - e.by)]
@@ -436,7 +441,7 @@ export class Town {
         }
     }
     // No path to the door, but one that goes by: the door turns to it, and a few stones lie on the way.
-    if (!link.doors.length && !KINDS[i.kind].noDoor && !KINDS[i.kind].thin) {
+    if (!link.doors.length && !KINDS[i.kind]!.noDoor && !KINDS[i.kind]!.thin) {
       let best = BESIDE
       let at: Door | null = null
       const reach = reachOf(i) + BESIDE + 0.6
@@ -450,8 +455,8 @@ export class Town {
           const e = [-v - i.d / 2, u - i.l / 2, v - i.d / 2, -u - i.l / 2]
           for (let k = 0; k < 4; k++) {
             const m = (k % 2 ? i.d : i.l) / 2 - 0.42
-            const p = [u, v, -u, -v][k]
-            const d = e[k] - w.w / 2
+            const p = [u, v, -u, -v][k]!
+            const d = e[k]! - w.w / 2
             if (d < 0.05 || d >= best || Math.abs(p) > m + 0.1) continue
             best = d
             at = {
@@ -479,7 +484,7 @@ export class Town {
     if (item) {
       k.snow = country(this.land.biome(item.x, item.y)).snow
       const bridge = spanOf(this, item)
-      KINDS[item.kind].build(k, item, { ...this.site(item), bridge: bridge?.side })
+      KINDS[item.kind]!.build(k, item, { ...this.site(item), bridge: bridge?.side })
       bonds(k, item, this, bridge)
     } else {
       const w = this.ways.get(id)!
@@ -563,11 +568,11 @@ export class Town {
         uv: clay.uv.subarray(r.from * 2, r.to * 2),
       })
       const c = [0, 0, 0]
-      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) c[a] += out.pos[(at + i) * 3 + a] / n
+      for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) c[a]! += out.pos[(at + i) * 3 + a]! / n
       for (let i = at; i < out.n; i++) {
-        out.piv[i * 4] = c[0]
-        out.piv[i * 4 + 1] = c[1]
-        out.piv[i * 4 + 2] = c[2]
+        out.piv[i * 4] = c[0]!
+        out.piv[i * 4 + 1] = c[1]!
+        out.piv[i * 4 + 2] = c[2]!
         out.piv[i * 4 + 3] = -clock.value
         out.nor[i * 4 + 3] = 0
       }
@@ -600,7 +605,7 @@ export class Town {
     if (p.item) {
       const i = p.item
       const far = reachOf(i) + 2
-      const k = KINDS[i.kind]
+      const k = KINDS[i.kind]!
       for (const n of this.nature.near(i.x, i.y, far)) {
         const t = this.nature.get(n)
         const [u, v] = local(i, t.x, t.y)
@@ -612,7 +617,7 @@ export class Town {
       const c = this.courses.get(p.way.id)!
       const seen = new Set<number>()
       for (let s = 0; s < c.steps.length; s += 2) {
-        const q = c.steps[s]
+        const q = c.steps[s]!
         for (const n of this.nature.near(q.x, q.y, 1.4)) {
           if (seen.has(n)) continue
           const t = this.nature.get(n)
@@ -642,7 +647,7 @@ export class Town {
       ? [p.item.x, p.item.y]
       : (() => {
           const c = this.courses.get(p.id)!.steps
-          const m = c[Math.floor(c.length / 2)]
+          const m = c[Math.floor(c.length / 2)]!
           return [m.x, m.y]
         })()
     return Math.floor(x / CHUNK) * 8192 + Math.floor(y / CHUNK) + 4096 * 8192
@@ -763,9 +768,9 @@ export class Town {
         this.dirty.add(i.id)
         for (const o of this.near(i.x, i.y, reachOf(i) + ALLEY, i.id)) this.dirty.add(o.id)
       } else this.beside(this.warm)
-      if (i && (FLAGGED.has(i.kind) || KINDS[i.kind].on === 'cliff'))
+      if (i && (FLAGGED.has(i.kind) || KINDS[i.kind]!.on === 'cliff'))
         for (const o of this.near(i.x, i.y, LINE, i.id))
-          if (FLAGGED.has(o.kind) || KINDS[o.kind].on === 'cliff') this.dirty.add(o.id)
+          if (FLAGGED.has(o.kind) || KINDS[o.kind]!.on === 'cliff') this.dirty.add(o.id)
     }
     this.warm = this.hot
     // Whatever is in hand comes first; if that took its time, the others wait for the next picture, but no longer.
@@ -871,7 +876,7 @@ const crossing = (a: Course, b: Course): Array<[number, number]> => {
   const out: Array<[number, number]> = []
   for (let i = 0; i + 1 < a.steps.length; i++)
     for (let j = 0; j + 1 < b.steps.length; j++) {
-      const [p, q, r, s] = [a.steps[i], a.steps[i + 1], b.steps[j], b.steps[j + 1]]
+      const [p, q, r, s] = [a.steps[i]!, a.steps[i + 1]!, b.steps[j]!, b.steps[j + 1]!]
       if (Math.abs(p.x - r.x) > 0.7 || Math.abs(p.y - r.y) > 0.7) continue
       const d = (q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x)
       if (Math.abs(d) < 1e-9) continue

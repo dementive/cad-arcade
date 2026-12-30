@@ -21,7 +21,9 @@ for (const file of [...BUILT_IN, ...files].filter(
         let part = await openLocal(file || null)
         for (const tip of tips.split(',')) {
           if (tip !== '0') {
-            if (!canTurn(part)) continue
+            if (!canTurn(part)) {
+              continue
+            }
             part = turnPart(part, tip)
           }
           const t = performance.now()
@@ -29,10 +31,13 @@ for (const file of [...BUILT_IN, ...files].filter(
           const ms = Math.round(performance.now() - t)
           const slices = cuts.map((s) => {
             const q = new Int8Array(s.sdf.length)
-            for (let i = 0; i < q.length; i++) q[i] = Math.max(-127, Math.min(127, Math.round(s.sdf[i] * 60)))
+            for (let i = 0; i < q.length; i++) {
+              q[i] = Math.max(-127, Math.min(127, Math.round(s.sdf[i] * 60)))
+            }
             let text = ''
-            for (let i = 0; i < q.length; i += 8192)
+            for (let i = 0; i < q.length; i += 8192) {
               text += String.fromCharCode(...new Uint8Array(q.buffer, i, Math.min(8192, q.length - i)))
+            }
             return { ...s, sdf: btoa(text) }
           })
           all.push({ tip, ms, slices })

@@ -1,5 +1,6 @@
 // The older skating, kept as the preset called Old: a subclass of `Sim` that overrides the parts that differ. Selected through `makeSim` when the tune's `classic` knob is on.
 
+import { must, or } from '../../core/must'
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { UP } from './park'
 import { nearestRail, railPoint } from './rails'
@@ -38,11 +39,14 @@ export class OldSim extends Sim {
     const again = this.tricks.filter((t) => t.name === name).length
     const trick = {
       name,
-      base: base * [1, 0.8, 0.6, 0.45, 0.35][Math.min(4, Math.round(times))] * [1, 0.5, 0.25, 0.1][Math.min(3, again)],
-      mult: worth * [1, 0.5, 0.2, 0][Math.min(3, again)],
+      base:
+        base * [1, 0.8, 0.6, 0.45, 0.35][Math.min(4, Math.round(times))]! * [1, 0.5, 0.25, 0.1][Math.min(3, again)]!,
+      mult: worth * [1, 0.5, 0.2, 0][Math.min(3, again)]!,
     }
     this.tricks.push(trick)
-    if (worth) this.airTricks++
+    if (worth !== 0) {
+      this.airTricks++
+    }
     this.events.push({ type: 'trick', name })
     this.bankIn = this.k.comboWait
     return trick
@@ -55,7 +59,9 @@ export class OldSim extends Sim {
   }
 
   protected override bank() {
-    if (!this.tricks.length) return
+    if (this.tricks.length === 0) {
+      return
+    }
     const mult = this.comboMult
     const names = this.comboNames
     const points = Math.round((this.comboBase * mult * (1 + Math.min(0.5, this.perfects * 0.1))) / 10) * 10
@@ -68,7 +74,9 @@ export class OldSim extends Sim {
     const before = this.special
     this.special = Math.min(1, this.special + Math.min(0.5, points / 24000))
     if (this.special >= 1) {
-      if (before < 1) this.events.push({ type: 'special' })
+      if (before < 1) {
+        this.events.push({ type: 'special' })
+      }
       this.hot = 18
     }
     this.events.push({
@@ -82,12 +90,16 @@ export class OldSim extends Sim {
     const { tally } = this
     tally.combo = Math.max(tally.combo, points)
     tally.longest = Math.max(tally.longest, names.length)
-    for (const t of this.tricks) tally.names.set(t.name, (tally.names.get(t.name) ?? 0) + 1)
+    for (const t of this.tricks) {
+      tally.names.set(t.name, (tally.names.get(t.name) ?? 0) + 1)
+    }
     this.tricks = []
     this.live = null
     this.perfects = 0
     // Old tricks slowly become worth doing again.
-    for (const [k, n] of this.used) this.used.set(k, n * 0.8)
+    for (const [k, n] of this.used) {
+      this.used.set(k, n * 0.8)
+    }
   }
 
   /** Spend the meter. */
@@ -105,38 +117,60 @@ export class OldSim extends Sim {
     this.input = { ...input }
     this.time += dt
     this.readTaps()
-    if (this.pressed('flip')) this.early.flip = this.time
-    if (this.pressed('grab')) this.early.grab = this.time
+    if (this.pressed('flip')) {
+      this.early.flip = this.time
+    }
+    if (this.pressed('grab')) {
+      this.early.grab = this.time
+    }
     this.modeTime += dt
     this.hop = Math.max(0, this.hop - dt)
     this.revert = Math.max(0, this.revert - dt)
     this.link = Math.max(0, this.link - dt)
     this.sketch = Math.max(0, this.sketch - dt)
     this.toys?.step(dt, this)
-    if (this.act && (this.act.t += dt) > this.act.duration) this.act = null
+    if (this.act && (this.act.t += dt) > this.act.duration) {
+      this.act = null
+    }
     this.railCool = Math.max(0, this.railCool - dt)
-    if (this.railCool === 0) this.lastRail = null
+    if (this.railCool === 0) {
+      this.lastRail = null
+    }
     const steps = Math.max(1, Math.ceil((this.v.length() * dt) / 0.45))
-    if (this.mode === 'bail') this.stepBail(dt)
-    else {
-      if (this.mode === 'ride') this.controlRide(dt)
-      else if (this.mode === 'air') this.controlAir(dt)
-      else if (this.mode === 'grind') this.stepGrind(dt)
+    if (this.mode === 'bail') {
+      this.stepBail(dt)
+    } else {
+      if (this.mode === 'ride') {
+        this.controlRide(dt)
+      } else if (this.mode === 'air') {
+        this.controlAir(dt)
+      } else {
+        this.stepGrind(dt)
+      }
       for (let i = 0; i < steps; i++) {
         const h = dt / steps
-        if (this.mode === 'ride') this.moveRide(h)
-        else if (this.mode === 'air') this.moveAir(h)
+        if (this.mode === 'ride') {
+          this.moveRide(h)
+        } else if (this.mode === 'air') {
+          this.moveAir(h)
+        }
       }
     }
     this.pickups()
     if (this.bankIn > 0 && this.mode === 'ride' && !this.manual && !this.wallriding) {
       this.bankIn -= dt
-      if (this.bankIn <= 0) this.bank()
+      if (this.bankIn <= 0) {
+        this.bank()
+      }
     }
     if (this.hot > 0) {
       this.hot -= dt
-      if (this.hot <= 0) this.special = 0.6
-    } else if (this.mode === 'ride') this.special = Math.max(0, this.special - dt * 0.012)
+      if (this.hot <= 0) {
+        this.special = 0.6
+      }
+    } else if (this.mode === 'ride') {
+      this.special = Math.max(0, this.special - dt * 0.012)
+    }
     this.watch(dt)
   }
 
@@ -149,11 +183,13 @@ export class OldSim extends Sim {
     const rate =
       (flat ? lerp(k.turnSlow, k.turnFast, clamp(speed / k.turnFastAt, 0, 1)) : k.turnWall) *
       (this.manual ? k.manualSteer : 1)
-    if (i.x) {
+    if (i.x !== 0) {
       q.setFromAxisAngle(n, -i.x * rate * dt)
       v.applyQuaternion(q)
       this.nose.applyQuaternion(q)
-      if (flat) v.multiplyScalar(1 - k.turnScrub * dt)
+      if (flat) {
+        v.multiplyScalar(1 - k.turnScrub * dt)
+      }
     }
 
     // Gravity along the surface; climbing is a little cheaper than falling is rich, so pumping the walls pays.
@@ -162,12 +198,13 @@ export class OldSim extends Sim {
     v.addScaledVector(a, -k.gravity * pump * dt)
 
     // Pushing: the skater always keeps rolling, W hustles, S drags a foot.
-    const along = Math.sign(v.dot(this.nose)) || 1
+    const along = or(Math.sign(v.dot(this.nose)), 1)
     speed = v.length()
     if (flat) {
       const want = dy > 0 ? k.hustle : k.cruise
-      if (dy < 0 && !this.manual) v.multiplyScalar(Math.max(0, 1 - dt * k.brake))
-      else if (speed < want && !this.manual) {
+      if (dy < 0 && !this.manual) {
+        v.multiplyScalar(Math.max(0, 1 - dt * k.brake))
+      } else if (speed < want && !this.manual) {
         v.addScaledVector(this.nose, along * (speed < k.pushStartBelow ? k.pushStart : k.push) * dt)
       }
     }
@@ -187,7 +224,9 @@ export class OldSim extends Sim {
 
     if (this.wallriding) {
       this.wallTime += dt
-      if (this.live) this.live.base += 220 * dt
+      if (this.live) {
+        this.live.base += 220 * dt
+      }
       this.bankIn = 0.5
       if (n.z > 0.5 || this.wallTime > k.wallrideTime) {
         this.wallriding = false
@@ -223,11 +262,13 @@ export class OldSim extends Sim {
       this.balanceV = 0
       this.stats.manuals++
       this.manualStyle = (asked ? this.ask.nose : dy > 0) ? 1 : 0
-      this.live = this.add(MANUALS[this.manualStyle].name, 100)
+      this.live = this.add(MANUALS[this.manualStyle]!.name, 100)
     } else if (this.manual) {
       this.manualTime += dt
       this.manualLength += speed * dt
-      if (this.live) this.live.base += 200 * dt
+      if (this.live) {
+        this.live.base += 200 * dt
+      }
       this.bankIn = this.k.comboWait
       this.tally.manual = Math.max(this.tally.manual, this.manualLength)
       if (this.pressed('flip') || this.pressed('grab')) {
@@ -237,15 +278,18 @@ export class OldSim extends Sim {
         this.live =
           this.hot > 0
             ? this.throwSpecial('facemill', 1.6)
-            : this.add(MANUALS[this.manualStyle].name, MANUALS[this.manualStyle].base)
+            : this.add(MANUALS[this.manualStyle]!.name, MANUALS[this.manualStyle]!.base)
         this.balance *= k.switchCalm
         this.balanceV *= k.switchCalm * 0.67
         this.hop = 0.24
         this.tally.switches++
         this.events.push({ type: 'switch' })
       }
-      const steer = this.latched && this.manualTime < k.manualGrace ? 0 : -i.y || i.x
-      if (this.wobble(dt, k.manualHard + this.manualTime * k.manualHarder, steer)) return this.bail('Lost the balance')
+      const steer = this.latched && this.manualTime < k.manualGrace ? 0 : or(-i.y, i.x)
+      if (this.wobble(dt, k.manualHard + this.manualTime * k.manualHarder, steer)) {
+        this.bail('Lost the balance')
+        return
+      }
       if (!(i.manual || this.latched) || n.z < 0.35 || speed < k.manualStop) {
         this.manual = this.latched = false
         this.live = null
@@ -253,18 +297,28 @@ export class OldSim extends Sim {
     }
 
     // Slow at the top with a hand out: stall on the coping.
-    if (i.grab && n.z < 0.55 && v.z > 0 && v.z < k.stallSpeed && this.railCool === 0 && this.tryLip()) return
+    if (i.grab && n.z < 0.55 && v.z > 0 && v.z < k.stallSpeed && this.railCool === 0 && this.tryLip()) {
+      return
+    }
 
     // Grab the coping on the way past.
-    if (i.grind && this.railCool === 0 && this.tryGrind(k.reachRide)) return
+    if (i.grind && this.railCool === 0 && this.tryGrind(k.reachRide)) {
+      return
+    }
 
     // Ollie: hold to load, let go to pop.
-    if (this.pressed('jump')) this.charge = 0
+    if (this.pressed('jump')) {
+      this.charge = 0
+    }
     if (this.charge >= 0) {
       this.charge += dt
       this.crouch = Math.min(1, this.charge / k.chargeTime)
-      if (!i.jump) this.pop()
-    } else this.crouch = Math.max(0, this.crouch - dt * k.crouchEase)
+      if (!i.jump) {
+        this.pop()
+      }
+    } else {
+      this.crouch = Math.max(0, this.crouch - dt * k.crouchEase)
+    }
   }
 
   protected override pop() {
@@ -279,19 +333,24 @@ export class OldSim extends Sim {
       // Off a wall: more height, and stay with the wall.
       this.v.addScaledVector(UP, power * (this.v.z > 0 ? k.lipPop : k.lipPopDown)).addScaledVector(n, k.lipOut)
       this.launch(true)
-      if (this.v.z < 0) this.v.addScaledVector(n, k.dropOut)
+      if (this.v.z < 0) {
+        this.v.addScaledVector(n, k.dropOut)
+      }
     } else {
       a.copy(n).addScaledVector(UP, k.popUpright).normalize()
       this.v.addScaledVector(a, power)
       this.launch(false)
     }
     this.p.addScaledVector(n, 0.05)
-    if (wallie) this.add('Wallie', 300)
-    else this.add(this.vert ? 'Lip Pop' : 'Ollie', 50, 0)
+    if (wallie) {
+      this.add('Wallie', 300)
+    } else {
+      this.add(this.vert ? 'Lip Pop' : 'Ollie', 50, 0)
+    }
   }
 
   /** Leave the surface with the speed we have. */
-  protected override launch(vert: boolean) {
+  override launch(vert: boolean) {
     const { normal: n, k } = this
     const out = this.input.manual || this.input.revert
     this.setMode('air')
@@ -300,7 +359,9 @@ export class OldSim extends Sim {
     this.vert = vert && !out
     if (vert) {
       this.wall.set(n.x, n.y, 0)
-      if (this.wall.lengthSq() < 1e-4) this.vert = false
+      if (this.wall.lengthSq() < 1e-4) {
+        this.vert = false
+      }
       this.wall.normalize()
       if (out) {
         // Climb out: over the lip instead of back down.
@@ -323,16 +384,22 @@ export class OldSim extends Sim {
     this.grabsThisAir = 0
     this.airTricks = 0
     this.railFrom = null
-    if (this.vert) this.stats.verts++
+    if (this.vert) {
+      this.stats.verts++
+    }
   }
 
   protected override moveRide(h: number) {
     const { v, p, normal: n, park, k } = this
     const speed = v.length()
-    if (speed < 1e-3) return
+    if (speed < 1e-3) {
+      return
+    }
     if (n.z > 0.9) {
       const f = park.floorAt(p)
-      if (f >= 0) this.floorFrom = f
+      if (f >= 0) {
+        this.floorFrom = f
+      }
     }
     // Does the surface bend away faster than the wheels can follow?
     const ahead = k.lookAhead
@@ -340,12 +407,14 @@ export class OldSim extends Sim {
     const drop = park.field.at(a)
     if (drop > k.liftOff && speed * speed * ((2 * drop) / (ahead * ahead)) > k.wheelGrip + k.gravity * n.z) {
       const steep = n.z < k.steep && v.z > k.lipSpeed
-      if (this.charge >= 0 && steep && k.autoLip) {
+      if (this.charge >= 0 && steep && k.autoLip !== 0) {
         // Loaded up at the lip: pop for the player.
         this.pop()
       } else {
         this.launch(steep)
-        if (steep) this.add('Lip Launch', 60, 0)
+        if (steep) {
+          this.add('Lip Launch', 60, 0)
+        }
       }
       return
     }
@@ -377,11 +446,15 @@ export class OldSim extends Sim {
       b.z -= this.g * h
       a.addScaledVector(b, h)
       t += h
-      if (f.at(a) < 0) break
+      if (f.at(a) < 0) {
+        break
+      }
     }
     this.toLand = t
     f.normal(a, this.landNormal, 1.4)
-    if (this.landNormal.z < -0.2) this.landNormal.set(0, 0, 1)
+    if (this.landNormal.z < -0.2) {
+      this.landNormal.set(0, 0, 1)
+    }
   }
 
   protected override controlAir(dt: number) {
@@ -396,17 +469,21 @@ export class OldSim extends Sim {
     this.charge = -1
 
     // Spin, and square up when hands off.
-    if (turn)
+    if (turn !== 0) {
       this.spinRate = lerp(this.spinRate, -turn * (this.vert ? k.spinVert : k.spinFlat), 1 - Math.exp(-dt * k.spinUp))
-    else {
+    } else {
       this.spinRate *= Math.exp(-dt * k.spinStop)
       a.copy(v)
-      if (this.vert) a.set(v.x * 0.5, v.y * 0.5, -Math.max(20, Math.abs(v.z)))
+      if (this.vert) {
+        a.set(v.x * 0.5, v.y * 0.5, -Math.max(20, Math.abs(v.z)))
+      }
       a.addScaledVector(this.up, -a.dot(this.up))
       if (a.lengthSq() > 4) {
         a.normalize()
         const cos = this.nose.dot(a)
-        if (cos < 0) a.negate()
+        if (cos < 0) {
+          a.negate()
+        }
         const angle = Math.atan2(c.crossVectors(this.nose, a).dot(this.up), Math.abs(cos))
         const urgency = clamp(1.2 - this.toLand * 1.6, this.vert ? 0.12 : 0.25, 1)
         this.turnInAir(clamp(angle, -1, 1) * Math.min(1, dt * k.squareUp * urgency))
@@ -414,13 +491,16 @@ export class OldSim extends Sim {
     }
     this.turnInAir(this.spinRate * dt)
     // A first vert air turns itself around, so letting go of everything still looks right.
-    if (this.vert && !turn && Math.abs(this.spin) < 0.4 && this.nose.z > 0.4 && this.airTop - this.airFrom > 1.5)
+    if (this.vert && turn === 0 && Math.abs(this.spin) < 0.4 && this.nose.z > 0.4 && this.airTop - this.airFrom > 1.5) {
       this.turnInAir(dt * k.turnAround)
+    }
 
     // Lean toward whatever we are about to land on.
     if (this.vert) {
       a.copy(this.toLand < 0.35 ? this.landNormal : this.wall)
-      if (this.toLand >= 0.35) a.z += 0.12
+      if (this.toLand >= 0.35) {
+        a.z += 0.12
+      }
     } else {
       a.copy(UP).lerp(this.landNormal, clamp(1.15 - this.toLand * 1.8, 0, 1))
     }
@@ -456,7 +536,7 @@ export class OldSim extends Sim {
       this.startFlip(FINGERFLIPS[dir], true)
     } else if (!this.flip && !this.grab && this.toLand > k.flipNeeds && this.wants('flip')) {
       if (full && this.toLand > k.specialNeeds) {
-        if (dx) {
+        if (dx !== 0) {
           this.throwSpecial('rocket', 1)
           this.v.z = Math.min(k.maxRise, Math.max(0, this.v.z) + k.rocketKick)
           this.predictIn = 0
@@ -468,7 +548,9 @@ export class OldSim extends Sim {
           this.throwSpecial('five', clamp(this.toLand - 0.14, 0.4, 0.95))
           this.startFlip({ name: '', base: 0, roll: 3, pitch: 1, yaw: 2 }, false, clamp(this.toLand - 0.14, 0.4, 0.95))
         }
-      } else this.startFlip(FLIPS[dir], false)
+      } else {
+        this.startFlip(FLIPS[dir], false)
+      }
     }
     if (this.flip) {
       const f = this.flip
@@ -479,7 +561,9 @@ export class OldSim extends Sim {
       f.at.r = lerp(f.from.r, f.to.r, e)
       f.at.p = lerp(f.from.p, f.to.p, e)
       f.at.y = lerp(f.from.y, f.to.y, e)
-      if (f.t >= 1) this.endFlip()
+      if (f.t >= 1) {
+        this.endFlip()
+      }
     }
     if (
       (i.grab || this.time - this.early.grab < k.trickBuffer) &&
@@ -503,14 +587,16 @@ export class OldSim extends Sim {
           this.grab = { name: '', pose: 'superman', t: 0 }
         }
       } else {
-        const kind = (this.grabsThisAir++ ? ODD_GRABS : GRABS)[dir]
+        const kind = (this.grabsThisAir++ !== 0 ? ODD_GRABS : GRABS)[dir]
         this.grab = { name: kind.name, pose: kind.pose, t: 0 }
         this.live = this.add(kind.name, kind.base)
       }
     }
     if (this.grab) {
       this.grab.t += dt
-      if (this.live) this.live.base += 380 * dt
+      if (this.live) {
+        this.live.base += 380 * dt
+      }
       if (
         this.act
           ? this.act.t > this.act.duration - 0.05 || this.toLand < 0.1
@@ -524,37 +610,49 @@ export class OldSim extends Sim {
     this.g = this.act?.id === 'hover' ? k.gravity * k.hoverGravity : k.gravity
     if (this.act?.id === 'hover' && !this.vert) {
       a.crossVectors(v, UP)
-      if (a.lengthSq() > 1) v.addScaledVector(a.normalize(), i.x * k.hoverSteer * dt)
+      if (a.lengthSq() > 1) {
+        v.addScaledVector(a.normalize(), i.x * k.hoverSteer * dt)
+      }
     }
 
     // A tap of W or S with nothing else sends the whole skater over.
-    if (dy && dy !== this.lastDy && this.ask.at !== this.time && k.bodyTap) this.tip = { y: dy, at: this.time }
-    if (this.flip || this.grab || this.input.flip || this.input.grab) this.tip.at = -9
-    else if (
+    if (dy !== 0 && dy !== this.lastDy && this.ask.at !== this.time && k.bodyTap !== 0) {
+      this.tip = { y: dy, at: this.time }
+    }
+    if (this.flip || this.grab || this.input.flip || this.input.grab) {
+      this.tip.at = -9
+    } else if (
       this.time - this.tip.at > k.bodyWait &&
       this.time - this.tip.at < 0.4 &&
       !this.body &&
       !this.act &&
       this.toLand > k.bodyNeeds
     ) {
-      const kind = dx ? (this.tip.y < 0 ? BODY.mc : BODY.rodeo) : this.tip.y < 0 ? BODY.back : BODY.front
+      const kind = dx !== 0 ? (this.tip.y < 0 ? BODY.mc : BODY.rodeo) : this.tip.y < 0 ? BODY.back : BODY.front
       this.tip.at = -9
       this.body = { ...kind, t: 0, duration: clamp(this.toLand - k.bodySpare, k.bodyShort, k.bodyLong) }
       this.events.push({ type: 'flip' })
     }
     if (this.body) {
       this.body.t += dt / this.body.duration
-      if (this.body.t >= 1) this.endBody()
+      if (this.body.t >= 1) {
+        this.endBody()
+      }
     }
 
-    if (i.grind && this.railCool === 0 && this.tryGrind(this.v.z < k.reachFallFrom ? k.reachFall : k.reachRise)) return
+    if (i.grind && this.railCool === 0 && this.tryGrind(this.v.z < k.reachFallFrom ? k.reachFall : k.reachRise)) {
+      return
+    }
 
     // Flying over something with a name is a gap.
     for (const gap of this.park.gaps) {
-      if (!gap.over || this.gapsThisAir.has(gap)) continue
+      if (!gap.over || this.gapsThisAir.has(gap)) {
+        continue
+      }
       const { center, radius } = gap.over
-      if (Math.hypot(this.p.x - center.x, this.p.y - center.y) < radius && this.p.z > center.z + 0.6)
+      if (Math.hypot(this.p.x - center.x, this.p.y - center.y) < radius && this.p.z > center.z + 0.6) {
         this.gapsThisAir.add(gap)
+      }
     }
 
     if (this.vert) {
@@ -564,7 +662,9 @@ export class OldSim extends Sim {
       const gap = f.xyz(this.p.x, this.p.y, z)
       f.normal(a.set(this.p.x, this.p.y, z), b, 1)
       b.z = 0
-      if (b.lengthSq() > 0.01) this.wall.lerp(b.normalize(), 1 - Math.exp(-dt * 6)).normalize()
+      if (b.lengthSq() > 0.01) {
+        this.wall.lerp(b.normalize(), 1 - Math.exp(-dt * 6)).normalize()
+      }
       const want = clamp((k.hugGap - gap) * k.hugPull, -k.hugMax, k.hugMax)
       const out = v.x * this.wall.x + v.y * this.wall.y
       const push = (want - out) * (1 - Math.exp(-dt * k.hugEase))
@@ -572,14 +672,16 @@ export class OldSim extends Sim {
       v.y += this.wall.y * push
     } else if (!i.grab && !i.flip) {
       a.crossVectors(v, UP)
-      if (a.lengthSq() > 1) v.addScaledVector(a.normalize(), i.x * k.airSteer * dt)
+      if (a.lengthSq() > 1) {
+        v.addScaledVector(a.normalize(), i.x * k.airSteer * dt)
+      }
     }
   }
 
   protected override startFlip(
     kind: FlipKind,
     hand: boolean,
-    duration = this.k.flipFits
+    duration = this.k.flipFits !== 0
       ? clamp(this.toLand - this.k.flipSpare, this.k.flipShort, this.k.flipLong)
       : this.k.flipLong,
   ) {
@@ -604,11 +706,15 @@ export class OldSim extends Sim {
     v.z -= this.g * h
     p.addScaledVector(v, h)
     const d = park.field.at(p)
-    if (d > 0) return
+    if (d > 0) {
+      return
+    }
     const n = park.field.normal(p, c, park.field.cell)
     const into = -v.dot(n)
     p.addScaledVector(n, -d + 0.01)
-    if (into <= 0) return
+    if (into <= 0) {
+      return
+    }
     if (n.z < -0.25) {
       v.addScaledVector(n, into * this.k.headBounce)
       return
@@ -621,8 +727,10 @@ export class OldSim extends Sim {
     const speed = v.length()
     const steep = n.z < k.wallSlope
     const landing = { x: v.x, y: v.y, z: v.z }
-    if (steep && !this.vert && into > k.crashSpeed && into > speed * k.crashShare)
-      return this.bail('Crashed the spindle')
+    if (steep && !this.vert && into > k.crashSpeed && into > speed * k.crashShare) {
+      this.bail('Crashed the spindle')
+      return
+    }
     // Take the speed into the surface.
     v.addScaledVector(n, into)
     if (steep && !this.vert) {
@@ -631,7 +739,9 @@ export class OldSim extends Sim {
       v.addScaledVector(a, into * k.wallLift)
     } else {
       const kept = v.length()
-      if (kept > 1) v.setLength(Math.max(kept, Math.min(speed * k.keepSpeed, k.keepMost)))
+      if (kept > 1) {
+        v.setLength(Math.max(kept, Math.min(speed * k.keepSpeed, k.keepMost)))
+      }
     }
     this.normal.copy(n)
     q.setFromUnitVectors(this.up, n)
@@ -640,40 +750,68 @@ export class OldSim extends Sim {
     this.straighten()
     const now = v.length()
     const off = now > 14 ? Math.acos(clamp(Math.abs(this.nose.dot(v)) / now, 0, 1)) : 0
-    if (this.flip && this.flip.t < k.flipDone && this.flip.name) return this.bail('Landed on the edge')
-    if (this.body && this.body.t < k.bodyDone && this.body.name) return this.bail('Under-rotated')
+    if (this.flip && this.flip.t < k.flipDone && this.flip.name) {
+      this.bail('Landed on the edge')
+      return
+    }
+    if (this.body && this.body.t < k.bodyDone && this.body.name) {
+      this.bail('Under-rotated')
+      return
+    }
     let sketchy =
-      !!(this.flip?.name || this.body?.name) || (off > k.sketchAngle && now > k.slowForgives && !(steep && !this.vert))
-    if (this.flip) this.endFlip()
-    if (this.body) this.endBody()
+      (this.flip?.name ?? '') !== '' ||
+      (this.body?.name ?? '') !== '' ||
+      (off > k.sketchAngle && now > k.slowForgives && !(steep && !this.vert))
+    if (this.flip) {
+      this.endFlip()
+    }
+    if (this.body) {
+      this.endBody()
+    }
     const airTime = this.modeTime
     this.grab = null
     this.live = null
     this.calm()
-    if (off > k.bailAngle && now > k.slowForgives && !(steep && !this.vert)) return this.bail('Bad runout')
-    if (steep && this.vert && Math.abs(v.z) < 1) v.z -= 3
+    if (off > k.bailAngle && now > k.slowForgives && !(steep && !this.vert)) {
+      this.bail('Bad runout')
+      return
+    }
+    if (steep && this.vert && Math.abs(v.z) < 1) {
+      v.z -= 3
+    }
 
     // Name what just happened.
     const half = Math.round(Math.abs(this.spin) / Math.PI) - (this.vert ? 1 : 0)
-    if (half >= 1) this.add(`${half * 180} ${half > 2 ? 'Spindle Spin' : half > 1 ? 'Full Rev' : 'Index'}`, half * 220)
+    if (half >= 1) {
+      this.add(`${half * 180} ${half > 2 ? 'Spindle Spin' : half > 1 ? 'Full Rev' : 'Index'}`, half * 220)
+    }
     const did = this.airTricks > 0
     const high = this.airTop - this.airFrom
     this.stats.maxAir = Math.max(this.stats.maxAir, high)
     if (this.vert) {
       this.stats.vertLanded++
       this.tally.air = Math.max(this.tally.air, high)
-      if (high > 4) this.add(`${this.park.mm(high)} mm Air`, high * 45)
-    } else if (this.airFrom - this.p.z > 14) this.add('Rapid Plunge', 600)
-    else if (this.p.z - this.airFrom > 5 && n.z > 0.7) this.add('Step-Up', 500)
-    for (const gap of this.gapsThisAir) this.found(gap)
+      if (high > 4) {
+        this.add(`${this.park.mm(high)} mm Air`, high * 45)
+      }
+    } else if (this.airFrom - this.p.z > 14) {
+      this.add('Rapid Plunge', 600)
+    } else if (this.p.z - this.airFrom > 5 && n.z > 0.7) {
+      this.add('Step-Up', 500)
+    }
+    for (const gap of this.gapsThisAir) {
+      this.found(gap)
+    }
     this.gapsThisAir.clear()
     if (n.z > 0.7 && airTime > 0.3 && this.floorFrom >= 0) {
       const to = this.park.floorAt(this.p)
       const gap =
-        to >= 0 &&
-        to !== this.floorFrom &&
-        this.park.gaps.find((g) => g.floors?.includes(to) && g.floors.includes(this.floorFrom))
-      if (gap) this.found(gap)
+        to >= 0 && to !== this.floorFrom
+          ? this.park.gaps.find((g) => g.floors?.includes(to) && g.floors.includes(this.floorFrom))
+          : undefined
+      if (gap) {
+        this.found(gap)
+      }
     }
     // How was it?
     const perfect = !sketchy && did && airTime > k.cleanAir && off < k.cleanAngle && now > 14 && !(steep && !this.vert)
@@ -684,10 +822,14 @@ export class OldSim extends Sim {
       this.events.push({ type: 'quality', good: true })
     } else if (sketchy) {
       this.sketch = k.sketchTime
-      for (const t of this.tricks.slice(-this.airTricks)) t.base *= k.sketchPay
+      for (const t of this.tricks.slice(-this.airTricks)) {
+        t.base *= k.sketchPay
+      }
       this.events.push({ type: 'quality', good: false })
     }
-    if (this.vert) this.link = k.revertWindow + k.revertLink
+    if (this.vert) {
+      this.link = k.revertWindow + k.revertLink
+    }
     if (steep && !this.vert && Math.hypot(landing.x, landing.y) > k.wallrideSpeed) {
       this.wallriding = true
       this.wallTime = 0
@@ -697,35 +839,53 @@ export class OldSim extends Sim {
     }
     this.stats.landed++
     this.events.push({ type: 'land', impact: clamp(into / 60, 0, 1), clean: off < 0.35 })
-    if (this.tricks.length) this.bankIn = Math.max(this.bankIn, k.comboWaitLanded)
+    if (this.tricks.length !== 0) {
+      this.bankIn = Math.max(this.bankIn, k.comboWaitLanded)
+    }
     this.vert = false
     this.setMode('ride')
-    if (this.input.jump) this.charge = 0
+    if (this.input.jump) {
+      this.charge = 0
+    }
   }
 
   protected override tryGrind(reach: number) {
     const { k, dx: x, dy: y } = this
     // Aim for the board, not the wheels.
     const hit = nearestRail(this.park, this.p, reach, this.v, this.lastRail, this.toys?.mill?.rail)
-    if (!hit) return false
+    if (!hit) {
+      return false
+    }
     railPoint(hit.rail, hit.d, a, b)
     // Room for the rider?
-    if (this.park.field.xyz(a.x, a.y, a.z + 3) < 1) return false
+    if (this.park.field.xyz(a.x, a.y, a.z + 3) < 1) {
+      return false
+    }
     const along = this.v.dot(b)
     let s = along
     const side = Math.abs(this.nose.dot(b))
     if (Math.abs(s) < k.grindLeast) {
       // Coming straight at it: pick the way the player leans, or the way with more rail.
       c.crossVectors(this.v, UP)
-      const lean = this.input.x ? Math.sign(c.dot(b) * this.input.x) : 0
+      const lean = this.input.x !== 0 ? Math.sign(c.dot(b) * this.input.x) : 0
       const sign =
-        lean || (Math.abs(along) > 3 ? Math.sign(along) : hit.rail.closed || hit.d < hit.rail.length / 2 ? 1 : -1)
+        lean !== 0
+          ? lean
+          : Math.abs(along) > 3
+            ? Math.sign(along)
+            : hit.rail.closed || hit.d < hit.rail.length / 2
+              ? 1
+              : -1
       s = sign * Math.max(k.grindLeast, Math.min(k.grindCross, this.v.length() * k.grindTurn))
     }
     // Caught upside down is a trick too.
-    const dark = !!this.flip?.roll && this.flip.t > 0.25 && this.flip.t <= 0.6
-    if (this.flip && this.flip.t > 0.6) this.endFlip()
-    if (this.body && this.body.t > 0.6) this.endBody()
+    const dark = this.flip !== null && this.flip.roll !== 0 && this.flip.t > 0.25 && this.flip.t <= 0.6
+    if (this.flip && this.flip.t > 0.6) {
+      this.endFlip()
+    }
+    if (this.body && this.body.t > 0.6) {
+      this.endBody()
+    }
     this.flip = null
     this.grab = null
     const from = this.mode === 'air' ? this.railFrom : null
@@ -733,13 +893,21 @@ export class OldSim extends Sim {
     const outside = c.subVectors(a, this.p).setZ(0).dot(this.v) < 0
     this.calm()
     const half = Math.round(Math.abs(this.spin) / Math.PI) - (this.vert ? 1 : 0)
-    if (this.mode === 'air' && half >= 1) this.add(`${half * 180} ${half > 1 ? 'Full Rev' : 'Index'}`, half * 220)
-    if (this.mode === 'air') for (const gap of this.gapsThisAir) this.found(gap)
+    if (this.mode === 'air' && half >= 1) {
+      this.add(`${half * 180} ${half > 1 ? 'Full Rev' : 'Index'}`, half * 220)
+    }
+    if (this.mode === 'air') {
+      for (const gap of this.gapsThisAir) {
+        this.found(gap)
+      }
+    }
     this.gapsThisAir.clear()
     const hopped =
       from &&
       this.park.gaps.find((g) => g.rails?.includes(from.id) && g.rails.includes(hit.rail.id) && from !== hit.rail)
-    if (hopped) this.found(hopped)
+    if (hopped) {
+      this.found(hopped)
+    }
     this.rail = hit.rail
     this.railD = hit.d
     this.railS = s
@@ -755,12 +923,12 @@ export class OldSim extends Sim {
           ? 8
           : y < 0
             ? 9
-            : x
+            : x !== 0
               ? 10
               : outside
                 ? 7
                 : 1
-        : x && y
+        : x !== 0 && y !== 0
           ? y > 0
             ? 6
             : 5
@@ -768,10 +936,10 @@ export class OldSim extends Sim {
             ? 2
             : y < 0
               ? 3
-              : x
+              : x !== 0
                 ? 4
                 : 0
-    this.live = this.add(GRINDS[this.grindStyle].name, GRINDS[this.grindStyle].base)
+    this.live = this.add(GRINDS[this.grindStyle]!.name, GRINDS[this.grindStyle]!.base)
     if (hit.rail === this.toys?.mill?.rail) {
       this.tally.mill++
       this.add('Riding the End Mill', 700)
@@ -787,9 +955,13 @@ export class OldSim extends Sim {
   /** Rolling up slowly with a hand down: stop on the lip and show off. */
   protected override tryLip() {
     const hit = nearestRail(this.park, this.p, this.k.stallReach, this.v, this.lastRail)
-    if (!hit) return false
+    if (!hit) {
+      return false
+    }
     railPoint(hit.rail, hit.d, a, b)
-    if (a.z < this.p.z - 0.5 || a.z > this.p.z + 3 || this.park.field.xyz(a.x, a.y, a.z + 3) < 1) return false
+    if (a.z < this.p.z - 0.5 || a.z > this.p.z + 3 || this.park.field.xyz(a.x, a.y, a.z + 3) < 1) {
+      return false
+    }
     this.early.grab = -9
     this.wall.set(this.normal.x, this.normal.y, 0).normalize()
     this.rail = hit.rail
@@ -810,22 +982,31 @@ export class OldSim extends Sim {
 
   protected override stepLip(dt: number) {
     const { input: i, lip, k } = this
-    lip!.t += dt
-    railPoint(this.rail!, this.railD, a)
+    must(lip, 'lip').t += dt
+    railPoint(must(this.rail, 'rail'), this.railD, a)
     this.v.set(0, 0, 0)
     this.p.lerp(a, 1 - Math.exp(-dt * 16))
     this.up.lerp(c.copy(UP).addScaledVector(this.wall, 0.12).normalize(), 1 - Math.exp(-dt * 10)).normalize()
     // Board across the coping for the axle and hand stalls, hanging over it for the rest.
-    c.copy(this.wall).multiplyScalar(Math.sign(this.nose.dot(this.wall)) || -1)
-    if (lip!.pose === 'axle') c.crossVectors(UP, this.wall)
+    c.copy(this.wall).multiplyScalar(or(Math.sign(this.nose.dot(this.wall)), -1))
+    if (must(lip, 'lip').pose === 'axle') {
+      c.crossVectors(UP, this.wall)
+    }
     this.nose.lerp(c, 1 - Math.exp(-dt * 10))
     this.straighten()
-    this.tally.stall = Math.max(this.tally.stall, lip!.t)
-    if (this.live) this.live.base += 300 * dt
+    this.tally.stall = Math.max(this.tally.stall, must(lip, 'lip').t)
+    if (this.live) {
+      this.live.base += 300 * dt
+    }
     this.bankIn = this.k.comboWait
-    if (this.wobble(dt, k.stallHard + lip!.t * k.stallHarder, i.x)) return this.bail('Fell off the coping')
+    if (this.wobble(dt, k.stallHard + must(lip, 'lip').t * k.stallHarder, i.x)) {
+      this.bail('Fell off the coping')
+      return
+    }
     const popped = this.pressed('jump')
-    if (!popped && (i.grab || lip!.t < k.stallLeast) && lip!.t < k.stallMost) return
+    if (!popped && (i.grab || must(lip, 'lip').t < k.stallLeast) && must(lip, 'lip').t < k.stallMost) {
+      return
+    }
     // Back in, the way we came.
     this.lastRail = this.rail
     this.railCool = 0.5
@@ -836,7 +1017,9 @@ export class OldSim extends Sim {
     this.v.copy(this.wall).multiplyScalar(k.stallDrop)
     this.v.z = popped ? k.stallPop : k.stallDrop
     this.p.addScaledVector(this.wall, 0.5).z += 0.3
-    if (popped) this.add('Lip Pop', 50, 0)
+    if (popped) {
+      this.add('Lip Pop', 50, 0)
+    }
     const held = this.input
     this.input = { ...held, manual: false, revert: false }
     this.launch(true)
@@ -858,12 +1041,15 @@ export class OldSim extends Sim {
   }
 
   protected override stepGrind(dt: number) {
-    if (this.lip) return this.stepLip(dt)
-    const rail = this.rail!
+    if (this.lip) {
+      this.stepLip(dt)
+      return
+    }
+    const rail = must(this.rail, 'rail')
     const { input: i, k, dy } = this
     railPoint(rail, this.railD, a, b)
     this.railS -= b.z * k.gravity * k.grindGravity * dt
-    const sign = Math.sign(this.railS) || 1
+    const sign = or(Math.sign(this.railS), 1)
     this.railS =
       sign *
       clamp(
@@ -874,7 +1060,9 @@ export class OldSim extends Sim {
     this.railD += this.railS * dt
     this.railRun += Math.abs(this.railS) * dt
     this.stats.grindMm += Math.abs(this.railS) * dt
-    if (this.live) this.live.base += 240 * dt
+    if (this.live) {
+      this.live.base += 240 * dt
+    }
     this.tally.grind = Math.max(this.tally.grind, this.railRun)
     if (this.hop < 0.05 && this.modeTime > 0.12 && (this.pressed('flip') || this.pressed('grab')) && !i.jump) {
       // Hop to another style without leaving the rail.
@@ -895,10 +1083,12 @@ export class OldSim extends Sim {
               ? ACROSS.has(this.grindStyle)
                 ? 3
                 : 9
-              : tour[(tour.indexOf(this.grindStyle) + 1) % tour.length]
-        if (next === this.grindStyle) next = tour[(tour.indexOf(next) + 1) % tour.length]
+              : tour[(tour.indexOf(this.grindStyle) + 1) % tour.length]!
+        if (next === this.grindStyle) {
+          next = tour[(tour.indexOf(next) + 1) % tour.length]!
+        }
         this.grindStyle = next
-        this.live = this.add(GRINDS[next].name, GRINDS[next].base)
+        this.live = this.add(GRINDS[next]!.name, GRINDS[next]!.base)
       }
       this.hop = 0.24
       this.balance *= k.switchCalm
@@ -914,12 +1104,17 @@ export class OldSim extends Sim {
     this.normal.set(0, 0, 1)
     this.up.lerp(UP, 1 - Math.exp(-dt * 12)).normalize()
     // Nose along the rail, or across it for a slide.
-    c.copy(b).multiplyScalar(Math.sign(this.nose.dot(b)) || 1)
+    c.copy(b).multiplyScalar(or(Math.sign(this.nose.dot(b)), 1))
     if (ACROSS.has(this.grindStyle)) {
       c.crossVectors(UP, b)
-      if (c.dot(this.nose) < 0) c.negate()
-    } else if (this.grindStyle === 4 || this.grindStyle === 5) c.applyAxisAngle(UP, 0.45)
-    else if (this.grindStyle === 6) c.applyAxisAngle(UP, -0.35)
+      if (c.dot(this.nose) < 0) {
+        c.negate()
+      }
+    } else if (this.grindStyle === 4 || this.grindStyle === 5) {
+      c.applyAxisAngle(UP, 0.45)
+    } else if (this.grindStyle === 6) {
+      c.applyAxisAngle(UP, -0.35)
+    }
     this.nose.lerp(c, 1 - Math.exp(-dt * 12))
     this.straighten()
 
@@ -928,25 +1123,32 @@ export class OldSim extends Sim {
     const tipped = this.wobble(dt, k.grindHard + this.modeTime * k.grindHarder, i.x)
     if (tipped) {
       this.leaveRail(4)
-      return this.bail('Chatter')
+      this.bail('Chatter')
+      return
     }
     if (this.pressed('jump')) {
       this.leaveRail(k.grindPop)
       this.events.push({ type: 'pop', power: 0.6 })
-    } else if (ended || blocked) this.leaveRail(blocked ? k.grindBlocked : k.grindEnd)
+    } else if (ended || blocked) {
+      this.leaveRail(blocked ? k.grindBlocked : k.grindEnd)
+    }
   }
 
   protected override leaveRail(hop: number) {
-    const rail = this.rail!
+    const rail = must(this.rail, 'rail')
     const { v, p, park } = this
-    if (rail === this.toys?.mill?.rail) v.add(this.toys.mill.velocity)
+    if (rail === this.toys?.mill?.rail) {
+      v.add(this.toys.mill.velocity)
+    }
     // Fall back into the park: toward the side with more air under it.
     a.crossVectors(b.copy(v).normalize(), UP)
     const room = (s: number) => {
       let depth = 0
       for (const r of [2, 4]) {
         for (let z = 1; z < 24; z += 2) {
-          if (park.field.xyz(p.x + a.x * s * r, p.y + a.y * s * r, p.z + 1 - z) < 0) break
+          if (park.field.xyz(p.x + a.x * s * r, p.y + a.y * s * r, p.z + 1 - z) < 0) {
+            break
+          }
           depth++
         }
       }
@@ -955,13 +1157,14 @@ export class OldSim extends Sim {
     const right = room(1)
     const left = room(-1)
     let inward = right === left ? 0 : right > left ? 1 : -1
-    if (park.enclosed && inward) {
+    if (park.enclosed && inward !== 0) {
       // Never off the outside of the part.
       const reach = 9 * inward
-      if (!park.floor.some((f) => Math.hypot(f.x - p.x - a.x * reach, f.y - p.y - a.y * reach) < 26))
-        inward = -inward as 1 | -1
+      if (!park.floor.some((f) => Math.hypot(f.x - p.x - a.x * reach, f.y - p.y - a.y * reach) < 26)) {
+        inward = -inward
+      }
     }
-    const side = this.input.x ? this.input.x * this.k.grindSide : inward * this.k.grindFall
+    const side = this.input.x !== 0 ? this.input.x * this.k.grindSide : inward * this.k.grindFall
     v.addScaledVector(a, side)
     v.z = Math.max(0, v.z) + hop
     p.z += 0.4
@@ -988,8 +1191,12 @@ export class OldSim extends Sim {
   }
 
   override bail(why: string) {
-    if (this.mode === 'bail') return
-    if (this.rail) this.events.push(this.lip ? { type: 'lip', on: false } : { type: 'grind', on: false })
+    if (this.mode === 'bail') {
+      return
+    }
+    if (this.rail) {
+      this.events.push(this.lip ? { type: 'lip', on: false } : { type: 'grind', on: false })
+    }
     this.stats.bails++
     this.tally.bails++
     this.perfects = 0
@@ -1035,7 +1242,9 @@ export class OldSim extends Sim {
     }
     const eager =
       this.bailTime > this.k.bailLeast && (this.pressed('jump') || this.pressed('grind') || this.pressed('flip'))
-    if (this.bailTime > this.k.bailMost || eager) this.getUp()
+    if (this.bailTime > this.k.bailMost || eager) {
+      this.getUp()
+    }
   }
 
   protected override getUp() {
@@ -1053,7 +1262,9 @@ export class OldSim extends Sim {
     for (let i = 0; i < 16; i++) {
       a.set(Math.cos(i * 0.3927), Math.sin(i * 0.3927), 0)
       let r = 0
-      while (r < 60 && this.park.field.xyz(best.x + a.x * r, best.y + a.y * r, best.z + 4) > 2) r += 2
+      while (r < 60 && this.park.field.xyz(best.x + a.x * r, best.y + a.y * r, best.z + 4) > 2) {
+        r += 2
+      }
       const s = r + a.dot(this.nose) * 8
       if (s > run) {
         run = s

@@ -65,7 +65,7 @@ export const under = (
   k.piece('under', 0, 0, 0, 0, true)
   k.of(m, color)
   for (let q = 0; q < n; q++) {
-    const [a, b] = [at[q], at[q + 1]]
+    const [a, b] = [at[q]!, at[q + 1]!]
     if (Math.min(a.z, b.z) > -from - 0.01) continue
     const top = -from + 0.12
     const w = (r * 6.2832) / n
@@ -160,7 +160,7 @@ export const wares = (k: Mason, x: number, y: number, z: number, w: number, d: n
   for (let i = 0; i < n; i++) {
     const x0 = x - w / 2 + ((i + 0.5) / n) * w
     k.of(M.plank, '#a07c50').box(x0, y, z, w / n - 0.02, d, 0.05)
-    k.of(M.petal, c[Math.floor(hash(i, seed) * c.length)])
+    k.of(M.petal, c[Math.floor(hash(i, seed) * c.length)]!)
     for (let j = 0; j < 5; j++)
       k.ball(
         x0 + (hash(j, i + seed) - 0.5) * (w / n) * 0.6,
@@ -195,7 +195,7 @@ export const tree = (
     const a = q * 2.1 + seed * 7
     k.bar([x, y, z + h * 0.36], [x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, z + h * 0.62], h * 0.04)
   }
-  k.of(M.leaf, green[0], 0.42).ball(x, y, z + h * 0.66, r * 0.78, r * 0.78, r * 0.68, 0.3, seed, 7)
+  k.of(M.leaf, green[0]!, 0.42).ball(x, y, z + h * 0.66, r * 0.78, r * 0.78, r * 0.68, 0.3, seed, 7)
   k.leaves(x, y, z + h * 0.67, r, r, r * 0.86, Math.round(150 * Math.min(1.6, h)), 0.1 + h * 0.035, seed * 31, green)
   if (fruit && !k.coarse)
     for (let q = 0; q < 12; q++) {
@@ -242,4 +242,4 @@ export const floor = (k: Mason, i: Item, s: Site, code: number, color: string, i
       k.quad(c, d, e, f, [c[0], c[1], d[0], d[1], e[0], e[1], f[0], f[1]], UP)
     }
 }
-export const flower = (i: Item, n: number) => FLOWERS[Math.floor(g(i, n) * FLOWERS.length)]
+export const flower = (i: Item, n: number) => FLOWERS[Math.floor(g(i, n) * FLOWERS.length)]!

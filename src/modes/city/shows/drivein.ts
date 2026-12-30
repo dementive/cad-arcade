@@ -4,6 +4,7 @@
  * Local frame: the screen at y = 0 facing +y, the cars facing it, the booth behind them; x across.
  */
 
+import { must } from '../../../core/must'
 import { Rng } from '../streets/grid'
 import { paint } from '../render/kit'
 import { box, carGeometry, hatchGeometry, vanGeometry } from '../render/models'
@@ -24,7 +25,7 @@ import {
   SHIRTS,
   FILM,
 } from './drivein-parts'
-import { type Event } from './here'
+import type { Event } from './here'
 import { near } from './near'
 import {
   type Group,
@@ -54,14 +55,18 @@ export const drivein: Event = {
   room: 2.4,
   *open(h, group: Group) {
     // Sizes are fixed (cars and people do not shrink), so what changes with the room is how many rows and how wide.
-    let q = null as ReturnType<typeof h.clearings>[number] | null
+    let q: ReturnType<typeof h.clearings>[number] | undefined
     let at = 4.5
     for (const r of [4.5, 4.2, 3.9, 3.6, 3.3, 3.1, 2.8, 2.6, 2.4]) {
       ;[q] = h.clearings(r, 1, 0, true)
       at = r
-      if (q) break
+      if (q) {
+        break
+      }
     }
-    if (!q) return null
+    if (!q) {
+      return null
+    }
     const big = at >= 4.2
     const mid = at >= 3.6
     const tiny = at < 3.1
@@ -72,7 +77,7 @@ export const drivein: Event = {
     const SH = SW * 0.43
     const SZ = 0.42
     const rowY = rowCars.map((_, i) => (tiny ? 1.3 : 1.65) + i * (tiny ? 1.05 : 1.15))
-    const boothY = rowY[rowY.length - 1] + (tiny ? 1.05 : 1.25)
+    const boothY = rowY[rowY.length - 1]! + (tiny ? 1.05 : 1.25)
     const CY = (-0.7 + boothY + 0.3) / 2
     const free = h.hold(q)
     const th = Math.PI + (h.rng.next() - 0.5) * 0.5
@@ -85,7 +90,7 @@ export const drivein: Event = {
     /** The ground below the floor level of the clearing (negative or 0) at a place: what stands loose stands on it, the screen, the booth and the stand are let down to it. */
     const gz = (x: number, y: number) => {
       const w = W(x, y, 0)
-      return (h.ground(w.x, w.y) ?? q!.z) - q!.z
+      return (h.ground(w.x, w.y) ?? q.z) - q.z
     }
     const DZ = q.z - q.low + 0.1
     const heading = (fx: number, fy: number) => Math.atan2(si * fx + co * fy, co * fx - si * fy)
@@ -100,7 +105,9 @@ export const drivein: Event = {
       t.tube([x, -0.16, top - 0.1], [x * 1.12, -1.25, gz(x * 1.12, -1.25)], 0.024, '#7a5636', 0, 6)
       t.tube([x, -0.16, top * 0.45], [x * 1.12, -0.8, gz(x * 1.12, -0.8)], 0.014, '#7a5636', 0, 5)
     }
-    for (const z of [SZ - 0.04, SZ + SH * 0.5, top + 0.02]) parts.push(box(0, -0.1, z, SW + 0.3, 0.04, 0.06, '#7a5636'))
+    for (const z of [SZ - 0.04, SZ + SH * 0.5, top + 0.02]) {
+      parts.push(box(0, -0.1, z, SW + 0.3, 0.04, 0.06, '#7a5636'))
+    }
     t.truss([-SW / 2 - 0.2, -0.2, top + 0.2], [SW / 2 + 0.2, -0.2, top + 0.2], 0.12, '#8a9098')
     for (let i = 0; i < 6; i++) {
       const x = -SW / 2 + (i + 0.5) * (SW / 6)
@@ -114,14 +121,17 @@ export const drivein: Event = {
       box(SW / 2 + 0.045, -0.065, SZ - 0.045, 0.045, 0.03, SH + 0.09, '#e8e2d2'),
     )
     parts.push(box(0, -0.07, -DZ, SW + 0.2, 0.06, SZ - 0.04 + DZ, '#2a2c31'))
-    for (let i = 0; i < 9; i++)
+    for (let i = 0; i < 9; i++) {
       parts.push(
         box(-SW / 2 + 0.1 + i * ((SW - 0.2) / 8), 0.0, top + 0.055, 0.05, 0.05, 0.035, '#fff0cc', 2.6),
         box(-SW / 2 + 0.1 + i * ((SW - 0.2) / 8), -0.03, top + 0.04, 0.06, 0.06, 0.03, '#2b2e33'),
       )
+    }
     // A catwalk plank along the back of the top beam.
     parts.push(box(0, -0.3, top + 0.12, SW + 0.5, 0.14, 0.02, '#6b4a30'))
-    for (const x of [-SW / 2 - 0.2, SW / 2 + 0.2]) t.tube([x, -0.3, top + 0.12], [x, -0.3, top + 0.3], 0.006, '#8a9098')
+    for (const x of [-SW / 2 - 0.2, SW / 2 + 0.2]) {
+      t.tube([x, -0.3, top + 0.12], [x, -0.3, top + 0.3], 0.006, '#8a9098')
+    }
     // The booth: board and batten, a tiled roof, a lit window on the screen side and a door on the other, neon along the eaves.
     const booth: Array<BufferGeometry> = [
       ...siding(bx, boothY, 0.5, 0.4, 0.34, '#2f5a48', ['#dcd3bf', '#d3c9b2', '#e2dac8'], 1),
@@ -203,7 +213,7 @@ export const drivein: Event = {
       box(px - 0.275, FY + 0.012, 0.12, 0.15, 0.012, 0.18, '#24272c'),
       box(px - 0.275, FY + 0.02, 0.3, 0.15, 0.012, 0.012, '#a83a2a'),
     )
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       stand.push(
         box(
           px - 0.275 - 0.02 + (i % 2) * 0.012,
@@ -216,6 +226,7 @@ export const drivein: Event = {
         ),
         box(px - 0.275 + 0.052, FY + 0.021, 0.14 + i * 0.03, 0.018, 0.004, 0.009, '#e8c070'),
       )
+    }
     stand.push(
       box(px + 0.275, FY + 0.012, 0.12, 0.14, 0.01, 0.19, '#e6dcc0'),
       box(px + 0.275, FY + 0.019, 0.15, 0.1, 0.004, 0.12, '#1b1d20'),
@@ -226,18 +237,21 @@ export const drivein: Event = {
       box(px + 0.275, FY + 0.021, 0.16, 0.06, 0.004, 0.03, '#b8392b'),
     )
     // The awning: stripes sloping down over the window.
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 12; i++) {
       stand.push(
         paint(
           new BoxGeometry(0.0617, 0.2, 0.008).rotateX(-0.42).translate(px - 0.339 + i * 0.0617 + 0.0308, FY + 0.1, 0.3),
-          i % 2 ? '#f2eee2' : '#b8392b',
+          i % 2 !== 0 ? '#f2eee2' : '#b8392b',
         ),
         paint(
           new BoxGeometry(0.0617, 0.026, 0.008).translate(px - 0.339 + i * 0.0617 + 0.0308, FY + 0.19, 0.2),
-          i % 2 ? '#f2eee2' : '#b8392b',
+          i % 2 !== 0 ? '#f2eee2' : '#b8392b',
         ),
       )
-    for (const sx of [-1, 1]) stand.push(box(px + sx * 0.37, FY + 0.17, 0.0, 0.012, 0.012, 0.22, '#8a6a44'))
+    }
+    for (const sx of [-1, 1]) {
+      stand.push(box(px + sx * 0.37, FY + 0.17, 0.0, 0.012, 0.012, 0.22, '#8a6a44'))
+    }
     // Side and back: windows, a door.
     stand.push(
       box(px + 0.27, py - 0.254, 0.0, 0.11, 0.012, 0.24, '#5a3f2a'),
@@ -252,8 +266,9 @@ export const drivein: Event = {
       box(px + 0.4, py - 0.01, 0.365, 0.008, 0.5, 0.008, '#ff4f9a', 3),
     )
     stand.push(paint(new CylinderGeometry(0.1, 0.075, 0.2, 14).rotateX(Math.PI / 2).translate(px, py, 0.5), '#f2eee2'))
-    for (let i = 0; i < 7; i++)
+    for (let i = 0; i < 7; i++) {
       stand.push(paint(new BoxGeometry(0.03, 0.002, 0.19).translate(px - 0.09 + i * 0.03, py - 0.0, 0.5), '#b8392b'))
+    }
     // The corn heaped on the bucket: matte, pale, lit by the stand's own lamp.
     const corn = new Rng(7)
     for (let i = 0; i < 26; i++) {
@@ -267,11 +282,11 @@ export const drivein: Event = {
             .rotateZ(i)
             .rotateX(i * 0.7)
             .translate(px + Math.cos(a) * r, py + Math.sin(a) * r, z),
-          ['#f4e8bf', '#ecdcaa', '#f8f0d4', '#e2c98c'][i % 4],
+          ['#f4e8bf', '#ecdcaa', '#f8f0d4', '#e2c98c'][i % 4]!,
         ),
       )
     }
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       stand.push(
         paint(
           new IcosahedronGeometry(0.018, 0).translate(
@@ -282,25 +297,28 @@ export const drivein: Event = {
           '#f4e8bf',
         ),
       )
+    }
     parts.push(...stand.map((g) => g.translate(0, 0, gz(px, py))))
     // Speaker posts between the cars.
     const posts = new Mesher()
     const slots: Array<{ x: number; y: number; row: number }> = []
     rowCars.forEach((n, r) => {
-      for (let i = 0; i < n; i++) slots.push({ x: (i - (n - 1) / 2) * PITCH, y: rowY[r], row: r })
+      for (let i = 0; i < n; i++) {
+        slots.push({ x: (i - (n - 1) / 2) * PITCH, y: rowY[r]!, row: r })
+      }
     })
     rowCars.forEach((n, r) => {
       for (let i = 0; i < n + 1; i++) {
         const x = (i - n / 2) * PITCH
         posts.tube(
-          [x, rowY[r] - 0.1, gz(x, rowY[r] - 0.1)],
-          [x, rowY[r] - 0.1, gz(x, rowY[r] - 0.1) + 0.2],
+          [x, rowY[r]! - 0.1, gz(x, rowY[r]! - 0.1)],
+          [x, rowY[r]! - 0.1, gz(x, rowY[r]! - 0.1) + 0.2],
           0.006,
           '#6a6f77',
           0,
           5,
         )
-        parts.push(box(x + 0.02, rowY[r] - 0.1, gz(x, rowY[r] - 0.1) + 0.15, 0.05, 0.03, 0.05, '#2b2e33'))
+        parts.push(box(x + 0.02, rowY[r]! - 0.1, gz(x, rowY[r]! - 0.1) + 0.15, 0.05, 0.03, 0.05, '#2b2e33'))
       }
     })
     parts.push(posts.build(), t.build())
@@ -323,7 +341,7 @@ export const drivein: Event = {
         const x = (0.5 - u) * SW
         p.push(x, 0.1 * (x / (SW / 2)) ** 2 * 0.5 - 0.04, SZ, x, 0.1 * (x / (SW / 2)) ** 2 * 0.5 - 0.04, SZ + SH)
         uv.push(u, 0, u, 1)
-        if (i) {
+        if (i !== 0) {
           const k = i * 2
           ix.push(k - 2, k - 1, k, k - 1, k + 1, k)
         }
@@ -356,14 +374,20 @@ export const drivein: Event = {
       const uvs: Array<number> = []
       const nrm: Array<number> = []
       for (let i = 0; i < 4; i++) {
-        const [a, b] = [c[i], c[(i + 1) % 4]]
+        const [a, b] = [c[i]!, c[(i + 1) % 4]!]
         v.push(...lens, ...a, ...b)
         uvs.push(0, 0, 1, 0, 1, 0)
         const e1 = [a[0] - lens[0], a[1] - lens[1], a[2] - lens[2]]
         const e2 = [b[0] - lens[0], b[1] - lens[1], b[2] - lens[2]]
-        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+        const n = [
+          e1[1]! * e2[2]! - e1[2]! * e2[1]!,
+          e1[2]! * e2[0]! - e1[0]! * e2[2]!,
+          e1[0]! * e2[1]! - e1[1]! * e2[0]!,
+        ]
         const l = Math.hypot(...n)
-        for (let k = 0; k < 3; k++) nrm.push(n[0] / l, n[1] / l, n[2] / l)
+        for (let k = 0; k < 3; k++) {
+          nrm.push(n[0]! / l, n[1]! / l, n[2]! / l)
+        }
       }
       const g = new BufferGeometry()
       g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3))
@@ -392,7 +416,7 @@ export const drivein: Event = {
     const mine = slots.map((s, i) => ({
       ...s,
       kind: h1(i * 3.7) < 0.65 ? 0 : h1(i * 3.7) < 0.9 ? 1 : 2,
-      color: CARS[Math.floor(h1(i * 9.1) * CARS.length)],
+      color: CARS[Math.floor(h1(i * 9.1) * CARS.length)]!,
       i,
     }))
     const fleets = types.map((make, k) => {
@@ -410,7 +434,7 @@ export const drivein: Event = {
       return { mesh, list, fade }
     })
     // Which order they arrive in: the front row first, so that nobody drives through a parked car.
-    const order = [...mine].sort((a, b) => a.row - b.row || h1(a.i * 5.3) - h1(b.i * 5.3))
+    const order = [...mine].sort((a, b) => (a.row - b.row !== 0 ? a.row - b.row : h1(a.i * 5.3) - h1(b.i * 5.3)))
     const when = new Map(order.map((c, n) => [c.i, 1.5 + n * 1.35 + h1(c.i * 2.2) * 0.5]))
     const leaves = new Map(order.map((c, n) => [c.i, LENGTH - 24 + (order.length - 1 - n) * 0.8]))
     const dummy = new Object3D()
@@ -432,7 +456,7 @@ export const drivein: Event = {
     const parkZ = new Map(
       mine.map((c) => {
         const w = W(c.x, c.y, 0)
-        return [c.i, h.ground(w.x, w.y) ?? q!.z] as const
+        return [c.i, h.ground(w.x, w.y) ?? q.z] as const
       }),
     )
 
@@ -447,13 +471,15 @@ export const drivein: Event = {
       for (const sd of [1]) {
         const gx = c.x + sd * 0.4
         const take = rnd.next()
-        if (take < 0.12) continue
+        if (take < 0.12) {
+          continue
+        }
         const n = take < 0.55 ? 2 : 1
         for (let k = 0; k < n; k++) {
           const x = gx + (n === 2 ? (k - 0.5) * 0.17 : 0)
-          const y = c.y + 0.03 + (k ? 0.02 : 0)
+          const y = c.y + 0.03 + (k !== 0 ? 0.02 : 0)
           // A folding chair, its back to the cars behind.
-          const col = ['#2f6f8f', '#b8392b', '#3f7a4f', '#d8a838', '#4d5f8f'][Math.floor(rnd.next() * 5)]
+          const col = ['#2f6f8f', '#b8392b', '#3f7a4f', '#d8a838', '#4d5f8f'][Math.floor(rnd.next() * 5)]!
           chairs
             .tube([x - 0.045, y - 0.045, 0], [x - 0.045, y - 0.045, 0.07], 0.005, '#8a9098', 0, 4)
             .tube([x + 0.045, y - 0.045, 0], [x + 0.045, y - 0.045, 0.07], 0.005, '#8a9098', 0, 4)
@@ -466,11 +492,11 @@ export const drivein: Event = {
             box(x, y, 0.07, 0.11, 0.115, 0.008, col),
             paint(new BoxGeometry(0.11, 0.008, 0.085).rotateX(-0.12).translate(x, y + 0.068, 0.12), col),
           )
-          seats.push({ x, y, z: 0.078 + lift, shirt: SHIRTS[Math.floor(rnd.next() * SHIRTS.length)] })
+          seats.push({ x, y, z: 0.078 + lift, shirt: SHIRTS[Math.floor(rnd.next() * SHIRTS.length)]! })
         }
         // A blanket in front of the chairs, with a basket on it.
         if (rnd.next() < 0.55) {
-          const bc = ['#b8392b', '#3f7a4f', '#2f5d8a', '#d8a838'][Math.floor(rnd.next() * 4)]
+          const bc = ['#b8392b', '#3f7a4f', '#2f5d8a', '#d8a838'][Math.floor(rnd.next() * 4)]!
           furniture.push(
             box(gx, c.y - 0.2, 0.001, 0.3, 0.26, 0.006, bc),
             box(gx, c.y - 0.2, 0.007, 0.3, 0.05, 0.002, '#f2eee2'),
@@ -479,7 +505,9 @@ export const drivein: Event = {
         }
       }
       furniture.push(chairs.build())
-      for (const g of furniture.splice(mark)) furniture.push(g.translate(0, 0, lift))
+      for (const g of furniture.splice(mark)) {
+        furniture.push(g.translate(0, 0, lift))
+      }
     }
     yield
     const people: Array<BufferGeometry> = []
@@ -490,11 +518,16 @@ export const drivein: Event = {
           .rotateZ(-Math.PI / 2)
           .translate(s.x, s.y, 0),
       )
-      if (people.length % 3 === 0) yield
+      if (people.length % 3 === 0) {
+        yield
+      }
     }
     const seated = faded(
       h,
-      join([...furniture, ...(people.length ? people : [box(0, 0, -5, 0.01, 0.01, 0.01, '#000000')])]).applyMatrix4(M),
+      join([
+        ...furniture,
+        ...(people.length !== 0 ? people : [box(0, 0, -5, 0.01, 0.01, 0.01, '#000000')]),
+      ]).applyMatrix4(M),
     )
     group.add(seated.mesh)
     yield
@@ -509,21 +542,25 @@ export const drivein: Event = {
     }> = []
     const put = (x: number, y: number, face: [number, number], does: (typeof crowd)[number]['does'], z = 0) => {
       const p = W(x, y, 0)
-      crowd.push({ x: p.x, y: p.y, z: (h.ground(p.x, p.y) ?? q!.z) + z, h: heading(face[0], face[1]), does })
+      crowd.push({ x: p.x, y: p.y, z: (h.ground(p.x, p.y) ?? q.z) + z, h: heading(face[0], face[1]), does })
     }
     for (const c of mine) {
       const r = rnd.next()
       // On the bonnet, legs over the front, looking at the screen.
-      if (r < 0.28 && c.kind !== 2) put(c.x + (rnd.next() - 0.5) * 0.1, c.y - 0.3, [0, -1], 'sit', 0.07)
-      else if (r < 0.5) put(c.x - 0.25, c.y - 0.35, [rnd.next() - 0.5, -1], rnd.next() < 0.5 ? 'talk' : 'stand')
+      if (r < 0.28 && c.kind !== 2) {
+        put(c.x + (rnd.next() - 0.5) * 0.1, c.y - 0.3, [0, -1], 'sit', 0.07)
+      } else if (r < 0.5) {
+        put(c.x - 0.25, c.y - 0.35, [rnd.next() - 0.5, -1], rnd.next() < 0.5 ? 'talk' : 'stand')
+      }
     }
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 4; i++) {
       put(
         px - 0.12 + (i % 2) * 0.1,
         py + 0.5 + Math.floor(i / 2) * 0.17 + (i > 2 ? 0.08 : 0),
         [0.1, -1],
         i % 3 === 0 ? 'talk' : 'wait',
       )
+    }
     put(bx + 0.4, boothY - 0.4, [0, 1], 'stand')
     put(-SW / 2 - 0.2, 0.7, [0.4, -1], 'stand')
     const home = h.gather(crowd)
@@ -533,7 +570,7 @@ export const drivein: Event = {
     const look = W(0, CY - 0.3, 0.5)
     const snack = W(px, py + 0.5, 0.3)
     const lampA = W(0, 1.0, SZ + SH * 0.5)
-    const lampB = W(0, rowY[Math.min(1, rowY.length - 1)] - 0.2, 0.5)
+    const lampB = W(0, rowY[Math.min(1, rowY.length - 1)]! - 0.2, 0.5)
     h.say('Drive-in tonight: Attack of the 50 mm Face Mill. Bring your own coolant')
     return {
       see: { target: look, distance: 8.2, up: 0.3, turn: th + Math.PI / 2 },
@@ -554,17 +591,21 @@ export const drivein: Event = {
         if (f > 28 && f < 46) {
           for (let i = 0; i < 4; i++) {
             const ts = 28.5 + i * 4.9 + i * i * 0.35
-            if (f > ts) base += 0.8 * Math.exp(-(f - ts) * 8)
+            if (f > ts) {
+              base += 0.8 * Math.exp(-(f - ts) * 8)
+            }
           }
         }
-        if (f >= 15 && f < 54) base *= 0.6 + 0.5 * (f > 20 && f < 50 ? 1 : 0.7)
+        if (f >= 15 && f < 54) {
+          base *= 0.6 + 0.5 * (f > 20 && f < 50 ? 1 : 0.7)
+        }
         const level = base * (0.8 + 0.4 * h1(fr * 1.7)) * run
         bright.value = Math.min(1.2, level * 2.2 + 0.1 * run)
         // Cars drive in one after the other, and out again at the end of it.
         for (const fl of fleets) {
           fl.list.forEach((c, k) => {
-            const arrive = when.get(c.i)!
-            const leave = leaves.get(c.i)!
+            const arrive = must(when.get(c.i))
+            const leave = must(leaves.get(c.i))
             let u = smooth(0, 1, (tt - arrive) / 5.5)
             let fade = smooth(arrive, arrive + 1.4, tt)
             if (tt > leave) {
@@ -575,7 +616,7 @@ export const drivein: Event = {
             const e = u * u * (3 - 2 * u)
             place(c, Math.min(1, Math.max(0, e)), p0)
             W(p0.x, p0.y, 0, wp)
-            wp.z = e > 0.999 && tt < leave ? parkZ.get(c.i)! : (h.ground(wp.x, wp.y) ?? wp.z)
+            wp.z = e > 0.999 && tt < leave ? must(parkZ.get(c.i)) : (h.ground(wp.x, wp.y) ?? wp.z)
             dummy.position.copy(wp)
             dummy.rotation.set(0, 0, p0.z + th)
             dummy.scale.setScalar(1)

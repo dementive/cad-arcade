@@ -1,9 +1,10 @@
 /** The body of the whale: the spine, the cross-sections round it, and the skin that follows the bending spine. */
 
+import { or } from '../../../core/must'
 import { smooth } from './bits'
 import { paint, moverMaterial } from '../render/kit'
 import { slab, merge, box } from '../render/models'
-import { type Here } from './here'
+import type { Here } from './here'
 import { Color, Vector3, BufferGeometry, BufferAttribute, LatheGeometry, Vector2 } from 'three'
 
 export /*
@@ -30,19 +31,21 @@ const CTRL = {
 const spline = (ys: Array<number>, u: number) => {
   const xs = CTRL.u
   let i = 0
-  while (i < xs.length - 2 && u > xs[i + 1]) i++
+  while (i < xs.length - 2 && u > xs[i + 1]!) {
+    i++
+  }
   const slope = (k: number) => {
     const [a, b] = [Math.max(0, k - 1), Math.min(xs.length - 1, k + 1)]
-    return (ys[b] - ys[a]) / (xs[b] - xs[a])
+    return (ys[b]! - ys[a]!) / (xs[b]! - xs[a]!)
   }
-  const [x0, x1] = [xs[i], xs[i + 1]]
+  const [x0, x1] = [xs[i]!, xs[i + 1]!]
   const d = x1 - x0
   const t = Math.min(1, Math.max(0, (u - x0) / d))
   const [t2, t3] = [t * t, t * t * t]
   return (
-    (2 * t3 - 3 * t2 + 1) * ys[i] +
+    (2 * t3 - 3 * t2 + 1) * ys[i]! +
     (t3 - 2 * t2 + t) * d * slope(i) +
-    (-2 * t3 + 3 * t2) * ys[i + 1] +
+    (-2 * t3 + 3 * t2) * ys[i + 1]! +
     (t3 - t2) * d * slope(i + 1)
   )
 }
@@ -54,11 +57,11 @@ const hash = (x: number, y: number, z: number) => {
 /** Soft noise in space. */
 const noise = (x: number, y: number, z: number) => {
   const [ix, iy, iz] = [Math.floor(x), Math.floor(y), Math.floor(z)]
-  const [fx, fy, fz] = [x - ix, y - iy, z - iz].map((t) => t * t * (3 - 2 * t))
+  const [fx = 0, fy = 0, fz = 0] = [x - ix, y - iy, z - iz].map((t) => t * t * (3 - 2 * t))
   let s = 0
   for (let k = 0; k < 8; k++) {
     const [a, b, c] = [k & 1, (k >> 1) & 1, (k >> 2) & 1]
-    s += hash(ix + a, iy + b, iz + c) * (a ? fx : 1 - fx) * (b ? fy : 1 - fy) * (c ? fz : 1 - fz)
+    s += hash(ix + a, iy + b, iz + c) * (a !== 0 ? fx : 1 - fx) * (b !== 0 ? fy : 1 - fy) * (c !== 0 ? fz : 1 - fz)
   }
   return s
 }
@@ -90,23 +93,24 @@ class Body {
     skins: Array<Array<[number, number]>> = [],
     part = 0,
   ) {
-    const n = sections[0].length / 3
+    const n = sections[0]!.length / 3
     const base = this.pos.length / 3
     sections.forEach((s, k) => {
-      for (let i = 0; i < n; i++)
+      for (let i = 0; i < n; i++) {
         this.add(
-          s[i * 3],
-          s[i * 3 + 1],
-          s[i * 3 + 2],
-          colors[k][i],
+          s[i * 3]!,
+          s[i * 3 + 1]!,
+          s[i * 3 + 2]!,
+          colors[k]![i]!,
           fins[k]?.[i] ?? 0,
           skins[k]?.[i]?.[0] ?? 0,
           skins[k]?.[i]?.[1] ?? 0,
           part,
         )
+      }
     })
     const tri: Array<number> = []
-    for (let k = 0; k + 1 < sections.length; k++)
+    for (let k = 0; k + 1 < sections.length; k++) {
       for (let i = 0; i < n; i++) {
         const [a, b, c, d] = [
           base + k * n + i,
@@ -116,37 +120,39 @@ class Body {
         ]
         tri.push(a, b, c, a, c, d)
       }
+    }
     // Turn them if they look inward.
     let s = 0
     const mid = sections.map((q) => {
       let [x, y, z] = [0, 0, 0]
       for (let i = 0; i < n; i++) {
-        x += q[i * 3]
-        y += q[i * 3 + 1]
-        z += q[i * 3 + 2]
+        x += q[i * 3]!
+        y += q[i * 3 + 1]!
+        z += q[i * 3 + 2]!
       }
       return [x / n, y / n, z / n]
     })
     for (let t = 0; t < tri.length; t += 3) {
-      const [a, b, c] = [tri[t] * 3, tri[t + 1] * 3, tri[t + 2] * 3]
+      const [a, b, c] = [tri[t]! * 3, tri[t + 1]! * 3, tri[t + 2]! * 3]
       const P = this.pos
-      const [ux, uy, uz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]]
-      const [vx, vy, vz] = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]
+      const [ux, uy, uz] = [P[b]! - P[a]!, P[b + 1]! - P[a + 1]!, P[b + 2]! - P[a + 2]!]
+      const [vx, vy, vz] = [P[c]! - P[a]!, P[c + 1]! - P[a + 1]!, P[c + 2]! - P[a + 2]!]
       const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
-      const k = Math.min(sections.length - 1, Math.floor((tri[t] - base) / n))
+      const k = Math.min(sections.length - 1, Math.floor((tri[t]! - base) / n))
       const [cx, cy, cz] = [
-        (P[a] + P[b] + P[c]) / 3 - mid[k][0],
-        (P[a + 1] + P[b + 1] + P[c + 1]) / 3 - mid[k][1],
-        (P[a + 2] + P[b + 2] + P[c + 2]) / 3 - mid[k][2],
+        (P[a]! + P[b]! + P[c]!) / 3 - mid[k]![0]!,
+        (P[a + 1]! + P[b + 1]! + P[c + 1]!) / 3 - mid[k]![1]!,
+        (P[a + 2]! + P[b + 2]! + P[c + 2]!) / 3 - mid[k]![2]!,
       ]
       s += nx * cx + ny * cy + nz * cz
     }
-    if (s < 0)
+    if (s < 0) {
       for (let t = 0; t < tri.length; t += 3) {
-        const q = tri[t + 1]
-        tri[t + 1] = tri[t + 2]
+        const q = tri[t + 1]!
+        tri[t + 1] = tri[t + 2]!
         tri[t + 2] = q
       }
+    }
     this.idx.push(...tri)
   }
   /** A squashed ball. */
@@ -214,7 +220,9 @@ const build = () => {
       y *= k
       z *= k
       // A keel along the belly of the tail.
-      if (cs_ < 0) z -= 0.006 * smooth(0.6, 0.95, u) * Math.exp(-((sn / 0.25) ** 2))
+      if (cs_ < 0) {
+        z -= 0.006 * smooth(0.6, 0.95, u) * Math.exp(-((sn / 0.25) ** 2))
+      }
       loop.push(x, y, z)
       // Paint: dark above, lighter on the flank, white below, with a mottled edge and the lip line.
       const n1 = noise(x * 14, y * 14, z * 14),
@@ -229,7 +237,9 @@ const build = () => {
       // The mouth, from the snout back and up to the eye.
       const mouth = Math.PI / 2 + 0.2 - 0.34 * smooth(0.05, 0.3, u)
       const dm = Math.min(Math.abs(th - mouth), Math.abs(th - (6.2832 - mouth)))
-      if (u < 0.31 && dm < 0.05) c3.lerp(LIP, 0.85 * (1 - dm / 0.05) * smooth(0.0, 0.03, u))
+      if (u < 0.31 && dm < 0.05) {
+        c3.lerp(LIP, 0.85 * (1 - dm / 0.05) * smooth(0.0, 0.03, u))
+      }
       cs.push(c3.clone())
     }
     rings.push(loop)
@@ -243,7 +253,9 @@ const build = () => {
   for (let i = 0; i < 14; i++) {
     const u = 0.025 + i * 0.014 + (i % 2) * 0.005
     for (const y of [0, 0.35, -0.35, 0.7, -0.7]) {
-      if ((i + (y > 0 ? 1 : 0)) % 2 && y !== 0) continue
+      if ((i + (y > 0 ? 1 : 0)) % 2 !== 0 && y !== 0) {
+        continue
+      }
       const w = spline(CTRL.w, u),
         hu = spline(CTRL.hu, u)
       const yy = w * y
@@ -263,15 +275,17 @@ const build = () => {
     const [w, hl] = [spline(CTRL.w, u), spline(CTRL.hl, u)]
     B.cluster(U0 - u, w * Math.sin(th) * 0.97, hl * Math.cos(th) * 0.97, k, r * 2.4, r, Math.floor(u * 1000 + th * 77))
   }
-  for (let i = 0; i < 16; i++)
+  for (let i = 0; i < 16; i++) {
     chin(
       0.02 + hash(i, 1, 2) * 0.12,
       Math.PI + (hash(i, 3, 4) < 0.5 ? -1 : 1) * (0.25 + hash(i, 5, 6) * 0.55),
       0.0032,
       1,
     )
-  for (let i = 0; i < 9; i++)
-    chin(0.03 + hash(i, 7, 8) * 0.1, Math.PI + (i % 2 ? -1 : 1) * (0.3 + hash(i, 9, 1) * 0.4), 0.0026, 6)
+  }
+  for (let i = 0; i < 9; i++) {
+    chin(0.03 + hash(i, 7, 8) * 0.1, Math.PI + (i % 2 !== 0 ? -1 : 1) * (0.3 + hash(i, 9, 1) * 0.4), 0.0026, 6)
+  }
   // The dorsal fin: a small hook on the hump.
   {
     const secs: Array<Array<number>> = []
@@ -297,9 +311,13 @@ const build = () => {
     const root = new Vector3(U0 - 0.3, side * spline(CTRL.w, 0.3) * 0.78, -0.034)
     const axis = new Vector3(-0.5, side * 0.8, -0.34).normalize()
     const nrm = new Vector3().crossVectors(axis, new Vector3(1, 0, 0)).normalize()
-    if (nrm.z < 0) nrm.negate()
+    if (nrm.z < 0) {
+      nrm.negate()
+    }
     const chord = new Vector3().crossVectors(nrm, axis).normalize()
-    if (chord.x > 0) chord.negate()
+    if (chord.x > 0) {
+      chord.negate()
+    }
     const secs: Array<Array<number>> = []
     const cols: Array<Array<Color>> = []
     const fins: Array<Array<number>> = []
@@ -354,7 +372,9 @@ const build = () => {
       const p = at(t).addScaledVector(chord, 0.012 + 0.03 * (1 - t))
       const n0 = B.pos.length / 3
       B.cluster(p.x, p.y, p.z, 5, 0.012, 0.0026, i * 7 + (side > 0 ? 1 : 2))
-      for (let v = n0; v < B.pos.length / 3; v++) B.fin[v] = side * t
+      for (let v = n0; v < B.pos.length / 3; v++) {
+        B.fin[v] = side * t
+      }
     }
   }
 
@@ -400,7 +420,7 @@ const build = () => {
     }
     B.loft(secs, cols, [], sks, 2)
     // Barnacles along the front edge of each lobe.
-    for (const side of [1, -1])
+    for (const side of [1, -1]) {
       for (let i = 0; i < 4; i++) {
         const av = 0.25 + hash(i, side, 5) * 0.6
         B.cluster(
@@ -413,6 +433,7 @@ const build = () => {
           i * 11 + (side > 0 ? 3 : 4),
         )
       }
+    }
   }
   return B
 }
@@ -426,7 +447,9 @@ export const rest = () => {
   geo.computeVertexNormals()
   const n = B.pos.length / 3
   const paintA = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) paintA.set([B.col[i * 3], B.col[i * 3 + 1], B.col[i * 3 + 2], 0], i * 4)
+  for (let i = 0; i < n; i++) {
+    paintA.set([B.col[i * 3]!, B.col[i * 3 + 1]!, B.col[i * 3 + 2]!, 0], i * 4)
+  }
   geo.setAttribute('paint', new BufferAttribute(paintA, 4))
   geo.setAttribute('aSkin', new BufferAttribute(new Float32Array(B.skin), 4))
   geo.setAttribute('aFin', new BufferAttribute(new Float32Array(B.fin), 1))
@@ -455,14 +478,20 @@ export const carry = (sp: Float32Array, b: Beat, t: number) => {
   }
   // Positions: out from the anchor, toward the tail and toward the head.
   fp.fill(0)
-  for (let i = m + 1; i < NF; i++)
-    for (let k = 0; k < 3; k++) fp[i * 3 + k] = fp[(i - 1) * 3 + k] - 0.5 * (dir[i * 3 + k] + dir[(i - 1) * 3 + k]) * DU
-  for (let i = m - 1; i >= 0; i--)
-    for (let k = 0; k < 3; k++) fp[i * 3 + k] = fp[(i + 1) * 3 + k] + 0.5 * (dir[i * 3 + k] + dir[(i + 1) * 3 + k]) * DU
+  for (let i = m + 1; i < NF; i++) {
+    for (let k = 0; k < 3; k++) {
+      fp[i * 3 + k] = fp[(i - 1) * 3 + k]! - 0.5 * (dir[i * 3 + k]! + dir[(i - 1) * 3 + k]!) * DU
+    }
+  }
+  for (let i = m - 1; i >= 0; i--) {
+    for (let k = 0; k < 3; k++) {
+      fp[i * 3 + k] = fp[(i + 1) * 3 + k]! + 0.5 * (dir[i * 3 + k]! + dir[(i + 1) * 3 + k]!) * DU
+    }
+  }
   // Frames, relative to the one at the anchor.
   const frame = (i: number, o: Array<number>) => {
-    const [fx, fy, fz] = [dir[i * 3], dir[i * 3 + 1], dir[i * 3 + 2]]
-    const l = Math.hypot(fx, fy) || 1
+    const [fx, fy, fz] = [dir[i * 3]!, dir[i * 3 + 1]!, dir[i * 3 + 2]!]
+    const l = or(Math.hypot(fx, fy), 1)
     const [lx, ly] = [-fy / l, fx / l]
     // up = f x l
     o[0] = fx
@@ -478,26 +507,26 @@ export const carry = (sp: Float32Array, b: Beat, t: number) => {
   const a = new Array<number>(9).fill(0),
     q = new Array<number>(9).fill(0)
   frame(m, a)
-  const [cx, cy, cz] = [fp[m * 3], fp[m * 3 + 1], fp[m * 3 + 2]]
+  const [cx, cy, cz] = [fp[m * 3]!, fp[m * 3 + 1]!, fp[m * 3 + 2]!]
   for (let n = 0; n < NS; n++) {
     const i = Math.min(NF - 1, n * STRIDE)
     frame(i, q)
-    const [dx, dy, dz] = [fp[i * 3] - cx, fp[i * 3 + 1] - cy, fp[i * 3 + 2] - cz]
+    const [dx, dy, dz] = [fp[i * 3]! - cx, fp[i * 3 + 1]! - cy, fp[i * 3 + 2]! - cz]
     for (let k = 0; k < 3; k++) {
-      sp[n * 3 + k] = a[k * 3] * dx + a[k * 3 + 1] * dy + a[k * 3 + 2] * dz
+      sp[n * 3 + k] = a[k * 3]! * dx + a[k * 3 + 1]! * dy + a[k * 3 + 2]! * dz
       // The axes of this frame, as seen from the anchor's: the sideways (1), up (2) and forward (3) ones.
-      sp[(NS + n) * 3 + k] = a[k * 3] * q[3] + a[k * 3 + 1] * q[4] + a[k * 3 + 2] * q[5]
-      sp[(2 * NS + n) * 3 + k] = a[k * 3] * q[6] + a[k * 3 + 1] * q[7] + a[k * 3 + 2] * q[8]
-      sp[(3 * NS + n) * 3 + k] = a[k * 3] * q[0] + a[k * 3 + 1] * q[1] + a[k * 3 + 2] * q[2]
+      sp[(NS + n) * 3 + k] = a[k * 3]! * q[3]! + a[k * 3 + 1]! * q[4]! + a[k * 3 + 2]! * q[5]!
+      sp[(2 * NS + n) * 3 + k] = a[k * 3]! * q[6]! + a[k * 3 + 1]! * q[7]! + a[k * 3 + 2]! * q[8]!
+      sp[(3 * NS + n) * 3 + k] = a[k * 3]! * q[0]! + a[k * 3 + 1]! * q[1]! + a[k * 3 + 2]! * q[2]!
     }
   }
 }
 
 /** Where one vertex of the rest pose is now, the way the vertex shader bends it. */
 export const bentAt = (rp: Float32Array, v: number, fin: number, sp: Float32Array, fx: Vector3, out: Vector3) => {
-  const sf = Math.min(NF - 1.001, Math.max(0, (U0 - rp[v * 3]) / DU)) / STRIDE
+  const sf = Math.min(NF - 1.001, Math.max(0, (U0 - rp[v * 3]!) / DU)) / STRIDE
   const [si, sw] = [Math.floor(sf), sf - Math.floor(sf)]
-  let [y, z] = [rp[v * 3 + 1], rp[v * 3 + 2]]
+  let [y, z] = [rp[v * 3 + 1]!, rp[v * 3 + 2]!]
   if (fin !== 0) {
     const sd = Math.sign(fin),
       af = Math.abs(fin)
@@ -509,7 +538,7 @@ export const bentAt = (rp: Float32Array, v: number, fin: number, sp: Float32Arra
     y = py + dy * c - dz * sn
     z = -0.034 + dy * sn + dz * c
   }
-  const at = (part: number, k: number) => lerp(sp[(part * NS + si) * 3 + k], sp[(part * NS + si + 1) * 3 + k], sw)
+  const at = (part: number, k: number) => lerp(sp[(part * NS + si) * 3 + k]!, sp[(part * NS + si + 1) * 3 + k]!, sw)
   out.set(
     at(0, 0) + at(1, 0) * y + at(2, 0) * z,
     at(0, 1) + at(1, 1) * y + at(2, 1) * z,
@@ -570,19 +599,21 @@ export const glider = () => {
 /** The skin: the city's paint, made matte, with fine wrinkles, mottling, scars, a broken edge to the white belly and a soft rim of sky light. `L`: how long the whale is, for the depth of the wrinkles. */
 export const skin = (u: Here['u'], L: number) => {
   const m = moverMaterial(u)
-  const was = m.onBeforeCompile
+  const was = m.onBeforeCompile.bind(m)
   // What the shader bends it by: the spine, and the stroke of the flippers (strength, phase, where they join the body).
   const bend = {
     spine: { value: new Float32Array(NS * 4 * 3) },
     fin: { value: new Vector3(0, 0, spline(CTRL.w, 0.3) * 0.78) },
   }
   m.onBeforeCompile = (s, r) => {
-    was.call(m, s, r)
+    was(s, r)
     s.uniforms.uSkinL = { value: L }
     s.uniforms.uSpine = bend.spine
     s.uniforms.uFin = bend.fin
     const swap = (from: string, to: string) => {
-      if (!s.fragmentShader.includes(from)) throw new Error(`skin: ${from}`)
+      if (!s.fragmentShader.includes(from)) {
+        throw new Error(`skin: ${from}`)
+      }
       s.fragmentShader = s.fragmentShader.replace(from, to)
     }
     s.vertexShader = s.vertexShader

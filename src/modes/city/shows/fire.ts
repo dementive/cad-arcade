@@ -9,18 +9,20 @@ const strips = () => {
   for (let s = 0; s < 3; s++) {
     const t = (s / 3) * Math.PI
     const base = p.length / 3
-    for (let j = 0; j <= rows; j++)
+    for (let j = 0; j <= rows; j++) {
       for (let i = 0; i <= cols; i++) {
         const u = (i / cols) * 2 - 1
         const v = j / rows
         p.push((u * Math.cos(t)) / 2, (u * Math.sin(t)) / 2, v)
         a.push(u, v, s)
       }
-    for (let j = 0; j < rows; j++)
+    }
+    for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const k = base + j * (cols + 1) + i
         ix.push(k, k + 1, k + cols + 1, k + 1, k + cols + 2, k + cols + 1)
       }
+    }
   }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3))

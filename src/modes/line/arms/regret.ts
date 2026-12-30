@@ -1,7 +1,8 @@
 import { type BufferGeometry, Mesh } from 'three'
 import { box, glassMaterial, hoop, lathe, lump, MAT, rod, solids, tesseract } from '../kit'
-import { type Tier } from '../tables'
-import { BRASS, Bolts, CYAN, DARK, FROST, GUN, HUE, Kit, LIE, Model, STEEL, bar, ringAt, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model } from './kit'
+import { BRASS, Bolts, CYAN, DARK, FROST, GUN, HUE, Kit, LIE, STEEL, bar, ringAt, round } from './kit'
 
 /** A cannon with a box in it that has one side too many. */
 export const regret = (tier: Tier): Model => {
@@ -16,7 +17,7 @@ export const regret = (tier: Tier): Model => {
   )
   const core = k.group([-0.16, 0, H])
   const r = tier >= 4 ? 0.3 : 0.25
-  const glass = k.mesh([lump(solids[2](r), '#fff')], k.use(glassMaterial(0, 1.15)), core)
+  const glass = k.mesh([lump(solids[2]!(r), '#fff')], k.adopt(glassMaterial(0, 1.15)), core)
   k.spin(glass, 0.5, 0.31, 0.7)
   const t = tesseract(r * 0.66, r * 0.05)
   k.own.push(t.m)
@@ -33,7 +34,7 @@ export const regret = (tier: Tier): Model => {
       [
         ...[-1, 1].map((z) => lump(box(L, 0.13, 0.06, 0.015), skin, [L / 2, 0, z * 0.095])),
         ...Array.from({ length: 6 }, (_, i) =>
-          lump(box(0.07, 0.24, 0.3, 0.02), i % 2 ? BRASS : GUN, [0.1 + i * 0.165, 0, 0]),
+          lump(box(0.07, 0.24, 0.3, 0.02), i % 2 !== 0 ? BRASS : GUN, [0.1 + i * 0.165, 0, 0]),
         ),
         lump(box(0.1, 0.2, 0.26, 0.03), DARK, [L, 0, 0]),
       ],
@@ -56,35 +57,49 @@ export const regret = (tier: Tier): Model => {
     barrels.push(bar(w, len, skin, [0, y, z], 12), bar(w * 1.35, 0.07, tier >= 2 ? BRASS : GUN, [len - 0.05, y, z], 12))
     mouths.push(lump(rod(w * 0.72, 0.012, undefined, 10), '#05030c', [len + 0.025, y, z], LIE))
   }
-  if (tier === 0) one(0, 0, 0.115, 0.55)
-  else round(8, 0.15).forEach(([y, z]) => one(y, z, 0.05))
-  if (tier === 4) round(16, 0.27).forEach(([y, z]) => one(y, z, 0.043, 0.52))
-  if (tier) barrels.push(ringAt(0.2, 0.022, GUN, [0.42, 0, 0]), bar(0.07, 0.5, DARK, [0, 0, 0]))
+  if (tier === 0) {
+    one(0, 0, 0.115, 0.55)
+  } else {
+    round(8, 0.15).forEach(([y, z]) => one(y, z, 0.05))
+  }
+  if (tier === 4) {
+    round(16, 0.27).forEach(([y, z]) => one(y, z, 0.043, 0.52))
+  }
+  if (tier !== 0) {
+    barrels.push(ringAt(0.2, 0.022, GUN, [0.42, 0, 0]), bar(0.07, 0.5, DARK, [0, 0, 0]))
+  }
   k.mesh(barrels, MAT.metal, wheel)
   k.mesh(mouths, MAT.void, wheel)
-  if (tier) k.moves.push((m) => (wheel.rotation.x += (0.25 + 16 * Math.exp(-m.since * 2.2)) * m.dt))
+  if (tier !== 0) {
+    k.moves.push((m) => (wheel.rotation.x += (0.25 + 16 * Math.exp(-m.since * 2.2)) * m.dt))
+  }
   k.muzzle.position.set(0.78, 0, H)
-  if (tier >= 1) b.belt([-0.16, 0.46, 0.4], [-0.02, 0.16, H], '#ff5bd1')
-  if (tier === 4) b.belt([-0.16, -0.46, 0.4], [-0.02, -0.16, H], '#ff5bd1')
+  if (tier >= 1) {
+    b.belt([-0.16, 0.46, 0.4], [-0.02, 0.16, H], '#ff5bd1')
+  }
+  if (tier === 4) {
+    b.belt([-0.16, -0.46, 0.4], [-0.02, -0.16, H], '#ff5bd1')
+  }
   if (tier >= 2) {
     // Nine lenses in a frame, or three frames of nine.
     const frames = tier === 4 ? [-0.27, 0, 0.27] : [0]
     for (const y of frames) {
       const turn = y * -0.9
       b.paint.push(lump(box(0.05, 0.27, 0.27, 0.02), DARK, [0.02 - Math.abs(y) * 0.3, y, 1.38], [0, 0, turn]))
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; i < 9; i++) {
         b.glow.push(
           lump(
             rod(0.032, 0.02, undefined, 12),
-            i % 2 ? '#ffb3ec' : CYAN,
+            i % 2 !== 0 ? '#ffb3ec' : CYAN,
             [0.055 - Math.abs(y) * 0.3, y + ((i % 3) - 1) * 0.082, 1.38 + (Math.floor(i / 3) - 1) * 0.082],
             [0, Math.PI / 2, turn],
           ),
         )
+      }
     }
     b.metal.push(lump(rod(0.03, 0.26), STEEL, [0, 0, 1.13]))
   }
-  if (tier === 4)
+  if (tier === 4) {
     b.metal.push(
       lump(
         lathe(
@@ -101,6 +116,7 @@ export const regret = (tier: Tier): Model => {
         LIE,
       ),
     )
+  }
   if (tier >= 3) {
     b.tank([-0.12, -0.36, tier === 4 ? 1.06 : 0.62], [0.2, -0.16, H + 0.1])
     b.legs(4, 0.57)

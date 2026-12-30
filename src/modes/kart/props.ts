@@ -26,7 +26,7 @@ import { fluted } from './models'
 export type Prop =
   | { kind: 'mug'; at: [number, number]; r: number; h: number; turn?: number }
   | { kind: 'jack'; at: [number, number]; h: number; r?: number }
-  | { kind: 'block'; at: [number, number]; size: [number, number, number]; turn?: number; z?: number }
+  | { kind: 'block'; at: [number, number]; size: [number, number, number]; turn?: number; z?: number | undefined }
   | { kind: 'pencil'; at: [number, number]; turn: number; long: number }
   | { kind: 'hexkey'; at: [number, number]; turn: number; r: number }
   | { kind: 'ruler'; at: [number, number]; turn: number; long: number }
@@ -52,8 +52,10 @@ const tint = (geometry: BufferGeometry, color: string | ((p: Vector3) => string)
   const v = new Vector3()
   for (let i = 0; i < p.count; i++) {
     if (typeof color === 'string') {
-      if (!i) c.set(color)
-    } else
+      if (i === 0) {
+        c.set(color)
+      }
+    } else {
       c.set(
         color(
           v.set(
@@ -63,11 +65,15 @@ const tint = (geometry: BufferGeometry, color: string | ((p: Vector3) => string)
           ),
         ),
       )
+    }
     out.set([c.r, c.g, c.b], i * 3)
   }
   g.setAttribute('color', new BufferAttribute(out, 3))
-  for (const name of Object.keys(g.attributes))
-    if (!['position', 'normal', 'color'].includes(name)) g.deleteAttribute(name)
+  for (const name of Object.keys(g.attributes)) {
+    if (!['position', 'normal', 'color'].includes(name)) {
+      g.deleteAttribute(name)
+    }
+  }
   return g
 }
 /** A cylinder standing on z. */
@@ -174,18 +180,20 @@ const MAKE: {
     ])
     const step = 15
     const [cols, rows] = [Math.max(1, Math.floor(x / step) - 1), Math.max(1, Math.floor(z / step) - 1)]
-    for (let i = 0; i < cols; i++)
-      for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
         shape.holes.push(
           new Hole().absarc(
             (i - (cols - 1) / 2) * step,
             (j - (rows - 1) / 2) * step,
-            (i + j) % 2 ? 3 : 4.4,
+            (i + j) % 2 !== 0 ? 3 : 4.4,
             0,
             Math.PI * 2,
             true,
           ),
         )
+      }
+    }
     const g = new ExtrudeGeometry(shape, {
       depth: y - 1,
       bevelEnabled: true,
@@ -358,9 +366,9 @@ const MAKE: {
     return {
       paint: [
         tint(box(330, 180, 190, 0, 0, 0), '#a81f24'),
-        ...drawers.map(([z, h]) => tint(box(300, 6, h - 3, 0, -92, z + 7), '#c62a2f')),
+        ...drawers.map(([z = 0, h = 0]) => tint(box(300, 6, h - 3, 0, -92, z + 7), '#c62a2f')),
       ],
-      metal: drawers.map(([z, h]) => tint(box(286, 6, 6, 0, -97, z + h - 4), '#d3d7dd')),
+      metal: drawers.map(([z = 0, h = 0]) => tint(box(286, 6, 6, 0, -97, z + h - 4), '#d3d7dd')),
     }
   },
   holder: ({ r, long }) => {
@@ -449,10 +457,10 @@ const MAKE: {
   },
 }
 
+const make = <K extends Prop['kind']>(kind: K, prop: Extract<Prop, { kind: K }>) => MAKE[kind](prop)
+
 const placed = (prop: Prop, bench: number) => {
-  const { paint = [], metal = [] } = (
-    MAKE[prop.kind] as (p: Prop) => { paint?: Array<BufferGeometry>; metal?: Array<BufferGeometry> }
-  )(prop)
+  const { paint = [], metal = [] } = make(prop.kind, prop)
   const m = new Matrix4().compose(
     new Vector3(prop.at[0], prop.at[1], 'z' in prop && prop.z !== undefined ? prop.z : bench),
     new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 'turn' in prop ? (prop.turn ?? 0) : 0),
@@ -464,7 +472,7 @@ const placed = (prop: Prop, bench: number) => {
 /** What stands further back on the bench, whatever the part; nothing stands on the road. */
 export const clutter = (part: Part, road: Array<Vector3> = []): Array<Prop> => {
   const { x, y } = part.center
-  const room = { toolbox: 225, can: 62, block: 66 } as Partial<Record<Prop['kind'], number>>
+  const room: Partial<Record<Prop['kind'], number>> = { toolbox: 225, can: 62, block: 66 }
   const clear = (p: Prop) => road.every((c) => Math.hypot(c.x - p.at[0], c.y - p.at[1]) > (room[p.kind] ?? 48))
   const all: Array<Prop> = [
     { kind: 'toolbox', at: [x + 60, y + 480], turn: 0.06 },
@@ -487,8 +495,10 @@ export const clutter = (part: Part, road: Array<Vector3> = []): Array<Prop> => {
   for (const p of all) {
     // Further out until it is clear of the road.
     const out = [p.at[0] - x, p.at[1] - y]
-    const l = Math.hypot(out[0], out[1])
-    for (let k = 0; k < 24 && !clear(p); k++) p.at = [p.at[0] + (out[0] / l) * 22, p.at[1] + (out[1] / l) * 22]
+    const l = Math.hypot(out[0]!, out[1]!)
+    for (let k = 0; k < 24 && !clear(p); k++) {
+      p.at = [p.at[0] + (out[0]! / l) * 22, p.at[1] + (out[1]! / l) * 22]
+    }
   }
   return all.filter(clear)
 }
@@ -497,7 +507,7 @@ export const clutter = (part: Part, road: Array<Vector3> = []): Array<Prop> => {
 export const makeProps = (props: Array<Prop>, bench: number): Array<Skin> => {
   const all = props.map((p) => placed(p, bench))
   const join = (list: Array<BufferGeometry>, metal: boolean): Array<Skin> =>
-    list.length ? [{ metal, geometry: mergeGeometries(list) }] : []
+    list.length !== 0 ? [{ metal, geometry: mergeGeometries(list) }] : []
   return [
     ...join(
       all.flatMap((a) => a.paint),
@@ -537,5 +547,5 @@ export const withMore = (part: Part, more: Array<BufferGeometry>): Part => {
   }
   const geometry = new Geometry()
   geometry.setAttribute('position', new BufferAttribute(all, 3))
-  return { ...part, geometry, bvh: new MeshBVH(geometry, { indirect: true } as object) }
+  return { ...part, geometry, bvh: new MeshBVH(geometry, { indirect: true }) }
 }

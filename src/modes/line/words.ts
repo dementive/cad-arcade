@@ -661,5 +661,5 @@ export const CARDS: Array<Card> = [
 ]
 export const pick = <T>(list: ReadonlyArray<T>, not?: T): T => {
   const from = list.length > 1 ? list.filter((x) => x !== not) : list
-  return from[Math.floor(Math.random() * from.length)]
+  return from[Math.floor(Math.random() * from.length)]!
 }

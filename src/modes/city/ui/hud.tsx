@@ -1,5 +1,5 @@
 /* What lies over the picture while one just looks. */
-import { type CSSProperties, type FC, useEffect, useState } from 'react'
+import { type FC, useEffect, useState } from 'react'
 import { Icon, type IconName, Sky, type Tone } from '../../../core/icons'
 import { DAYS } from './asking'
 import { Choice, Dock, DockButton, Gap, Tile, Tray } from './dock'
@@ -30,7 +30,13 @@ const JOYS: typeof DISASTERS = [
 const can = (d: Disaster, w: World) =>
   (d !== 'rocket' || w.top.islands.some((i) => i.kind === 2)) &&
   (d !== 'flood' || (w.top.main.area > 400 && w.top.main.inradius > 4.5))
-const FOLLOW: Array<{ kind: Kind; icon: IconName; tone: Tone | `#${string}`; label: string; next?: string }> = [
+const FOLLOW: Array<{
+  kind: Kind
+  icon: IconName
+  tone: Tone | `#${string}`
+  label: string
+  next?: string | undefined
+}> = [
   { kind: 'person', icon: 'person-simple-walk', tone: '#ff9a4d', label: 'A person', next: 'Another person' },
   { kind: 'animal', icon: 'paw-print', tone: '#ffd257', label: 'An animal', next: 'Another animal' },
   { kind: 'car', icon: 'car-profile', tone: '#ff7f8e', label: 'A car', next: 'Another car' },
@@ -60,29 +66,34 @@ const clock = (h: number) =>
   `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
 
 /** The four of them stay on top. Looking has words; in a game they shrink to the pictures, and while one flies or drives they step aside after a few seconds and come back with the mouse. */
-export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void; paused?: boolean }> = ({
+export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void; paused?: boolean | undefined }> = ({
   now,
   pick,
   paused,
 }) => {
-  const [still, setStill] = useState(false)
   const quiet = now === 'fly' || now === 'drive'
+  /** Still since the pointer last moved: for the game it was in then, so that another game starts afresh. */
+  const stay = `${String(quiet)}|${String(now)}`
+  const [stillIn, setStillIn] = useState<string | null>(null)
+  const still = stillIn === stay
   useEffect(() => {
-    setStill(false)
-    if (!quiet) return
-    let id = window.setTimeout(() => setStill(true), 4000)
+    if (!quiet) {
+      return
+    }
+    let id = window.setTimeout(() => setStillIn(stay), 4000)
     const move = () => {
-      setStill(false)
+      setStillIn(null)
       window.clearTimeout(id)
-      id = window.setTimeout(() => setStill(true), 4000)
+      id = window.setTimeout(() => setStillIn(stay), 4000)
     }
     window.addEventListener('pointermove', move)
     return () => {
       window.clearTimeout(id)
       window.removeEventListener('pointermove', move)
     }
-  }, [quiet, now])
+  }, [quiet, stay])
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- these presses only keep the picture from taking them; nothing here is operated by them
     <nav
       className="modes"
       aria-label="What to do here"
@@ -96,6 +107,7 @@ export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void; 
     >
       {DO.map((d) => (
         <button
+          type="button"
           key={d.label}
           data-on={now === d.id}
           data-tip={now === null ? undefined : d.label}
@@ -103,7 +115,9 @@ export const Modes: FC<{ now: PlayId | null; pick: (id: PlayId | null) => void; 
           aria-pressed={now === d.id}
           title={now === null ? d.title : undefined}
           onClick={() => {
-            if (now !== d.id) pick(d.id)
+            if (now !== d.id) {
+              pick(d.id)
+            }
           }}
         >
           <Icon n={d.icon} tone={now === d.id ? '#ffe3a8' : d.tone} size={24} />
@@ -155,26 +169,31 @@ const KIND: Record<string, string> = {
   study: 'work',
 }
 
+/** Something was said: not nothing, and not blank. */
+const said = (s: string | undefined): s is string => s !== undefined && s !== ''
+
 /** Who or what that is: the name, what they are at, what is next. The rest is folded under it. */
 export const Card: FC<{
   card: Picked['card']
   now: number
   close: () => void
-  follow?: () => void
-  drive?: () => void
+  follow?: (() => void) | undefined
+  drive?: (() => void) | undefined
 }> = ({ card, now, close, follow, drive }) => {
+  'use no memo' // reads the live game while drawing: what a card says changes under it
   const plan = card.day?.()
   const on = plan ? plan.findIndex((q) => q.state === 'now' || q.state === 'going') : -1
   const next = plan?.[on + 1]
-  const live = card.live?.() || (plan && on >= 0 ? plan[on].text : '')
+  const told = card.live?.()
+  const live = said(told) ? told : plan && on >= 0 ? plan[on]!.text : ''
   const aside = card.aside?.()
   const says = card.text.replace(/^“|”$/g, '')
   // A person is read by what they do. A thing, by what it says.
   const person = !!plan
-  const more = person || card.lives || card.works || card.why || aside
+  const more = person || said(card.lives) || said(card.works) || said(card.why) || said(aside)
   return (
     <aside className="card-of on-paper" key={card.title + card.text}>
-      <button className="x" aria-label="Close" title="Close" onClick={close}>
+      <button type="button" className="x" aria-label="Close" title="Close" onClick={close}>
         <Icon n="x" tone="#6f6852" move="none" size={20} />
       </button>
       <header>
@@ -221,16 +240,16 @@ export const Card: FC<{
           )}
         </details>
       )}
-      {(follow || drive) && (
+      {(follow !== undefined || drive !== undefined) && (
         <footer>
           {drive && (
-            <button className="main" onClick={drive}>
+            <button type="button" className="main" onClick={drive}>
               <Icon n="steering-wheel" tone="#ffd9b8" size={22} />
               Drive
             </button>
           )}
           {follow && (
-            <button onClick={follow}>
+            <button type="button" onClick={follow}>
               <Icon n="binoculars" size={22} />
               Follow
             </button>
@@ -251,7 +270,7 @@ export interface LookProps {
   following: { kind: Kind; name: string } | null
   follow: (k: Kind) => void
   letGo: () => void
-  drive?: () => void
+  drive?: (() => void) | undefined
   cause: (id: Disaster) => void
   show: (id: string) => void
   found: number
@@ -277,6 +296,7 @@ const SUN: Array<[string, number, string]> = [
 ]
 
 export const LookHud: FC<LookProps> = (p) => {
+  'use no memo' // reads the live world while drawing
   const { world, views, menu, toggle, place, following } = p
   const night = p.hour < 6.2 || p.hour > 18.9
   const finds = FINDS.filter((f) => world.finds.some((q) => q.id === f.id))
@@ -292,7 +312,13 @@ export const LookHud: FC<LookProps> = (p) => {
   return (
     <>
       <div className="tools">
-        <button className="round" aria-label="Hide everything (U)" title="Hide everything (U)" onClick={p.hide}>
+        <button
+          type="button"
+          className="round"
+          aria-label="Hide everything (U)"
+          title="Hide everything (U)"
+          onClick={p.hide}
+        >
           <Icon n="eye-slash" tone="sky" size={24} />
         </button>
       </div>
@@ -322,7 +348,7 @@ export const LookHud: FC<LookProps> = (p) => {
                   title={all[at]?.label}
                   on={at >= 0}
                   note={at >= 0 && all.length > 1 ? `${at + 1}/${all.length}` : undefined}
-                  onClick={() => p.go(all[(at + 1) % all.length])}
+                  onClick={() => p.go(all[(at + 1) % all.length]!)}
                 />
               )
             })}
@@ -332,7 +358,8 @@ export const LookHud: FC<LookProps> = (p) => {
         <Tray name="Follow">
           {FOLLOW.filter(
             (f) =>
-              (f.kind !== 'animal' || world.wilds.some((w) => w.herds.length)) && (f.kind !== 'train' || world.trains),
+              (f.kind !== 'animal' || world.wilds.some((w) => w.herds.length !== 0)) &&
+              (f.kind !== 'train' || world.trains !== null),
           ).map((f) => (
             <Tile
               key={f.kind}
@@ -408,6 +435,7 @@ export const LookHud: FC<LookProps> = (p) => {
         <section className="tray time" aria-label="Time">
           <header>
             <button
+              type="button"
               className="round"
               aria-label={p.playing ? 'Pause' : 'Play'}
               title={p.playing ? 'Pause' : 'Play'}
@@ -441,13 +469,13 @@ export const LookHud: FC<LookProps> = (p) => {
             step={0.01}
             value={p.hour}
             aria-label="Time of day"
-            style={{ '--at': p.hour / 24 } as CSSProperties}
+            style={{ '--at': p.hour / 24 }}
             data-night={night}
             onChange={(e) => p.setHour(+e.target.value)}
           />
           <div className="suns">
             {SUN.map(([name, h, sky]) => (
-              <button key={name} onClick={() => p.setHour(h)}>
+              <button type="button" key={name} onClick={() => p.setHour(h)}>
                 <Sky n={sky} size={36} />
                 {name}
               </button>
@@ -471,6 +499,7 @@ export const LookHud: FC<LookProps> = (p) => {
           </div>
           <footer>
             <button
+              type="button"
               className="wide"
               data-on={!p.weather.picked}
               aria-pressed={!p.weather.picked}
@@ -532,7 +561,7 @@ export const LookHud: FC<LookProps> = (p) => {
               label="Overview"
               title="The whole part"
               on={place === 'part'}
-              onClick={() => p.go(views[0])}
+              onClick={() => p.go(views[0]!)}
             />
             <DockButton
               icon={<Icon n="map-pin" size={28} />}
@@ -563,7 +592,7 @@ export const LookHud: FC<LookProps> = (p) => {
             <DockButton
               icon={<Icon n="magnifying-glass" tone="violet" size={28} />}
               label="Secrets"
-              badge={p.found ? `${p.found}/${finds.length}` : undefined}
+              badge={p.found !== 0 ? `${p.found}/${finds.length}` : undefined}
               open={menu === 'finds'}
               onClick={() => toggle('finds')}
             />
@@ -579,7 +608,7 @@ export const LookHud: FC<LookProps> = (p) => {
             )
           }
           label={clock(p.hour)}
-          title={`${day}, ${clock(p.hour)}`}
+          title={`${day ?? ''}, ${clock(p.hour)}`}
           open={menu === 'time'}
           onClick={() => toggle('time')}
         />

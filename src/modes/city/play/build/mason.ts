@@ -1,3 +1,4 @@
+import { or } from '../../../../core/must'
 import { BufferAttribute, BufferGeometry, Color, Sphere, Uint32BufferAttribute, Vector3 } from 'three'
 import { clock, type Code, M } from './matter'
 
@@ -79,12 +80,12 @@ export class Clay {
     const lo = new Vector3(Infinity, Infinity, Infinity)
     const hi = new Vector3(-Infinity, -Infinity, -Infinity)
     for (let i = 0; i < this.n * 3; i += 3) {
-      lo.x = Math.min(lo.x, this.pos[i])
-      hi.x = Math.max(hi.x, this.pos[i])
-      lo.y = Math.min(lo.y, this.pos[i + 1])
-      hi.y = Math.max(hi.y, this.pos[i + 1])
-      lo.z = Math.min(lo.z, this.pos[i + 2])
-      hi.z = Math.max(hi.z, this.pos[i + 2])
+      lo.x = Math.min(lo.x, this.pos[i]!)
+      hi.x = Math.max(hi.x, this.pos[i]!)
+      lo.y = Math.min(lo.y, this.pos[i + 1]!)
+      hi.y = Math.max(hi.y, this.pos[i + 1]!)
+      lo.z = Math.min(lo.z, this.pos[i + 2]!)
+      hi.z = Math.max(hi.z, this.pos[i + 2]!)
     }
     return this.n
       ? new Sphere(lo.clone().add(hi).multiplyScalar(0.5), lo.distanceTo(hi) / 2 + 0.2)
@@ -146,13 +147,17 @@ export class Mason {
   /** It snows here, and it stays. */
   snow = 0
   /** Smoke, light, water, seats: whatever lives on it wants to know where. */
-  readonly marks: Array<{ kind: string; at: V3; dir: number; more?: number }> = []
-  constructor(
-    readonly out: Clay,
-    readonly births: Births,
-    readonly now = clock.value,
-    readonly rush = 0,
-  ) {}
+  readonly marks: Array<{ kind: string; at: V3; dir: number; more?: number | undefined }> = []
+  readonly out: Clay
+  readonly births: Births
+  readonly now: number
+  readonly rush: number
+  constructor(out: Clay, births: Births, now = clock.value, rush = 0) {
+    this.out = out
+    this.births = births
+    this.now = now
+    this.rush = rush
+  }
 
   // ---------------------------------------------------------------- where
   /** Everything put down in `fn` is in axes of its own: moved, then turned about up. */
@@ -161,18 +166,18 @@ export class Mason {
     this.stack.push(f)
     const [c, s] = [Math.cos(turn), Math.sin(turn)]
     this.f = [
-      f[0] * c + f[3] * s,
-      f[1] * c + f[4] * s,
-      f[2] * c + f[5] * s,
-      -f[0] * s + f[3] * c,
-      -f[1] * s + f[4] * c,
-      -f[2] * s + f[5] * c,
-      f[6],
-      f[7],
-      f[8],
-      f[0] * x + f[3] * y + f[6] * z + f[9],
-      f[1] * x + f[4] * y + f[7] * z + f[10],
-      f[2] * x + f[5] * y + f[8] * z + f[11],
+      f[0]! * c + f[3]! * s,
+      f[1]! * c + f[4]! * s,
+      f[2]! * c + f[5]! * s,
+      -f[0]! * s + f[3]! * c,
+      -f[1]! * s + f[4]! * c,
+      -f[2]! * s + f[5]! * c,
+      f[6]!,
+      f[7]!,
+      f[8]!,
+      f[0]! * x + f[3]! * y + f[6]! * z + f[9]!,
+      f[1]! * x + f[4]! * y + f[7]! * z + f[10]!,
+      f[2]! * x + f[5]! * y + f[8]! * z + f[11]!,
     ]
     fn()
     this.f = this.stack.pop()!
@@ -182,12 +187,12 @@ export class Mason {
     const f = this.f
     this.stack.push(f)
     const d = (v: V3): V3 => [
-      f[0] * v[0] + f[3] * v[1] + f[6] * v[2],
-      f[1] * v[0] + f[4] * v[1] + f[7] * v[2],
-      f[2] * v[0] + f[5] * v[1] + f[8] * v[2],
+      f[0]! * v[0] + f[3]! * v[1] + f[6]! * v[2],
+      f[1]! * v[0] + f[4]! * v[1] + f[7]! * v[2],
+      f[2]! * v[0] + f[5]! * v[1] + f[8]! * v[2],
     ]
     const q = d(o)
-    this.f = [...d(x), ...d(y), ...d(z), q[0] + f[9], q[1] + f[10], q[2] + f[11]]
+    this.f = [...d(x), ...d(y), ...d(z), q[0] + f[9]!, q[1] + f[10]!, q[2] + f[11]!]
     fn()
     this.f = this.stack.pop()!
   }
@@ -196,9 +201,9 @@ export class Mason {
   world(p: V3): V3 {
     const f = this.f
     const q: V3 = [
-      f[0] * p[0] + f[3] * p[1] + f[6] * p[2] + f[9],
-      f[1] * p[0] + f[4] * p[1] + f[7] * p[2] + f[10],
-      f[2] * p[0] + f[5] * p[1] + f[8] * p[2] + f[11],
+      f[0]! * p[0] + f[3]! * p[1] + f[6]! * p[2] + f[9]!,
+      f[1]! * p[0] + f[4]! * p[1] + f[7]! * p[2] + f[10]!,
+      f[2]! * p[0] + f[5]! * p[1] + f[8]! * p[2] + f[11]!,
     ]
     if (this.bend) this.bend(q, q)
     const b = this.base
@@ -215,13 +220,13 @@ export class Mason {
     this.ofF = f
     this.ofB = b
     for (let i = 0; i < 12; i += 3) {
-      m[i] = f[i] * b.c - f[i + 1] * b.s
-      m[i + 1] = f[i] * b.s + f[i + 1] * b.c
-      m[i + 2] = f[i + 2]
+      m[i] = f[i]! * b.c - f[i + 1]! * b.s
+      m[i + 1] = f[i]! * b.s + f[i + 1]! * b.c
+      m[i + 2] = f[i + 2]!
     }
-    m[9] += b.x
-    m[10] += b.y
-    m[11] += b.z
+    m[9]! += b.x
+    m[10]! += b.y
+    m[11]! += b.z
     return m
   }
   // ---------------------------------------------------------------- what of
@@ -243,10 +248,13 @@ export class Mason {
     if (this.tag) key = this.tag + key
     this.seen.add(key)
     let born = this.births.get(key)
-    if (born === undefined) this.births.set(key, (born = this.rush < 0 ? 0 : this.now + delay * (this.rush || 1)))
+    if (born === undefined) {
+      born = this.rush < 0 ? 0 : this.now + delay * or(this.rush, 1)
+      this.births.set(key, born)
+    }
     const grown = born === 0 || this.now - born > 0.6
     const w = grown ? [0, 0, 0] : this.world([x, y, z])
-    this.p = [w[0], w[1], w[2], grown ? 0 : born]
+    this.p = [w[0]!, w[1]!, w[2]!, grown ? 0 : born]
     this.up = tall ? 127 : 0
     this.ranges.push({ key, from: this.out.n, to: -1 })
   }
@@ -301,9 +309,9 @@ export class Mason {
         const e = q[0],
           f = q[1],
           g = q[2]
-        t[0] = h[0] * e + h[3] * f + h[6] * g + h[9]
-        t[1] = h[1] * e + h[4] * f + h[7] * g + h[10]
-        t[2] = h[2] * e + h[5] * f + h[8] * g + h[11]
+        t[0] = h[0]! * e + h[3]! * f + h[6]! * g + h[9]!
+        t[1] = h[1]! * e + h[4]! * f + h[7]! * g + h[10]!
+        t[2] = h[2]! * e + h[5]! * f + h[8]! * g + h[11]!
         bend(t, t)
         pos[p3] = base.x + t[0] * base.c - t[1] * base.s
         pos[p3 + 1] = base.y + t[0] * base.s + t[1] * base.c
@@ -312,20 +320,20 @@ export class Mason {
         const e = q[0],
           f = q[1],
           g = q[2]
-        pos[p3] = m[0] * e + m[3] * f + m[6] * g + m[9]
-        pos[p3 + 1] = m[1] * e + m[4] * f + m[7] * g + m[10]
-        pos[p3 + 2] = m[2] * e + m[5] * f + m[8] * g + m[11]
+        pos[p3] = m[0]! * e + m[3]! * f + m[6]! * g + m[9]!
+        pos[p3 + 1] = m[1]! * e + m[4]! * f + m[7]! * g + m[10]!
+        pos[p3 + 2] = m[2]! * e + m[5]! * f + m[8]! * g + m[11]!
       }
       if (four) {
-        const e = (n as [V3, V3, V3, V3])[k]
+        const e = (n as [V3, V3, V3, V3])[k]!
         x = e[0]
         y = e[1]
         z = e[2]
       }
       if (four || k === 0) {
-        nx = m[0] * x + m[3] * y + m[6] * z
-        ny = m[1] * x + m[4] * y + m[7] * z
-        nz = m[2] * x + m[5] * y + m[8] * z
+        nx = m[0]! * x + m[3]! * y + m[6]! * z
+        ny = m[1]! * x + m[4]! * y + m[7]! * z
+        nz = m[2]! * x + m[5]! * y + m[8]! * z
         const l = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
         nx *= l
         ny *= l
@@ -339,8 +347,8 @@ export class Mason {
       col[p4 + 1] = ink[1]
       col[p4 + 2] = ink[2]
       col[p4 + 3] = code
-      tex[w * 2] = uv[k * 2]
-      tex[w * 2 + 1] = uv[k * 2 + 1]
+      tex[w * 2] = uv[k * 2]!
+      tex[w * 2 + 1] = uv[k * 2 + 1]!
       piv[p4] = root[0]
       piv[p4 + 1] = root[1]
       piv[p4 + 2] = root[2]
@@ -381,26 +389,26 @@ export class Mason {
     const tall = sz > sx && sz > sy
     const side = (i: number, j: number, w: number) =>
       tall && this.m === M.wood
-        ? this.quad(v[i], v[j], v[j + 4], v[i + 4], [z + u, 0, z + u, w, t + u, w, t + u, 0])
-        : this.quad(v[i], v[j], v[j + 4], v[i + 4], [u, z, u + w, z, u + w, t, u, t])
+        ? this.quad(v[i]!, v[j]!, v[j + 4]!, v[i + 4]!, [z + u, 0, z + u, w, t + u, w, t + u, 0])
+        : this.quad(v[i]!, v[j]!, v[j + 4]!, v[i + 4]!, [u, z, u + w, z, u + w, t, u, t])
     side(0, 1, sx)
     side(1, 2, sy)
     side(2, 3, sx)
     side(3, 0, sy)
     const wide = sx >= sy
     this.quad(
-      v[4],
-      v[5],
-      v[6],
-      v[7],
+      v[4]!,
+      v[5]!,
+      v[6]!,
+      v[7]!,
       wide ? [u, 0, u + sx, 0, u + sx, sy, u, sy] : [u, 0, u, sx, u + sy, sx, u + sy, 0],
     )
     if (!open)
       this.quad(
-        v[3],
-        v[2],
-        v[1],
-        v[0],
+        v[3]!,
+        v[2]!,
+        v[1]!,
+        v[0]!,
         wide ? [u, 0, u + sx, 0, u + sx, sy, u, sy] : [u, 0, u, sx, u + sy, sx, u + sy, 0],
       )
     return this
@@ -430,9 +438,9 @@ export class Mason {
       [-0.5, 0.5],
     ]
     for (let i = 0; i < 4; i++) {
-      const [p, q] = [ring[i], ring[(i + 1) % 4]]
+      const [p, q] = [ring[i]!, ring[(i + 1) % 4]!]
       const e = i % 2 ? h : w
-      this.quad(c(a, p[0], p[1]), c(a, q[0], q[1]), c(b, q[0], q[1]), c(b, p[0], p[1]), [
+      this.quad(c(a, p[0]!, p[1]!), c(a, q[0]!, q[1]!), c(b, q[0]!, q[1]!), c(b, p[0]!, p[1]!), [
         u,
         i,
         u,
@@ -466,7 +474,7 @@ export class Mason {
     let v = 0
     const full = to - from > 6.28
     for (let i = 0; i + 1 < line.length; i++) {
-      const [[r0, h0], [r1, h1]] = [line[i], line[i + 1]]
+      const [[r0, h0], [r1, h1]] = [line[i]!, line[i + 1]!]
       const l = Math.hypot(r1 - r0, h1 - h0)
       const [nr, nz] = l ? [(h1 - h0) / l, (r0 - r1) / l] : [1, 0]
       const big = Math.max(r0, r1)
@@ -507,7 +515,7 @@ export class Mason {
       }
       v += l + (v ? 0 : h0)
     }
-    const [r, h] = line[line.length - 1]
+    const [r, h] = line[line.length - 1]!
     if (cap && r > 0.001 && full)
       for (let k = 0; k < n; k += 2) {
         const p = (i: number): V3 => {
@@ -571,7 +579,7 @@ export class Mason {
         o,
         size * (0.75 + 0.5 * hash(i, seed + 3)),
         hash(i, seed + 4) * 6.283,
-        colors[Math.floor(hash(i, seed + 5) * colors.length)],
+        colors[Math.floor(hash(i, seed + 5) * colors.length)]!,
         code,
         0.8 + 0.4 * hash(i, seed + 6),
       )

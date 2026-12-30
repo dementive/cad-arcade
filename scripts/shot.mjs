@@ -22,14 +22,21 @@ for (const step of script.split(/\s+/)) {
   const at = step.indexOf(':')
   const [name, arg] = at < 0 ? [step, ''] : [step.slice(0, at), step.slice(at + 1)]
   const nums = arg.split(',').map(Number)
-  if (name === 'wait') await page.waitForTimeout(nums[0])
-  else if (name === 'down') await page.keyboard.down(arg)
-  else if (name === 'up') await page.keyboard.up(arg)
-  else if (name === 'press') await page.keyboard.press(arg)
-  else if (name === 'click') await page.mouse.click(nums[0], nums[1])
-  else if (name === 'wheel') await page.mouse.wheel(0, nums[0])
-  else if (name === 'eval') console.log('eval', JSON.stringify(await page.evaluate(arg)))
-  else if (name === 'drag') {
+  if (name === 'wait') {
+    await page.waitForTimeout(nums[0])
+  } else if (name === 'down') {
+    await page.keyboard.down(arg)
+  } else if (name === 'up') {
+    await page.keyboard.up(arg)
+  } else if (name === 'press') {
+    await page.keyboard.press(arg)
+  } else if (name === 'click') {
+    await page.mouse.click(nums[0], nums[1])
+  } else if (name === 'wheel') {
+    await page.mouse.wheel(0, nums[0])
+  } else if (name === 'eval') {
+    console.log('eval', JSON.stringify(await page.evaluate(arg)))
+  } else if (name === 'drag') {
     await page.mouse.move(nums[0], nums[1])
     await page.mouse.down()
     await page.mouse.move(nums[2], nums[3], { steps: 20 })
@@ -38,7 +45,9 @@ for (const step of script.split(/\s+/)) {
     const path = `shots/${(mode || 'menu').replace(/[^\w.-]+/g, '_')}-${++n}.png`
     await page.screenshot({ path })
     console.log(path, JSON.stringify(await page.evaluate(() => window.__arcade ?? null)))
-  } else throw new Error(`Unknown step ${step}`)
+  } else {
+    throw new Error(`Unknown step ${step}`)
+  }
 }
 console.log(
   'fps',

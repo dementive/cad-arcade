@@ -23,6 +23,7 @@ import {
   Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { floatsOf } from './maths'
 
 /*
  * Jointed figures, many at once: every kind is one geometry whose vertices know which joint they hang on, and one
@@ -58,29 +59,36 @@ const shared = (at: Float32Array, normal: Float32Array) => {
   const map = n > table.length / 2 ? new Int32Array(2 ** Math.ceil(Math.log2(n * 2))) : table.fill(0)
   const mask = map.length - 1
   const same = (a: number, b: number) => {
-    for (let k = 0; k < 3; k++)
-      if (Math.abs(at[a * 3 + k] - at[b * 3 + k]) > 1e-3 || Math.abs(normal[a * 3 + k] - normal[b * 3 + k]) > 0.02)
+    for (let k = 0; k < 3; k++) {
+      if (
+        Math.abs(at[a * 3 + k]! - at[b * 3 + k]!) > 1e-3 ||
+        Math.abs(normal[a * 3 + k]! - normal[b * 3 + k]!) > 0.02
+      ) {
         return false
+      }
+    }
     return true
   }
   let count = 0
   for (let i = 0; i < n; i++) {
     const o = i * 3
     let h =
-      (Math.round(at[o] * 500) * 73856093) ^
-      (Math.round(at[o + 1] * 500) * 19349663) ^
-      (Math.round(at[o + 2] * 500) * 83492791)
+      (Math.round(at[o]! * 500) * 73856093) ^
+      (Math.round(at[o + 1]! * 500) * 19349663) ^
+      (Math.round(at[o + 2]! * 500) * 83492791)
     h = (h ^ (h >>> 13)) & mask
-    while (map[h] && !same(map[h] - 1, i)) h = (h + 1) & mask
-    if (!map[h]) {
+    while ((map[h] ?? 0) !== 0 && !same(map[h]! - 1, i)) {
+      h = (h + 1) & mask
+    }
+    if ((map[h] ?? 0) === 0) {
       // Moved down to the front; whatever was there has been looked at.
       for (let k = 0; k < 3; k++) {
-        at[count * 3 + k] = at[o + k]
-        normal[count * 3 + k] = normal[o + k]
+        at[count * 3 + k] = at[o + k]!
+        normal[count * 3 + k] = normal[o + k]!
       }
       map[h] = ++count
     }
-    index[i] = map[h] - 1
+    index[i] = map[h]! - 1
   }
   return { at: at.slice(0, count * 3), normal: normal.slice(0, count * 3), index }
 }
@@ -89,34 +97,33 @@ let soft: { corner: Float32Array; normal: Float32Array; index: BufferAttribute }
 const softBox = (size: V3, r: number) => {
   if (!soft) {
     const g = new RoundedBoxGeometry(4, 4, 4, 2, 1)
-    const { at, normal, index } = shared(
-      g.getAttribute('position').array as Float32Array,
-      g.getAttribute('normal').array as Float32Array,
-    )
-    soft = { corner: at.map((x, i) => Math.sign(x - normal[i])), normal, index: new BufferAttribute(index, 1) }
+    const { at, normal, index } = shared(floatsOf(g.getAttribute('position')), floatsOf(g.getAttribute('normal')))
+    soft = { corner: at.map((x, i) => Math.sign(x - normal[i]!)), normal, index: new BufferAttribute(index, 1) }
   }
   const { corner, normal, index } = soft
   r = Math.min(r, ...size.map((x) => x / 2))
   const at = new Float32Array(corner.length)
-  for (let i = 0; i < at.length; i++) at[i] = corner[i] * (size[i % 3] / 2 - r) + normal[i] * r
+  for (let i = 0; i < at.length; i++) {
+    at[i] = corner[i]! * (size[i % 3]! / 2 - r) + normal[i]! * r
+  }
   return new BufferGeometry()
     .setIndex(index)
     .setAttribute('position', new BufferAttribute(at, 3))
     .setAttribute('normal', new BufferAttribute(normal.slice(), 3))
 }
-const _e = new Euler()
-const _r = new Matrix4()
+const e_ = new Euler()
+const r_ = new Matrix4()
 
 export class Kit {
-  private list: Array<Piece> = []
+  private readonly list: Array<Piece> = []
   bone = 0
   private put(g: BufferGeometry, color: string, at: V3, turn: V3, { team, metal = 0, glow = 0 }: Finish) {
     const own = color === 'team' ? 1 : color === 'dark' ? 2 : (team ?? 0)
-    g.applyMatrix4(_r.makeRotationFromEuler(_e.set(...turn)).setPosition(...at))
-    const [p, n] = [g.getAttribute('position').array as Float32Array, g.getAttribute('normal').array as Float32Array]
+    g.applyMatrix4(r_.makeRotationFromEuler(e_.set(...turn)).setPosition(...at))
+    const [p, n] = [floatsOf(g.getAttribute('position')), floatsOf(g.getAttribute('normal'))]
     this.list.push({
       ...(g.index ? { at: p, normal: n, index: g.index.array } : shared(p, n)),
-      color: new Color(own && !color.startsWith('#') ? '#ffffff' : color),
+      color: new Color(own !== 0 && !color.startsWith('#') ? '#ffffff' : color),
       kit: [this.bone, own, metal, glow],
     })
     return this
@@ -140,13 +147,18 @@ export class Kit {
     o: Finish & { axis?: 'x' | 'y' | 'z'; turn?: V3; sides?: number } = {},
   ) {
     const g = new CylinderGeometry(r1, r0, h, o.sides ?? 16).translate(0, h / 2, 0)
-    if (o.axis === 'x') g.rotateZ(-Math.PI / 2)
-    else if (o.axis !== 'y') g.rotateX(Math.PI / 2)
+    if (o.axis === 'x') {
+      g.rotateZ(-Math.PI / 2)
+    } else if (o.axis !== 'y') {
+      g.rotateX(Math.PI / 2)
+    }
     return this.put(g, color, at, o.turn ?? [0, 0, 0], o)
   }
   ball(r: number, color: string, at: V3, o: Finish & { squash?: V3; turn?: V3; cap?: number } = {}) {
     const g = new SphereGeometry(r, 18, 12, 0, Math.PI * 2, 0, o.cap ?? Math.PI).rotateX(Math.PI / 2)
-    if (o.squash) g.scale(...o.squash)
+    if (o.squash) {
+      g.scale(...o.squash)
+    }
     return this.put(g, color, at, o.turn ?? [0, 0, 0], o)
   }
   ring(
@@ -157,8 +169,11 @@ export class Kit {
     o: Finish & { axis?: 'x' | 'y' | 'z'; turn?: V3; arc?: number } = {},
   ) {
     const g = new TorusGeometry(r, thick, 8, 24, o.arc ?? Math.PI * 2)
-    if (o.axis === 'x') g.rotateY(Math.PI / 2)
-    else if (o.axis === 'y') g.rotateX(Math.PI / 2)
+    if (o.axis === 'x') {
+      g.rotateY(Math.PI / 2)
+    } else if (o.axis === 'y') {
+      g.rotateX(Math.PI / 2)
+    }
     return this.put(g, color, at, o.turn ?? [0, 0, 0], o)
   }
   /** A limb between two points. */
@@ -171,14 +186,19 @@ export class Kit {
         new Mesh().quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.normalize()),
       ),
     )
-    return this.put(g, color, p.add(q).multiplyScalar(0.5).toArray() as V3, [0, 0, 0], o)
+    return this.put(g, color, p.add(q).multiplyScalar(0.5).toArray(), [0, 0, 0], o)
   }
   add(g: BufferGeometry, color: string, at: V3 = [0, 0, 0], o: Finish & { turn?: V3 } = {}) {
     return this.put(g, color, at, o.turn ?? [0, 0, 0], o)
   }
   done() {
     const n = this.list.reduce((sum, p) => sum + p.at.length / 3, 0)
-    const [at, normal, color, kit] = [3, 3, 3, 4].map((k) => new Float32Array(n * k))
+    const [at, normal, color, kit] = [
+      new Float32Array(n * 3),
+      new Float32Array(n * 3),
+      new Float32Array(n * 3),
+      new Float32Array(n * 4),
+    ]
     const index = new (n > 65535 ? Uint32Array : Uint16Array)(this.list.reduce((sum, p) => sum + p.index.length, 0))
     let [o, k] = [0, 0]
     for (const p of this.list) {
@@ -188,7 +208,9 @@ export class Kit {
         p.color.toArray(color, i * 3)
         kit.set(p.kit, i * 4)
       }
-      for (let i = 0; i < p.index.length; i++) index[k++] = p.index[i] + o
+      for (let i = 0; i < p.index.length; i++) {
+        index[k++] = p.index[i]! + o
+      }
       o += p.at.length / 3
     }
     const g = new BufferGeometry().setIndex(new BufferAttribute(index, 1))
@@ -197,8 +219,9 @@ export class Kit {
       ['normal', normal, 3],
       ['color', color, 3],
       ['kit', kit, 4],
-    ] as const)
+    ] as const) {
       g.setAttribute(name, new BufferAttribute(a, size))
+    }
     return g
   }
 }
@@ -211,11 +234,11 @@ export interface Bone {
 /** Turns joint angles into matrices: [x, y, z] turns for every bone, then [x, y, z] slides for every bone. */
 export const solve = (bones: Array<Bone>, a: Float32Array, root: Matrix4, out: Array<Matrix4>) => {
   for (let i = 0; i < bones.length; i++) {
-    const { parent, at } = bones[i]
-    const [x, y, z] = [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]
+    const { parent, at } = bones[i]!
+    const [x, y, z] = [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!]
     const [cx, sx, cy, sy, cz, sz] = [Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y), Math.cos(z), Math.sin(z)]
     // Z then Y then X, about the joint.
-    _r.set(
+    r_.set(
       cy * cz,
       sx * sy * cz - cx * sz,
       cx * sy * cz + sx * sz,
@@ -233,16 +256,16 @@ export const solve = (bones: Array<Bone>, a: Float32Array, root: Matrix4, out: A
       0,
       1,
     )
-    const e = _r.elements
+    const e = r_.elements
     const [px, py, pz] = at
     e[12] = px - (e[0] * px + e[4] * py + e[8] * pz)
     e[13] = py - (e[1] * px + e[5] * py + e[9] * pz)
     e[14] = pz - (e[2] * px + e[6] * py + e[10] * pz)
     const o = (bones.length + i) * 3
-    e[12] += a[o]
-    e[13] += a[o + 1]
-    e[14] += a[o + 2]
-    out[i].multiplyMatrices(i ? out[parent] : root, _r)
+    e[12] += a[o]!
+    e[13] += a[o + 1]!
+    e[14] += a[o + 2]!
+    out[i]!.multiplyMatrices(i !== 0 ? out[parent]! : root, r_)
   }
 }
 
@@ -256,19 +279,19 @@ mat4 joint() { int b = int(kit.x + .5) * 3; return transpose(mat4(jointRow(b), j
 export class Puppet {
   readonly root: Array<Object3D> = []
   readonly mesh: Mesh
-  private data: Float32Array
-  private map: DataTexture
-  private geometry: InstancedBufferGeometry
-  private junk: Array<{ dispose: () => void }> = []
+  private readonly data: Float32Array
+  private readonly map: DataTexture
+  private readonly geometry: InstancedBufferGeometry
+  private readonly junk: Array<{ dispose: () => void }> = []
   count = 0
 
-  constructor(
-    geometry: BufferGeometry,
-    readonly room: number,
-    o: { outline?: number; rough?: number } = {},
-  ) {
+  readonly room: number
+  constructor(geometry: BufferGeometry, room: number, o: { outline?: number; rough?: number } = {}) {
+    this.room = room
     const g = new InstancedBufferGeometry()
-    for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a)
+    for (const [name, a] of Object.entries(geometry.attributes)) {
+      g.setAttribute(name, a)
+    }
     g.setIndex(geometry.index)
     g.instanceCount = 0
     this.geometry = g
@@ -290,7 +313,7 @@ export class Puppet {
           `${lit ? '' : 'mat4 jm = joint(); vec3 objectNormal = normalize(mat3(jm) * normal);'}
         vec3 transformed = (jm * vec4(position, 1.)).xyz;
         vKit = kit; vWho = jointRow(${BONES * 3}); vDark = jointRow(${BONES * 3 + 1}); vMood = jointRow(${BONES * 3 + 2});
-        ${fat ? `transformed += objectNormal * ${fat.toFixed(3)} * vDark.a;` : ''}`,
+        ${fat !== 0 ? `transformed += objectNormal * ${fat.toFixed(3)} * vDark.a;` : ''}`,
         )
     const paint = new MeshStandardMaterial({
       vertexColors: true,
@@ -364,11 +387,13 @@ export class Puppet {
   }
   /** Adds one figure to this frame. `line` is how thick its outline is, 1 by default. */
   put(joints: Array<Matrix4>, n: number, team: Color, dark: Color, flash = 0, open = 1, lamps = 0, line = 1) {
-    if (this.count >= this.room) return
+    if (this.count >= this.room) {
+      return
+    }
     let o = this.count++ * WIDE * 4
     const d = this.data
     for (let i = 0; i < n; i++) {
-      const e = joints[i].elements
+      const e = joints[i]!.elements
       d[o++] = e[0]
       d[o++] = e[4]
       d[o++] = e[8]
@@ -394,14 +419,20 @@ export class Puppet {
     d[o++] = flash
     d[o++] = open
     d[o++] = lamps
-    d[o++] = 0
+    d[o] = 0
   }
   finish() {
     this.geometry.instanceCount = this.count
-    for (const m of this.root) m.visible = this.count > 0
-    if (this.count) this.map.needsUpdate = true
+    for (const m of this.root) {
+      m.visible = this.count > 0
+    }
+    if (this.count !== 0) {
+      this.map.needsUpdate = true
+    }
   }
   dispose() {
-    for (const j of this.junk) j.dispose()
+    for (const j of this.junk) {
+      j.dispose()
+    }
   }
 }

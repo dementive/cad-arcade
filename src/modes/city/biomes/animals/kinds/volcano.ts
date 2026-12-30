@@ -10,7 +10,7 @@ const sprawl = (c: Clay, x: number, y: number, z: number, out: number, r: number
     [2, x, -1, 0],
     [3, -x, 1, 0],
     [4, -x, -1, 0.5],
-  ] as const)
+  ] as const) {
     c.on(i, [lx, z, 0.3, o], () => {
       const k: V3 = [lx + (i < 3 ? 0.012 : -0.016), s * out, z * 0.9]
       c.rod([lx, s * y, z], k, r, r * 0.8, color, 6).rod(
@@ -22,7 +22,7 @@ const sprawl = (c: Clay, x: number, y: number, z: number, out: number, r: number
         6,
       )
       c.fine(() => {
-        for (const a of [-0.7, 0, 0.7])
+        for (const a of [-0.7, 0, 0.7]) {
           c.rod(
             [lx + 0.01, s * (out + 0.006), 0.005],
             [lx + 0.012 + Math.cos(a) * r * 2.4, s * (out + 0.006 + Math.sin(a) * r * 2.4), 0.004],
@@ -31,8 +31,10 @@ const sprawl = (c: Clay, x: number, y: number, z: number, out: number, r: number
             foot,
             4,
           )
+        }
       })
     })
+  }
 }
 const salamander = (c: Clay) => {
   const [b, y] = ['#17151a', '#f7c21e']
@@ -125,7 +127,7 @@ const iguana = (c: Clay) => {
           .ball(0.158, s * 0.029, 0.098, 0.013, 0.009, 0.013, '#e0b24a', 0, 0)
           .ball(0.16, s * 0.032, 0.098, 0.007, 0.006, 0.009, BLACK, 0, 0),
       )
-      for (let i = 0; i < 6; i++)
+      for (let i = 0; i < 6; i++) {
         c.rod(
           [0.155 - i * 0.012, 0, 0.116 - i * 0.002],
           [0.146 - i * 0.012, 0, 0.142 - i * 0.002],
@@ -134,7 +136,8 @@ const iguana = (c: Clay) => {
           '#e2d8c0',
           4,
         )
-      for (let i = 0; i < 6; i++)
+      }
+      for (let i = 0; i < 6; i++) {
         c.ball(
           0.15 + (i % 3) * 0.013,
           ((i % 2) - 0.5) * 0.026,
@@ -146,6 +149,7 @@ const iguana = (c: Clay) => {
           0,
           0,
         )
+      }
     })
   })
   c.bones = {
@@ -183,7 +187,7 @@ const phoenix = (c: Clay) => {
         [-0.012, 0.05],
         [0, 0.062],
         [0.01, 0.048],
-      ])
+      ] as const) {
         c.rod([b.hx + x, 0, b.hz + 0.02], [b.hx + x - 0.02, 0, b.hz + 0.02 + h], 0.006, 0.001, '#ffd24a', 4).ball(
           b.hx + x - 0.02,
           0,
@@ -195,6 +199,7 @@ const phoenix = (c: Clay) => {
           0,
           0,
         )
+      }
     })
     const [x, z] = b.on(-0.1, 0.01)
     c.on(TAIL, [x, z, 1, 0], () => {
@@ -204,7 +209,7 @@ const phoenix = (c: Clay) => {
         [-0.035, 0.28, '#e8481e'],
         [0.065, 0.2, '#d8361a'],
         [-0.065, 0.2, '#d8361a'],
-      ] as const)
+      ] as const) {
         c.loft(
           [
             [x, y * 0.2, z, 0.008, 0.004],
@@ -215,6 +220,7 @@ const phoenix = (c: Clay) => {
           col,
           6,
         ).ball(x - l * 0.86, y * 1.32, z - l * 0.155, 0.03, 0.02, 0.01, '#ffe88a', 0, 0)
+      }
     })
   })
 }
@@ -266,13 +272,13 @@ const lavasnail = (c: Clay) => {
     for (const [w, h, col, g] of [
       [1, 1, '#2c2628', 0],
       [1.12, 0.42, '#ff3c08', 2.2],
-    ] as const)
+    ] as const) {
       c.lit(g, () =>
         c.ball(
           -0.014 + Math.cos(a) * r * 0.72,
           0,
           0.068 + Math.sin(a) * r * 0.72,
-          q * 1.9 * (g ? 0.8 : 1),
+          q * 1.9 * (g !== 0 ? 0.8 : 1),
           q * 2 * w + t * 0.03,
           q * 1.9 * h,
           col,
@@ -280,6 +286,7 @@ const lavasnail = (c: Clay) => {
           c.far ? 0 : 1,
         ),
       )
+    }
   }
   c.bones = { fore: 0.03, hind: -0.03, hip: 0, neck: [0.06, 0.02], skull: [0.08, 0.036], nose: [0.1, 0.05], belly: 0 }
 }

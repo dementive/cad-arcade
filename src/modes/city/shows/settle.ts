@@ -1,4 +1,6 @@
-import { type InstancedMesh, type Mesh, type Object3D, Sphere, type Vector3 } from 'three'
+import { isMesh } from '../../../core/surface'
+import { must } from '../../../core/must'
+import { InstancedMesh, type Mesh, type Object3D, Sphere, type Vector3 } from 'three'
 import type { Shades } from '../render/shadows'
 
 /*
@@ -28,13 +30,20 @@ export class Settle {
   private pieces: Array<Piece> = []
   private wait = 0
   private last = 0
-  constructor(private readonly shades: Shades) {}
+  private readonly shades: Shades
+  constructor(shades: Shades) {
+    this.shades = shades
+  }
   add(group: Object3D) {
     group.traverse((q) => {
-      const o = q as Mesh
-      if (!o.isMesh || !o.castShadow || o.customDepthMaterial) return
+      if (!isMesh(q) || !q.castShadow || q.customDepthMaterial) {
+        return
+      }
+      const o = q
       const up: Array<Object3D> = []
-      for (let p: Object3D | null = o; p; p = p === group ? null : p.parent) up.push(p)
+      for (let p: Object3D | null = o; p; p = p === group ? null : p.parent) {
+        up.push(p)
+      }
       this.pieces.push({
         o,
         up,
@@ -49,7 +58,9 @@ export class Settle {
     })
   }
   private wake(p: Piece) {
-    if (!p.twin) return
+    if (!p.twin) {
+      return
+    }
     this.shades.drop(p.twin)
     this.shades.stir()
     p.twin = null
@@ -64,38 +75,51 @@ export class Settle {
     // A few times a second is enough to see who has come to rest, and one look at each is cheap.
     this.wait -= dt
     const look = this.wait < 0
-    if (look) this.wait = 0.5
+    if (look) {
+      this.wait = 0.5
+    }
     let fresh = false
     for (const p of this.pieces) {
       const { o, at } = p
       const m = o.matrixWorld.elements
-      const kind = (o as InstancedMesh).isInstancedMesh
-        ? (o as InstancedMesh).instanceMatrix.version * 4096 + (o as InstancedMesh).count
-        : 0
+      const kind = o instanceof InstancedMesh ? o.instanceMatrix.version * 4096 + o.count : 0
       const here = p.up.every((q) => q.visible)
       let same = here && kind === p.seen
-      for (let i = 0; i < 16; i++)
-        if (Math.abs(m[i] - at[i]) > 2e-4) {
+      for (let i = 0; i < 16; i++) {
+        if (Math.abs(m[i]! - at[i]!) > 2e-4) {
           same = false
           break
         }
+      }
       if (!same) {
-        for (let i = 0; i < 16; i++) at[i] = m[i]
+        for (let i = 0; i < 16; i++) {
+          at[i] = m[i]!
+        }
         p.seen = here ? kind : -1
         p.still = 0
         this.wake(p)
-      } else p.still += dt
+      } else {
+        p.still += dt
+      }
       if (p.twin) {
-        if (p.drop > 0 && (p.drop -= dt) <= 0) o.castShadow = false
+        if (p.drop > 0 && (p.drop -= dt) <= 0) {
+          o.castShadow = false
+        }
         continue
       }
-      if (!look) continue
+      if (!look) {
+        continue
+      }
       const g = o.geometry
-      if (!g.boundingSphere) g.computeBoundingSphere()
-      if ((o as InstancedMesh).isInstancedMesh) {
-        ;(o as InstancedMesh).computeBoundingSphere()
-        p.ball.copy((o as InstancedMesh).boundingSphere!)
-      } else p.ball.copy(g.boundingSphere!)
+      if (!g.boundingSphere) {
+        g.computeBoundingSphere()
+      }
+      if (o instanceof InstancedMesh) {
+        o.computeBoundingSphere()
+        p.ball.copy(must(o.boundingSphere, 'boundingSphere'))
+      } else {
+        p.ball.copy(must(g.boundingSphere, 'boundingSphere'))
+      }
       p.ball.applyMatrix4(o.matrixWorld)
       // Something that keeps getting up again is left where it is.
       if (p.still > REST * (1 + p.restless * 4) && p.ball.radius > 0.02) {
@@ -103,12 +127,20 @@ export class Settle {
         p.drop = BOTH
         fresh = true
         o.castShadow = true
-      } else o.castShadow = p.ball.center.distanceTo(eye) < 12 + p.ball.radius * 130
+      } else {
+        o.castShadow = p.ball.center.distanceTo(eye) < 12 + p.ball.radius * 130
+      }
     }
-    if (fresh) this.shades.stir()
+    if (fresh) {
+      this.shades.stir()
+    }
   }
   dispose() {
-    for (const p of this.pieces) if (p.twin) this.shades.drop(p.twin)
+    for (const p of this.pieces) {
+      if (p.twin) {
+        this.shades.drop(p.twin)
+      }
+    }
     this.pieces = []
   }
 }

@@ -1,10 +1,11 @@
 /** The whale event: a humpback that crosses the sky over the town. Its body and skin are in whale-body.ts. */
 
-import { smooth } from './bits'
-import { type Event, type Here } from './here'
+import { must } from '../../../core/must'
+import { floats, smooth } from './bits'
+import type { Event, Here } from './here'
 import { near } from './near'
 import { rest, skin, glider, type Beat, bentAt, carry, U0 } from './whale-body'
-import { type Group, BufferGeometry, InstancedMesh, InstancedBufferAttribute, Vector3, Matrix4 } from 'three'
+import { type BufferGeometry, type Group, InstancedMesh, InstancedBufferAttribute, Vector3, Matrix4 } from 'three'
 
 export const whale: Event = {
   id: 'whale',
@@ -35,8 +36,8 @@ export const whale: Event = {
       new InstancedBufferAttribute(new Float32Array([0.001]), 1),
       new InstancedBufferAttribute(new Float32Array([0.001]), 1),
     ]
-    adult.geometry.setAttribute('aFade', fades[0])
-    young.geometry.setAttribute('aFade', fades[1])
+    adult.geometry.setAttribute('aFade', fades[0]!)
+    young.geometry.setAttribute('aFade', fades[1]!)
     // Gliders that ride its lift.
     const gl = h.many(glider(), 5)
     group.add(adult, young, gl)
@@ -85,8 +86,12 @@ export const whale: Event = {
     // Then it swims along with it.
     const spot = { p: see.clone(), dir: new Vector3(0, -flip, 0) }
     const beside = () => {
-      if (t > T - 12) return null
-      if (t > 0) spot.p.copy(mum)
+      if (t > T - 12) {
+        return null
+      }
+      if (t > 0) {
+        spot.p.copy(mum)
+      }
       return spot
     }
     const sees = { target: see, distance: L * 1.45, up: 0.14, along: beside }
@@ -106,20 +111,22 @@ export const whale: Event = {
     }
     // Water runs off it for the first while, in thin streams from the belly, the flippers and the flukes.
     const runoff = (geo: BufferGeometry, q: InstancedMesh, size: number, bend: ReturnType<typeof skin>['bend']) => {
-      const sk = geo.getAttribute('aSkin').array as Float32Array
-      const pa = geo.getAttribute('position').array as Float32Array
-      const fa = geo.getAttribute('aFin').array as Float32Array
+      const sk = must(floats(geo.getAttribute('aSkin')), 'aSkin')
+      const pa = must(floats(geo.getAttribute('position')), 'position')
+      const fa = must(floats(geo.getAttribute('aFin')), 'aFin')
       const pts: Array<number> = []
       for (let k = 0; k < 6000 && pts.length < 26; k++) {
         const v = Math.floor(h.rng.next() * (sk.length / 4))
-        if (sk[v * 4 + 2] < 2.5 && (sk[v * 4] > 0.9 || sk[v * 4 + 2] > 0.5)) pts.push(v)
+        if (sk[v * 4 + 2]! < 2.5 && (sk[v * 4]! > 0.9 || sk[v * 4 + 2]! > 0.5)) {
+          pts.push(v)
+        }
       }
       const m = new Matrix4(),
         at = new Vector3()
       return (dt: number, rate: number) => {
         q.getMatrixAt(0, m)
         for (const v of pts) {
-          bentAt(pa, v, fa[v], bend.spine.value, bend.fin.value, at).applyMatrix4(m)
+          bentAt(pa, v, fa[v]!, bend.spine.value, bend.fin.value, at).applyMatrix4(m)
           h.motes.burst('drops', at.x, at.y, at.z, dt * rate, { v: [0, 0, -1.5], size: size * 0.16, wide: 0.15 })
         }
       }
@@ -132,7 +139,7 @@ export const whale: Event = {
       spin = new Matrix4()
     return {
       see: sees,
-      update(dt, time, eye) {
+      update(dt, _time, _eye) {
         t += dt
         const s = t / T
         // Along the track, steady; a slow wander in height and away from it.
@@ -159,15 +166,15 @@ export const whale: Event = {
         )
         // Out of the haze, back into it.
         const f = Math.min(smooth(0, 13, t), smooth(0, 13, T - t))
-        fades[0].setX(0, f >= 0.985 ? 0 : Math.max(0.001, f))
-        fades[0].needsUpdate = true
+        fades[0]!.setX(0, f >= 0.985 ? 0 : Math.max(0.001, f))
+        fades[0]!.needsUpdate = true
         const f2 = Math.min(smooth(1, 14, t), smooth(0, 13, T - t - 1))
-        fades[1].setX(0, f2 >= 0.985 ? 0 : Math.max(0.001, f2))
-        fades[1].needsUpdate = true
+        fades[1]!.setX(0, f2 >= 0.985 ? 0 : Math.max(0.001, f2))
+        fades[1]!.needsUpdate = true
         if (dt > 0 && t > 3 && t < 30) {
           const w = Math.exp(-(t - 3) / 8) * smooth(3, 9, t)
-          drip[0](dt, 6 * w)
-          drip[1](dt, 5 * w * smooth(4, 10, t))
+          drip[0]!(dt, 6 * w)
+          drip[1]!(dt, 5 * w * smooth(4, 10, t))
         }
         // Gliders weave about the head and back of it.
         for (let i = 0; i < 5; i++) {
@@ -197,7 +204,7 @@ export const whale: Event = {
           free -= dt
           // Over the blowhole: a little behind the eyes, on top.
           blowAt.set(mum.x + way * L * (U0 - 0.2), mum.y, mum.z + L * 0.085)
-          for (const k of [0, 1])
+          for (const k of [0, 1]) {
             h.motes.burst(
               'spray',
               blowAt.x + (Math.random() - 0.5) * 0.6,
@@ -206,6 +213,7 @@ export const whale: Event = {
               dt * 22,
               { v: [way * 0.7, -flip * 0.2, 7.5 + k * 2.5], size: 5.5, wide: 1.3 },
             )
+          }
           h.motes.burst('mist', blowAt.x, blowAt.y, blowAt.z + 2, dt * 4, {
             v: [way * 0.5, 0, 2.5],
             size: 2,
@@ -224,11 +232,13 @@ export const whale: Event = {
               { size: 3.5 + Math.random() * 3, wide: 2.2, v: [0, 0, 0.3] },
             )
           const [x0, x1] = [base.x - travel * way + way * L * 0.4, base.x + travel * way - way * L * 0.4]
-          if (t < 20) pad(x0 + way * t * (travel / T) * 2, dt * 5 * (1 - t / 20))
-          if (T - t < 20) pad(x1 - way * (T - t) * (travel / T) * 2, dt * 5 * (1 - (T - t) / 20))
+          if (t < 20) {
+            pad(x0 + way * t * (travel / T) * 2, dt * 5 * (1 - t / 20))
+          }
+          if (T - t < 20) {
+            pad(x1 - way * (T - t) * (travel / T) * 2, dt * 5 * (1 - (T - t) / 20))
+          }
         }
-        void eye
-        void time
         return t < T
       },
       pick: (ray, wall) =>

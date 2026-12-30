@@ -1,6 +1,6 @@
 /** Where a path crosses water or a drop: bridges on piers, stairs and zigzags. */
 
-import { type Way } from './item'
+import type { Way } from './item'
 import { type V3, type Mason, hash } from './mason'
 import { M } from './matter'
 import { cover, ridge } from './roofs'
@@ -12,7 +12,7 @@ import { type Step, dirAt, type Course, type Stretch, type Lay, STEP, lantern } 
 /** Side by side with a line: a place `q` to its left, `z` above it. */
 export const beside = (steps: Array<Step>, i: number, q: number, z: number): V3 => {
   const d = dirAt(steps, i)
-  return [steps[i].x - d[1] * q, steps[i].y + d[0] * q, z]
+  return [steps[i]!.x - d[1] * q, steps[i]!.y + d[0] * q, z]
 }
 
 export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
@@ -22,7 +22,7 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
   const stone = l < 13 && hash(w.seed, 11) < 0.75
   const m = s.to - s.from
   const key = `B${s.from}`
-  const z = (i: number) => walk[i]
+  const z = (i: number) => walk[i]!
   const p = (i: number, q: number, up: number) => beside(steps, i, q * half, z(i) + up)
   const run = (i: number) => (i - s.from) * STEP
   if (stone) {
@@ -37,7 +37,7 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
     }
     for (let i = s.from; i < s.to; i++) {
       if ((i - s.from) % 3 === 0)
-        k.piece(`${key}${(i - s.from) / 3}`, steps[i].x, steps[i].y, z(i), (i - s.from) * 0.018)
+        k.piece(`${key}${(i - s.from) / 3}`, steps[i]!.x, steps[i]!.y, z(i), (i - s.from) * 0.018)
       const [u0, u1] = [run(i), run(i + 1)]
       k.of(M.cobble, '#a99f8c').quad(p(i, -1, 0), p(i + 1, -1, 0), p(i + 1, 1, 0), p(i, 1, 0), [
         -half,
@@ -67,7 +67,7 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
           z(i) + top,
         ]
         const d = dirAt(steps, i)
-        k.quad(pts[0], pts[1], pts[2], pts[3], uv, [-d[1] * q, d[0] * q, 0])
+        k.quad(pts[0]!, pts[1]!, pts[2]!, pts[3]!, uv, [-d[1] * q, d[0] * q, 0])
         k.quad(
           o(i, a, z(i)),
           o(i + 1, a, z(i + 1)),
@@ -103,13 +103,13 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
     }
     for (let a = 0; a <= arches; a++) {
       const i = Math.round(s.from + (a / arches) * m)
-      const foot = lay.at(steps[i].x, steps[i].y)
+      const foot = lay.at(steps[i]!.x, steps[i]!.y)
       const top = under(i) + 0.35
       const d = dirAt(steps, i)
-      k.piece(`${key}p${a}`, steps[i].x, steps[i].y, top, 0.1 + a * 0.08)
+      k.piece(`${key}p${a}`, steps[i]!.x, steps[i]!.y, top, 0.1 + a * 0.08)
       if (a && a < arches) {
         const down = foot > -Infinity && top - foot < 40 ? top - foot + 0.3 : 3
-        k.at(steps[i].x, steps[i].y, top - down, Math.atan2(d[1], d[0]), () => {
+        k.at(steps[i]!.x, steps[i]!.y, top - down, Math.atan2(d[1], d[0]), () => {
           k.of(M.stone, '#9c927f').box(0, 0, 0, 0.62, half * 2.4, down, 0.02, true)
           if (!(foot > -Infinity) || top - foot >= 40) k.box(0, 0, -0.5, 0.5, half * 1.8, 0.5)
         })
@@ -131,15 +131,19 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
     return
   }
   // Of wood: planks on two beams, trestles below as far as there is ground, or ropes when there is none.
-  const beam = BEAMS[Math.floor(hash(w.seed, 12) * 4)]
+  const beam = BEAMS[Math.floor(hash(w.seed, 12) * 4)]!
   const every = 8
   for (let i = s.from; i < s.to; i++) {
     const [u0, u1] = [run(i), run(i + 1)]
-    if ((i - s.from) % 3 === 0) k.piece(`${key}${(i - s.from) / 3}`, steps[i].x, steps[i].y, z(i), (i - s.from) * 0.018)
+    if ((i - s.from) % 3 === 0)
+      k.piece(`${key}${(i - s.from) / 3}`, steps[i]!.x, steps[i]!.y, z(i), (i - s.from) * 0.018)
     const d = dirAt(steps, i)
     for (let e = 0; e < 2; e++) {
       const t = (e + 0.5) / 2
-      const [x, y] = [steps[i].x + (steps[i + 1].x - steps[i].x) * t, steps[i].y + (steps[i + 1].y - steps[i].y) * t]
+      const [x, y] = [
+        steps[i]!.x + (steps[i + 1]!.x - steps[i]!.x) * t,
+        steps[i]!.y + (steps[i + 1]!.y - steps[i]!.y) * t,
+      ]
       k.of(M.wood, '#9a7a54', 0.75 + 0.4 * hash(i * 2 + e, w.seed))
       k.at(x, y, z(i) + (z(i + 1) - z(i)) * t - 0.05, Math.atan2(d[1], d[0]) + (hash(i, e) - 0.5) * 0.05, () =>
         k.box(0, 0, 0, STEP / 2 - 0.018, half * 2 + 0.16 + 0.05 * hash(i, e + 4), 0.045),
@@ -163,10 +167,10 @@ export const bridge = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
     void u0
     void u1
     if ((i - s.from) % every === every / 2 || i === s.from || i === s.to - 1) {
-      const foot = lay.at(steps[i].x, steps[i].y)
+      const foot = lay.at(steps[i]!.x, steps[i]!.y)
       const top = z(i) - 0.2
       const deep = top - foot
-      k.piece(`${key}t${i - s.from}`, steps[i].x, steps[i].y, top, 0.15)
+      k.piece(`${key}t${i - s.from}`, steps[i]!.x, steps[i]!.y, top, 0.15)
       if (deep < 24 && deep > 0.5) {
         const lean = Math.min(0.7, deep * 0.09)
         for (const q of [-1, 1])
@@ -195,15 +199,15 @@ export const pier = (k: Mason, w: Way, c: Course, s: Stretch) => {
   const half = w.w / 2 + 0.06
   for (let i = s.from; i < s.to; i++) {
     if ((i - s.from) % 3 === 0)
-      k.piece(`P${s.from}${(i - s.from) / 3}`, steps[i].x, steps[i].y, walk[i], (i - s.from) * 0.018)
+      k.piece(`P${s.from}${(i - s.from) / 3}`, steps[i]!.x, steps[i]!.y, walk[i]!, (i - s.from) * 0.018)
     const d = dirAt(steps, i)
-    const z = walk[i]
+    const z = walk[i]!
     for (let e = 0; e < 2; e++) {
       const t = (e + 0.5) / 2
       k.of(M.wood, '#a08560', 0.72 + 0.4 * hash(i * 2 + e, w.seed))
       k.at(
-        steps[i].x + (steps[i + 1].x - steps[i].x) * t,
-        steps[i].y + (steps[i + 1].y - steps[i].y) * t,
+        steps[i]!.x + (steps[i + 1]!.x - steps[i]!.x) * t,
+        steps[i]!.y + (steps[i + 1]!.y - steps[i]!.y) * t,
         z - 0.045,
         Math.atan2(d[1], d[0]) + (hash(i, e) - 0.5) * 0.06,
         () => k.box(0, 0, 0, STEP / 2 - 0.016, half * 2 + 0.08 * hash(i, e + 4), 0.045),
@@ -234,21 +238,21 @@ export const pier = (k: Mason, w: Way, c: Course, s: Stretch) => {
     }
   }
   const e = s.to
-  if (!steps[e].dry) {
-    const [x, y, z] = beside(steps, e, half * 0.72, walk[e])
+  if (!steps[e]!.dry) {
+    const [x, y, z] = beside(steps, e, half * 0.72, walk[e]!)
     k.piece(`Pe${s.from}`, x, y, z, 0.3)
     const d = dirAt(steps, e)
     lantern(k, x, y, z, Math.atan2(d[1], d[0]) - Math.PI / 2, 0.8)
     const b = beside(steps, e - 2, -half * 0.6, z)
     barrel(k, b[0], b[1], z, 0.9)
-    k.mark('mooring', beside(steps, e - 1, half + 0.45, steps[e].z), Math.atan2(d[1], d[0]))
+    k.mark('mooring', beside(steps, e - 1, half + 0.45, steps[e]!.z), Math.atan2(d[1], d[0]))
   }
 }
 
 /** A flight of steps with its sides, straight on. */
 export const stairs = (k: Mason, w: Way, c: Course, s: Stretch) => {
   const { steps } = c
-  const [a, b] = [steps[s.from], steps[s.to]]
+  const [a, b] = [steps[s.from]!, steps[s.to]!]
   const high = Math.abs(b.z - a.z)
   const n = Math.max(2, Math.round(high / 0.155))
   const m = s.to - s.from
@@ -258,7 +262,10 @@ export const stairs = (k: Mason, w: Way, c: Course, s: Stretch) => {
     const t = (i + 0.5) / n
     const j = Math.min(s.to - 1, s.from + Math.floor(t * m))
     const f = t * m - (j - s.from)
-    const [x, y] = [steps[j].x + (steps[j + 1].x - steps[j].x) * f, steps[j].y + (steps[j + 1].y - steps[j].y) * f]
+    const [x, y] = [
+      steps[j]!.x + (steps[j + 1]!.x - steps[j]!.x) * f,
+      steps[j]!.y + (steps[j + 1]!.y - steps[j]!.y) * f,
+    ]
     const d = dirAt(steps, j)
     const z = (b.z > a.z ? a.z + ((i + 1) / n) * high : a.z - (i / n) * high) + 0.03
     const turn = Math.atan2(d[1], d[0])
@@ -286,8 +293,9 @@ export const stairs = (k: Mason, w: Way, c: Course, s: Stretch) => {
 /** Up a high wall: flights of wood, back and forth against it, and a roof on top. */
 export const zigzag = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
   const { steps } = c
-  const up = steps[s.to].z > steps[s.from].z
-  const [lo, hi] = up ? [steps[s.from], steps[s.to]] : [steps[s.to], steps[s.from]]
+  const [from, to] = [steps[s.from]!, steps[s.to]!]
+  const up = to.z > from.z
+  const [lo, hi] = up ? [from, to] : [to, from]
   const high = hi.z - lo.z
   // Where the wall is, and which way it runs.
   let [dx, dy] = [hi.x - lo.x, hi.y - lo.y]
@@ -298,7 +306,7 @@ export const zigzag = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
   while (t < l && !(lay.at(lo.x + dx * t, lo.y + dy * t) > lo.z + 1)) t += 0.1
   const [wx, wy] = [lo.x + dx * (t - 0.08), lo.y + dy * (t - 0.08)]
   // Square to the wall: straight into it from both sides is the shortest.
-  let best = [dx, dy, 1e9]
+  let best: [number, number, number] = [dx, dy, 1e9]
   for (let a = -1.2; a <= 1.2; a += 0.1) {
     const [c2, s2] = [Math.cos(a), Math.sin(a)]
     const [ex, ey] = [dx * c2 - dy * s2, dx * s2 + dy * c2]
@@ -311,7 +319,7 @@ export const zigzag = (k: Mason, w: Way, c: Course, s: Stretch, lay: Lay) => {
     if (sum < best[2]) best = [ex, ey, sum]
   }
   ;[dx, dy] = best
-  const beam = BEAMS[Math.floor(hash(w.seed, 12) * 4)]
+  const beam = BEAMS[Math.floor(hash(w.seed, 12) * 4)]!
   const flights = Math.max(2, Math.ceil(high / 2.1))
   const each = high / flights
   const [run, wide] = [2.1, 0.62]

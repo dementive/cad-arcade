@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import { AGES, CREWS, type KindId, type LevelId, NONE, type PerkId, type Role, type Upgrades } from './roster'
 import type { Order, Sim } from './sim'
 import { type Job, turretsOf } from './turrets'
@@ -17,15 +18,15 @@ export interface Style {
   /** Turns round when losing by this much; 0 never. */
   retreat: number
   /** Never goes past the middle until this second. */
-  camp?: number
+  camp?: number | undefined
   /** Uses the special as soon as there is this much (in cheap workers) to hit. */
   special: number
   /** Buys nothing in this window of every period: on break. */
-  breaks?: [number, number]
+  breaks?: [number, number] | undefined
   /** At least this long between two hires, on the normal level: they have to be found first. */
-  gap?: number
+  gap?: number | undefined
   /** Waits for somebody else to have the next age first, until this second. */
-  after?: number
+  after?: number | undefined
 }
 
 const TASTE: Style = { mix: [1, 1, 1], save: 0.5, wave: 0, guns: [], counter: 0.3, retreat: 0, special: 4 }
@@ -259,27 +260,28 @@ export const RIVALS: Array<Rival> = [
 const MIXES = ['Holdings', 'Group', 'Partners', 'Reunited', '& Co.', 'Europe', '2.0', 'Private Equity']
 /** After the ladder: two of them merge, and the merger has money. */
 const merged = (n: number): Rival => {
-  const a = RIVALS[(n * 3 + 1) % 8]
-  const b = RIVALS[(n * 5 + 6) % 8 === (n * 3 + 1) % 8 ? (n + 2) % 8 : (n * 5 + 6) % 8]
-  const mix = a.style.mix.map((v, i) => (v + b.style.mix[i]) / 2) as Style['mix']
+  const a = RIVALS[(n * 3 + 1) % 8]!
+  const b = RIVALS[(n * 5 + 6) % 8 === (n * 3 + 1) % 8 ? (n + 2) % 8 : (n * 5 + 6) % 8]!
+  const avg = (i: 0 | 1 | 2) => (a.style.mix[i] + b.style.mix[i]) / 2
+  const mix: Style['mix'] = [avg(0), avg(1), avg(2)]
   const lift = Math.min(5, 2 + Math.floor(n / 2))
   return {
     ...a,
     id: `endless${n}`,
-    name: `${a.name.split(' ')[0]} ${b.name.split(' ')[0]} ${MIXES[n % MIXES.length]}`
+    name: `${a.name.split(' ')[0]!} ${b.name.split(' ')[0]!} ${MIXES[n % MIXES.length]!}`
       .replace('Dave’s', 'Dave')
       .replace('Local', '404'),
-    habit: `${a.habit.split('.')[0]}, and ${b.habit[0].toLowerCase()}${b.habit.slice(1)}`,
+    habit: `${a.habit.split('.')[0]!}, and ${b.habit[0]!.toLowerCase()}${b.habit.slice(1)}`,
     motto: `“Synergies. ${n + 1} of them.”`,
     tip: 'Two bad habits, one parking lot.',
-    color: n % 2 ? a.color : b.color,
-    dark: n % 2 ? a.dark : b.dark,
+    color: n % 2 !== 0 ? a.color : b.color,
+    dark: n % 2 !== 0 ? a.dark : b.dark,
     style: {
       ...a.style,
       mix,
       save: Math.max(a.style.save, b.style.save),
       wave: Math.max(a.style.wave, b.style.wave),
-      guns: a.style.guns.length ? a.style.guns : b.style.guns,
+      guns: a.style.guns.length !== 0 ? a.style.guns : b.style.guns,
       counter: Math.max(0.35, a.style.counter, b.style.counter),
       breaks: undefined,
     },
@@ -295,7 +297,7 @@ const merged = (n: number): Rival => {
     hello: 'They merged. Nobody was asked.',
   }
 }
-export const rivalAt = (rung: number) => (rung < RIVALS.length ? RIVALS[rung] : merged(rung - RIVALS.length))
+export const rivalAt = (rung: number) => (rung < RIVALS.length ? RIVALS[rung]! : merged(rung - RIVALS.length))
 
 /** What they have bought by now: a bit less on the easy level, a bit more on the hard one. Never more than you could. */
 export const kitOf = (r: Rival, level: LevelId): Upgrades => {
@@ -310,7 +312,12 @@ export const kitOf = (r: Rival, level: LevelId): Upgrades => {
   }
 }
 /** Seconds between two thoughts, and how often it dithers. */
-const WITS: Record<LevelId, { think: number; idle: number; slow: number }> = {
+interface Wits {
+  think: number
+  idle: number
+  slow: number
+}
+const WITS: Record<LevelId, Wits> = {
   easy: { think: 1.9, idle: 0.42, slow: 1.5 },
   normal: { think: 0.9, idle: 0.12, slow: 1 },
   hard: { think: 0.45, idle: 0, slow: 0.45 },
@@ -329,27 +336,35 @@ export class Brain {
   private last = -9
   /** Says what it is doing, for the checks. */
   mood = ''
-  constructor(
-    readonly sim: Sim,
-    readonly team: 0 | 1,
-    readonly style: Style,
-    readonly wits = WITS.normal,
-  ) {}
+  readonly sim: Sim
+  readonly team: 0 | 1
+  readonly style: Style
+  readonly wits: Wits
+  constructor(sim: Sim, team: 0 | 1, style: Style, wits = WITS.normal) {
+    this.sim = sim
+    this.team = team
+    this.style = style
+    this.wits = wits
+  }
   static for(sim: Sim, team: 0 | 1, r: Rival, level: LevelId) {
     return new Brain(sim, team, r.style, WITS[level])
   }
 
   step(dt: number) {
     const { sim, team } = this
-    if (sim.over !== null) return
+    if (sim.over !== null) {
+      return
+    }
     this.wait -= dt
-    if (this.wait > 0) return
+    if (this.wait > 0) {
+      return
+    }
     this.wait = this.wits.think * (0.75 + sim.rnd() * 0.5)
     const { style } = this
     const me = sim.sides[team]
-    const foe = team ? 0 : 1
+    const foe = team !== 0 ? 0 : 1
     const [mine, theirs] = [sim.of(team), sim.of(foe)]
-    const unit = CREWS[me.age][0].cost
+    const unit = CREWS[me.age]![0].cost
     const worth = (list: typeof mine) => list.reduce((n, u) => n + u.k.cost * (0.35 + (0.65 * u.hp) / u.max), 0) / unit
     const [a, b] = [worth(mine), worth(theirs)]
     const near = theirs.reduce((m, u) => Math.min(m, sim.prog(team, u.s)), Infinity)
@@ -358,23 +373,31 @@ export class Brain {
 
     // The special: on a crowd, or on whoever is at the door.
     if (me.charge >= 1) {
-      const s = AGES[me.age].special.id
+      const s = AGES[me.age]!.special.id
       const enough =
         s === 'simul' || s === 'dark'
           ? a > style.special && b > 2 && sim.front(team) + sim.front(foe) > sim.lane.L - 30
           : b > style.special || (danger && close.length > 1)
-      if (enough) sim.special(team)
+      if (enough) {
+        sim.special(team)
+      }
     }
     this.orders(a, b, near)
 
-    if (sim.rnd() < this.wits.idle) return
+    if (sim.rnd() < this.wits.idle) {
+      return
+    }
     if (style.breaks && sim.time % style.breaks[0] > style.breaks[0] - style.breaks[1] && !danger) {
       this.mood = 'tea'
       return
     }
 
     const next = AGES[me.age + 1]
-    if (next && me.xp >= next.xp * 0.86 && !(style.after && sim.time < style.after && sim.sides[foe].age <= me.age)) {
+    if (
+      next &&
+      me.xp >= next.xp * 0.86 &&
+      !(style.after !== undefined && style.after !== 0 && sim.time < style.after && sim.sides[foe].age <= me.age)
+    ) {
       if (sim.canAge(team) === 'ok' && !(danger && a < b * 0.6)) {
         sim.age(team)
         this.pick = null
@@ -386,37 +409,55 @@ export class Brain {
         return
       }
     }
-    if (!danger && this.arm(a > b * 0.7)) return
+    if (!danger && this.arm(a > b * 0.7)) {
+      return
+    }
 
-    if (style.gap && !danger && sim.time - this.last < style.gap * this.wits.slow) return
+    if (style.gap !== undefined && style.gap !== 0 && !danger && sim.time - this.last < style.gap * this.wits.slow) {
+      return
+    }
     if (this.pick === null) {
-      const crew = CREWS[me.age]
+      const crew = CREWS[me.age]!
       const seen = [0, 0, 0]
-      for (const u of theirs) seen[ANSWER[u.k.role]] += u.k.cost
-      const total = seen[0] + seen[1] + seen[2] || 1
+      for (const u of theirs) {
+        seen[ANSWER[u.k.role]]! += u.k.cost
+      }
+      const total = seen[0]! + seen[1]! + seen[2]! !== 0 ? seen[0]! + seen[1]! + seen[2]! : 1
       const sum = style.mix[0] + style.mix[1] + style.mix[2]
       const have = ROLES.map((r) => mine.reduce((n, u) => n + (u.k.role === r ? u.k.cost : 0), 0))
-      const all = have[0] + have[1] + have[2] + 1
+      const all = have[0]! + have[1]! + have[2]! + 1
       // What it would like more of: its taste, bent towards an answer, less what it already has.
       const want = ROLES.map(
         (_, i) =>
-          (style.mix[i] / sum) * (1 - style.counter) +
-          (seen[i] / total) * style.counter -
-          (have[i] / all) * 0.8 +
+          (style.mix[i]! / sum) * (1 - style.counter) +
+          (seen[i]! / total) * style.counter -
+          (have[i]! / all) * 0.8 +
           sim.rnd() * 0.25,
       )
       this.pick = want.indexOf(Math.max(...want))
       // Nobody to stand in front: somebody cheap first.
-      if (danger && me.money < crew[this.pick].cost) this.pick = 0
-      if (this.pick === 1 && !mine.some((u) => u.k.role !== 'ranged') && style.mix[1] < 4) this.pick = 0
+      if (danger && me.money < crew[this.pick]!.cost) {
+        this.pick = 0
+      }
+      if (this.pick === 1 && !mine.some((u) => u.k.role !== 'ranged') && style.mix[1] < 4) {
+        this.pick = 0
+      }
     }
-    if (danger && me.money < CREWS[me.age][this.pick].cost) this.pick = 0
+    if (danger && me.money < CREWS[me.age]![this.pick]!.cost) {
+      this.pick = 0
+    }
     if (sim.hire(team, this.pick)) {
       this.last = sim.time
       this.pick = null
-      if (me.money > unit * 4) this.wait = 0.25
+      if (me.money > unit * 4) {
+        this.wait = 0.25
+      }
     } else if (sim.why(team, this.pick) === 'cool' && me.money > unit * 3) {
-      for (const i of [0, 1, 2]) if (i !== this.pick && style.mix[i] > 0.6 && sim.hire(team, i)) break
+      for (const i of [0, 1, 2]) {
+        if (i !== this.pick && style.mix[i]! > 0.6 && sim.hire(team, i)) {
+          break
+        }
+      }
     }
   }
 
@@ -425,47 +466,68 @@ export class Brain {
     const { sim, team } = this
     const me = sim.sides[team]
     for (const [i, [job, from]] of this.style.guns.entries()) {
-      if (sim.time < from) break
+      if (sim.time < from) {
+        break
+      }
       if (me.slots.length <= i) {
-        if (!sim.buySlot(team)) return calm
+        if (!sim.buySlot(team)) {
+          return calm
+        }
       }
       const now = me.slots[i]
-      const want = turretsOf[me.age].find((t) => t.job === job)!
-      if (now && (now.k.age === me.age || me.money < sim.gunCost(team, i, want.id) * 1.6)) continue
-      if (!sim.buyGun(team, i, want.id)) return calm
+      const want = must(turretsOf[me.age]!.find((t) => t.job === job))
+      if (now && (now.k.age === me.age || me.money < sim.gunCost(team, i, want.id) * 1.6)) {
+        continue
+      }
+      if (!sim.buyGun(team, i, want.id)) {
+        return calm
+      }
     }
     return false
   }
 
   private give(o: Order) {
-    if (this.sim.sides[this.team].order !== o) this.sim.order(this.team, o)
+    if (this.sim.sides[this.team].order !== o) {
+      this.sim.order(this.team, o)
+    }
   }
   private orders(a: number, b: number, near: number) {
     const { sim, team, style } = this
-    if (style.camp && sim.time < style.camp) {
+    if (style.camp !== undefined && style.camp !== 0 && sim.time < style.camp) {
       this.mood = 'camping'
       const x = sim.sides[team]
-      if (x.order === 'attack' && a > 1 && sim.front(team) > 44) sim.order(team, 'hold')
+      if (x.order === 'attack' && a > 1 && sim.front(team) > 44) {
+        sim.order(team, 'hold')
+      }
       return
     }
-    if (!style.wave && !style.retreat) return this.give('attack')
+    if (style.wave === 0 && style.retreat === 0) {
+      this.give('attack')
+      return
+    }
     if (this.out) {
       this.gone += this.wits.think
-      const lost = style.retreat && a < b * style.retreat && this.gone > 6 && sim.front(team) < sim.lane.L * 0.75
+      const lost = style.retreat !== 0 && a < b * style.retreat && this.gone > 6 && sim.front(team) < sim.lane.L * 0.75
       if (a < 1.2 || lost) {
         this.out = false
         this.gone = 0
-        if (style.wave) this.give('back')
-      } else this.give('attack')
+        if (style.wave !== 0) {
+          this.give('back')
+        }
+      } else {
+        this.give('attack')
+      }
     } else if (a >= Math.min(style.wave, 5 + sim.time / 30) || (near < 46 && a > b) || sim.of(team).length >= 20) {
       this.out = true
       this.give('attack')
-    } else this.give('back')
+    } else {
+      this.give('back')
+    }
   }
 }
 
 /** Shops that try the balance: how different people would play. */
-export const TESTERS: Record<string, Style> = {
+export const TESTERS = {
   sensible: {
     ...TASTE,
     mix: [2, 1.6, 1.2],
@@ -485,4 +547,7 @@ export const TESTERS: Record<string, Style> = {
   ranged: { ...TASTE, mix: [0.05, 1, 0], counter: 0 },
   heavy: { ...TASTE, mix: [0, 0, 1], counter: 0 },
   masher: { ...TASTE, mix: [2, 1.4, 0.6], save: 0.35, counter: 0, special: 1 },
-}
+} satisfies Record<string, Style>
+const TESTERS_BY_NAME: Record<string, Style | undefined> = TESTERS
+/** One of them by the name it is asked for by. */
+export const testerNamed = (name: string) => TESTERS_BY_NAME[name]

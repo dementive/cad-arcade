@@ -1,11 +1,12 @@
 /** The city mode: builds the town from the part, runs it, and wires up the camera, the controls and the screens. */
+import { must } from '../../core/must'
 import { useKeys } from '../../core/input'
 import { type Game, type PlayId, PLAYS } from './play/play'
 import { fit } from './plan/fit'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Color, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type Camera, Color, PerspectiveCamera, Raycaster, type Scene as ThreeScene, Vector2, Vector3 } from 'three'
 import type { ModeProps } from '..'
 import { Loading } from '../../core/Loading'
 import { sharpness, Steady } from '../../core/Steady'
@@ -16,7 +17,7 @@ import { Director } from './ui/director'
 import { Pause } from './ui/pause'
 import { PauseButton } from '../../core/Pause'
 import { Talk } from './ui/talk'
-import { Lens } from './ui/lens'
+import { Lens, perspective } from './ui/lens'
 import { solidOf } from './play/solid'
 import { layTrack } from './ui/track'
 import { pace } from './plan/pace'
@@ -29,15 +30,30 @@ import { type View, viewsOf } from './ui/views'
 import { type Disaster, type Followed, type Picked, type Wheel, World } from './world/world'
 import { raiseTown } from './world/raising'
 
+declare global {
+  interface Window {
+    /** The city's hooks for the scripts that drive it. */
+    __city?: Record<string, unknown>
+    __dial?: { now: number }
+    __three?: unknown
+    __look?: unknown
+    __game?: unknown
+    __gpu?: { median: number | undefined; best: number | undefined }
+    __pixels?: (look: Look, scene: ThreeScene, camera: Camera, world: World) => void
+  }
+}
+
 /** How many things there are to say on the way. */
 const STEPS = 13
 /** Early or late sun, when the shadows are long and the walls are warm. */
 const HOURS = [10.4, 17.2, 9.4, 15.6, 17.6]
-const PLAY = new URLSearchParams(location.search).get('play') as PlayId | null
+const PLAY = PLAYS.find((p) => p.id === new URLSearchParams(location.search).get('play'))?.id ?? null
+/** `TIME_ELAPSED_EXT` of the timer query extension. */
+const TIME_ELAPSED = 0x88bf
 const FX = (q: string) => location.search.includes(q)
 /** How many pixels are drawn for one of the page's. The picture itself is always as sharp as the screen: see resolve.ts. */
 const DIAL = { now: FX('pin') ? Math.min(window.devicePixelRatio, 1.25) : sharpness('city', 1.25) }
-;(window as any).__dial = DIAL
+window.__dial = DIAL
 
 /** Which of them want nobody living here. */
 const BARE: Partial<Record<PlayId, boolean>> = { build: true }
@@ -65,16 +81,17 @@ const Scene = ({
   focus: Focus
   onReady: () => void
 }) => {
+  'use no memo' // reads the live world and director while drawing
   const { camera, gl, scene, size } = useThree()
   const get = useThree((s) => s.get)
   useEffect(() => {
-    ;(window as any).__three = get
+    window.__three = get
     return () => {
-      delete (window as any).__three
-      delete (window as any).__look
+      delete window.__three
+      delete window.__look
     }
   }, [get])
-  const controls = useRef<any>(null)
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const look = useMemo(
     () =>
       Object.assign(new Look(gl, world.sky.volume, true), {
@@ -87,36 +104,45 @@ const Scene = ({
     [gl, world],
   )
   useEffect(() => {
-    ;(window as any).__look = look
+    window.__look = look
     return () => look.dispose()
   }, [look])
   /** Everything goes to the graphics chip before anybody sees it, a little at a time. */
   const ready = useRef(false)
   const shown = useRef(onReady)
-  shown.current = onReady
+  useLayoutEffect(() => {
+    shown.current = onReady
+  })
+  useEffect(() => {
+    world.tall = size.height * DIAL.now
+  }, [world, size.height])
   useEffect(() => {
     let gone = false
     scene.add(world.root)
     ready.current = false
-    world.tall = size.height * DIAL.now
     void pace(
-      world.warm(gl, scene, camera as PerspectiveCamera, look),
+      world.warm(gl, scene, perspective(camera), look),
       () => {},
       () => gone,
     ).then(() => {
-      if (gone) return
+      if (gone) {
+        return
+      }
       ready.current = true
       // What is solid, for the camera: put together beside the opening shot. A game asks for it itself.
-      if (!world.plan.bare)
+      if (!world.plan.bare) {
         void solidOf(world, 4).then((solid) => {
           if (!gone) {
             director.lens = new Lens(world, solid)
             void layTrack(solid, world)
           }
         })
+      }
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          if (!gone) shown.current()
+          if (!gone) {
+            shown.current()
+          }
         }),
       )
     })
@@ -129,52 +155,70 @@ const Scene = ({
   const game = useRef<Game | null>(null)
   const keys = useKeys()
   const told = useRef({ onGame, leave })
-  told.current = { onGame, leave }
+  useLayoutEffect(() => {
+    told.current = { onGame, leave }
+  })
   const still = useRef(paused)
-  still.current = paused
+  useLayoutEffect(() => {
+    still.current = paused
+  })
   useEffect(() => {
     const load = PLAYS.find((p) => p.id === play)?.load
-    if (!load) return
-    let gone = false
+    if (!load) {
+      return
+    }
+    const life = { gone: false }
+    const over = () => life.gone
     let made: Game | null = null
-    const fov = (camera as PerspectiveCamera).fov
+    const fov = perspective(camera).fov
     const end = () => {
-      if (!made) return
+      if (!made) {
+        return
+      }
       scene.remove(made.group)
       made.end()
       made = game.current = null
-      delete (window as any).__game
+      delete window.__game
       Object.assign(camera, { fov })
       camera.up.set(0, 0, 1)
-      ;(camera as PerspectiveCamera).updateProjectionMatrix()
+      perspective(camera).updateProjectionMatrix()
       director.goto(director.start.eye, director.start.target)
     }
     void (async () => {
       const { play: p } = await load()
-      while (!gone && (!ready.current || world.plan.bare !== !!BARE[play!])) await new Promise((f) => setTimeout(f, 50))
-      if (gone) return
+      const bare = play !== null && BARE[play] === true
+      while (!over() && (!ready.current || world.plan.bare !== bare)) {
+        // oxlint-disable-next-line eslint-react/web-api-no-leaked-timeout -- a poll that ends with the effect, nothing to clear
+        await new Promise((f) => setTimeout(f, 50))
+      }
+      if (over()) {
+        return
+      }
       director.fly = director.follow = null
       made = await p.start({
         world,
-        camera: camera as PerspectiveCamera,
+        camera: perspective(camera),
         gl,
         scene,
         el: gl.domElement,
         keys,
         leave: () => told.current.leave(),
       })
-      if (gone) return end()
+      if (over()) {
+        end()
+        return
+      }
       keys.clear()
       scene.add(made.group)
       game.current = made
-      ;(window as any).__game = made
+      window.__game = made
       told.current.onGame(made)
-    })().catch((e) => {
+    })().catch((e: unknown) => {
       console.error('The game did not start', e)
       told.current.leave()
     })
     return () => {
-      gone = true
+      life.gone = true
       end()
       told.current.onGame(null)
     }
@@ -185,16 +229,20 @@ const Scene = ({
   /** In refs, so that a redraw between press and release does not lose the click. */
   const down = useRef<[number, number, number] | null>(null)
   const picked = useRef(onPick)
-  picked.current = onPick
+  useLayoutEffect(() => {
+    picked.current = onPick
+  })
   const drawn = useRef({ calls: 0, triangles: 0 })
   const cost = useRef({ ms: 0, frames: 0, longest: 0 })
   useEffect(() => {
     // A click that was not a drag asks who lives there.
     const el = gl.domElement
     const onDown = (e: PointerEvent) => {
-      if (game.current) return
+      if (game.current) {
+        return
+      }
       down.current = [e.clientX, e.clientY, performance.now()]
-      director.hold(camera as PerspectiveCamera, controls.current.target)
+      director.hold(perspective(camera), must(controls.current, 'controls').target)
     }
     const caster = new Raycaster()
     const cast = (e: MouseEvent) => {
@@ -208,15 +256,21 @@ const Scene = ({
     const onUp = (e: PointerEvent) => {
       const d = down.current
       down.current = null
-      if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) return
+      if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) {
+        return
+      }
       const hit = cast(e)
       held.current = hit ? { at: hit.at.clone(), from: camera.position.clone() } : null
       picked.current(hit)
     }
     const onDouble = (e: MouseEvent) => {
-      if (game.current) return
+      if (game.current) {
+        return
+      }
       const hit = cast(e)
-      if (!hit || director.follow) return
+      if (!hit || director.follow) {
+        return
+      }
       const back = camera.position.clone().sub(hit.at).normalize()
       back.z = Math.max(0.35, back.z)
       director.goto(
@@ -226,7 +280,9 @@ const Scene = ({
     }
     const onMove = (e: PointerEvent) => {
       const d = down.current
-      if (d && director.follow && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) director.turned = true
+      if (d && director.follow && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) {
+        director.turned = true
+      }
     }
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointermove', onMove)
@@ -244,22 +300,31 @@ const Scene = ({
     const t0 = performance.now()
     const dt = Math.min(delta, 0.05)
     const c = controls.current
-    if (!c || !ready.current) return
-    const target = c.target as Vector3
+    if (c === null || !ready.current) {
+      return
+    }
+    const target = c.target
     const g = game.current
     c.enabled = !g
-    if (g && !still.current) g.frame(dt)
-    if (g?.inside) return
+    if (g && !still.current) {
+      g.frame(dt)
+    }
+    if (g?.inside) {
+      return
+    }
     // Zooming to where the mouse is would pull away from whoever you follow.
     c.zoomToCursor = !director.follow
-    if (g) target.copy(g.target)
-    else director.step(dt, camera as PerspectiveCamera, target, holding.current, world.speed)
+    if (g) {
+      target.copy(g.target)
+    } else {
+      director.step(dt, perspective(camera), target, holding.current, world.speed)
+    }
     if (g) {
       director.eye.copy(camera.position)
       director.target.copy(target)
     } else {
       c.update()
-      director.settle(dt, camera as PerspectiveCamera, target)
+      director.settle(dt, perspective(camera), target)
     }
     const distance = camera.position.distanceTo(target)
     if (camera instanceof PerspectiveCamera) {
@@ -278,8 +343,9 @@ const Scene = ({
     camera.position.z += nod - nodded.current
     nodded.current = nod
     const h = held.current
-    if (h && (director.follow || h.from.distanceTo(camera.position) > h.from.distanceTo(h.at) * 0.25))
+    if (h && (director.follow || h.from.distanceTo(camera.position) > h.from.distanceTo(h.at) * 0.25)) {
       held.current = null
+    }
     look.pin = g ? g.pin : director.follow ? director.follow.position().p : (held.current?.at ?? null)
     look.reach = g?.reach ?? 1.5
     look.mode = g && !g.blur ? 'off' : focus
@@ -307,7 +373,7 @@ const Scene = ({
       maxMs: +k.longest.toFixed(1),
       clock: `${hh}:${Math.floor((world.hour - hh) * 60)}`,
       ...drawn.current,
-      gpu: (window as any).__gpu,
+      gpu: window.__gpu,
       eye: camera.position.toArray().map((v) => +v.toFixed(1)),
       target: target.toArray().map((v) => +v.toFixed(1)),
       distance: +distance.toFixed(1),
@@ -315,17 +381,22 @@ const Scene = ({
     }
   }, -1)
   useFrame((state, delta) => {
-    if (!ready.current) return
-    if (game.current?.inside) return game.current.paint(Math.min(delta, 0.05))
+    if (!ready.current) {
+      return
+    }
+    if (game.current?.inside) {
+      game.current.paint(Math.min(delta, 0.05))
+      return
+    }
     look.size(
       state.size.width * DIAL.now,
       state.size.height * DIAL.now,
       state.gl.domElement.width,
       state.gl.domElement.height,
     )
-    look.render(state.scene, camera as PerspectiveCamera, Math.min(delta, 0.05))
+    look.render(state.scene, perspective(camera), Math.min(delta, 0.05))
     // For scripts that look at single pixels.
-    ;(window as any).__pixels?.(look, state.scene, camera, world)
+    window.__pixels?.(look, state.scene, camera, world)
   }, 1)
 
   // Count one whole frame, shadows and passes included.
@@ -333,7 +404,9 @@ const Scene = ({
     gl.info.autoReset = false
     const id = { stop: false }
     const tick = () => {
-      if (id.stop) return
+      if (id.stop) {
+        return
+      }
       drawn.current = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
       gl.info.reset()
       requestAnimationFrame(tick)
@@ -347,31 +420,41 @@ const Scene = ({
 
   // How long the GPU really takes, with ?gpu.
   useEffect(() => {
-    if (!FX('gpu')) return
-    const ctx = gl.getContext() as WebGL2RenderingContext
-    const ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2')
-    if (!ext) return
+    if (!FX('gpu')) {
+      return
+    }
+    const ctx = gl.getContext()
+    if (!(ctx instanceof WebGL2RenderingContext)) {
+      return
+    }
+    if (ctx.getExtension('EXT_disjoint_timer_query_webgl2') === null) {
+      return
+    }
     let query: WebGLQuery | null = null
     let open = false
     const id = { stop: false }
     const seen: Array<number> = []
     const tick = () => {
-      if (id.stop) return
+      if (id.stop) {
+        return
+      }
       if (open) {
-        ctx.endQuery(ext.TIME_ELAPSED_EXT)
+        ctx.endQuery(TIME_ELAPSED)
         open = false
       }
-      if (query && ctx.getQueryParameter(query, ctx.QUERY_RESULT_AVAILABLE)) {
+      if (query !== null && ctx.getQueryParameter(query, ctx.QUERY_RESULT_AVAILABLE) === true) {
         seen.push(ctx.getQueryParameter(query, ctx.QUERY_RESULT) / 1e6)
-        if (seen.length > 40) seen.shift()
+        if (seen.length > 40) {
+          seen.shift()
+        }
         const sorted = [...seen].sort((a, b) => a - b)
-        ;(window as any).__gpu = { median: sorted[sorted.length >> 1], best: sorted[0] }
+        window.__gpu = { median: sorted[sorted.length >> 1], best: sorted[0] }
         ctx.deleteQuery(query)
         query = null
       }
       if (!query) {
-        query = ctx.createQuery()!
-        ctx.beginQuery(ext.TIME_ELAPSED_EXT, query)
+        query = must(ctx.createQuery())
+        ctx.beginQuery(TIME_ELAPSED, query)
         open = true
       }
       requestAnimationFrame(tick)
@@ -419,6 +502,7 @@ const see = (director: Director, id: Disaster, at: { target: Vector3; distance: 
   )
 }
 export default function City({ part }: ModeProps) {
+  'use no memo' // reads the live world and director while drawing
   const [world, setWorld] = useState<World | null>(null)
   /** No flat ground anywhere. */
   const [refused, setRefused] = useState(false)
@@ -441,7 +525,9 @@ export default function City({ part }: ModeProps) {
   const away = useRef(false)
   const pending = useRef<Picked | null>(null)
   /** What you are doing here, besides looking: chosen, and under way. */
-  const [play, setPlay] = useState<PlayId | null>(PLAYS.some((p) => p.id === PLAY && p.load) ? PLAY : null)
+  const [play, setPlay] = useState<PlayId | null>(
+    PLAYS.some((p) => p.id === PLAY && p.load !== undefined) ? PLAY : null,
+  )
   const [game, setGame] = useState<Game | null>(null)
   /** Escape in a game. */
   const [paused, setPaused] = useState(false)
@@ -449,38 +535,55 @@ export default function City({ part }: ModeProps) {
   /** The one notice of looking: what the city has to say, now and then. Never over a card or a menu, and not while a game runs. */
   const talk = useMemo(() => new Talk(), [])
   const gate = useRef({ play, card, menu })
-  gate.current = { play, card, menu }
+  useLayoutEffect(() => {
+    gate.current = { play, card, menu }
+  })
   const lastNews = useRef(-Infinity)
   const hello = useRef('')
   const news = useRef((_: string) => {})
-  news.current = (text) => {
-    const g = gate.current
-    const at = performance.now()
-    if (g.play || g.card || g.menu || at - lastNews.current < 30_000) return
-    lastNews.current = at
-    talk.say(text, { life: 4000 })
-  }
+  useLayoutEffect(() => {
+    news.current = (text) => {
+      const g = gate.current
+      const at = performance.now()
+      if (g.play || g.card || g.menu || at - lastNews.current < 30_000) {
+        return
+      }
+      lastNews.current = at
+      talk.say(text, { life: 4000 })
+    }
+  })
   /** What began by itself outranks the rest, and goes there when clicked. */
   const showRef = useRef((_: string) => {})
   const begun = useRef((_: string, __: string) => {})
-  begun.current = (id, label) => {
-    const g = gate.current
-    if (g.play || g.card || g.menu) return
-    talk.say(`Now on: ${label}`, { rank: 2, tone: 'good', life: 4000, act: () => showRef.current(id) })
-  }
+  useLayoutEffect(() => {
+    begun.current = (id, label) => {
+      const g = gate.current
+      if (g.play || g.card || g.menu) {
+        return
+      }
+      talk.say(`Now on: ${label}`, { rank: 2, tone: 'good', life: 4000, act: () => showRef.current(id) })
+    }
+  })
   useEffect(() => {
-    if (!ready || gate.current.play || !hello.current) return
+    if (!ready || gate.current.play || !hello.current) {
+      return
+    }
     lastNews.current = performance.now()
     talk.say(hello.current, { life: 4000 })
     hello.current = ''
   }, [ready, talk])
   // Nothing is said over a card or a menu.
   useEffect(() => {
-    if (menu || card) talk.clear()
+    if (menu || card) {
+      talk.clear()
+    }
   }, [menu, card, talk])
+  // oxlint-disable-next-line react/set-state-in-effect -- a new game starts unpaused
   useEffect(() => setPaused(false), [play, game])
   useEffect(() => {
-    if (game) game.paused = paused
+    if (game) {
+      game.paused = paused
+    }
   }, [game, paused])
   const [focus, setFocus] = useState<Focus>(FX('noblur') ? 'off' : FX('mini') ? 'mini' : 'soft')
 
@@ -489,6 +592,7 @@ export default function City({ part }: ModeProps) {
     let made: World | null = null
     let gone = false
     let fitted = part
+    // oxlint-disable-next-line react/set-state-in-effect -- a new part starts afresh
     setRefused(false)
     setReady(false)
     setWorld(null)
@@ -497,14 +601,22 @@ export default function City({ part }: ModeProps) {
       let n = 0
       const say = (t: string) => setBusy({ line: siteNote(t), done: ++n / STEPS })
       const plan = await pace(planCity(fitted, bare), say, () => gone)
-      if (!plan) return
+      if (!plan) {
+        return
+      }
       made = new World(plan, HOURS[Math.abs(plan.seed) % HOURS.length])
       // Everything that can freeze has, with ?frozen.
-      if (FX('frozen')) made.sea.frost.colder = 1.4
+      if (FX('frozen')) {
+        made.sea.frost.colder = 1.4
+      }
       await pace(raiseTown(made), say, () => gone)
-      if (gone) return
+      if (gone) {
+        return
+      }
       const seen = await pace(viewsOf(made), say, () => gone)
-      if (!seen) return
+      if (!seen) {
+        return
+      }
       setViews(seen)
       made.onNews = (text) => news.current(text)
       hello.current = made.stories.hello
@@ -513,24 +625,30 @@ export default function City({ part }: ModeProps) {
       setWorld(made)
     }
     const id = setTimeout(() => {
-      start().catch((error) => {
+      start().catch((error: unknown) => {
         console.warn('No city here', error)
-        if (!gone) setRefused(true)
+        if (!gone) {
+          setRefused(true)
+        }
       })
     }, 30)
     return () => {
       gone = true
       clearTimeout(id)
       made?.dispose()
-      if (fitted !== part) fitted.geometry.dispose()
-      window.__arcade = undefined
-      delete (window as any).__city
+      if (fitted !== part) {
+        fitted.geometry.dispose()
+      }
+      delete window.__arcade
+      delete window.__city
     }
   }, [part, bare])
 
-  const director = useMemo(() => (views.length ? new Director(views[0]) : null), [views])
+  const director = useMemo(() => (views.length !== 0 ? new Director(views[0]!) : null), [views])
   useEffect(() => {
-    if (!world) return
+    if (!world) {
+      return
+    }
     // By the minute: the page is only drawn again when the clock on it changes.
     const id = setInterval(() => {
       setHour(Math.floor(world.hour * 60) / 60)
@@ -540,13 +658,19 @@ export default function City({ part }: ModeProps) {
     return () => clearInterval(id)
   }, [world])
   useEffect(() => {
-    if (world) Object.assign(world, { playing, speed })
+    if (world) {
+      Object.assign(world, { playing, speed })
+    }
   }, [world, playing, speed])
   // Something else to notice: a face right up against the windows.
   useEffect(() => {
-    if (!world || !director) return
+    if (!world || !director) {
+      return
+    }
     const id = setInterval(() => {
-      if (director.eye.distanceTo(director.target) < 7 && !director.follow) world.react('close')
+      if (director.eye.distanceTo(director.target) < 7 && !director.follow) {
+        world.react('close')
+      }
     }, 4000)
     return () => clearInterval(id)
   }, [world, director])
@@ -564,10 +688,14 @@ export default function City({ part }: ModeProps) {
 
   // Hooks for scripts/shot.mjs.
   useEffect(() => {
-    if (!world || !director || !ready) return
+    if (!world || !director || !ready) {
+      return
+    }
     const go = (id: string, h?: number) => {
       const v = views.find((q) => q.id === id)
-      if (v) director.goto(v.eye, v.target, 0.05)
+      if (v) {
+        director.goto(v.eye, v.target, 0.05)
+      }
       if (h !== undefined) {
         world.hour = h
         setPlaying(false)
@@ -577,17 +705,23 @@ export default function City({ part }: ModeProps) {
     }
     const look = (ex: number, ey: number, ez: number, tx: number, ty: number, tz: number, h?: number) => {
       director.goto(new Vector3(ex, ey, ez), new Vector3(tx, ty, tz), 0.05)
-      if (h !== undefined) go('', h)
+      if (h !== undefined) {
+        go('', h)
+      }
     }
     const show = (id: Disaster, at: { target: Vector3; distance: number }) => see(director, id, at, world)
     const cause = (id: Disaster) => {
       const at = world.cause(id)
-      if (at) show(id, at)
+      if (at) {
+        show(id, at)
+      }
       return !!at
     }
     const event = (id: string) => {
       world.shows.onReady = (_, q) => {
-        if (q) director.attend(q)
+        if (q) {
+          director.attend(q)
+        }
       }
       return world.shows.ask(id)
     } /** Like `go`, with the town running. */
@@ -597,9 +731,9 @@ export default function City({ part }: ModeProps) {
       setSpeed(times)
       setPlaying(true)
     }
-    ;(window as any).__city = {
+    window.__city = {
       raycast,
-      hex: (c: Array<number>) => `#${new Color(...(c as [number, number, number])).getHexString()}`,
+      hex: (c: [number, number, number]) => `#${new Color(...c).getHexString()}`,
       world,
       director,
       go,
@@ -622,29 +756,36 @@ export default function City({ part }: ModeProps) {
   const [told, setTold] = useState(false)
   const hideAll = useRef<() => void>(() => {})
   const idle = useRef(0)
-  hideAll.current = () => {
-    const root = document.documentElement
-    const on = root.dataset.bare === undefined
-    if (on && !ready) return
-    clearTimeout(idle.current)
-    if (on) {
-      root.dataset.bare = ''
-      idle.current = window.setTimeout(() => {
-        root.dataset.idle = ''
-      }, 2000)
-      const n = +(localStorage.getItem('city-bare-told') ?? 0)
-      if (n < 2) {
-        localStorage.setItem('city-bare-told', String(n + 1))
-        setTold(true)
-        setTimeout(() => setTold(false), 2000)
+  useLayoutEffect(() => {
+    hideAll.current = () => {
+      const root = document.documentElement
+      const on = root.dataset.bare === undefined
+      if (on && !ready) {
+        return
       }
-    } else {
-      delete root.dataset.bare
-      delete root.dataset.idle
-      setTold(false)
+      clearTimeout(idle.current)
+      if (on) {
+        root.dataset.bare = ''
+        idle.current = window.setTimeout(() => {
+          root.dataset.idle = ''
+        }, 2000)
+        const n = +(localStorage.getItem('city-bare-told') ?? 0)
+        if (n < 2) {
+          localStorage.setItem('city-bare-told', String(n + 1))
+          setTold(true)
+          // oxlint-disable-next-line eslint-react/web-api-no-leaked-timeout -- a hint that fades; nothing to cancel
+          setTimeout(() => setTold(false), 2000)
+        }
+      } else {
+        delete root.dataset.bare
+        delete root.dataset.idle
+        setTold(false)
+      }
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
+      }
     }
-    ;(document.activeElement as HTMLElement | null)?.blur?.()
-  }
+  })
   useEffect(() => {
     const root = document.documentElement
     // Escape closes what is open. Only with nothing open does it leave the city.
@@ -656,15 +797,18 @@ export default function City({ part }: ModeProps) {
         e.preventDefault()
         e.stopImmediatePropagation()
         hideAll.current()
-      } else if (e.code === 'KeyU' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) hideAll.current()
-      else if (e.code === 'Escape' && out.current()) {
+      } else if (e.code === 'KeyU' && !e.repeat && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        hideAll.current()
+      } else if (e.code === 'Escape' && out.current()) {
         e.preventDefault()
         e.stopImmediatePropagation()
       }
     }
     // The pointer goes after two seconds of rest.
     const onMove = () => {
-      if (root.dataset.bare === undefined) return
+      if (root.dataset.bare === undefined) {
+        return
+      }
       delete root.dataset.idle
       clearTimeout(idle.current)
       idle.current = window.setTimeout(() => {
@@ -682,25 +826,34 @@ export default function City({ part }: ModeProps) {
     }
   }, [])
 
-  if (refused)
+  if (refused) {
     return <p className="loading">Planning permission refused: there is honestly nothing here to stand on.</p>
+  }
   const loading = !ready && (
     <Loading title="Tiny City" icon="buildings" color="#c084fc" line={busy.line} done={busy.done} />
   )
-  if (!world || !director) return loading
+  if (!world || !director) {
+    return loading
+  }
 
   const toggle = (m: Menu) => setMenu(menu === m ? null : m)
   const fly = (v: View) => {
-    if (v.id === 'under') world.react('under')
+    if (v.id === 'under') {
+      world.react('under')
+    }
     setCard(null)
     setFollowing(null)
     setPlace(v.id)
     away.current = v.id !== 'part'
-    if (v.id === 'part') setMenu(null)
+    if (v.id === 'part') {
+      setMenu(null)
+    }
     director.goto(v.eye, v.target)
   }
   const chase = (kind: Kind, name: string, f: Followed | null | undefined, c: Picked['card'] | null) => {
-    if (!f) return
+    if (!f) {
+      return
+    }
     director.chase(f)
     setFollowing({ kind, name })
     setPlace(null)
@@ -713,48 +866,71 @@ export default function City({ part }: ModeProps) {
       // Somebody else than just now, if anybody else is out.
       const next = () => (kind === 'person' ? world.someone() : world.critter())
       let p = next()
-      for (let i = 0; i < 5 && p?.card.title === following?.name; i++) p = next()
-      if (p) chase(kind, p.card.title, p.follow, p.card)
+      for (let i = 0; i < 5 && p?.card.title === following?.name; i++) {
+        p = next()
+      }
+      if (p) {
+        chase(kind, p.card.title, p.follow, p.card)
+      }
     } else if (kind === 'plane') {
       const p = world.flying()
-      if (p) chase(kind, p.card.title, p.follow, p.card)
-    } else
+      if (p) {
+        chase(kind, p.card.title, p.follow, p.card)
+      }
+    } else {
       chase(
         kind,
         { car: 'a car', train: 'the Rim Express', other: '' }[kind],
         kind === 'car' ? world.followCar() : world.followTrain(),
         null,
       )
+    }
   }
   /** A click on somebody in the picture, or on Follow on their card. */
   const join = (q: Picked) =>
     chase(q.card.day ? 'person' : q.animal ? 'animal' : q.flies ? 'plane' : 'car', q.card.title, q.follow, q.card)
   /** The one way out of everything, a step at a time. False when nothing is open. */
+  // oxlint-disable-next-line react/refs -- set while drawing, as everything below uses it: the early return above rules out a hook here
   out.current = () => {
     if (game) {
-      if (paused) setPaused(false)
-      else if (!game.back()) setPaused(true)
-    } else if (play) setPlay(null)
-    else if (menu) setMenu(null)
-    else if (following || card) {
-      if (following || director.before) director.back()
+      if (paused) {
+        setPaused(false)
+      } else if (!game.back()) {
+        setPaused(true)
+      }
+    } else if (play) {
+      setPlay(null)
+    } else if (menu) {
+      setMenu(null)
+    } else if (following || card) {
+      if (following || director.before) {
+        director.back()
+      }
       setFollowing(null)
       setCard(null)
-    } else if (away.current) fly(views[0])
-    else return false
+    } else if (away.current) {
+      fly(views[0]!)
+    } else {
+      return false
+    }
     return true
   }
   const pick = (q: Picked | null) => {
     setFound(world.found.size)
     pending.current = q
     // Bare metal is as good as nothing while there is something to close.
-    const nothing = !q || (q.bare && (menu || following || card))
+    const nothing = q === null || (q.bare && (menu !== null || following !== null || card !== null))
     if (nothing) {
-      if (menu || following || card) out.current()
+      if (menu || following || card) {
+        out.current()
+      }
       return
     }
     setMenu(null)
-    if (following && q.follow) return join(q)
+    if (following && q.follow) {
+      join(q)
+      return
+    }
     director.follow = null
     setFollowing(null)
     setCard(q.card)
@@ -769,10 +945,14 @@ export default function City({ part }: ModeProps) {
         world.hour = 21
         setHour(21)
       }
-      if (!director.follow) across(0.85, 0.1)
+      if (!director.follow) {
+        across(0.85, 0.1)
+      }
       return
     }
-    if (!at) return
+    if (!at) {
+      return
+    }
     setFollowing(null)
     setPlace(null)
     away.current = true
@@ -781,7 +961,9 @@ export default function City({ part }: ModeProps) {
   /** One of shows/: the clock goes to its hour, and the camera to it as soon as it is there. */
   const show = (id: string) => {
     const e = world.shows.able.find((q) => q.id === id)
-    if (!e) return
+    if (!e) {
+      return
+    }
     setMenu(null)
     setCard(null)
     const [a, b] = e.hours
@@ -790,15 +972,20 @@ export default function City({ part }: ModeProps) {
       setHour(e.at)
     }
     world.shows.onReady = (_, q) => {
-      if (!q) return
+      if (!q) {
+        return
+      }
       setFollowing(null)
       setPlace(null)
       away.current = true
       director.attend(q)
-      if (q.along) setFollowing({ kind: 'other', name: `the ${e.label.toLowerCase()}` })
+      if (q.along) {
+        setFollowing({ kind: 'other', name: `the ${e.label.toLowerCase()}` })
+      }
     }
     world.shows.ask(id)
   }
+  // oxlint-disable-next-line react/refs -- set while drawing, as everything below uses it: the early return above rules out a hook here
   showRef.current = show
   const tell = (what: string) => world.react(what)
   /** From beside the part, across it and up into the sky. */
@@ -813,10 +1000,14 @@ export default function City({ part }: ModeProps) {
   /** Some weather is only there to be seen by day or by night: then the clock goes there too. */
   const sky = (k: Sort | null) => {
     const h = world.pickWeather(k)
-    if (h !== null) setHour(h)
+    if (h !== null) {
+      setHour(h)
+    }
     setWeather({ now: world.air.now, picked: k })
     // Some of it is up in the sky, and from above one looks right past that: down to the edge of the part then, and across it.
-    if (!k || !['rainbow', 'aurora', 'meteors'].includes(k) || director.follow) return
+    if (!k || !['rainbow', 'aurora', 'meteors'].includes(k) || director.follow) {
+      return
+    }
     // It is there to be seen, not behind a panel.
     setMenu(null)
     const { center, size } = world.part
@@ -832,7 +1023,8 @@ export default function City({ part }: ModeProps) {
         .multiplyScalar(wide * 1.45)
       away.current = true
       setPlace(null)
-      return director.goto(from.add(center).setZ(top + wide * 0.3), center.clone().setZ(top + wide * 0.26), 2.4)
+      director.goto(from.add(center).setZ(top + wide * 0.3), center.clone().setZ(top + wide * 0.26), 2.4)
+      return
     }
     across(0.8, 0.15)
   }
@@ -872,7 +1064,9 @@ export default function City({ part }: ModeProps) {
             onDrag={() => {
               setPlace(null)
               setMenu((m) => (m === 'time' || m === 'sky' ? m : null))
-              if (!following) director.before = null
+              if (!following) {
+                director.before = null
+              }
             }}
           />
         </Canvas>
@@ -928,7 +1122,9 @@ export default function City({ part }: ModeProps) {
             card={!!card}
             hour={hour}
             setHour={(h) => {
-              if (Math.abs(world.hour - h) > 4) tell('time')
+              if (Math.abs(world.hour - h) > 4) {
+                tell('time')
+              }
               world.hour = h
               setHour(h)
             }}
@@ -949,6 +1145,7 @@ export default function City({ part }: ModeProps) {
               close={() => setCard(null)}
               follow={card.follow && !following ? () => pending.current && join(pending.current) : undefined}
               drive={
+                // oxlint-disable-next-line react/refs -- the pick is only set by a click, which also sets the card
                 pending.current?.wheel && pending.current.card === card && !following
                   ? () => drive(pending.current?.wheel)
                   : undefined

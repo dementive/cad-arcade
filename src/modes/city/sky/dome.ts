@@ -81,8 +81,8 @@ export class SkyPicture {
     depthBuffer: false,
     generateMipmaps: false,
   })
-  private quad: Mesh
-  private eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private readonly quad: Mesh
+  private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private row = 0
   readonly material: ShaderMaterial
   /** `body` turns `vec3 d`, a direction, into `vec3 c`, its color. */

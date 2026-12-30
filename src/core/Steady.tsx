@@ -18,27 +18,31 @@ export const sharpness = (game: string, most = 1.5) => {
  * another sharpness waits for the next frame, which draws right after. A new size in pixels of the page goes through.
  */
 const guard = (gl: WebGLRenderer) => {
-  const { setSize } = gl
+  const setSize = gl.setSize.bind(gl)
   const size = new Vector2()
   let waits = false
   let drawing = false
   const apply = () => {
-    if (!waits) return
+    if (!waits) {
+      return
+    }
     waits = false
     gl.getSize(size)
-    setSize.call(gl, size.x, size.y, false)
+    setSize(size.x, size.y, false)
   }
   gl.setSize = (w, h, style) => {
     gl.getSize(size)
     if (size.x !== w || size.y !== h) {
       waits = false
-      setSize.call(gl, w, h, style)
+      setSize(w, h, style)
       return
     }
     const c = gl.domElement
     const ratio = gl.getPixelRatio()
     waits = c.width !== Math.floor(w * ratio) || c.height !== Math.floor(h * ratio)
-    if (drawing) apply()
+    if (drawing) {
+      apply()
+    }
   }
   return {
     apply,
@@ -70,6 +74,7 @@ export const Steady = ({
   least?: number
   /** Turns this and leaves the canvas alone: for a game that makes its own picture sharp. */ dial?: { now: number }
 }) => {
+  'use no memo' // turns the live canvas's sharpness in frames
   const setCanvas = useThree((s) => s.setDpr)
   const gl = useThree((s) => s.gl)
   const guarded = useRef<ReturnType<typeof guard> | null>(null)
@@ -83,8 +88,11 @@ export const Steady = ({
   useFrame(() => guarded.current?.apply(), -1)
   const setDpr = useCallback(
     (to: number) => {
-      if (dial) dial.now = to
-      else setCanvas(to)
+      if (dial) {
+        dial.now = to
+      } else {
+        setCanvas(to)
+      }
     },
     [dial, setCanvas],
   )
@@ -98,29 +106,38 @@ export const Steady = ({
       s.rest = Math.max(s.rest, 30)
       return
     }
-    if (s.off || s.rest-- > 0) return
+    if (s.off || s.rest-- > 0) {
+      return
+    }
     s.sum += delta
-    if (++s.n < 75) return
+    if (++s.n < 75) {
+      return
+    }
     const ms = (s.sum / s.n) * 1000
     s.n = s.sum = 0
     const now = dial?.now ?? gl.getPixelRatio()
     const set = (want: number) => {
       const to = round(want)
-      if (guarded.current) guarded.current.during(() => setDpr(to))
-      else setDpr(to)
+      if (guarded.current) {
+        guarded.current.during(() => setDpr(to))
+      } else {
+        setDpr(to)
+      }
       s.rest = 45
       localStorage.setItem(KEY + game, String(to))
     }
-    if (s.before && ms > s.before * 0.94 && ms > 18.2) {
+    if (s.before !== 0 && ms > s.before * 0.94 && ms > 18.2) {
       // Two steps down and no faster: put it back.
       if (now <= s.from * 0.75) {
         s.off = true
         set(s.from)
         return
       }
-    } else if (s.before && ms <= 18.2) s.before = 0
+    } else if (s.before !== 0 && ms <= 18.2) {
+      s.before = 0
+    }
     if (ms > 18.2 && now > least) {
-      if (!s.before) {
+      if (s.before === 0) {
         s.before = ms
         s.from = now
       }

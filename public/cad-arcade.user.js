@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         CAD Arcade for Toolpath Quoting
 // @namespace    https://github.com/dementive/cad-arcade
-// @version      1.0.0
+// @version      1.0.1
 // @description  A Play button on every part in Toolpath Quoting. Opens CAD Arcade on that part, right over the page.
 // @author       dementive
 // @license      MIT
@@ -49,30 +49,32 @@
       const [, id, kind] = url.pathname.match(/^\/api\/parts\/([\w-]+)\/(mesh|report|feature-sheets|estimate)$/) ?? []
       const page = here()
       if (url.origin === location.origin && (id || /^\/api\/quotes\/[\w-]+$/.test(url.pathname)))
-        answer
+        {answer
           .then(async (response) => {
-            if (!response.ok) return
+            if (!response.ok) {return}
             const body = await response.clone().json()
             if (!id)
-              return body.parts?.forEach((part) => {
+              {return body.parts?.forEach((part) => {
                 names.set(part.id, part.name)
                 materials.set(part.id, part.material)
-              })
+              })}
             answers.set(`${id}/${kind}`, { body, at: Date.now() })
-            if (page && (kind === 'mesh' || kind === 'report')) shown.set(page, id)
-            if (game?.id === id) game.look()
+            if (page && (kind === 'mesh' || kind === 'report')) {shown.set(page, id)}
+            if (game?.id === id) {game.look()}
           })
-          .catch(() => {})
-    } catch {}
+          .catch(() => {})}
+    } catch {
+      // Not a page we can read: nothing to remember.
+    }
     return answer
   }
 
   /** Quoting's answer about a part: the one it gave its own page, or a new one. Null while it has none. */
   const read = async (id, kind) => {
     const kept = answers.get(`${id}/${kind}`)
-    if (kept && Date.now() - kept.at < FRESH) return kept.body
+    if (kept && Date.now() - kept.at < FRESH) {return kept.body}
     const response = await ask(`/api/parts/${id}/${kind}`).catch(() => null)
-    if (!response?.ok) return null
+    if (!response?.ok) {return null}
     const body = await response.json()
     answers.set(`${id}/${kind}`, { body, at: Date.now() })
     return body
@@ -85,14 +87,14 @@
     const { setups, tools, stock } = (report && (await read(id, 'estimate'))?.baseline) || {}
     const plan = setups && { setups, tools, stock, material: materials.get(id) }
     const stage = report ? (plan ? 3 : 2) : 1
-    if (stage <= above) return null
+    if (stage <= above) {return null}
     const link = (report ?? (await read(id, 'mesh')))?.meshGlbUrl
-    if (!link) return null
+    if (!link) {return null}
     const [mesh, sheets] = await Promise.all([
       ask(link).then((r) => (r.ok ? r.arrayBuffer() : null)),
       report && read(id, 'feature-sheets'),
     ])
-    if (!mesh) return null
+    if (!mesh) {return null}
     const part = { id, name: names.get(id) ?? 'Your part', mesh, report, sheets: sheets?.sheets ?? null, plan: plan ?? null }
     return { stage, part }
   }
@@ -119,6 +121,7 @@
   const start = () => {
     const host = document.createElement('cad-arcade')
     const root = host.attachShadow({ mode: 'closed' })
+    // oxlint-disable-next-line unicorn-js/no-unsafe-dom-html -- fixed markup built from constants, nothing from the page
     root.innerHTML = `<style>${STYLE}</style><button class="play" title="Play on this part" aria-label="Play on this part" hidden>${PAD}<span>Play</span></button>`
     const button = root.querySelector('.play')
     document.body.append(host)
@@ -143,8 +146,8 @@
       let again = 0
       let wait = 15_000
       const look = async () => {
-        if (looking) missed = true
-        if (!ready || looking || stage === 3) return
+        if (looking) {missed = true}
+        if (!ready || looking || stage === 3) {return}
         looking = true
         missed = false
         clearTimeout(again)
@@ -154,14 +157,16 @@
             stage = found.stage
             frame.contentWindow.postMessage({ cadArcade: 'part', part: found.part }, FROM, [found.part.mesh])
           }
-        } catch {}
+        } catch {
+          // A part that cannot be read now is tried again below.
+        }
         looking = false
         // Quoting's own page hears first when Toolpath is done. This is for what it does not read by itself.
-        if (game === mine && stage < 3) again = setTimeout(look, missed ? 0 : (wait = Math.min(60_000, wait * 1.2)))
+        if (game === mine && stage < 3) {again = setTimeout(look, missed ? 0 : (wait = Math.min(60_000, wait * 1.2)))}
       }
       const hear = ({ source, origin, data }) => {
-        if (source !== frame.contentWindow || origin !== FROM) return
-        if (data?.cadArcade === 'close') end()
+        if (source !== frame.contentWindow || origin !== FROM) {return}
+        if (data?.cadArcade === 'close') {end()}
         if (data?.cadArcade === 'ready') {
           ready = true
           stage = 0
@@ -191,6 +196,6 @@
       button.hidden = !shown.has(here())
     }, 500)
   }
-  if (document.body) start()
-  else document.addEventListener('DOMContentLoaded', start)
+  if (document.body) {start()}
+  else {document.addEventListener('DOMContentLoaded', start)}
 })()

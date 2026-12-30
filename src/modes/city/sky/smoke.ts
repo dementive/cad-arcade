@@ -15,18 +15,20 @@ import type { Uniforms } from '../render/kit'
 const MOST = 2600
 export class Smoke {
   mesh: Mesh
-  private a: InstancedBufferAttribute
-  private b: InstancedBufferAttribute
-  private c: InstancedBufferAttribute
+  private readonly a: InstancedBufferAttribute
+  private readonly b: InstancedBufferAttribute
+  private readonly c: InstancedBufferAttribute
   private i = 0
   private from = -1
   private count = 0
   private free = 0
-  private light = new Color()
+  private readonly light = new Color()
   /** How far off the thing is that you look at. */
-  private near = { value: 40 }
-  private col = new Color()
-  constructor(readonly u: Uniforms) {
+  private readonly near = { value: 40 }
+  private readonly col = new Color()
+  readonly u: Uniforms
+  constructor(u: Uniforms) {
+    this.u = u
     const g = new InstancedBufferGeometry()
     const q = new PlaneGeometry(1, 1)
     g.index = q.index
@@ -40,7 +42,9 @@ export class Smoke {
     this.a = at(4)
     this.b = at(4)
     this.c = at(4)
-    for (let i = 0; i < MOST; i++) this.b.setW(i, 0)
+    for (let i = 0; i < MOST; i++) {
+      this.b.setW(i, 0)
+    }
     g.setAttribute('aA', this.a)
     g.setAttribute('aB', this.b)
     g.setAttribute('aC', this.c)
@@ -89,7 +93,9 @@ export class Smoke {
     this.b.setXYZW(i, vx, vy, vz, life)
     const c = this.col.set(color)
     this.c.setXYZW(i, c.r, c.g, c.b, size)
-    if (this.from < 0) this.from = i
+    if (this.from < 0) {
+      this.from = i
+    }
     this.count++
     this.free = Math.max(this.free, now + Math.abs(life))
   }
@@ -97,14 +103,18 @@ export class Smoke {
     this.near.value = Math.min(60, away)
     this.mesh.visible = this.free > this.u.uTime.value
     this.light.copy(light)
-    if (this.from < 0) return
+    if (this.from < 0) {
+      return
+    }
     // Only what is new goes to the graphics chip.
     const n = Math.min(MOST, this.count)
     const first = Math.min(n, MOST - this.from)
     for (const t of [this.a, this.b, this.c]) {
       t.clearUpdateRanges()
       t.addUpdateRange(this.from * 4, first * 4)
-      if (n > first) t.addUpdateRange(0, (n - first) * 4)
+      if (n > first) {
+        t.addUpdateRange(0, (n - first) * 4)
+      }
       t.needsUpdate = true
     }
     this.from = -1

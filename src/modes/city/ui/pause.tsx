@@ -4,6 +4,7 @@ import { Icon } from '../../../core/icons'
 import type { Game } from '../play/play'
 
 export const Pause: FC<{ game: Game; resume: () => void; leave: () => void }> = ({ game, resume, leave }) => {
+  'use no memo' // reads the live game while drawing
   const { note, restart, other } = game.pause
   return (
     <div className="pause" role="dialog" aria-label="Paused" onPointerDown={(e) => e.stopPropagation()}>
@@ -25,13 +26,14 @@ export const Pause: FC<{ game: Game; resume: () => void; leave: () => void }> = 
         )}
         {note && <p className="note">{note}</p>}
         <footer>
-          <button className="main" onClick={resume}>
+          <button type="button" className="main" onClick={resume}>
             <Icon n="play" tone="white" size={22} />
             Resume
             <kbd>Esc</kbd>
           </button>
           {restart && (
             <button
+              type="button"
               onClick={() => {
                 restart()
                 resume()
@@ -43,6 +45,7 @@ export const Pause: FC<{ game: Game; resume: () => void; leave: () => void }> = 
           )}
           {other && (
             <button
+              type="button"
               onClick={() => {
                 other.run()
                 resume()
@@ -51,7 +54,7 @@ export const Pause: FC<{ game: Game; resume: () => void; leave: () => void }> = 
               {other.label}
             </button>
           )}
-          <button onClick={leave}>
+          <button type="button" onClick={leave}>
             <Icon n="eye" tone="sky" size={22} />
             Back to Look
           </button>

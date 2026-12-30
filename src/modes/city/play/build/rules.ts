@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import type { Biome } from '../../biomes/biome'
 import type { Ground, Spot } from './ground'
 import { type Item, local } from './item'
@@ -222,7 +223,7 @@ export const RULES: Record<string, Rule> = {
   },
 }
 /** A house that hangs on a wall is a house: the same card, and the same to its neighbors. */
-RULES.ledge = { ...RULES.house, base: 2, site: { cliff: 4 } }
+RULES.ledge = { ...must(RULES.house, 'house'), base: 2, site: { cliff: 4 } }
 export const cardOf = (kind: string) => (kind === 'ledge' ? 'house' : kind)
 export const TRAITS: Record<Trait, [string, IconName]> = {
   boss: ['on a boss', 'caret-double-up'],
@@ -278,10 +279,10 @@ export const points = (town: Town, i: Item, seat: Seat | null, at: Aim | null): 
     if (v === undefined)
       for (const [g, list] of Object.entries(GROUPS))
         if (r.with[g] !== undefined && list.includes(o.kind)) v = r.with[g]
-    if (v) out.push({ v, x: o.x, y: o.y, z: o.z + 1.6, from: o.id, why: KINDS[o.kind].name })
+    if (v) out.push({ v, x: o.x, y: o.y, z: o.z + 1.6, from: o.id, why: KINDS[o.kind]!.name })
   }
   // A path goes by: one more, as for those that get theirs later.
-  if (!KINDS[i.kind].noDoor && !KINDS[i.kind].thin)
+  if (!KINDS[i.kind]!.noDoor && !KINDS[i.kind]!.thin)
     for (const w of town.waysNear(i.x, i.y, reachOf(i) + 1.9))
       if (
         w.kind === 'path' &&
@@ -614,8 +615,8 @@ export const fitting = (land: Ground) => {
   const has = { shore: false, cliff: false, slope: true, boss: true, pocket: true }
   const f = land.world.top.field
   for (let i = 0; i < f.nx * f.ny; i += 7) {
-    if (land.shore[i] > 0.3 && land.shore[i] < 1 && land.brink[i] > 1) has.shore = true
-    if (land.wall[i] > 0 && land.wall[i] < 0.6) has.cliff = true
+    if (land.shore[i]! > 0.3 && land.shore[i]! < 1 && land.brink[i]! > 1) has.shore = true
+    if (land.wall[i]! > 0 && land.wall[i]! < 0.6) has.cliff = true
   }
   if (!has.cliff) has.cliff = land.max.z - land.min.z > 6
   return PACKS.filter((p) => !p.needs || has[p.needs])
@@ -633,8 +634,8 @@ export const offerTwo = (r: Round, list: Array<Pack>, last: Array<string>): [Arr
     const w = can.map((p) => 1 + (r.packs - p.from < 3 ? 1.2 : 0) + (r.packs === 0 && p.id === 'settle' ? 9 : 0))
     let q = roll() * w.reduce((a, b) => a + b, 0)
     let k = 0
-    while (k < w.length - 1 && (q -= w[k]) > 0) k++
-    out.push(can.splice(k, 1)[0].id)
+    while (k < w.length - 1 && (q -= w[k]!) > 0) k++
+    out.push(can.splice(k, 1)[0]!.id)
   }
   return [out, dice]
 }
@@ -660,7 +661,7 @@ export const seek = (
   round?: { x: number; y: number; r: number },
 ): { i: Item; v: number } | null => {
   const { land } = town
-  const k = KINDS[kind]
+  const k = KINDS[kind]!
   const { min, max } = land
   const list = [...town.items.values()]
   let out: { i: Item; v: number } | null = null
@@ -678,7 +679,7 @@ export const seek = (
       x = from.x + Math.cos(a) * r
       y = from.y + Math.sin(a) * r
     } else if (k.on === 'hole' && land.spots.length && roll() < 0.5) {
-      const s = land.spots[Math.floor(roll() * land.spots.length)]
+      const s = land.spots[Math.floor(roll() * land.spots.length)]!
       x = s.x
       y = s.y
     }
@@ -746,7 +747,7 @@ const cliffAt = (land: Ground, x: number, y: number, roll: () => number): Aim | 
 }
 /** A well takes the size of the bore it is put on. */
 export const fitHole = (land: Ground, i: Item): Item => {
-  if (KINDS[i.kind].on !== 'hole') return i
+  if (KINDS[i.kind]!.on !== 'hole') return i
   for (const s of land.spots)
     if (s.kind === 'hole' && s.r < 3.1 && Math.hypot(s.x - i.x, s.y - i.y) < s.r + 1.8)
       return { ...i, x: s.x, y: s.y, z: s.z, l: Math.max(1.4, s.r * 2 + 0.5), d: Math.max(1.4, s.r * 2 + 0.5) }

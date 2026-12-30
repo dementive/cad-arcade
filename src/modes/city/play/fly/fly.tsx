@@ -9,6 +9,7 @@ import { Pirates } from './pirates'
 import './fly.css'
 
 /* Two games in the air: a folded drawing, and a crew that deburrs the sky. This is the desk where one chooses. */
+// oxlint-disable-next-line react/prefer-function-component -- a game that owns live state; only its HUD is a component
 class Fly extends Game {
   readonly air: Air
   sub: Sub | null = null
@@ -19,7 +20,9 @@ class Fly extends Game {
     this.air = new Air(this, stage, solid)
     this.group.add(this.air.group)
     const want = new URLSearchParams(location.search).get('fly')
-    if (want === 'paper' || want === 'pirates') this.choose(want)
+    if (want === 'paper' || want === 'pirates') {
+      this.choose(want)
+    }
   }
   choose(what: 'paper' | 'pirates') {
     this.air.reset()
@@ -37,7 +40,7 @@ class Fly extends Game {
     const { air, stage } = this
     if (this.sub) {
       this.sub.frame(dt)
-      air.after(dt)
+      air.after()
       return
     }
     if (!this.art) {
@@ -57,24 +60,29 @@ class Fly extends Game {
     )
     this.target.copy(center).setZ(max.z)
     c.lookAt(this.target)
-    if (stage.keys.hit('Digit1')) this.choose('paper')
-    else if (stage.keys.hit('Digit2')) this.choose('pirates')
+    if (stage.keys.hit('Digit1')) {
+      this.choose('paper')
+    } else if (stage.keys.hit('Digit2')) {
+      this.choose('pirates')
+    }
     // While somebody chooses, the air is measured.
-    air.after(dt, 10)
+    air.after(10)
   }
-  get help(): Array<[string, string]> {
-    if (!this.sub)
+  override get help(): Array<[string, string]> {
+    if (!this.sub) {
       return [
         ['1', 'Paper plane'],
         ['2', 'Air pirates'],
       ]
-    if (this.sub instanceof Paperplane)
+    }
+    if (this.sub instanceof Paperplane) {
       return [
         ['Space', 'Hold, then let go to throw'],
         ['← ↑ ↓ →', 'Steer, or use the mouse'],
         ['Q E', 'Another place to throw from'],
         ['R', 'Throw again'],
       ]
+    }
     return [
       ['← ↑ ↓ →', 'Steer, or use the mouse'],
       ['Space', 'Guns, or click'],
@@ -86,14 +94,18 @@ class Fly extends Game {
       ['R', 'Try the job again'],
     ]
   }
-  get pause() {
+  override get pause() {
     const sub = this.sub
-    return {
-      restart: sub ? () => this.choose(sub instanceof Paperplane ? 'paper' : 'pirates') : undefined,
-      other: sub ? { label: 'Other game', run: () => this.desk() } : undefined,
-    }
+    return sub
+      ? {
+          restart: () => this.choose(sub instanceof Paperplane ? 'paper' : 'pirates'),
+          other: { label: 'Other game', run: () => this.desk() },
+        }
+      : {}
   }
   readonly Hud: FC = () => {
+    // 'use no memo': reads the live game while drawing.
+    'use no memo'
     this.use()
     return (
       <>
@@ -103,15 +115,17 @@ class Fly extends Game {
     )
   }
   private desk_() {
-    if (!this.art) return null
+    if (!this.art) {
+      return null
+    }
     return (
       <div className="fly-desk">
-        <button className="play-card" onClick={() => this.choose('paper')}>
+        <button type="button" className="play-card" onClick={() => this.choose('paper')}>
           <img className="fly-art" src={this.art.paper} alt="" />
           <b>Paper plane</b>
           <kbd>1</kbd>
         </button>
-        <button className="play-card" onClick={() => this.choose('pirates')}>
+        <button type="button" className="play-card" onClick={() => this.choose('pirates')}>
           <img className="fly-art" src={this.art.pirates} alt="" />
           <b>Air pirates</b>
           <kbd>2</kbd>
@@ -119,7 +133,7 @@ class Fly extends Game {
       </div>
     )
   }
-  end() {
+  override end() {
     this.sub?.end()
     this.air.end()
   }

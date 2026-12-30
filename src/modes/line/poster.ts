@@ -1,3 +1,4 @@
+import { must } from '../../core/must'
 import {
   BufferGeometry,
   CircleGeometry,
@@ -66,7 +67,7 @@ const SIDES: Record<string, string> = {
 }
 const words = (t: Trip, p: Trip['pieces'][number]) => {
   const w = WORDS[p.type]
-  return typeof w === 'string' ? w : w[t.z[p.to] > t.z[p.from] ? 1 : 0]
+  return typeof w === 'string' ? w : w[t.z[p.to]! > t.z[p.from]! ? 1 : 0]
 }
 let gl: WebGLRenderer | null = null
 const [A, B] = [new Color('#16d9ff'), new Color('#ff5426')]
@@ -75,10 +76,9 @@ const strip = (c: Course, lift: number, from = 0, to = c.p.length - 1) => {
   const [pos, col]: [Array<number>, Array<number>] = [[], []]
   const tint = new Color()
   const at = (i: number, x: number) =>
-    c.p[i]
-      .clone()
-      .addScaledVector(c.b[i], x * c.u)
-      .addScaledVector(c.n[i], lift * c.u)
+    c.p[i]!.clone()
+      .addScaledVector(c.b[i]!, x * c.u)
+      .addScaledVector(c.n[i]!, lift * c.u)
   const put = (i: number, x: number, dark: number) => {
     pos.push(...at(i, x).toArray())
     tint
@@ -92,7 +92,7 @@ const strip = (c: Course, lift: number, from = 0, to = c.p.length - 1) => {
     [-HALF * 0.78, HALF * 0.78, 0.42],
     [HALF * 0.78, HALF, 1],
   ]
-  for (let i = from; i < to; i++)
+  for (let i = from; i < to; i++) {
     for (const [x0, x1, k] of bands) {
       put(i, x0, k)
       put(i, x1, k)
@@ -101,15 +101,17 @@ const strip = (c: Course, lift: number, from = 0, to = c.p.length - 1) => {
       put(i + 1, x1, k)
       put(i + 1, x0, k)
     }
+  }
   // Which way they go.
   for (let i = 8; i + 5 < c.p.length; i += 9) {
-    if (i < from || i + 5 > to || c.n[i].dot(c.n[i + 4]) < 0.9) continue
+    if (i < from || i + 5 > to || c.n[i]!.dot(c.n[i + 4]!) < 0.9) {
+      continue
+    }
     const mark = (k: number, x: number) => {
       pos.push(
-        ...c.p[k]
-          .clone()
-          .addScaledVector(c.b[k], x * c.u)
-          .addScaledVector(c.n[k], (lift + 0.02) * c.u)
+        ...c.p[k]!.clone()
+          .addScaledVector(c.b[k]!, x * c.u)
+          .addScaledVector(c.n[k]!, (lift + 0.02) * c.u)
           .toArray(),
       )
       tint
@@ -137,7 +139,11 @@ const strip = (c: Course, lift: number, from = 0, to = c.p.length - 1) => {
 /** What is worth pointing at, in the order it comes: one of each kind, the best ones. */
 export const highlights = (trip: Trip) => {
   const best = new Map<Feat, Trip['pieces'][number]>()
-  for (const p of trip.pieces) if (p.value >= 3 && !(best.get(p.type)?.value! >= p.value)) best.set(p.type, p)
+  for (const p of trip.pieces) {
+    if (p.value >= 3 && !((best.get(p.type)?.value ?? NaN) >= p.value)) {
+      best.set(p.type, p)
+    }
+  }
   return [...best.values()]
     .sort((a, b) => b.value - a.value)
     .slice(0, 6)
@@ -206,7 +212,9 @@ export const poster = (
     x.renderOrder = order
     scene.add(x)
     junk.push(m)
-    if (g !== part.geometry) junk.push(g)
+    if (g !== part.geometry) {
+      junk.push(g)
+    }
     return x
   }
   add(
@@ -260,8 +268,8 @@ export const poster = (
     const g = new Group()
     make(g)
     g.scale.setScalar(u)
-    g.position.copy(c.p[i])
-    g.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), c.n[i]))
+    g.position.copy(c.p[i]!)
+    g.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), c.n[i]!))
     g.traverse((x) => x instanceof Mesh && (x.castShadow = x.receiveShadow = true))
     scene.add(g)
   }
@@ -287,7 +295,7 @@ export const poster = (
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
-  const pen = canvas.getContext('2d')!
+  const pen = must(canvas.getContext('2d'))
   pen.drawImage(gl.domElement, 0, 0)
   const on = (v: Vector3): [number, number] => {
     const q = v.clone().project(cam)
@@ -295,9 +303,14 @@ export const poster = (
   }
   if (labels) {
     const items: Array<{ at: [number, number]; text: string; color: string; hid: boolean }> = [
-      { at: on(c.p[0].clone().addScaledVector(c.n[0], u * 0.4)), text: 'They land here', color: '#16d9ff', hid: false },
       {
-        at: on(c.p[c.p.length - 1].clone().addScaledVector(c.n[c.p.length - 1], u * 1.2)),
+        at: on(c.p[0]!.clone().addScaledVector(c.n[0]!, u * 0.4)),
+        text: 'They land here',
+        color: '#16d9ff',
+        hid: false,
+      },
+      {
+        at: on(c.p[c.p.length - 1]!.clone().addScaledVector(c.n[c.p.length - 1]!, u * 1.2)),
         text: 'Your base',
         color: '#ff7a52',
         hid: false,
@@ -306,11 +319,22 @@ export const poster = (
     for (const { p, n } of highlights(trip)) {
       // Where the piece is best seen.
       let best = (p.from + p.to) >> 1
-      if (!seen[best])
-        for (let k = p.from; k <= p.to; k++)
-          if (seen[k] && (!seen[best] || Math.abs(k - (p.from + p.to) / 2) < Math.abs(best - (p.from + p.to) / 2)))
+      if ((seen[best] ?? 0) === 0) {
+        for (let k = p.from; k <= p.to; k++) {
+          if (
+            (seen[k] ?? 0) !== 0 &&
+            ((seen[best] ?? 0) === 0 || Math.abs(k - (p.from + p.to) / 2) < Math.abs(best - (p.from + p.to) / 2))
+          ) {
             best = k
-      items.push({ at: on(c.p[best]), text: `${n}  ${words(trip, p)}`, color: '#ffffff', hid: !seen[best] })
+          }
+        }
+      }
+      items.push({
+        at: on(c.p[best]!),
+        text: `${n}  ${words(trip, p)}`,
+        color: '#ffffff',
+        hid: (seen[best] ?? 0) === 0,
+      })
     }
     const [size1, line] = [Math.round(H / 46), Math.round(H / 30)]
     pen.font = `600 ${size1}px "Avenir Next", sans-serif`
@@ -319,9 +343,12 @@ export const poster = (
       const list = items.filter((q) => q.at[0] > mid === right).sort((a, b) => a.at[1] - b.at[1])
       let y = H * 0.12
       const ys = list.map((q) => (y = Math.max(y + line * 1.35, q.at[1])))
-      const over = ys.length ? ys[ys.length - 1] - H * 0.95 : 0
-      if (over > 0)
-        for (let k = ys.length - 1, lim = H * 0.95; k >= 0; k--, lim -= line * 1.35) ys[k] = Math.min(ys[k], lim)
+      const over = ys.length !== 0 ? ys[ys.length - 1]! - H * 0.95 : 0
+      if (over > 0) {
+        for (let k = ys.length - 1, lim = H * 0.95; k >= 0; k--, lim -= line * 1.35) {
+          ys[k] = Math.min(ys[k]!, lim)
+        }
+      }
       list.forEach((q, k) => {
         const w = pen.measureText(q.text).width
         const x = right ? W - w - 26 : 26
@@ -330,7 +357,7 @@ export const poster = (
         pen.lineWidth = 1.6
         pen.beginPath()
         pen.moveTo(...q.at)
-        pen.lineTo(right ? x - 12 : x + w + 12, ys[k])
+        pen.lineTo(right ? x - 12 : x + w + 12, ys[k]!)
         pen.stroke()
         pen.beginPath()
         pen.arc(...q.at, 5, 0, 7)
@@ -339,12 +366,12 @@ export const poster = (
         pen.globalAlpha = 0.86
         pen.fillStyle = '#0c1226'
         pen.beginPath()
-        pen.roundRect(x - 12, ys[k] - line / 2, w + 24, line, 7)
+        pen.roundRect(x - 12, ys[k]! - line / 2, w + 24, line, 7)
         pen.fill()
         pen.globalAlpha = 1
         pen.fillStyle = q.color
         pen.textBaseline = 'middle'
-        pen.fillText(q.text, x, ys[k] + 1)
+        pen.fillText(q.text, x, ys[k]! + 1)
       })
     }
   }
@@ -358,7 +385,11 @@ export const poster = (
     pen.fillText(note, 26, H / 18 + H / 38)
   }
   // The geometry of the course stays: it is drawn from two sides.
-  for (const j of junk) if (j !== c.decks && j !== c.frame && j !== c.holes) j.dispose()
+  for (const j of junk) {
+    if (j !== c.decks && j !== c.frame && j !== c.holes) {
+      j.dispose()
+    }
+  }
   return canvas
 }
 
@@ -382,13 +413,11 @@ export const sheets = (
     const info = `${t.score.toFixed(0)} ${t.setup} u${t.u.toFixed(1)} long ${o.length.toFixed(0)} cover ${(o.cover ?? 0).toFixed(1)} plain ${o.plain.toFixed(0)} pins ${o.pins} rim ${o.rim.toFixed(2)} spread ${o.spread.toFixed(2)} passed ${o.passed} seen ${(a.share * 100).toFixed(0)}% floats ${c.floats} clips ${c.clips}`
     const all = `${info} | ${t.trip.pieces.map((p) => `${p.type}:${p.value.toFixed(0)}`).join(' ')}`
     if (small) {
-      page
-        .getContext('2d')!
-        .drawImage(
-          poster(part, s, c, t.trip, { W: w, H: h, dir: a.dir, seen: a.seen, title: `${base} #${k + 1}`, note: info }),
-          (k % 2) * w,
-          Math.floor(k / 2) * h,
-        )
+      must(page.getContext('2d')).drawImage(
+        poster(part, s, c, t.trip, { W: w, H: h, dir: a.dir, seen: a.seen, title: `${base} #${k + 1}`, note: info }),
+        (k % 2) * w,
+        Math.floor(k / 2) * h,
+      )
       out.push({ file: `${base} top`, url: '', info: all })
       return
     }
@@ -397,7 +426,7 @@ export const sheets = (
     const canvas = document.createElement('canvas')
     canvas.width = W + side
     canvas.height = H
-    const pen = canvas.getContext('2d')!
+    const pen = must(canvas.getContext('2d'))
     pen.fillStyle = '#111830'
     pen.fillRect(0, 0, W + side, H)
     pen.drawImage(poster(part, s, c, t.trip, { W, H, dir: a.dir, seen: a.seen, title: '' }), 0, 0)
@@ -423,18 +452,22 @@ export const sheets = (
     )
     let y = 232
     say('They land here', W + 34, y, 28, '#16d9ff')
-    for (const { p, n } of highlights(t.trip)) say(`${n}   ${words(t.trip, p)}`, W + 34, (y += 48), 28, '#ffffff')
+    for (const { p, n } of highlights(t.trip)) {
+      say(`${n}   ${words(t.trip, p)}`, W + 34, (y += 48), 28, '#ffffff')
+    }
     say('Your base', W + 34, y + 48, 28, '#ff7a52')
     say('From the other side', W + 34, H - 556, 20, '#6f80aa', 500)
     out.push({
       file: `${base} ${k + 1}`,
       url: canvas.toDataURL('image/jpeg', 0.88),
-      info: `${t.name} (${t.level}) ${all}`,
+      info: `${t.name ?? ''} (${t.level ?? ''}) ${all}`,
     })
   })
   if (small) {
     const url = page.toDataURL('image/jpeg', 0.85)
-    for (const o of out) o.url = url
+    for (const o of out) {
+      o.url = url
+    }
   }
   return out
 }

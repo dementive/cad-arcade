@@ -89,7 +89,7 @@ const heaps = (x: number, y: number, s: number) => {
   const c = 5.2
   let v = 0
   const [i, j] = [Math.floor(x / c), Math.floor(y / c)]
-  for (let b = -1; b <= 1; b++)
+  for (let b = -1; b <= 1; b++) {
     for (let a = -1; a <= 1; a++) {
       const [u, w] = [
         noise((i + a) * 7.3 + s + 0.5, (j + b) * 3.1 + 0.5),
@@ -97,8 +97,11 @@ const heaps = (x: number, y: number, s: number) => {
       ]
       const [r, h] = [1.8 + 2.2 * u, 0.5 + 1.5 * w * u]
       const d = Math.hypot(x - (i + a + 0.2 + 0.6 * w) * c, y - (j + b + 0.2 + 0.6 * u) * c) / r
-      if (d < 1) v = Math.max(v, h * (1 - d) ** 1.25 * (1 - 0.25 * smooth(0.25, 0, d)))
+      if (d < 1) {
+        v = Math.max(v, h * (1 - d) ** 1.25 * (1 - 0.25 * smooth(0.25, 0, d)))
+      }
     }
+  }
   return v + 0.1 * noise(x * 0.9, y * 0.9)
 }
 
@@ -154,8 +157,9 @@ export const FORMS: Record<Form, (dx: number, dy: number, r: number, high: numbe
         [0.42, 0.36, 0.07],
         [0.6, 0.34, 0.08],
         [0.8, 0.3, 0.16],
-      ])
+      ] as const) {
         v += h * (0.8 * smooth(at + w, at, q) + 0.2 * smooth(at + w + foot, at + w * 0.5, q))
+      }
       return mixed(was, was * 0.25, smooth(1, 0.8, q)) + high * v
     },
     hill: (dx, dy, r, high, s, was) => {

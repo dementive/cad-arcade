@@ -1,7 +1,7 @@
 // Worker that turns the poured field into concrete geometry and a texture, so the park build does not wait for it.
 
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { buffersOf, packGeometry, type PackedGeometry, unpackGeometry } from './crossing'
+import { buffersOf, packGeometry, type PackedGeometry, transferable, unpackGeometry } from './crossing'
 import { concreteGeometry, fieldTexture } from './concrete'
 import { Field } from './field'
 import { bakeNoise } from './noise'
@@ -18,12 +18,13 @@ export type Smooth =
 /** A second pair of hands: makes things to look at while the other worker measures, pours and finds the rails. */
 self.onmessage = ({ data }: MessageEvent<Job>) => {
   const say = (message: Smooth, move: Array<ArrayBufferLike>) =>
-    (self as unknown as Worker).postMessage(message, move as Array<ArrayBuffer>)
+    self.postMessage(message, { transfer: transferable(move) })
   if ('part' in data) {
     const noise = bakeNoise()
     say({ is: 'noise', noise }, [noise.buffer])
     const body = packGeometry(toCreasedNormals(unpackGeometry(data.part), 0.55))
-    return say({ is: 'body', body }, buffersOf(body))
+    say({ is: 'body', body }, buffersOf(body))
+    return
   }
   const { nx, ny, nz, cell, origin, ...grids } = data.rough
   const field = Object.assign(new Field(nx, ny, nz, cell, origin), grids)

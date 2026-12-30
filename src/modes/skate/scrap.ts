@@ -23,6 +23,8 @@ export class Scrap {
   lost = 0
   passed = 0
   call!: Call
+  /** What the last call said, so the next one is different. */
+  private asked: string | undefined
   left = TIME
   /** Between calls. */
   rest = 1.5
@@ -30,11 +32,13 @@ export class Scrap {
   verdict = ''
   /** What the inspector mutters after it. */
   remark = ''
-  constructor(readonly park: Park) {
+  readonly park: Park
+  constructor(park: Park) {
+    this.park = park
     this.next()
   }
   private next() {
-    const any = <T>(list: Array<T>) => list[(Math.random() * list.length) | 0]
+    const any = <T>(list: Array<T>) => list[(Math.random() * list.length) | 0]!
     const level = this.passed
     const flips = [
       ['n', 'J'],
@@ -80,7 +84,9 @@ export class Scrap {
     }
     const gap = (): Call => {
       const gaps = callable(this.park)
-      if (!gaps.length) return grind()
+      if (gaps.length === 0) {
+        return grind()
+      }
       const g = any(gaps)
       return { text: g.name, how: 'fly over it', need: [named(g.name)] }
     }
@@ -99,7 +105,7 @@ export class Scrap {
       how: 'in one combo',
       need: [...x.need, ...y.need],
     })
-    const was = this.call?.text
+    const was = this.asked
     do {
       this.call =
         level < 2
@@ -116,10 +122,13 @@ export class Scrap {
                   stall,
                 ])()
     } while (this.call.text === was)
+    this.asked = this.call.text
     this.left = Math.max(12, TIME - level * 0.6)
   }
   event(e: Event) {
-    if (this.rest > 0 || this.over || e.type !== 'bank') return
+    if (this.rest > 0 || this.over || e.type !== 'bank') {
+      return
+    }
     if (this.call.need.every((test) => e.tricks.some(test))) {
       this.passed++
       this.verdict = verdict(true)
@@ -127,10 +136,13 @@ export class Scrap {
       this.rest = 1.8
       return 'pass'
     }
+    return undefined
   }
   /** `busy` while a combo is open: the clock waits for it. */
   step(dt: number, busy: boolean) {
-    if (this.over) return
+    if (this.over) {
+      return
+    }
     if (this.rest > 0) {
       this.rest -= dt
       if (this.rest <= 0) {
@@ -140,12 +152,16 @@ export class Scrap {
       return
     }
     this.left -= dt
-    if (this.left > 0 || busy) return
+    if (this.left > 0 || busy) {
+      return
+    }
     this.lost++
     this.verdict = verdict(false)
     this.remark = taunt(false, this.lost, factsOf(this.park.part))
     this.rest = 2.6
-    if (this.lost >= WORD_LOST.length) this.over = true
+    if (this.lost >= WORD_LOST.length) {
+      this.over = true
+    }
     return 'fail'
   }
 }

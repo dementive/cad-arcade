@@ -1,4 +1,5 @@
 // The shop around the bar: the room the metal reflects, the out-of-focus backdrop, the machined-face texture and a wait for the graphics card.
+import { must } from '../../core/must'
 import {
   BackSide,
   BoxGeometry,
@@ -58,7 +59,9 @@ export const backdrop = () =>
       g.fillStyle = w
       g.fillRect(x, 455, 158, 150)
       g.fillStyle = '#333e58'
-      for (const k of [38, 76, 114]) g.fillRect(x + k, 455, 6, 150)
+      for (const k of [38, 76, 114]) {
+        g.fillRect(x + k, 455, 6, 150)
+      }
       g.fillRect(x, 526, 158, 6)
     }
     g.fillStyle = '#39435c'
@@ -67,13 +70,13 @@ export const backdrop = () =>
     for (let i = 0; i < 15; i++) {
       const x = i * 142 - 30 + r() * 30
       const h = 130 + r() * 85
-      g.fillStyle = ['#d8dde2', '#4e7fae', '#e3dccb', '#c25a43', '#5d9a8e'][(i * 2) % 5]
+      g.fillStyle = ['#d8dde2', '#4e7fae', '#e3dccb', '#c25a43', '#5d9a8e'][(i * 2) % 5]!
       g.fillRect(x, 838 - h, 118, h + 190)
       g.fillStyle = '#2a3242'
       g.fillRect(x + 14, 852 - h, 62, h * 0.5)
       g.fillStyle = '#9fd6ff'
       g.fillRect(x + 84, 854 - h, 24, 24)
-      g.fillStyle = ['#48f08c', '#ffcf4d', '#ff5a48'][i % 3]
+      g.fillStyle = ['#48f08c', '#ffcf4d', '#ff5a48'][i % 3]!
       g.fillRect(x + 56, 822 - h, 10, 17)
     }
     g.filter = 'blur(4.5px)'
@@ -96,7 +99,7 @@ export const facing = () => {
     g.fillStyle = '#c4cbd3'
     g.fillRect(0, 0, 512, 512)
     for (let i = -20; i < 80; i++) {
-      g.strokeStyle = i % 2 ? '#ffffff30' : '#5a647030'
+      g.strokeStyle = i % 2 !== 0 ? '#ffffff30' : '#5a647030'
       g.lineWidth = 3
       g.beginPath()
       g.arc(i * 12 - 220, 256, 300, -1.1, 1.1)
@@ -109,12 +112,15 @@ export const facing = () => {
 
 /** Until the graphics card has done all it was asked so far. The page is free meanwhile. */
 export const settled = async (gl: WebGLRenderer) => {
-  const c = gl.getContext() as WebGL2RenderingContext
+  const context = gl.getContext()
+  const c = must(context instanceof WebGL2RenderingContext ? context : null, 'WebGL 2 context')
   const done = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
   c.flush()
   for (const end = performance.now() + 12_000; done && performance.now() < end;) {
     await breathe()
-    if (c.clientWaitSync(done, 0, 0) !== c.TIMEOUT_EXPIRED) break
+    if (c.clientWaitSync(done, 0, 0) !== c.TIMEOUT_EXPIRED) {
+      break
+    }
   }
   c.deleteSync(done)
 }

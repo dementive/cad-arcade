@@ -57,7 +57,7 @@ vec3 deckColor(vec3 eye, vec3 d, float ang, vec3 L, float ign, vec3 Hd, vec3 lit
 `
 
 export class Deck {
-  private target = new WebGLRenderTarget(1024, 1024, {
+  private readonly target = new WebGLRenderTarget(1024, 1024, {
     type: HalfFloatType,
     wrapS: RepeatWrapping,
     wrapT: RepeatWrapping,
@@ -67,7 +67,7 @@ export class Deck {
     generateMipmaps: true,
     anisotropy: 4,
   })
-  readonly uniforms: Record<string, { value: unknown }> = { uDeck: { value: this.target.texture } }
+  readonly uniforms = { uDeck: { value: this.target.texture } }
   dispose() {
     this.target.dispose()
   }

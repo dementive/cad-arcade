@@ -1,5 +1,6 @@
 // What you can be, wear and ride: characters, outfits, decks and wheels, each unlocked by finishing goals.
 
+import { must } from '../../core/must'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { CORAL, CREAM, INK, LIME, PINK, SUNNY, TEAL } from './look'
 
@@ -115,7 +116,7 @@ export const deckArt = (id: string) => {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = 300
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   const word = (text: string, fill: string, line: string, size = 200) => {
     g.font = `900 ${size}px Impact, "Arial Black", sans-serif`
     g.textAlign = 'center'
@@ -145,8 +146,12 @@ export const deckArt = (id: string) => {
   } else if (id === 'print') {
     fill('#1f5c93')
     g.strokeStyle = '#ffffff30'
-    for (let i = 0; i < 1024; i += 32) g.strokeRect(i, -4, 32, 400)
-    for (let i = 0; i < 300; i += 32) g.strokeRect(-4, i, 1100, 32)
+    for (let i = 0; i < 1024; i += 32) {
+      g.strokeRect(i, -4, 32, 400)
+    }
+    for (let i = 0; i < 300; i += 32) {
+      g.strokeRect(-4, i, 1100, 32)
+    }
     g.strokeStyle = '#eaf4ff'
     g.lineWidth = 7
     g.beginPath()
@@ -174,7 +179,7 @@ export const deckArt = (id: string) => {
   } else if (id === 'scrap') {
     fill('#6b3fa0')
     for (let i = 0; i < 90; i++) {
-      g.strokeStyle = [PINK, SUNNY, LIME, TEAL, '#fff'][i % 5]
+      g.strokeStyle = [PINK, SUNNY, LIME, TEAL, '#fff'][i % 5]!
       g.lineWidth = 9
       g.beginPath()
       const x = (i * 197) % 1024
@@ -222,8 +227,9 @@ export const drawFace = (g: CanvasRenderingContext2D, mood: Mood, screen: boolea
     const y = h * 0.42
     if (mood === 'blink' || mood === 'joy') {
       g.beginPath()
-      if (mood === 'joy') g.arc(x, y + 12, 24, Math.PI * 1.12, Math.PI * 1.88)
-      else {
+      if (mood === 'joy') {
+        g.arc(x, y + 12, 24, Math.PI * 1.12, Math.PI * 1.88)
+      } else {
         g.moveTo(x - 22, y + 4)
         g.lineTo(x + 22, y + 4)
       }
@@ -239,8 +245,9 @@ export const drawFace = (g: CanvasRenderingContext2D, mood: Mood, screen: boolea
       const tall = mood === 'fear' ? 38 : mood === 'focus' ? 20 : mood === 'smug' ? 18 : 31
       g.beginPath()
       g.ellipse(x, y, mood === 'fear' ? 27 : 22, tall, 0, 0, 6.3)
-      if (screen) g.fill()
-      else {
+      if (screen) {
+        g.fill()
+      } else {
         g.fillStyle = '#fff'
         g.fill()
         g.lineWidth = 7
@@ -288,7 +295,9 @@ export const drawFace = (g: CanvasRenderingContext2D, mood: Mood, screen: boolea
     g.fill()
   } else if (mood === 'dizzy') {
     g.moveTo(w / 2 - 34, y)
-    for (let i = 0; i <= 6; i++) g.lineTo(w / 2 - 34 + i * 11.3, y + (i % 2 ? 9 : -7))
+    for (let i = 0; i <= 6; i++) {
+      g.lineTo(w / 2 - 34 + i * 11.3, y + (i % 2 !== 0 ? 9 : -7))
+    }
     g.stroke()
   } else if (mood === 'focus') {
     // Tongue out, concentrating.

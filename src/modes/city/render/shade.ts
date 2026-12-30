@@ -48,10 +48,13 @@ const noiseMap = () => {
   let s = 7
   const v = Float32Array.from({ length: n * n }, () => (s = (s * 16807) % 2147483647) / 2147483647)
   const data = new Uint16Array(n * n * 2)
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++)
-      for (let k = 0; k < 2; k++)
-        data[(x + n * y) * 2 + k] = DataUtils.toHalfFloat(v[((x + 37 * k) % n) + n * ((y + 17 * k) % n)])
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      for (let k = 0; k < 2; k++) {
+        data[(x + n * y) * 2 + k] = DataUtils.toHalfFloat(v[((x + 37 * k) % n) + n * ((y + 17 * k) % n)]!)
+      }
+    }
+  }
   const t = new DataTexture(
     data,
     n,

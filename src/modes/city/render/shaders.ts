@@ -35,7 +35,7 @@ export const makeUniforms = () => ({
   /** How wide a pixel is at a distance of 1. */
   uPixel: { value: 0.0009 },
   uHit: { value: Array.from({ length: HITS }, () => new Vector4(0, 0, 0, -1)) },
-  uHitR: { value: new Array(HITS).fill(0) as Array<number> },
+  uHitR: { value: Array.from({ length: HITS }, () => 0) },
 })
 export type Uniforms = ReturnType<typeof makeUniforms>
 /**
@@ -45,8 +45,10 @@ export type Uniforms = ReturnType<typeof makeUniforms>
 export const setHome = (u: Uniforms, home: number, share: number) => {
   const t = u.uHome.value
   const v = Math.round(Math.min(1, Math.max(0, share)) * 255)
-  const d = t.image.data as Uint8Array
-  if (d[home] === v) return
+  const d = t.image.data
+  if (!(d instanceof Uint8Array) || d[home] === v) {
+    return
+  }
   d[home] = v
   t.needsUpdate = true
 }
@@ -485,9 +487,9 @@ const cityMaterial = (uniforms: Uniforms, kind: Kind | boolean, radial = false, 
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cityMetal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + cityTilt);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityGlow;')
-    relight(s as Shader, uniforms, 'cityPos')
+    relight(s, uniforms, 'cityPos')
   }
-  m.customProgramCacheKey = () => `city-${what}-${radial}-${door}`
+  m.customProgramCacheKey = () => `city-${what}-${String(radial)}-${String(door)}`
   return m
 }
 /** The city as the sun sees it: every part at its own size, however far off you are, and no wind. */
@@ -514,8 +516,10 @@ const poolMaterial = (uniforms: Uniforms, radial = false) => {
     polygonOffsetUnits: -8,
     fog: false,
   })
-  if (radial) m.defines = { ...m.defines, RADIAL: 1 }
-  m.customProgramCacheKey = () => `pool-${radial}`
+  if (radial) {
+    m.defines = { ...m.defines, RADIAL: 1 }
+  }
+  m.customProgramCacheKey = () => `pool-${String(radial)}`
   m.onBeforeCompile = (s: Shader) => {
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader
@@ -729,8 +733,9 @@ export const moverMaterial = (
           totalEmissiveRadiance += own * (code < 11.5 ? vLamp.x * 3. : code < 12.5 ? vLamp.y * 3. : code < 13.5 ? (vLamp.z < -.5 ? 0. : uNight * 1.1 + vLamp.z * 2.6) : code < 14.5 ? max(0., vLamp.w) * 4. : code < 15.5 ? max(0., -vLamp.w) * 4. : vLamp.z < -.5 ? 0. : .25 + uNight * 2.2);
         }`,
       )
-    relight(s as Shader, u)
+    relight(s, u)
   }
-  m.customProgramCacheKey = () => `mover-${!!options.walk}-${!!options.lamps}-${!!options.gait}-${!!options.beast}`
+  m.customProgramCacheKey = () =>
+    `mover-${String(!!options.walk)}-${String(!!options.lamps)}-${String(!!options.gait)}-${String(!!options.beast)}`
   return m
 }

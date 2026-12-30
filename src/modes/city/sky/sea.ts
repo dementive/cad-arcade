@@ -107,7 +107,7 @@ vec3 seaColor(vec2 P, vec3 d, vec3 L, float fp, float deep_, float shadow, vec3 
 
 /** The square of waves, drawn once. */
 export class Sea {
-  private target = new WebGLRenderTarget(512, 512, {
+  private readonly target = new WebGLRenderTarget(512, 512, {
     type: HalfFloatType,
     wrapS: RepeatWrapping,
     wrapT: RepeatWrapping,
@@ -116,7 +116,7 @@ export class Sea {
     depthBuffer: false,
     generateMipmaps: true,
   })
-  private ships = Array.from({ length: 7 }, () => new Vector4())
+  private readonly ships = Array.from({ length: 7 }, () => new Vector4())
   /** Moves the ships; `x`, `y`: where on the map the part is. */
   update(time: number, x: number, y: number) {
     const own = (i: number, k: number) => {
@@ -134,7 +134,7 @@ export class Sea {
       )
     })
   }
-  readonly uniforms: Record<string, { value: unknown }> = {
+  readonly uniforms = {
     uSea: { value: this.target.texture },
     uShips: { value: this.ships },
   }

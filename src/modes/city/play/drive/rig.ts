@@ -1,21 +1,37 @@
 /** The vehicle itself: its body, wheels and the way it reads the ground, ramps and walls under it. */
 
+import { must } from '../../../../core/must'
 import { beamGeometry, beamMaterial } from '../../render/kit'
-import { type Look } from '../../people/look'
-import { type World } from '../../world/world'
-import { type What } from '../solid'
+import type { Look } from '../../people/look'
+import type { World } from '../../world/world'
+import type { What } from '../solid'
 import { drop } from './bits'
 import type { Drive, Go } from './drive'
 import { M, clamp } from './eye'
 import { type Model, type Spec, type Kind, type Own, SPECS, manner, model } from './rides'
 import { sfx } from './sfx'
-import { Vector3, Mesh, InstancedMesh, type MeshBasicMaterial, Matrix4, Quaternion } from 'three'
+import { isInstanced } from '../typed'
+import {
+  type BufferGeometry,
+  type InstancedMesh,
+  Vector3,
+  Mesh,
+  type MeshBasicMaterial,
+  Matrix4,
+  Quaternion,
+  type Object3D,
+} from 'three'
 
-const _a = new Vector3()
-const _b = new Vector3()
-const _m = new Matrix4()
-const _q = new Quaternion()
-const _s = new Vector3(1, 1, 1)
+/** The instanced mesh of that name in the model. */
+const instanced = (group: Object3D, name: string): InstancedMesh => {
+  const o = group.getObjectByName(name)
+  return must(isInstanced(o) ? o : undefined, name)
+}
+const a_ = new Vector3()
+const b_ = new Vector3()
+const m_ = new Matrix4()
+const q_ = new Quaternion()
+const s_ = new Vector3(1, 1, 1)
 const Z = new Vector3(0, 0, 1)
 
 export interface Floor {
@@ -41,12 +57,13 @@ const GRAVITY = 5.2
 export class Rail {
   at: Array<number> = [0]
   len = 0
-  constructor(
-    readonly p: Array<[number, number]>,
-    readonly z: number,
-  ) {
+  readonly p: Array<[number, number]>
+  readonly z: number
+  constructor(p: Array<[number, number]>, z: number) {
+    this.p = p
+    this.z = z
     for (let i = 1; i <= p.length; i++) {
-      const [a, b] = [p[i - 1], p[i % p.length]]
+      const [a, b] = [p[i - 1]!, p[i % p.length]!]
       this.len += Math.hypot(b[0] - a[0], b[1] - a[1])
       this.at.push(this.len)
     }
@@ -56,20 +73,23 @@ export class Rail {
     let [a, b] = [0, this.at.length - 1]
     while (b - a > 1) {
       const m = (a + b) >> 1
-      if (this.at[m] <= s) a = m
-      else b = m
+      if (this.at[m]! <= s) {
+        a = m
+      } else {
+        b = m
+      }
     }
-    const [p, q] = [this.p[a], this.p[(a + 1) % this.p.length]]
-    const k = (s - this.at[a]) / (this.at[a + 1] - this.at[a] || 1)
+    const [p, q] = [this.p[a]!, this.p[(a + 1) % this.p.length]!]
+    const k = (s - this.at[a]!) / (this.at[a + 1]! - this.at[a]! !== 0 ? this.at[a + 1]! - this.at[a]! : 1)
     return o.set(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, this.z)
   }
   nearest(x: number, y: number) {
     let [d, s] = [Infinity, 0]
     for (let i = 0; i < this.p.length; i++) {
-      const e = Math.hypot(this.p[i][0] - x, this.p[i][1] - y)
+      const e = Math.hypot(this.p[i]![0] - x, this.p[i]![1] - y)
       if (e < d) {
         d = e
-        s = this.at[i]
+        s = this.at[i]!
       }
     }
     return s
@@ -108,8 +128,8 @@ export class Rig {
   /** For one that is driven by somebody else: how much of what is in the papers it gives. */
   force = 1
   s = 0
-  private step1 = 1.9
-  private beam: Mesh | null = null
+  private readonly step1: number = 1.9
+  private readonly beam: Mesh<BufferGeometry, MeshBasicMaterial> | null = null
   /** Seconds into a dig. */
   dig = 0
   get name() {
@@ -119,20 +139,21 @@ export class Rig {
   get tips() {
     return Math.abs(this.lean)
   }
-  constructor(
-    readonly kind: Kind,
-    look: Look,
-    readonly d: Drive,
-    color?: string,
-    readonly own?: Own,
-  ) {
+  readonly kind: Kind
+  readonly d: Drive
+  readonly own: Own | undefined
+  constructor(kind: Kind, look: Look, d: Drive, color?: string, own?: Own) {
+    this.kind = kind
+    this.d = d
+    this.own = own
     this.spec = own ? { ...SPECS[kind], ...manner(own).spec } : SPECS[kind]
     this.m = model(kind, look, d.world, color, own)
-    if (kind !== 'train') this.m.group.scale.setScalar(M)
-    else {
-      const w = this.m.group.getObjectByName('wagons') as InstancedMesh
+    if (kind !== 'train') {
+      this.m.group.scale.setScalar(M)
+    } else {
+      const w = instanced(this.m.group, 'wagons')
       w.geometry.computeBoundingBox()
-      const b = w.geometry.boundingBox!
+      const b = must(w.geometry.boundingBox, 'boundingBox')
       this.step1 = (b.max.x - b.min.x) * 1.04
     }
     this.m.group.rotation.order = 'ZYX'
@@ -140,7 +161,9 @@ export class Rig {
     this.r = ((this.spec.wid * M) / 2) * 0.94
     const reach = Math.max(0, l / 2 - this.r)
     const n = Math.max(1, Math.ceil((reach * 2) / (this.r * 1.7)) + (reach > 0.02 ? 1 : 0))
-    for (let i = 0; i < n; i++) this.balls.push(n === 1 ? 0 : -reach + (2 * reach * i) / (n - 1))
+    for (let i = 0; i < n; i++) {
+      this.balls.push(n === 1 ? 0 : -reach + (2 * reach * i) / (n - 1))
+    }
     if (!['bike', 'heli', 'train', 'boat'].includes(kind)) {
       this.beam = new Mesh(beamGeometry(2.4, 1.2), beamMaterial())
       this.beam.renderOrder = 4
@@ -161,19 +184,23 @@ export class Rig {
     this.yr = 0
     this.wet = 0
     this.safe = [{ p: p.clone(), h }]
-    if (this.kind === 'train') this.s = this.d.rail!.nearest(p.x, p.y)
+    if (this.kind === 'train') {
+      this.s = must(this.d.rail, 'rail').nearest(p.x, p.y)
+    }
     this.show(0.016, { x: 0, y: 0, hand: false, hop: false, boost: false, up: 0 })
   }
   step(dt: number, go: Go) {
     if (this.kind === 'digger') {
       // It digs or it drives.
-      if (this.dig || (go.hand && this.speed < 0.7 && this.air < 0.07 && this.on !== 'water')) {
+      if (this.dig !== 0 || (go.hand && this.speed < 0.7 && this.air < 0.07 && this.on !== 'water')) {
         const was = this.dig
         this.dig += dt
         this.v.multiplyScalar(Math.exp(-dt * 9))
         go = { ...go, x: 0, y: 0 }
         this.d.digs(this, was)
-        if (this.dig > DIG) this.dig = 0
+        if (this.dig > DIG) {
+          this.dig = 0
+        }
       }
       // Still rolling: first it stops.
       else if (go.hand && this.air < 0.07) {
@@ -182,13 +209,20 @@ export class Rig {
       }
       go = { ...go, hand: false }
     }
-    if (this.kind === 'train') return this.ride(dt, go)
+    if (this.kind === 'train') {
+      this.ride(dt, go)
+      return
+    }
     if (this.kind === 'heli') {
       const n = Math.max(1, Math.ceil((this.v.length() * dt) / 0.12))
-      for (let i = 0; i < n; i++) this.fly(dt / n, go)
+      for (let i = 0; i < n; i++) {
+        this.fly(dt / n, go)
+      }
     } else {
       const n = Math.max(1, Math.ceil((this.speed * dt) / 0.09))
-      for (let i = 0; i < n; i++) this.roll1(dt / n, go, i === 0)
+      for (let i = 0; i < n; i++) {
+        this.roll1(dt / n, go, i === 0)
+      }
     }
     this.show(dt, go)
   }
@@ -208,7 +242,7 @@ export class Rig {
       top *= 1.42
     }
     if (down) {
-      if (go.y > 0)
+      if (go.y > 0) {
         f +=
           (f < 0
             ? spec.acc * 2.2
@@ -218,29 +252,36 @@ export class Rig {
               Math.max(0, 1 - Math.max(0, f) / top)) *
           go.y *
           dt
-      else if (go.y < 0)
+      } else if (go.y < 0) {
         f = f > 0.12 ? Math.max(0, f - spec.acc * 1.9 * dt) : Math.max(-top * 0.36, f - spec.acc * 0.75 * dt)
-      else f *= Math.exp(-dt * (boat ? 0.5 : 0.42))
-      if (Math.abs(f) > top) f += (Math.sign(f) * top - f) * (1 - Math.exp(-dt * 1.7))
-      if (go.hand) f *= Math.exp(-dt * 0.5)
+      } else {
+        f *= Math.exp(-dt * (boat ? 0.5 : 0.42))
+      }
+      if (Math.abs(f) > top) {
+        f += (Math.sign(f) * top - f) * (1 - Math.exp(-dt * 1.7))
+      }
+      if (go.hand) {
+        f *= Math.exp(-dt * 0.5)
+      }
       const loose = go.hand || (Math.abs(w) > 0.85 && Math.abs(go.x) > 0.3)
       const grip =
         (loose ? spec.slide * (go.hand ? 1 : 1.7) : spec.grip) * (soft && kind !== 'snow' && !boat ? 0.72 : 1)
       const lost = w * (1 - Math.exp(-grip * dt))
       w -= lost
       // What a slide takes off sideways comes back forward: a drift does not cost everything.
-      f += Math.abs(lost) * 0.42 * Math.sign(f || 1)
+      f += Math.abs(lost) * 0.42 * Math.sign(f !== 0 ? f : 1)
       const k = Math.abs(f) / top0
       const want =
         -go.x *
         spec.turn *
         (kind === 'digger' ? 1 : clamp(k / 0.22, 0, 1)) *
         (1 - 0.4 * Math.min(1, k)) *
-        (kind === 'digger' && f > -0.3 ? 1 : Math.sign(f || 1)) *
+        (kind === 'digger' && f > -0.3 ? 1 : Math.sign(f !== 0 ? f : 1)) *
         (go.hand ? 1.5 : 1)
       this.yr += (want - this.yr) * (1 - Math.exp(-dt * (go.hand ? 6 : 10)))
-      if (go.hop && first && spec.hop) {
-        v.z = Math.max(spec.hop, v.z + spec.hop * 0.75)
+      const hop = spec.hop ?? 0
+      if (go.hop && first && hop !== 0) {
+        v.z = Math.max(hop, v.z + hop * 0.75)
         this.air = 0.1
         p.z += 0.01
         sfx.jump()
@@ -261,19 +302,23 @@ export class Rig {
     this.jam = down && Math.abs(go.y) > 0.3 && Math.abs(f) < 0.4 ? this.jam + dt : Math.max(0, this.jam - dt * 2)
     if (this.jam > 0.3) {
       const dir = Math.sign(go.y)
-      if (go.x) this.h -= go.x * dir * 1.6 * dt
-      if (!this.side) {
-        const nose = (dir > 0 ? this.balls[this.balls.length - 1] : this.balls[0]) + dir * (this.r + 0.14)
+      if (go.x !== 0) {
+        this.h -= go.x * dir * 1.6 * dt
+      }
+      if (this.side === 0) {
+        const nose = (dir > 0 ? this.balls[this.balls.length - 1]! : this.balls[0]!) + dir * (this.r + 0.14)
         const open = (k: number) =>
-          d.solid.free(_a.set(p.x + c * nose - s * k, p.y + s * nose + c * k, p.z + 0.2), 0.13, 0.03)
+          d.solid.free(a_.set(p.x + c * nose - s * k, p.y + s * nose + c * k, p.z + 0.2), 0.13, 0.03)
         this.side = [1, -1].sort(() => Math.random() - 0.5).find((k) => open(k * 0.42) && open(k * 0.3)) ?? 0
       }
-      if (this.side && !go.x) {
+      if (this.side !== 0 && go.x === 0) {
         p.x -= s * this.side * 0.9 * dt
         p.y += c * this.side * 0.9 * dt
         this.h += this.side * dir * 0.5 * dt
       }
-    } else if (this.jam <= 0) this.side = 0
+    } else if (this.jam <= 0) {
+      this.side = 0
+    }
     // Gets nowhere: first the other side, then somebody lifts it onto the road.
     if (Math.abs(go.y) < 0.3 || !down || p.distanceTo(this.mark) > 0.4) {
       this.mark.copy(p)
@@ -281,7 +326,9 @@ export class Rig {
     }
     const was = this.tried
     this.tried += dt
-    if (was < 1.3 && this.tried >= 1.3) this.side = -this.side
+    if (was < 1.3 && this.tried >= 1.3) {
+      this.side = -this.side
+    }
     if (this.tried > 2.6) {
       this.tried = 0
       this.rescue('stuck')
@@ -310,7 +357,9 @@ export class Rig {
       const hit = Math.abs(f)
       v.x *= -0.3
       v.y *= -0.3
-      if (hit > 0.7) d.hit(this, hit)
+      if (hit > 0.7) {
+        d.hit(this, hit)
+      }
       return
     }
     const deep = zm < -1e8
@@ -349,9 +398,15 @@ export class Rig {
     if (this.on === 'water' && !boat && this.air < 0.07) {
       this.wet += dt
       v.multiplyScalar(Math.exp(-dt * 2.4))
-      if (this.wet > 1.3) this.rescue('wet')
-    } else this.wet = 0
-    if (p.z < d.world.part.min.z - 12 || this.air > 5.5) this.rescue('gone')
+      if (this.wet > 1.3) {
+        this.rescue('wet')
+      }
+    } else {
+      this.wet = 0
+    }
+    if (p.z < d.world.part.min.z - 12 || this.air > 5.5) {
+      this.rescue('gone')
+    }
     // Nose and tail.
     const near = (z: number) => (Math.abs(z - zm) < 0.5 ? z : zm)
     const tp = this.air < 0.07 ? Math.atan2(near(zf) - near(zb), l * 2) : clamp(v.z * 0.1, -0.5, 0.4)
@@ -361,7 +416,9 @@ export class Rig {
       const zl = near(d.floor(p.x - s2 * q, p.y + c2 * q, p.z).z)
       const zr = near(d.floor(p.x + s2 * q, p.y - c2 * q, p.z).z)
       this.roll += (Math.atan2(zl - zr, q * 2) - this.roll) * (1 - Math.exp(-dt * 12))
-    } else if (this.air > 0.1) this.roll *= Math.exp(-dt * 2)
+    } else if (this.air > 0.1) {
+      this.roll *= Math.exp(-dt * 2)
+    }
     // Where to go back to.
     this.keep -= dt
     if (
@@ -369,11 +426,13 @@ export class Rig {
       this.air < 0.01 &&
       (boat ? this.on === 'water' : this.on !== 'water') &&
       Math.abs(zf - zb) < 0.12 &&
-      !(this.safe.length && this.safe[this.safe.length - 1].p.distanceTo(p) < 0.5)
+      !(this.safe.length !== 0 && this.safe[this.safe.length - 1]!.p.distanceTo(p) < 0.5)
     ) {
       this.keep = 0.35
       this.safe.push({ p: p.clone(), h: this.h })
-      if (this.safe.length > 8) this.safe.shift()
+      if (this.safe.length > 8) {
+        this.safe.shift()
+      }
     }
   }
   /** Out of the walls, and off them. */
@@ -381,13 +440,15 @@ export class Rig {
     const { p, v, d } = this
     for (const o of this.balls) {
       const [c, s] = [Math.cos(this.h), Math.sin(this.h)]
-      _a.set(p.x + c * o, p.y + s * o, p.z + up + this.r)
-      const [x, y] = [_a.x, _a.y]
-      d.solid.push(_a, this.r, 0.035)
-      d.boxed(_a, this.r)
-      let [dx, dy] = [_a.x - x, _a.y - y]
+      a_.set(p.x + c * o, p.y + s * o, p.z + up + this.r)
+      const [x, y] = [a_.x, a_.y]
+      d.solid.push(a_, this.r, 0.035)
+      d.boxed(a_, this.r)
+      let [dx, dy] = [a_.x - x, a_.y - y]
       const l = Math.hypot(dx, dy)
-      if (l < 1e-4) continue
+      if (l < 1e-4) {
+        continue
+      }
       p.x += dx
       p.y += dy
       dx /= l
@@ -397,8 +458,11 @@ export class Rig {
         v.x -= dx * into * 1.3
         v.y -= dy * into * 1.3
         this.yr += clamp((c * dy - s * dx) * o * -into * 16, -2.2, 2.2)
-        if (-into > 0.9) d.hit(this, -into, x - dx * this.r, y - dy * this.r)
-        else if (-into > 0.15 && Math.random() < 0.3) d.fx.sparks(x - dx * this.r, y - dy * this.r, p.z + 0.08, 1)
+        if (-into > 0.9) {
+          d.hit(this, -into, x - dx * this.r, y - dy * this.r)
+        } else if (-into > 0.15 && Math.random() < 0.3) {
+          d.fx.sparks(x - dx * this.r, y - dy * this.r, p.z + 0.08, 1)
+        }
       }
     }
   }
@@ -432,31 +496,41 @@ export class Rig {
     }
     v.z += (go.up * 3.6 - v.z) * (1 - Math.exp(-dt * 3.2))
     const top = d.world.part.max.z + 46
-    if (p.z > top && v.z > 0) v.z = 0
+    if (p.z > top && v.z > 0) {
+      v.z = 0
+    }
     p.addScaledVector(v, dt)
     for (const o of this.balls) {
       const [c1, s1] = [Math.cos(this.h), Math.sin(this.h)]
-      _a.set(p.x + c1 * o, p.y + s1 * o, p.z + 0.3)
-      _b.copy(_a)
-      d.solid.push(_a, 0.27, 0.05)
-      _b.subVectors(_a, _b)
-      const l = _b.length()
+      a_.set(p.x + c1 * o, p.y + s1 * o, p.z + 0.3)
+      b_.copy(a_)
+      d.solid.push(a_, 0.27, 0.05)
+      b_.subVectors(a_, b_)
+      const l = b_.length()
       if (l > 1e-4) {
-        p.add(_b)
-        _b.divideScalar(l)
-        const into = v.dot(_b)
+        p.add(b_)
+        b_.divideScalar(l)
+        const into = v.dot(b_)
         if (into < 0) {
-          v.addScaledVector(_b, -into * 1.35)
-          if (-into > 1.2 && _b.z < 0.7) d.hit(this, -into)
+          v.addScaledVector(b_, -into * 1.35)
+          if (-into > 1.2 && b_.z < 0.7) {
+            d.hit(this, -into)
+          }
         }
       }
     }
     if (g.z > -1e8 && p.z < g.z) {
       p.z = g.z
-      if (v.z < 0) v.z = 0
-      if (g.what === 'water') p.z += 0.02
+      if (v.z < 0) {
+        v.z = 0
+      }
+      if (g.what === 'water') {
+        p.z += 0.02
+      }
     }
-    if (p.z < d.world.part.min.z - 14) v.z = 3
+    if (p.z < d.world.part.min.z - 14) {
+      v.z = 3
+    }
     this.air = low ? 0 : 1
     this.on = g.what
     this.pitch +=
@@ -466,32 +540,39 @@ export class Rig {
   }
   private ride(dt: number, go: Go) {
     const { spec, d } = this
-    const rail = d.rail!
-    if (go.y > 0) this.f += spec.acc * (1 - this.f / (spec.top * (go.boost && d.fuel > 0 ? 1.3 : 1))) * dt
-    else if (go.y < 0 || go.hand) this.f = Math.max(go.hand ? 0 : -2, this.f - spec.acc * (go.hand ? 2.6 : 1.7) * dt)
-    else this.f *= Math.exp(-dt * 0.1)
+    const rail = must(d.rail, 'rail')
+    if (go.y > 0) {
+      this.f += spec.acc * (1 - this.f / (spec.top * (go.boost && d.fuel > 0 ? 1.3 : 1))) * dt
+    } else if (go.y < 0 || go.hand) {
+      this.f = Math.max(go.hand ? 0 : -2, this.f - spec.acc * (go.hand ? 2.6 : 1.7) * dt)
+    } else {
+      this.f *= Math.exp(-dt * 0.1)
+    }
     // Nobody passes on one rail.
     const others = d.world.sim.transit.rail
-    if (others)
+    if (others) {
       for (const t of others.trains) {
         const gap = (((t.s - 9 * this.step1 - 1.5 - this.s) % rail.len) + rail.len) % rail.len
-        if (gap < 26 && this.f > 0) this.f = Math.min(this.f, Math.max(0, gap * 0.8))
+        if (gap < 26 && this.f > 0) {
+          this.f = Math.min(this.f, Math.max(0, gap * 0.8))
+        }
       }
+    }
     this.s = (this.s + this.f * dt + rail.len) % rail.len
-    const w = this.m.group.getObjectByName('wagons') as InstancedMesh
-    const n = this.m.group.getObjectByName('nose') as InstancedMesh
+    const w = instanced(this.m.group, 'wagons')
+    const n = instanced(this.m.group, 'nose')
     for (let i = 0; i < w.count; i++) {
-      rail.spot(this.s - i * this.step1, _a)
-      rail.spot(this.s - (i + 0.9) * this.step1, _b)
-      const h = Math.atan2(_a.y - _b.y, _a.x - _b.x)
-      _a.add(_b).multiplyScalar(0.5)
-      _a.z = rail.z + 0.12
-      _m.compose(_a, _q.setFromAxisAngle(Z, h), _s)
-      w.setMatrixAt(i, _m)
-      if (!i) {
-        this.p.copy(_a)
+      rail.spot(this.s - i * this.step1, a_)
+      rail.spot(this.s - (i + 0.9) * this.step1, b_)
+      const h = Math.atan2(a_.y - b_.y, a_.x - b_.x)
+      a_.add(b_).multiplyScalar(0.5)
+      a_.z = rail.z + 0.12
+      m_.compose(a_, q_.setFromAxisAngle(Z, h), s_)
+      w.setMatrixAt(i, m_)
+      if (i === 0) {
+        this.p.copy(a_)
         this.h = h
-        n.setMatrixAt(0, _m.compose(_b.set(0.84, 0, 0).applyMatrix4(_m), _q, _s))
+        n.setMatrixAt(0, m_.compose(b_.set(0.84, 0, 0).applyMatrix4(m_), q_, s_))
       }
     }
     w.instanceMatrix.needsUpdate = n.instanceMatrix.needsUpdate = true
@@ -506,9 +587,9 @@ export class Rig {
       this === this.d.rig && run && !run.over && good && !way?.line && Math.abs(good.p.z - this.p.z) > 0.8
         ? { p: good.p.clone(), h: good.h }
         : null
-    const q = up ||
-      (why === 'stuck' && this.kind !== 'boat' && this.kind !== 'heli' && this.d.free(this)) ||
-      this.safe[Math.max(0, this.safe.length - 4)] || { p: this.p.clone(), h: this.h }
+    const q = up ??
+      (why === 'stuck' && this.kind !== 'boat' && this.kind !== 'heli' ? this.d.free(this) : null) ??
+      this.safe[Math.max(0, this.safe.length - 4)] ?? { p: this.p.clone(), h: this.h }
     this.safe = [q]
     this.p.copy(q.p)
     this.p.z += 0.12
@@ -518,19 +599,27 @@ export class Rig {
     this.wet = 0
     this.yr = 0
     this.pitch = this.roll = 0
-    if (this === this.d.rig) this.d.back(why)
+    if (this === this.d.rig) {
+      this.d.back(why)
+    }
   }
   private show(dt: number, go: Go) {
     const { m, spec, kind } = this
     // Its wagons stand where they stand.
-    if (kind === 'train') return
+    if (kind === 'train') {
+      return
+    }
     const g = m.group
     g.position.copy(this.p)
     this.bv += (-this.bounce * 260 - this.bv * 17) * dt
     this.bounce = clamp(this.bounce + this.bv * dt * 6, -0.24, 0.24)
     const boat = kind === 'boat'
-    if (boat && this.on === 'water') g.position.z += Math.sin(this.d.time * 2.2) * 0.012 - 0.01
-    if (this.wet) g.position.z -= Math.min(0.12, this.wet * 0.1)
+    if (boat && this.on === 'water') {
+      g.position.z += Math.sin(this.d.time * 2.2) * 0.012 - 0.01
+    }
+    if (this.wet !== 0) {
+      g.position.z -= Math.min(0.12, this.wet * 0.1)
+    }
     const plane = boat && this.on === 'water' ? clamp(this.f / spec.top, 0, 1) * 0.12 : 0
     g.rotation.set(-this.roll * -1, -this.pitch - plane, this.h)
     const k =
@@ -542,21 +631,27 @@ export class Rig {
       const a = clamp(-this.lean, -0.44, 0.44)
       g.rotation.x += a
       g.position.z += Math.abs(Math.sin(a)) * spec.wid * M * 0.42
-    } else m.body.rotation.x = clamp(-this.lean, -0.65, 0.65)
+    } else {
+      m.body.rotation.x = clamp(-this.lean, -0.65, 0.65)
+    }
     m.body.rotation.y =
       kind === 'heli'
         ? 0
-        : clamp((go.y > 0 ? -0.022 : go.y < 0 && this.f > 0.3 ? 0.035 : 0) * (spec.hop ? 0 : 1), -0.1, 0.1)
+        : clamp((go.y > 0 ? -0.022 : go.y < 0 && this.f > 0.3 ? 0.035 : 0) * ((spec.hop ?? 0) !== 0 ? 0 : 1), -0.1, 0.1)
     m.body.position.z = this.bounce
     // One cylinder.
-    if (kind === 'tuk') m.body.position.z += Math.sin(this.d.time * 52) * 0.012
+    if (kind === 'tuk') {
+      m.body.position.z += Math.sin(this.d.time * 52) * 0.012
+    }
     if (kind === 'digger') {
       const q = this.dig / DIG
-      const down = this.dig
-        ? Math.sin(Math.min(1, q * 1.9) * Math.PI * 0.5) * (q < 0.55 ? 1 : Math.max(0, 1 - (q - 0.55) / 0.35))
-        : 0
-      const curl = this.dig ? clamp((q - 0.4) / 0.2, 0, 1) * clamp((1 - q) / 0.15, 0, 1) : 0
-      const [a1, a2, a3] = ['boom', 'stick', 'bucket'].map((n) => m.body.getObjectByName(n)!)
+      const down =
+        this.dig !== 0
+          ? Math.sin(Math.min(1, q * 1.9) * Math.PI * 0.5) * (q < 0.55 ? 1 : Math.max(0, 1 - (q - 0.55) / 0.35))
+          : 0
+      const curl = this.dig !== 0 ? clamp((q - 0.4) / 0.2, 0, 1) * clamp((1 - q) / 0.15, 0, 1) : 0
+      const arm = (n: string) => must(m.body.getObjectByName(n), n)
+      const [a1, a2, a3] = [arm('boom'), arm('stick'), arm('bucket')]
       const e = 1 - Math.exp(-dt * 14)
       a1.rotation.y += (-0.12 + down * 0.62 - a1.rotation.y) * e
       a2.rotation.y += (0.62 - down * 0.72 + curl * 0.5 - a2.rotation.y) * e
@@ -565,32 +660,45 @@ export class Rig {
     }
     for (const w of m.rolls) {
       w.o.rotation.y += (this.f * dt) / (w.r * M)
-      if (w.front) w.o.parent!.rotation.z += (-go.x * 0.42 - w.o.parent!.rotation.z) * (1 - Math.exp(-dt * 12))
+      if (w.front) {
+        must(w.o.parent, 'parent').rotation.z +=
+          (-go.x * 0.42 - must(w.o.parent, 'parent').rotation.z) * (1 - Math.exp(-dt * 12))
+      }
     }
     for (const w of m.spins) {
-      if (kind === 'heli' && w.v === 24) w.o.rotation.z += dt * w.v
-      else w.o.rotation.y += dt * w.v
+      if (kind === 'heli' && w.v === 24) {
+        w.o.rotation.z += dt * w.v
+      } else {
+        w.o.rotation.y += dt * w.v
+      }
     }
-    if (m.stop) m.stop.visible = (go.y < 0 && this.f > 0.1) || go.hand
+    if (m.stop) {
+      m.stop.visible = (go.y < 0 && this.f > 0.1) || go.hand
+    }
     if (m.doll) {
       m.doll.speed = 0
       m.doll.pose = kind === 'boat' || kind === 'digger' || kind === 'tuk' ? 'sit' : 'ride'
       m.doll.step(dt)
     }
-    if (kind === 'ambulance')
+    if (kind === 'ambulance') {
       for (const i of [0, 1]) {
         const o = m.body.getObjectByName(`flash${i}`)
-        if (o) o.visible = (this.d.time * 2.6) % 1 < 0.5 === (i === 0)
+        if (o) {
+          o.visible = (this.d.time * 2.6) % 1 < 0.5 === (i === 0)
+        }
       }
+    }
     if (this.beam) {
       const n = this.d.world.u.uNight.value
       this.beam.visible = n > 0.1 && this.air < 0.3
-      ;(this.beam.material as MeshBasicMaterial).color.setScalar(n * 1.2)
+      this.beam.material.color.setScalar(n * 1.2)
     }
   }
   end() {
     this.m.group.removeFromParent()
-    if (this.beam) (this.beam.material as MeshBasicMaterial).dispose()
+    if (this.beam) {
+      this.beam.material.dispose()
+    }
     this.m.end()
     drop(this.m.group)
   }

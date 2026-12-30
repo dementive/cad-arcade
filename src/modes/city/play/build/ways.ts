@@ -1,5 +1,5 @@
-import { type Biome } from '../../biomes/biome'
-import { type Way } from './item'
+import type { Biome } from '../../biomes/biome'
+import type { Way } from './item'
 import { type Mason, hash, type V3 } from './mason'
 import { M } from './matter'
 import { country } from './style'
@@ -49,24 +49,24 @@ export const STEP = 0.28
 /** Points by hand, made even and smooth. */
 export const even = (pts: Array<number>, step = STEP): Array<[number, number]> => {
   let p: Array<[number, number]> = []
-  for (let i = 0; i < pts.length; i += 2) p.push([pts[i], pts[i + 1]])
+  for (let i = 0; i < pts.length; i += 2) p.push([pts[i]!, pts[i + 1]!])
   if (p.length > 2)
     for (let r = 0; r < 2; r++) {
-      const q: Array<[number, number]> = [p[0]]
+      const q: Array<[number, number]> = [p[0]!]
       for (let i = 0; i + 1 < p.length; i++) {
-        const [a, b] = [p[i], p[i + 1]]
+        const [a, b] = [p[i]!, p[i + 1]!]
         q.push(
           [a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25],
           [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75],
         )
       }
-      q.push(p[p.length - 1])
+      q.push(p[p.length - 1]!)
       p = q
     }
-  const out: Array<[number, number]> = [p[0]]
+  const out: Array<[number, number]> = [p[0]!]
   let left = step
   for (let i = 0; i + 1 < p.length; i++) {
-    let [a, b] = [p[i], p[i + 1]]
+    let [a, b] = [p[i]!, p[i + 1]!]
     let l = Math.hypot(b[0] - a[0], b[1] - a[1])
     while (l >= left) {
       const t = left / l
@@ -77,7 +77,7 @@ export const even = (pts: Array<number>, step = STEP): Array<[number, number]> =
     }
     left -= l
   }
-  const [e, f] = [out[out.length - 1], p[p.length - 1]]
+  const [e, f] = [out[out.length - 1]!, p[p.length - 1]!]
   if (Math.hypot(e[0] - f[0], e[1] - f[1]) > step * 0.4) out.push(f)
   return out
 }
@@ -112,31 +112,31 @@ export const survey = (w: Way, lay: Lay): Course => {
   if (w.kind !== 'path') return c
   // Buildings first: a line that ends in one ends at its door, one that comes out again goes through.
   let [a, b] = [0, n - 1]
-  while (a < n && steps[a].in >= 0) a++
-  while (b > a && steps[b].in >= 0) b--
+  while (a < n && steps[a]!.in >= 0) a++
+  while (b > a && steps[b]!.in >= 0) b--
   if (a >= n || b - a < 1) return c
   for (const first of [true, false]) {
     const i = first ? a : b
-    const s = steps[i]
+    const s = steps[i]!
     const near = (first ? a > 0 : b < n - 1) ? lay.inside(s.x, s.y, STEP * 1.6) : lay.inside(s.x, s.y, 0.62)
     if (near?.doors) c.ends.push({ id: near.id, x: s.x, y: s.y, first })
   }
   for (let i = a; i < b; i++)
-    if (steps[i].in >= 0) {
+    if (steps[i]!.in >= 0) {
       let j = i
-      while (j < b && steps[j].in === steps[i].in) j++
-      c.through.push({ id: steps[i].in, ax: steps[i - 1].x, ay: steps[i - 1].y, bx: steps[j].x, by: steps[j].y })
+      while (j < b && steps[j]!.in === steps[i]!.in) j++
+      c.through.push({ id: steps[i]!.in, ax: steps[i - 1]!.x, ay: steps[i - 1]!.y, bx: steps[j]!.x, by: steps[j]!.y })
       for (let q = i; q < j; q++) {
         const t = (q - i + 1) / (j - i + 1)
-        steps[q].z = steps[i - 1].z * (1 - t) + steps[j].z * t
-        steps[q].dry = true
+        steps[q]!.z = steps[i - 1]!.z * (1 - t) + steps[j]!.z * t
+        steps[q]!.dry = true
       }
       i = j
     }
   // Then the ground: as long as one can walk it is a path.
-  const can = (i: number, j: number) => steps[j].dry && Math.abs(steps[j].z - steps[i].z) < 0.5
+  const can = (i: number, j: number) => steps[j]!.dry && Math.abs(steps[j]!.z - steps[i]!.z) < 0.5
   let from = a
-  while (from < b && !steps[from].dry) from++
+  while (from < b && !steps[from]!.dry) from++
   if (from > a && from < b) c.stretches.push({ kind: 'pier', from: a, to: from })
   let i = from
   const put = (kind: Stretch['kind'], p: number, q: number) => {
@@ -148,32 +148,32 @@ export const survey = (w: Way, lay: Lay): Course => {
       continue
     }
     put('path', from, i)
-    const z = steps[i].z
+    const z = steps[i]!.z
     // Over there, at about the same height?
     let j = i + 1
     while (
       j <= b &&
-      !(steps[j].dry && Math.abs(steps[j].z - z) < 0.7 + (j - i) * STEP * 0.16 && (j === b || can(j, j + 1)))
+      !(steps[j]!.dry && Math.abs(steps[j]!.z - z) < 0.7 + (j - i) * STEP * 0.16 && (j === b || can(j, j + 1)))
     )
       j++
     // Or is there somewhere to stand below, or above?
     let q = i + 1
-    while (q < b && !(steps[q].dry && can(q, q + 1))) q++
-    const flat = steps[q] && steps[q].dry && steps[q].z > -Infinity
+    while (q < b && !(steps[q]!.dry && can(q, q + 1))) q++
+    const flat = steps[q] && steps[q]!.dry && steps[q]!.z > -Infinity
     const wet = steps.slice(i + 1, Math.min(q, b) + 1).some((s) => !s.dry && s.z > -Infinity)
     if (j <= b && (j - i) * STEP < 46) {
       put('bridge', i, j)
       from = i = j
       continue
     }
-    if (flat && Math.abs(steps[q].z - z) < 60 && (q - i) * STEP < 6 && !wet) {
-      const high = Math.abs(steps[q].z - z)
+    if (flat && Math.abs(steps[q]!.z - z) < 60 && (q - i) * STEP < 6 && !wet) {
+      const high = Math.abs(steps[q]!.z - z)
       if (high < 4.6) {
         // A flight straight on: it begins far enough out to be walked.
         const run = Math.ceil((high * 1.15) / STEP)
-        if (steps[q].z < z) {
+        if (steps[q]!.z < z) {
           let e = Math.min(b, i + run)
-          while (e > q && !(steps[e].dry && Math.abs(steps[e].z - steps[q].z) < 0.6)) e--
+          while (e > q && !(steps[e]!.dry && Math.abs(steps[e]!.z - steps[q]!.z) < 0.6)) e--
           put('stairs', i, e)
           from = i = e
         } else {
@@ -194,24 +194,24 @@ export const survey = (w: Way, lay: Lay): Course => {
     }
     // Nothing but water, or nothing at all: as far as it was drawn, on piles.
     let e = i
-    while (e < b && steps[e + 1].z > -Infinity && Math.abs(steps[e + 1].z - z) < 3 && !steps[e + 1].dry) e++
+    while (e < b && steps[e + 1]!.z > -Infinity && Math.abs(steps[e + 1]!.z - z) < 3 && !steps[e + 1]!.dry) e++
     if (e > i) put('pier', i, e)
     from = i = b
   }
   put('path', from, b)
   // How high one walks.
   for (const s of c.stretches) {
-    const [p, q] = [steps[s.from], steps[s.to]]
+    const [p, q] = [steps[s.from]!, steps[s.to]!]
     const m = s.to - s.from
     if (s.kind === 'path') {
-      for (let e = s.from; e <= s.to; e++) c.walk[e] = steps[e].z + 0.05
+      for (let e = s.from; e <= s.to; e++) c.walk[e] = steps[e]!.z + 0.05
       continue
     }
     for (let e = s.from; e <= s.to; e++) {
       const t = (e - s.from) / m
       c.walk[e] =
         s.kind === 'pier'
-          ? Math.max(p.dry ? p.z : q.z, steps[Math.min(s.to, s.from + 1)].z + 0.2)
+          ? Math.max(p.dry ? p.z : q.z, steps[Math.min(s.to, s.from + 1)]!.z + 0.2)
           : p.z + (q.z - p.z) * t + 0.06 + (s.kind === 'bridge' ? arched(m * STEP) * 4 * t * (1 - t) : 0)
     }
   }
@@ -237,7 +237,7 @@ const tone = (b: Biome) =>
 
 /** Which way the line goes at a step. */
 export const dirAt = (s: Array<Step>, i: number): [number, number] => {
-  const [a, b] = [s[Math.max(0, i - 1)], s[Math.min(s.length - 1, i + 1)]]
+  const [a, b] = [s[Math.max(0, i - 1)]!, s[Math.min(s.length - 1, i + 1)]!]
   const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
   return [(b.x - a.x) / l, (b.y - a.y) / l]
 }
@@ -265,13 +265,13 @@ export const path = (k: Mason, w: Way, c: Course, lay: Lay) => {
       continue
     }
     // Cobbles, a hand wide at the edge more or less, and steps where it is steep.
-    const biome = lay.biome(steps[s.from].x, steps[s.from].y)
+    const biome = lay.biome(steps[s.from]!.x, steps[s.from]!.y)
     const color = tone(biome)
     const wild =
       biome === 'jungle' || biome === 'swamp' || biome === 'redwood' || biome === 'savanna' || biome === 'desert'
     const code = wild ? M.gravel : M.cobble
     const side = (i: number, q: number): V3 => {
-      const p = steps[i]
+      const p = steps[i]!
       const d = dirAt(steps, i)
       const e =
         half *
@@ -283,7 +283,7 @@ export const path = (k: Mason, w: Way, c: Course, lay: Lay) => {
     }
     const rows = [-1, -0.55, 0, 0.55, 1]
     for (let i = s.from; i < s.to; i++) {
-      const [p, q] = [steps[i], steps[i + 1]]
+      const [p, q] = [steps[i]!, steps[i + 1]!]
       if (i % 4 === 0 || i === s.from) k.piece(`p${si}${Math.floor(i / 4)}`, p.x, p.y, p.z, (i - s.from) * 0.012)
       const grade = Math.abs(q.z - p.z) / STEP
       if (grade > 0.42) {
@@ -307,13 +307,18 @@ export const path = (k: Mason, w: Way, c: Course, lay: Lay) => {
       k.of(code, color)
       const v = i * STEP
       for (let r = 0; r + 1 < rows.length; r++) {
-        const [a, b, e, f] = [side(i, rows[r + 1]), side(i, rows[r]), side(i + 1, rows[r]), side(i + 1, rows[r + 1])]
+        const [a, b, e, f] = [
+          side(i, rows[r + 1]!),
+          side(i, rows[r]!),
+          side(i + 1, rows[r]!),
+          side(i + 1, rows[r + 1]!),
+        ]
         k.quad(
           b,
           e,
           f,
           a,
-          [rows[r] * half, v, rows[r] * half, v + STEP, rows[r + 1] * half, v + STEP, rows[r + 1] * half, v],
+          [rows[r]! * half, v, rows[r]! * half, v + STEP, rows[r + 1]! * half, v + STEP, rows[r + 1]! * half, v],
           [0, 0, 1],
         )
       }
@@ -323,7 +328,7 @@ export const path = (k: Mason, w: Way, c: Course, lay: Lay) => {
           const r = hash(i * 7 + e, w.seed)
           const [x, y, z] = side(i, e * 1.02)
           if (r < 0.3)
-            k.of(M.stone, STONES[i % 3]).ball(x, y, z - 0.01, 0.07 + r * 0.12, 0.06 + r * 0.1, 0.05, 0.5, i, 5)
+            k.of(M.stone, STONES[i % 3]!).ball(x, y, z - 0.01, 0.07 + r * 0.12, 0.06 + r * 0.1, 0.05, 0.5, i, 5)
           else if (r > 0.86) k.leaves(x, y, z + 0.02, 0.09, 0.09, 0.06, 9, 0.055, i + w.seed, country(biome).green)
         }
     }
@@ -331,7 +336,7 @@ export const path = (k: Mason, w: Way, c: Course, lay: Lay) => {
     const every = 21
     for (let i = s.from + 8 + Math.floor(g(1) * 6); i < s.to - 4; i += every) {
       const e = (Math.floor(i / every) + w.id) % 2 ? 1 : -1
-      const p = steps[i]
+      const p = steps[i]!
       const d = dirAt(steps, i)
       const [x, y] = [p.x - d[1] * e * (half + 0.17), p.y + d[0] * e * (half + 0.17)]
       const h = lay.at(x, y)

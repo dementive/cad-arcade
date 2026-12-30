@@ -1,9 +1,10 @@
 /** Names, jobs, thoughts and other words for the people and buildings of the town, picked with seeded dice. */
+import { must } from '../../../core/must'
 import { cards } from '../plan/lore'
 import type { IconName, Tone } from '../../../core/icons'
 
 type R = { next: () => number }
-const pick = <T>(r: R, list: ReadonlyArray<T>): T => list[Math.floor(r.next() * list.length)]
+const pick = <T>(r: R, list: ReadonlyArray<T>): T => list[Math.floor(r.next() * list.length)]!
 
 const FIRST = [
   'Mitch',
@@ -334,35 +335,37 @@ export const street = (r: R) =>
 
 export interface Card {
   icon: IconName
-  tone?: Tone
+  tone?: Tone | undefined
   title: string
   sub: string
   text: string
   /** What the part has to do with it. */
-  why?: string
+  why?: string | undefined
   /** What is going on right now; asked again and again. */
-  live?: () => string
-  lives?: string
-  works?: string
-  follow?: boolean
+  live?: (() => string) | undefined
+  lives?: string | undefined
+  works?: string | undefined
+  follow?: boolean | undefined
   /** A joke about what `live` says. */
-  aside?: () => string
+  aside?: (() => string) | undefined
   /** Their day: when, what, and whether it is over. */
-  day?: () => Array<{
-    from: number
-    to: number
-    at: string
-    text: string
-    kind: string
-    state: 'done' | 'now' | 'going' | 'later'
-  }>
+  day?:
+    | (() => Array<{
+        from: number
+        to: number
+        at: string
+        text: string
+        kind: string
+        state: 'done' | 'now' | 'going' | 'later'
+      }>)
+    | undefined
 }
 const roll = (id: number, salt: number) => {
   let h = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(salt + 7, 0x85ebca6b)
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296
 }
-const from = <T>(id: number, salt: number, list: ReadonlyArray<T>): T => list[Math.floor(roll(id, salt) * list.length)]
+const from = <T>(id: number, salt: number, list: ReadonlyArray<T>): T => list[Math.floor(roll(id, salt) * list.length)]!
 const AGAIN = [
   'You again. Hello. You have something in your teeth. It is a tree.',
   'We spoke already. I have told everyone. Nobody believes me.',
@@ -372,7 +375,7 @@ const AGAIN = [
 /** Somebody's name. Those who live together share the second half. */
 export const named = (id: number, family: number) => `${from(id, 2, FIRST)} ${from(family, 3, LAST)}`
 /** The same person looks the same every time; what they say changes. */
-export const citizen = (id: number, panic: boolean, local: string | null, times: number): Card => ({
+export const citizen = (id: number, panic: boolean, local: string | null | undefined, times: number): Card => ({
   icon: from(id, 1, [
     'wrench',
     'screwdriver',
@@ -401,8 +404,8 @@ export const citizen = (id: number, panic: boolean, local: string | null, times:
         'SAVE THE GOOD PARALLELS',
         'THIS IS WHY WE HAVE A DOOR',
       ])
-    : times
-      ? AGAIN[Math.min(times - 1, AGAIN.length - 1)]
+    : times !== 0
+      ? AGAIN[Math.min(times - 1, AGAIN.length - 1)]!
       : (local ?? from(id, 6, THOUGHTS)),
 })
 export const BUS_LINES = ['G54', 'G41', 'M30', 'M6', 'T1', 'G28', 'M08', '3+2', 'N4710']
@@ -422,10 +425,14 @@ export const BUS_ENDS = [
 export const driver = (id: number, kind: string): Card => ({
   icon:
     (
-      { bus: 'bus', taxi: 'taxi', van: 'van', lorry: 'truck', ambulance: 'ambulance', bike: 'bicycle' } as Record<
-        string,
-        IconName
-      >
+      {
+        bus: 'bus',
+        taxi: 'taxi',
+        van: 'van',
+        lorry: 'truck',
+        ambulance: 'ambulance',
+        bike: 'bicycle',
+      } satisfies Record<string, IconName>
     )[kind] ?? 'car',
   title: kind === 'bus' ? `Bus ${from(id, 1, BUS_LINES)} to ${from(id, 2, BUS_ENDS)}` : from(id, 1, CARS),
   sub: `Driven by ${from(id, 3, FIRST)} ${from(id, 4, LAST)}`,
@@ -443,30 +450,32 @@ export const home = (id: number, name: string, cliff: boolean, times: number): C
   icon: cliff ? 'person-simple-hike' : 'house',
   title: name,
   sub: from(id, 1, HOUSEHOLD),
-  text: times
-    ? POKED[Math.min(times - 1, POKED.length - 1)]
-    : cliff
-      ? from(id, 2, [
-          'Great light. Terrible for frisbee.',
-          'The mailman resigned. By falling.',
-          'Do not sleepwalk.',
-          'The front step is a long one.',
-          'Soup is served quickly here, before it leaves.',
-          'All the pictures hang straight. From the ceiling.',
-        ])
-      : from(id, 2, HOME_NOTES),
+  text:
+    times !== 0
+      ? POKED[Math.min(times - 1, POKED.length - 1)]!
+      : cliff
+        ? from(id, 2, [
+            'Great light. Terrible for frisbee.',
+            'The mailman resigned. By falling.',
+            'Do not sleepwalk.',
+            'The front step is a long one.',
+            'Soup is served quickly here, before it leaves.',
+            'All the pictures hang straight. From the ceiling.',
+          ])
+        : from(id, 2, HOME_NOTES),
 })
 export const office = (id: number, name: string, times: number): Card => ({
   icon: 'building-office',
   title: from(id, 1, OFFICES),
   sub: name,
-  text: times
-    ? [
-        'Reception asks if you have an appointment.',
-        'Your visitor badge is ready. It is one tenth of a millimeter wide.',
-        'They have promoted you so you will stop.',
-      ][Math.min(times - 1, 2)]
-    : from(id, 2, OFFICE_NOTES),
+  text:
+    times !== 0
+      ? [
+          'Reception asks if you have an appointment.',
+          'Your visitor badge is ready. It is one tenth of a millimeter wide.',
+          'They have promoted you so you will stop.',
+        ][Math.min(times - 1, 2)]!
+      : from(id, 2, OFFICE_NOTES),
 })
 const SHOPS = [
   'The Daily Grind',
@@ -519,13 +528,14 @@ export const shop = (id: number, name: string, times: number): Card => ({
   icon: 'storefront',
   title: from(id, 1, SHOPS),
   sub: name,
-  text: times
-    ? [
-        'You are blocking the daylight. All of it.',
-        'If you buy something you may stay.',
-        'We called security. Security is also 0.1 tall.',
-      ][Math.min(times - 1, 2)]
-    : from(id, 2, SHOP_NOTES),
+  text:
+    times !== 0
+      ? [
+          'You are blocking the daylight. All of it.',
+          'If you buy something you may stay.',
+          'We called security. Security is also 0.1 tall.',
+        ][Math.min(times - 1, 2)]!
+      : from(id, 2, SHOP_NOTES),
 })
 /** Nobody lives here. */
 export const bare = (at: { x: number; y: number; z: number }, times: number): Card => ({
@@ -544,7 +554,7 @@ export const bare = (at: { x: number; y: number; z: number }, times: number): Ca
     'Somebody has scratched “J.T. loves 6061” here.',
     'Ideal for a picnic, a plaque or a counterbore.',
     'You are now the only fingerprint for miles.',
-  ][times % 11],
+  ][times % 11]!,
 })
 export const landmark = (name: string, times = 0): Card => {
   const more = [
@@ -556,12 +566,12 @@ export const landmark = (name: string, times = 0): Card => {
     icon: 'map-pin',
     title: name,
     sub:
-      times && times < more.length - REVIEWS.length
+      times !== 0 && times < more.length - REVIEWS.length
         ? 'Landmark. There is a second plaque'
-        : times
+        : times !== 0
           ? 'Landmark. From the visitors’ book'
           : 'Landmark',
-    text: more[times % more.length],
+    text: more[times % more.length]!,
   }
 }
 const REVIEWS = [
@@ -711,104 +721,109 @@ export const NEWS = [
   'City to go paperless. Printer hired to announce it',
 ]
 /** Everywhere that is not a home, an office or a shop: the sign over the door, then what is behind it. */
-const PLACES: Record<string, { icon: IconName; tone?: Tone; names: Array<string>; notes: Array<string> }> = {
-  cafe: {
-    icon: 'coffee',
-    names: [
-      'M00 Coffee',
-      'The M01',
-      'Blind Hole Bistro',
-      'Scallop Height, Seafood',
-      'Chip Load, Fish Bar',
-      'Traveler’s Rest',
-      'The Fifth Axis',
-      'Shim Sum',
-      'The Drip Tray',
-    ],
-    notes: [
-      'Soup of the day: 8%.',
-      'Specials: rack of parallels, slow-tempered, with a peck of pepper.',
-      'Pie chart. It is a chart of pies. All of them in tolerance.',
-      'Steak done to 58 Rockwell. Ask for it annealed.',
-      'Pub trivia Thursday. Round one is always the bore gauge.',
-      'Pancakes: flat within 0.05, stack toleranced separately.',
-      'Tip: the menu is not to scale.',
-      'The chef deburrs the peas by hand.',
-    ],
-  },
-  school: {
-    icon: 'graduation-cap',
-    names: ['Tolerance Primary School', 'Kerf Grammar', 'St Datum’s', 'Second Op Secondary'],
-    notes: [
-      'Today: long division, short retraction.',
-      'Class photo: 30 nominal.',
-      'The bell is a dropped wrench. It works.',
-      'Lost property: nineteen hats, one 10 mm. No, now nineteen hats.',
-      'Head teacher marks in red, then in concentric circles.',
-    ],
-  },
-  factory: {
-    icon: 'factory',
-    names: [
-      'Washer Works No. 1',
-      'Acme Steel-ish',
-      'Slightly Smaller Parts Ltd',
-      'Overhang & Sons',
-      'Burr & Son, Deburring',
-    ],
-    notes: [
-      'Makes the machine that makes the box the machine came in.',
-      'Three shifts. The third one denies it.',
-      'Certified to a standard. They are finding out which.',
-      'Good parts out of the front door. Lessons out of the back.',
-    ],
-  },
-  civic: {
-    icon: 'bank',
-    names: ['City Hall', 'Department of Datums', 'Tool Crib Library', 'Police, Runout Division'],
-    notes: [
-      'Take a number. The numbers go to three places.',
-      'Form 27B is out of date. So is the form to say so.',
-      'The clerk will see you in due course, ±1 day.',
-      'Overdue books are reground and returned a little smaller.',
-    ],
-  },
-  fun: {
-    icon: 'pinwheel',
-    tone: 'violet',
-    names: ['Borescope Cinema', 'Vise Yoga', 'Case Hardened Gym', 'Backlash Bowling'],
-    notes: [
-      'Tonight: He Said Four Hours. Running time: eleven.',
-      'Everybody leaves slightly dizzy and concentric.',
-      'Members only. Membership is a feeling.',
-      'Every ball drifts left. House rule.',
-    ],
-  },
-  farm: {
-    icon: 'grains',
-    tone: 'gold',
-    names: ['Swarf Acre', 'Upper Limit Farm', 'Knurl Meadow'],
-    notes: [
-      'Rows at 0.8 stepover. Zigzag, the old way.',
-      'Eggs graded with a ring gauge. Hen has complained.',
-      'Cows face the datum when it is going to rain.',
-    ],
-  },
-  station: {
-    icon: 'train-regional',
-    names: ['Datum A Junction', 'Bore Halt', 'Z Return'],
-    notes: [
-      'Trains leave on time. Which time is on the drawing.',
-      'The next announcement will be a correction to this one.',
-      'Elevator out of order. Elevator says it is a sequencing problem.',
-      'Platform 3+2.',
-    ],
-  },
-}
+const PLACES: Record<string, { icon: IconName; tone?: Tone | undefined; names: Array<string>; notes: Array<string> }> =
+  {
+    cafe: {
+      icon: 'coffee',
+      names: [
+        'M00 Coffee',
+        'The M01',
+        'Blind Hole Bistro',
+        'Scallop Height, Seafood',
+        'Chip Load, Fish Bar',
+        'Traveler’s Rest',
+        'The Fifth Axis',
+        'Shim Sum',
+        'The Drip Tray',
+      ],
+      notes: [
+        'Soup of the day: 8%.',
+        'Specials: rack of parallels, slow-tempered, with a peck of pepper.',
+        'Pie chart. It is a chart of pies. All of them in tolerance.',
+        'Steak done to 58 Rockwell. Ask for it annealed.',
+        'Pub trivia Thursday. Round one is always the bore gauge.',
+        'Pancakes: flat within 0.05, stack toleranced separately.',
+        'Tip: the menu is not to scale.',
+        'The chef deburrs the peas by hand.',
+      ],
+    },
+    school: {
+      icon: 'graduation-cap',
+      names: ['Tolerance Primary School', 'Kerf Grammar', 'St Datum’s', 'Second Op Secondary'],
+      notes: [
+        'Today: long division, short retraction.',
+        'Class photo: 30 nominal.',
+        'The bell is a dropped wrench. It works.',
+        'Lost property: nineteen hats, one 10 mm. No, now nineteen hats.',
+        'Head teacher marks in red, then in concentric circles.',
+      ],
+    },
+    factory: {
+      icon: 'factory',
+      names: [
+        'Washer Works No. 1',
+        'Acme Steel-ish',
+        'Slightly Smaller Parts Ltd',
+        'Overhang & Sons',
+        'Burr & Son, Deburring',
+      ],
+      notes: [
+        'Makes the machine that makes the box the machine came in.',
+        'Three shifts. The third one denies it.',
+        'Certified to a standard. They are finding out which.',
+        'Good parts out of the front door. Lessons out of the back.',
+      ],
+    },
+    civic: {
+      icon: 'bank',
+      names: ['City Hall', 'Department of Datums', 'Tool Crib Library', 'Police, Runout Division'],
+      notes: [
+        'Take a number. The numbers go to three places.',
+        'Form 27B is out of date. So is the form to say so.',
+        'The clerk will see you in due course, ±1 day.',
+        'Overdue books are reground and returned a little smaller.',
+      ],
+    },
+    fun: {
+      icon: 'pinwheel',
+      tone: 'violet',
+      names: ['Borescope Cinema', 'Vise Yoga', 'Case Hardened Gym', 'Backlash Bowling'],
+      notes: [
+        'Tonight: He Said Four Hours. Running time: eleven.',
+        'Everybody leaves slightly dizzy and concentric.',
+        'Members only. Membership is a feeling.',
+        'Every ball drifts left. House rule.',
+      ],
+    },
+    farm: {
+      icon: 'grains',
+      tone: 'gold',
+      names: ['Swarf Acre', 'Upper Limit Farm', 'Knurl Meadow'],
+      notes: [
+        'Rows at 0.8 stepover. Zigzag, the old way.',
+        'Eggs graded with a ring gauge. Hen has complained.',
+        'Cows face the datum when it is going to rain.',
+      ],
+    },
+    station: {
+      icon: 'train-regional',
+      names: ['Datum A Junction', 'Bore Halt', 'Z Return'],
+      notes: [
+        'Trains leave on time. Which time is on the drawing.',
+        'The next announcement will be a correction to this one.',
+        'Elevator out of order. Elevator says it is a sequencing problem.',
+        'Platform 3+2.',
+      ],
+    },
+  }
 export const place = (use: string, id: number, name: string, times: number): Card => {
-  const p = PLACES[use] ?? PLACES.civic
+  const p = PLACES[use] ?? must(PLACES.civic, 'civic place')
   return { icon: p.icon, title: from(id, 1, p.names), sub: name, text: from(id, 2 + times, p.notes) }
 }
 /** For the sign over the door, the same one the card names. */
 export const doorName = (use: string, id: number) =>
-  from(id, 1, use === 'shop' ? SHOPS : use === 'office' ? OFFICES : (PLACES[use] ?? PLACES.civic).names)
+  from(
+    id,
+    1,
+    use === 'shop' ? SHOPS : use === 'office' ? OFFICES : (PLACES[use] ?? must(PLACES.civic, 'civic place')).names,
+  )

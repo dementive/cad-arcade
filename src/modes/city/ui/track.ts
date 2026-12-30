@@ -3,6 +3,7 @@
  * place is looked for once, with the places before and after in mind, and then it is all ironed out. What is left while it runs is to read off where to be. So nothing
  * flicks: it rises before the tunnel, not in it, and posts, wires and leaves are no reason to go anywhere.
  */
+import { must } from '../../../core/must'
 import { Vector3 } from 'three'
 import { THIN, turned } from './lens'
 import { atOnce, pace, type Steps } from '../plan/pace'
@@ -30,41 +31,49 @@ const TURN = STATES.map((q) =>
 
 export class Track {
   readonly len: number
-  private n: number
-  private h: number
-  private x: Float64Array
-  private y: Float64Array
+  private readonly n: number
+  private readonly h: number
+  private readonly x: Float64Array
+  private readonly y: Float64Array
   /** Which way it goes, counted on all the way round. */
-  private yaw: Float64Array
+  private readonly yaw: Float64Array
   private side = new Float64Array(0)
   private up = new Float64Array(0)
   private near = new Float64Array(0)
-  private raw: [Float64Array, Float64Array]
+  private readonly raw: [Float64Array, Float64Array]
   /** Once round, in radians. */
-  private once: number
+  private readonly once: number
   /** How many bits of the way are blocked all the same. */
   blocked = 0
-  constructor(
-    readonly solid: Solid,
-    readonly path: ReadonlyArray<readonly [number, number]>,
-    readonly z: number,
-    readonly far = 9.5,
-    readonly lift = 0.75,
-  ) {
+  readonly solid: Solid
+  readonly path: ReadonlyArray<readonly [number, number]>
+  readonly z: number
+  readonly far: number
+  readonly lift: number
+  constructor(solid: Solid, path: ReadonlyArray<readonly [number, number]>, z: number, far = 9.5, lift = 0.75) {
+    this.solid = solid
+    this.path = path
+    this.z = z
+    this.far = far
+    this.lift = lift
     const at = [0]
-    for (let i = 1; i <= path.length; i++)
+    for (let i = 1; i <= path.length; i++) {
       at.push(
-        at[i - 1] + Math.hypot(path[i % path.length][0] - path[i - 1][0], path[i % path.length][1] - path[i - 1][1]),
+        at[i - 1]! +
+          Math.hypot(path[i % path.length]![0] - path[i - 1]![0], path[i % path.length]![1] - path[i - 1]![1]),
       )
-    this.len = at[path.length]
+    }
+    this.len = at[path.length]!
     const n = (this.n = Math.max(16, Math.round(this.len / 2)))
     const h = (this.h = this.len / n)
     const [x, y] = [new Float64Array(n), new Float64Array(n)]
     for (let i = 0, k = 0; i < n; i++) {
       const s = i * h
-      while (k < path.length - 1 && at[k + 1] < s) k++
-      const t = (s - at[k]) / (at[k + 1] - at[k] || 1)
-      const [a, b] = [path[k], path[(k + 1) % path.length]]
+      while (k < path.length - 1 && at[k + 1]! < s) {
+        k++
+      }
+      const t = (s - at[k]!) / (at[k + 1]! - at[k]! !== 0 ? at[k + 1]! - at[k]! : 1)
+      const [a, b] = [path[k]!, path[(k + 1) % path.length]!]
       x[i] = a[0] + (b[0] - a[0]) * t
       y[i] = a[1] + (b[1] - a[1]) * t
     }
@@ -75,10 +84,10 @@ export class Track {
     const [back, on] = [Math.max(1, Math.round(5 / h)), Math.max(1, Math.round(9 / h))]
     for (let i = 0; i < n; i++) {
       const [a, b] = [(i - back + n) % n, (i + on) % n]
-      const w = Math.atan2(this.y[b] - this.y[a], this.x[b] - this.x[a])
-      yaw[i] = i ? yaw[i - 1] + turned(w - yaw[i - 1]) : w
+      const w = Math.atan2(this.y[b]! - this.y[a]!, this.x[b]! - this.x[a]!)
+      yaw[i] = i !== 0 ? yaw[i - 1]! + turned(w - yaw[i - 1]!) : w
     }
-    this.once = Math.round((yaw[n - 1] + turned(yaw[0] - yaw[n - 1]) - yaw[0]) / (Math.PI * 2)) * Math.PI * 2
+    this.once = Math.round((yaw[n - 1]! + turned(yaw[0]! - yaw[n - 1]!) - yaw[0]!) / (Math.PI * 2)) * Math.PI * 2
     this.yaw = iron(yaw, 5 / h, this.once)
     this.raw = [x, y]
   }
@@ -93,27 +102,35 @@ export class Track {
     let least = Infinity
     ;[this.side, this.up, this.near] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)]
     for (const w of [9, 6, 4]) {
-      const now = [
+      const now: [Float64Array<ArrayBuffer>, Float64Array<ArrayBuffer>, Float64Array<ArrayBuffer>] = [
         iron(
-          Float64Array.from(line, (q) => STATES[q].a * out),
+          Float64Array.from(line, (q) => STATES[q]!.a * out),
           w / h,
         ),
         iron(
-          Float64Array.from(line, (q) => STATES[q].p),
+          Float64Array.from(line, (q) => STATES[q]!.p),
           w / h,
         ),
         iron(
-          Float64Array.from(line, (q) => STATES[q].f),
+          Float64Array.from(line, (q) => STATES[q]!.f),
           w / h,
         ),
       ]
-      const was = [this.side, this.up, this.near]
+      const was: [Float64Array<ArrayBuffer>, Float64Array<ArrayBuffer>, Float64Array<ArrayBuffer>] = [
+        this.side,
+        this.up,
+        this.near,
+      ]
       ;[this.side, this.up, this.near] = now
       const bad = this.count(x, y)
       if (bad < least) {
         least = bad
-        if (!bad) break
-      } else [this.side, this.up, this.near] = was
+        if (bad === 0) {
+          break
+        }
+      } else {
+        ;[this.side, this.up, this.near] = was
+      }
     }
     this.blocked = least
   }
@@ -125,11 +142,11 @@ export class Track {
     const tail = Math.max(1, Math.round(5 / h))
     for (let i = 0; i < n; i++) {
       yield
-      at.set(this.x[i], this.y[i], z + lift)
+      at.set(this.x[i]!, this.y[i]!, z + lift)
       const t = (i - tail + n) % n
       const [nose, wagon] = [new Vector3(x[i], y[i], z + 0.9), new Vector3(x[t], y[t], z + 0.9)]
       for (const [k, q] of STATES.entries()) {
-        this.set(eye, at, this.yaw[i], q.a * out, q.p, q.f)
+        this.set(eye, at, this.yaw[i]!, q.a * out, q.p, q.f)
         let cost = q.cost
         for (const [p, much] of [
           [nose, 3],
@@ -138,10 +155,14 @@ export class Track {
           to.subVectors(eye, p)
           const l = to.length()
           const b = solid.ray(p, to.divideScalar(l), l, 0.45, true)
-          if (b) cost += b.what === 'leaves' ? much * 0.15 : much
+          if (b) {
+            cost += b.what === 'leaves' ? much * 0.15 : much
+          }
         }
         const g = solid.near(eye, 0.8, THIN, true)
-        if (g) cost += g.what === 'leaves' ? 0.3 : g.d < 0.35 ? 4 : 0.8
+        if (g) {
+          cost += g.what === 'leaves' ? 0.3 : g.d < 0.35 ? 4 : 0.8
+        }
         all[i * STATES.length + k] = cost
       }
     }
@@ -153,33 +174,37 @@ export class Track {
     const S = STATES.length
     const from = new Uint8Array(n * S)
     let sum = new Float32Array(S)
-    for (let lap = 0; lap < 2; lap++)
+    for (let lap = 0; lap < 2; lap++) {
       for (let i = 0; i < n; i++) {
-        if (i % 40 === 0) yield
+        if (i % 40 === 0) {
+          yield
+        }
         const next = new Float32Array(S)
         for (let k = 0; k < S; k++) {
           let [least, who] = [Infinity, 0]
-          const t = TURN[k]
+          const t = TURN[k]!
           for (let j = 0; j < S; j++) {
-            const c = sum[j] + t[j]
+            const c = sum[j]! + t[j]!
             if (c < least) {
               least = c
               who = j
             }
           }
-          next[k] = least + cost[i * S + k]
+          next[k] = least + cost[i * S + k]!
           from[i * S + k] = who
         }
         sum = next
       }
+    }
     const line = new Uint8Array(n)
     let k = sum.indexOf(Math.min(...sum))
     // Back round twice: the second time it ends as it began.
-    for (let lap = 0; lap < 2; lap++)
+    for (let lap = 0; lap < 2; lap++) {
       for (let i = n - 1; i >= 0; i--) {
         line[i] = k
-        k = from[i * S + k]
+        k = from[i * S + k]!
       }
+    }
     return line
   }
   private count(x: Float64Array, y: Float64Array) {
@@ -187,9 +212,11 @@ export class Track {
     let bad = 0
     for (let i = 0; i < this.n; i++) {
       this.pose(i * this.h, 1, eye, at)
-      to.set(x[i], y[i], this.z + 0.9)
+      to.set(x[i]!, y[i]!, this.z + 0.9)
       const g = this.solid.near(eye, 0.4, THIN)
-      if ((g && g.d < 0.25) || !this.solid.sees(to, eye, 0.6)) bad++
+      if ((g && g.d < 0.25) || !this.solid.sees(to, eye, 0.6)) {
+        bad++
+      }
     }
     return bad
   }
@@ -229,7 +256,7 @@ const iron = (v: Float64Array, w: number, once = 0) => {
     for (let j = -r; j <= r; j++) {
       const q = i + j
       const lap = Math.floor(q / n)
-      s += (v[q - lap * n] + lap * once) * k[j + r]
+      s += (v[q - lap * n]! + lap * once) * k[j + r]!
     }
     return s / all
   })
@@ -241,7 +268,7 @@ const read = (v: Float64Array, u: number, once = 0) => {
   const t = u - i
   const at = (q: number) => {
     const lap = Math.floor(q / n)
-    return v[q - lap * n] + lap * once
+    return v[q - lap * n]! + lap * once
   }
   const f = 1 - t
   return (
@@ -258,14 +285,16 @@ const known = new WeakMap<Solid, Track>()
 export const trackOf = (solid: Solid, { top }: World) => {
   let t = known.get(solid)
   if (!t) {
-    t = new Track(solid, top.rail!, top.railZ)
+    t = new Track(solid, must(top.rail, 'rail'), top.railZ)
     atOnce(t.lay())
     known.set(solid, t)
   }
   return t
 }
 export const layTrack = async (solid: Solid, { top, trains }: World) => {
-  if (!top.rail || !trains || known.has(solid)) return
+  if (!top.rail || !trains || known.has(solid)) {
+    return
+  }
   const t = new Track(solid, top.rail, top.railZ)
   await pace(
     t.lay(),
@@ -273,5 +302,7 @@ export const layTrack = async (solid: Solid, { top, trains }: World) => {
     () => known.has(solid),
     4,
   )
-  if (!known.has(solid)) known.set(solid, t)
+  if (!known.has(solid)) {
+    known.set(solid, t)
+  }
 }

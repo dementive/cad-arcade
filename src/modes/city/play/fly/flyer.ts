@@ -1,3 +1,4 @@
+import { must, or } from '../../../../core/must'
 import { type BufferGeometry, Color } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { faces, merge } from '../../render/models'
@@ -76,7 +77,7 @@ export const FLYERS: Array<Look> = [
   },
 ]
 /** Puts something with an index beside something with an index, which costs nothing. */
-export const beside = (...l: Array<Geo>) => mergeGeometries(l)!
+export const beside = (...l: Array<Geo>) => mergeGeometries(l)
 
 /** A strip of cloth in the wind, from `at` back: how long, how wide, and which wave it is on. */
 const streamer = (at: P3, long: number, wide: number, wave: number, color: string) => {
@@ -96,13 +97,15 @@ const streamer = (at: P3, long: number, wide: number, wave: number, color: strin
       [1, 1],
       [1, -1],
       [-1, -1],
-    ])
+    ] as const) {
       v.push([x, y + e * w * 0.5 * cos(tilt) + q * 0.0035 * sin(tilt), z + e * w * 0.5 * sin(tilt) + q * 0.0035])
-    if (i)
+    }
+    if (i !== 0) {
       for (let k = 0; k < 4; k++) {
         const [a, b] = [(i - 1) * 4 + k, (i - 1) * 4 + ((k + 1) % 4)]
         f.push([a, b, b + 4, a + 4])
       }
+    }
   }
   f.push([n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3])
   return faces(v, f, color)
@@ -112,10 +115,10 @@ const streamer = (at: P3, long: number, wide: number, wave: number, color: strin
 const BELOW = /\|(legs|shoes|shins|teeth)/
 /** At the stick, seen from the belt up. `z` is where the shoulders are. */
 export const pilot = (who: number, x: number, z: number, size: number, scarf: string): Geo => {
-  const look = { ...FLYERS[who], scarf }
+  const look = { ...must(FLYERS[who], 'flyer'), scarf }
   const g = carved(look, size, 'drive', {
     not: BELOW,
-    face: who ? 2 : 1,
+    face: who !== 0 ? 2 : 1,
     how: (rig, s) => {
       rig.reach(s, 0, [0.29, 0.03, 0.83], [-0.7, 0.7, -1])
       rig.reach(s, 1, [0.285, -0.03, 0.76], [-0.7, -0.7, -1])
@@ -142,7 +145,14 @@ export const pilot = (who: number, x: number, z: number, size: number, scarf: st
 /** Down by parachute, the shoulders at `z`: both hands on the lines, legs dangling. */
 export const jumper = (z: number, size: number): Geo => {
   const g = carved(
-    { ...FLYERS[3], legs: '#4a5a6e', overColor: '#6b4630', scarf: '#f0b429', bag: 'pack', bagColor: '#8a9a62' },
+    {
+      ...must(FLYERS[3], 'flyer'),
+      legs: '#4a5a6e',
+      overColor: '#6b4630',
+      scarf: '#f0b429',
+      bag: 'pack',
+      bagColor: '#8a9a62',
+    },
     size,
     'stand',
     {
@@ -152,7 +162,7 @@ export const jumper = (z: number, size: number): Geo => {
         s[S.head + 1] = 0.14
         s[S.open] = 0.2
         for (const i of [0, 1]) {
-          rig.reach(s, i, [0.06, i ? -0.235 : 0.235, 1.69], [-0.5, i ? -1 : 1, -0.4])
+          rig.reach(s, i, [0.06, i !== 0 ? -0.235 : 0.235, 1.69], [-0.5, i !== 0 ? -1 : 1, -0.4])
           s[S.curl + i] = 1.2
           s[S.thumb + i] = 0.9
         }
@@ -208,13 +218,14 @@ export const cockpit = (
   const ring = (k: number, z1: number, a: number): P3 => [x + l * k * cos(a), w * k * sin(a), z1]
   /** Strips between rings, each as many corners. */
   const strips = (rings: Array<Array<P3>>, c: string, close = true) => {
-    const n = rings[0].length
+    const n = rings[0]!.length
     const f: Array<Array<number>> = []
-    for (let j = 0; j + 1 < rings.length; j++)
+    for (let j = 0; j + 1 < rings.length; j++) {
       for (let i = 0; i < (close ? n : n - 1); i++) {
         const [a, b] = [j * n + i, j * n + ((i + 1) % n)]
         f.push([a, b, b + n, a + n])
       }
+    }
     return soft(faces(rings.flat(), f, c))
   }
   const round = (k: number, z1: number) => Array.from({ length: N }, (_, i) => ring(k, z1, (i / N) * 2 * PI))
@@ -297,8 +308,8 @@ const soft = (g: Geo) => {
     sum.set(k, s)
   }
   for (let i = 0; i < p.count; i++) {
-    const s = sum.get(key(i))!
-    const l = Math.hypot(...s) || 1
+    const s = must(sum.get(key(i)))
+    const l = or(Math.hypot(...s), 1)
     n.setXYZ(i, s[0] / l, s[1] / l, s[2] / l)
   }
   return g

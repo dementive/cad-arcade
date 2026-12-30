@@ -15,10 +15,12 @@ const dice = (seed: number) => {
 }
 const hash = (s: string) => {
   let h = 7
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 2147483629
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 31 + s.charCodeAt(i)) % 2147483629
+  }
   return h
 }
-const pick = <T>(r: () => number, l: ReadonlyArray<T>) => l[Math.floor(r() * l.length)]
+const pick = <T>(r: () => number, l: ReadonlyArray<T>) => l[Math.floor(r() * l.length)]!
 const light = (c: string) => {
   const n = parseInt(c.slice(1), 16)
   return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11
@@ -33,7 +35,7 @@ export interface Person {
 }
 
 export const person = (k: Look): Person => {
-  const r = dice(hash(k.skin + k.hair + k.cut + k.top + k.legs))
+  const r = dice(hash(`${k.skin}${k.hair}${k.cut}${k.top}${k.legs}`))
   const beard = k.face
   const [a, b, c, d, e, g, h] = [r(), r(), r(), r(), r(), r(), r()]
   // Whoever is that small is a child.
@@ -128,14 +130,30 @@ export const person = (k: Look): Person => {
                 : pick(r, ['shoe', 'boot'])),
   }
   // Only what is there gets a name: two people who look the same are the same to whoever makes them.
-  if (beard) shape.beard = beard
-  if (over) shape.over = over
-  if (k.hat) shape.hat = k.hat
-  if (k.glasses) shape.glasses = k.glasses
-  if (k.tie && upper === 'shirt') shape.tie = true
-  if (k.scarf) shape.scarf = true
-  if (k.bag) shape.bag = k.bag
-  if (she && e < 0.4 && !shape.hat) shape.rings = true
+  if (beard) {
+    shape.beard = beard
+  }
+  if (over) {
+    shape.over = over
+  }
+  if (k.hat) {
+    shape.hat = k.hat
+  }
+  if (k.glasses) {
+    shape.glasses = k.glasses
+  }
+  if (k.tie && upper === 'shirt') {
+    shape.tie = true
+  }
+  if (k.scarf) {
+    shape.scarf = true
+  }
+  if (k.bag) {
+    shape.bag = k.bag
+  }
+  if (she && e < 0.4 && !shape.hat) {
+    shape.rings = true
+  }
   const one = over === 'suit' || over === 'overall'
   const dark = light(k.skin) < 110
   return {
@@ -253,7 +271,7 @@ const SHE = new Set([
   'Pim',
 ])
 /** Going by the name they have (see words.ts). */
-export const isShe = (id: number) => SHE.has(named(id, 0).split(' ')[0])
+export const isShe = (id: number) => SHE.has(named(id, 0).split(' ')[0]!)
 /** Five who want to live here: all in overalls, no two alike. */
 export const newcomers = (seed: number): Array<{ look: Look; seed: number }> => {
   const r = dice(seed + 5)
@@ -262,19 +280,23 @@ export const newcomers = (seed: number): Array<{ look: Look; seed: number }> => 
     [...SKINS],
     { she: [3, 4, 5, 6, 9, 10, 12, 13, 14], he: [1, 2, 6, 7, 10, 11, 14, 15, 16] },
   ]
-  const take = <T>(l: Array<T>) => l.splice(Math.floor(r() * l.length), 1)[0]
+  const take = <T>(l: Array<T>) => l.splice(Math.floor(r() * l.length), 1)[0]!
   const first = r() < 0.5
   const called = new Set<string>()
   return [0, 1, 2, 3, 4].map((i) => {
     const she = (i % 2 === 0) === first
     let n = Math.floor(r() * 1e6)
-    while (isShe(n) !== she || called.has(named(n, n).split(' ')[0])) n++
-    called.add(named(n, n).split(' ')[0])
+    while (isShe(n) !== she || called.has(named(n, n).split(' ')[0]!)) {
+      n++
+    }
+    called.add(named(n, n).split(' ')[0]!)
     const skin = take(skins)
     const dark = light(skin) < 125
     const own = cuts[she ? 'she' : 'he']
     let cut = take(own)
-    while (own.length && (dark ? [2, 3, 7, 11] : [10, 14]).includes(cut)) cut = take(own)
+    while (own.length !== 0 && (dark ? [2, 3, 7, 11] : [10, 14]).includes(cut)) {
+      cut = take(own)
+    }
     const denim = take(denims)
     return {
       seed: n,

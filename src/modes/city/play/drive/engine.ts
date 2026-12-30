@@ -1,3 +1,4 @@
+import { must } from '../../../../core/must'
 import { audio } from '../../../../core/sound'
 import type { Kind } from './rides'
 
@@ -157,7 +158,9 @@ const made = new Map<string, AudioBuffer>()
 const loop = (m: Make, f: number) => {
   const key = JSON.stringify([m, f])
   let b = made.get(key)
-  if (b) return b
+  if (b) {
+    return b
+  }
   const { ctx } = audio()
   const sr = ctx.sampleRate
   const bangs = m.cyl.length * Math.ceil((f * 1.3) / m.cyl.length)
@@ -166,52 +169,63 @@ const loop = (m: Make, f: number) => {
   const d = b.getChannelData(0)
   for (let q = 0; q < bangs; q++) {
     const at = Math.round(((q + (Math.random() - 0.5) * 2 * m.limp + bangs) / f) * sr) % n
-    const v = m.cyl[q % m.cyl.length] * (0.92 + Math.random() * 0.16)
+    const v = m.cyl[q % m.cyl.length]! * (0.92 + Math.random() * 0.16)
     for (const [hz, sec, a] of m.pipe) {
       const w = (2 * Math.PI * hz * (0.99 + Math.random() * 0.02)) / sr
-      for (let i = 0; i < sec * 6 * sr; i++)
-        d[(at + i) % n] += Math.sin(w * i) * a * v * Math.exp(-i / (sec * sr)) * Math.min(1, i / (0.0006 * sr))
+      for (let i = 0; i < sec * 6 * sr; i++) {
+        d[(at + i) % n]! += Math.sin(w * i) * a * v * Math.exp(-i / (sec * sr)) * Math.min(1, i / (0.0006 * sr))
+      }
     }
     let y = 0
     const long = m.hiss > 1 ? 0.045 : 0.007
     for (let i = 0; i < long * 5 * sr; i++) {
       y += (Math.random() * 2 - 1 - y) * 0.3
-      d[(at + i) % n] += y * m.hiss * v * Math.exp(-i / (long * sr)) * Math.min(1, i / (0.001 * sr))
+      d[(at + i) % n]! += y * m.hiss * v * Math.exp(-i / (long * sr)) * Math.min(1, i / (0.001 * sr))
     }
   }
   let [mean, s] = [0, 0]
-  for (const x of d) mean += x / n
+  for (const x of d) {
+    mean += x / n
+  }
   for (let i = 0; i < n; i++) {
-    d[i] -= mean
-    s += d[i] ** 2
+    d[i]! -= mean
+    s += d[i]! ** 2
   }
   const k = 0.2 / Math.sqrt(s / n)
   // Bangs, not cracks.
-  for (let i = 0; i < n; i++) d[i] = 0.6 * Math.tanh((d[i] * k) / 0.6)
+  for (let i = 0; i < n; i++) {
+    d[i] = 0.6 * Math.tanh((d[i]! * k) / 0.6)
+  }
   made.set(key, b)
   return b
 }
 /** Rubber or wood on the road, for what has no engine. */
 const roll = () => {
   let b = made.get('roll')
-  if (b) return b
+  if (b) {
+    return b
+  }
   const { ctx } = audio()
   const n = ctx.sampleRate * 3
   b = ctx.createBuffer(1, n, ctx.sampleRate)
   const d = b.getChannelData(0)
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+  for (let i = 0; i < n; i++) {
+    d[i] = Math.random() * 2 - 1
+  }
   made.set('roll', b)
   return b
 }
 
 export class Engine {
-  private g: GainNode
-  private f: BiquadFilterNode
-  private s: Array<{ s: AudioBufferSourceNode; g: GainNode; f: number }> = []
-  private m: Make | null
+  private readonly g: GainNode
+  private readonly f: BiquadFilterNode
+  private readonly s: Array<{ s: AudioBufferSourceNode; g: GainNode; f: number }> = []
+  private readonly m: Make | null
   private rev = 0
   private t = 0
-  constructor(readonly kind: Kind | 'cart') {
+  readonly kind: Kind | 'cart'
+  constructor(kind: Kind | 'cart') {
+    this.kind = kind
     const { ctx, out } = audio()
     this.m = kind === 'bike' || kind === 'cart' ? null : (MAKES[kind] ?? CAR)
     this.g = ctx.createGain()
@@ -257,9 +271,11 @@ export class Engine {
         (1 - Math.exp(-Math.min(0.1, t - this.t) * 10))
       this.t = t
       const f = m.idle + (m.top - m.idle) * this.rev
-      const [a, b] = this.s
+      const [a, b] = [must(this.s[0], 'engine layer'), must(this.s[1], 'engine layer')]
       const k = Math.min(1, Math.max(0, Math.log(f / a.f) / Math.log(b.f / a.f)))
-      for (const x of this.s) x.s.playbackRate.setTargetAtTime(f / x.f, t, 0.03)
+      for (const x of this.s) {
+        x.s.playbackRate.setTargetAtTime(f / x.f, t, 0.03)
+      }
       a.g.gain.setTargetAtTime(Math.cos((k * Math.PI) / 2), t, 0.05)
       b.g.gain.setTargetAtTime(Math.sin((k * Math.PI) / 2), t, 0.05)
       this.f.frequency.setTargetAtTime((m.open[0] + (m.open[1] - m.open[0]) * this.rev) * (0.75 + push * 0.4), t, 0.07)
@@ -274,8 +290,10 @@ export class Engine {
     const { ctx } = audio()
     this.g.gain.cancelScheduledValues(ctx.currentTime)
     this.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06)
-    for (const { s } of this.s) s.stop(ctx.currentTime + 0.5)
-    this.s[0].s.onended = () => {
+    for (const { s } of this.s) {
+      s.stop(ctx.currentTime + 0.5)
+    }
+    this.s[0]!.s.onended = () => {
       this.f.disconnect()
       this.g.disconnect()
     }

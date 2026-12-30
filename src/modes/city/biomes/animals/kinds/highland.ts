@@ -1,3 +1,4 @@
+import { or } from '../../../../../core/must'
 import { type Clay, FACE, type V3, under } from '../clay'
 import { bird, BLACK, blend, quad, tail, wave } from '../body'
 import type { Kind } from '../kind'
@@ -17,13 +18,15 @@ const fringe = (
   colors: ReadonlyArray<string>,
   out: (t: number) => [number, number] = () => [0, 0],
 ) => {
-  if (c.far) n = Math.ceil(n / 3)
+  if (c.far) {
+    n = Math.ceil(n / 3)
+  }
   for (let i = 0; i < n; i++) {
     const t = n > 1 ? i / (n - 1) : 0.5
     const r = (k: number) => ((i * 0.618 * k + k * 0.37) % 1) - 0.5
     const [p, q, e] = [at(t), at(Math.max(0, t - 0.02)), at(Math.min(1, t + 0.02))]
     const [u, v] = out(t)
-    const d = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1
+    const d = or(Math.hypot(e[0] - q[0], e[1] - q[1]), 1)
     const w = thick * (c.far ? 2.2 : 1.15 + r(3) * 0.5)
     const [dx, dy] = [((e[0] - q[0]) / d) * w, ((e[1] - q[1]) / d) * w]
     const l = long(t) * (1 + r(1) * 0.5)
@@ -31,9 +34,9 @@ const fringe = (
     const lift = 1 + (i % 2) * 0.35 + r(2) * 0.3
     const [ou, ov] = [u * lift + dx * r(5) * 1.4, v * lift + dy * r(5) * 1.4]
     const f = (k: number, x: number): V3 => [p[0] + dx * x + ou * k, p[1] + dy * x + ov * k, p[2] - l * k]
-    c.flat(
+    c.sheet(
       [f(-0.06, -0.8), f(0.4, -1), f(0.75, -0.55), f(1, 0.1 + r(4) * 0.6), f(0.7, 0.62), f(0.4, 1), f(-0.06, 0.8)],
-      colors[i % colors.length],
+      colors[i % colors.length]!,
     )
   }
 }
@@ -98,7 +101,7 @@ const coo = (c: Clay) => {
       for (const [i, x, w, o] of [
         [s > 0 ? 1 : 2, 0.17, 0.0576, s > 0 ? 0.25 : 0.75],
         [s > 0 ? 3 : 4, -0.17, 0.0552, s > 0 ? 0 : 0.5],
-      ] as const)
+      ] as const) {
         c.on(i, [x, 0.17, i < 3 ? 0.8 : -1, o], () =>
           fringe(
             c,
@@ -110,6 +113,7 @@ const coo = (c: Clay) => {
             (t) => [Math.cos(t * 5.4) * 0.008, s * Math.sin(t * 5.4) * 0.008],
           ),
         )
+      }
     })
     fringe(
       c,
@@ -165,7 +169,7 @@ const coo = (c: Clay) => {
           q.at(0.07 + k * 0.026 - Math.abs(u) * 0.02, u * 0.05 + (k - 0.5) * 0.012, 0.01 - Math.abs(u) * 0.036),
         ]
         const at = (o: V3, x: number): V3 => [o[0], o[1] + x, o[2]]
-        c.flat([at(p, -w * 0.8), at(m, -w), at(e, 0), at(m, w), at(p, w * 0.8)], ['#9c6734', red, light][i % 3])
+        c.sheet([at(p, -w * 0.8), at(m, -w), at(e, 0), at(m, w), at(p, w * 0.8)], ['#9c6734', red, light][i % 3]!)
       }
     })
   })
@@ -246,7 +250,7 @@ const blackface = (c: Clay) => {
         0.08,
         0.062,
         0.066,
-        i % 4 ? '#cfc6b2' : '#c2b8a2',
+        i % 4 !== 0 ? '#cfc6b2' : '#c2b8a2',
         0,
         c.far ? 0 : 1,
       )
@@ -390,8 +394,8 @@ const collie = (c: Clay) => {
         0.0085,
         [b, '#2c292f'],
       )
-      for (const i of [3, 4] as const)
-        if ((i === 3) === s > 0)
+      for (const i of [3, 4] as const) {
+        if ((i === 3) === s > 0) {
           c.on(i, [-0.085, 0.13, -1, i === 3 ? 0.5 : 0], () =>
             fringe(
               c,
@@ -403,6 +407,8 @@ const collie = (c: Clay) => {
               () => [-0.008, 0.004],
             ),
           )
+        }
+      }
     }),
   )
   tail(
@@ -494,16 +500,16 @@ const reddeer = (c: Clay, royal: boolean) => {
         ]
         c.horn(way, 0.0122, 0.0062, '#8a6a4a', 7)
         const on = (k: number, t: number): V3 => {
-          const [a, b] = [way[k], way[k + 1]]
+          const [a, b] = [way[k]!, way[k + 1]!]
           return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
         }
         for (const [from, l, y, h] of [
           [on(0, 0.2), 0.062, 0.052, 0.064],
           [on(0, 0.7), 0.038, 0.09, 0.106],
           [on(2, 0.1), 0.0, 0.158, 0.174],
-          [way[4], -0.052, 0.126, 0.326],
-          [way[4], -0.09, 0.176, 0.316],
-          [way[4], -0.128, 0.118, 0.31],
+          [way[4]!, -0.052, 0.126, 0.326],
+          [way[4]!, -0.09, 0.176, 0.316],
+          [way[4]!, -0.128, 0.118, 0.31],
         ] as const) {
           const to = q.at(l, s * y, h)
           c.horn(
@@ -604,7 +610,7 @@ const pony = (c: Clay) => {
             [...m, 0.0145, 0.008],
             [...e, 0.0012, 0.0012],
           ],
-          [mane, '#3d2c22'][i % 2],
+          [mane, '#3d2c22'][i % 2]!,
           5,
         )
       }
@@ -615,7 +621,7 @@ const pony = (c: Clay) => {
         for (const [i, x, w, o] of [
           [s > 0 ? 1 : 2, 0.125, 0.0456, s > 0 ? 0.25 : 0.75],
           [s > 0 ? 3 : 4, -0.125, 0.048, s > 0 ? 0 : 0.5],
-        ] as const)
+        ] as const) {
           c.on(i, [x, 0.165, i < 3 ? 0.8 : -1, o], () =>
             fringe(
               c,
@@ -627,6 +633,7 @@ const pony = (c: Clay) => {
               (t) => [Math.cos(t * 5.4) * 0.01, Math.sin(t * 5.4) * 0.01],
             ),
           )
+        }
       }),
     )
     tail(
@@ -685,9 +692,9 @@ const lochotter = (c: Clay) => {
       [2, 0.075, 0.034, 0.5],
       [3, -0.11, 0.032, 0.5],
       [4, -0.11, 0.032, 0],
-    ] as const)
+    ] as const) {
       c.on(i, [x, -0.006, 0.3, o], () => {
-        const s = i % 2 ? 1 : -1
+        const s = i % 2 !== 0 ? 1 : -1
         c.loft(
           [
             [x, s * y, 0, 0.015, 0.018],
@@ -699,6 +706,7 @@ const lochotter = (c: Clay) => {
           6,
         )
       })
+    }
     c.on(FACE, [0.1, 0.012, 0.135, 0.03], () => {
       c.loft(
         [
@@ -729,7 +737,7 @@ const lochotter = (c: Clay) => {
         1,
       )
       c.fine(() => {
-        for (let i = 0; i < 4; i++)
+        for (let i = 0; i < 4; i++) {
           c.rod(
             [0.199, s * 0.013, 0.0265 - i * 0.003],
             [0.194 - i * 0.004, s * (0.046 - i * 0.003), 0.024 - i * 0.007],
@@ -738,6 +746,7 @@ const lochotter = (c: Clay) => {
             '#efe6d2',
             3,
           )
+        }
       })
     })
   })
@@ -778,7 +787,7 @@ const puffin = (c: Clay) => {
       )
       c.fine(() =>
         c
-          .flat(
+          .sheet(
             [
               [b.hx + 0.016, s * 0.0222, b.hz + 0.014],
               [b.hx + 0.026, s * 0.021, b.hz + 0.014],
@@ -835,7 +844,7 @@ const haggis = (c: Clay) => {
       13,
     )
     // All of it hair. What is under it is a family recipe.
-    for (let k = 0; k < (c.far ? 2 : 5); k++)
+    for (let k = 0; k < (c.far ? 2 : 5); k++) {
       c.both((s) =>
         fringe(
           c,
@@ -851,6 +860,7 @@ const haggis = (c: Clay) => {
           () => [-0.014, s * (0.026 - k * 0.003)],
         ),
       )
+    }
     fringe(
       c,
       (t) => [-0.09, (t - 0.5) * 0.07, 0.112],
@@ -922,7 +932,7 @@ const haggis = (c: Clay) => {
             [0.104, u * 0.021, 0.122 - Math.abs(u) * 0.004, 0.009, 0.006],
             [0.117, u * 0.026, 0.104 - Math.abs(u) * 0.006, 0.001, 0.001],
           ],
-          [light, fur][i % 2],
+          [light, fur][i % 2]!,
           5,
         )
       }

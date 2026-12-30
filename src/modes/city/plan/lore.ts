@@ -221,10 +221,10 @@ export const loreCard = (key: string, talk: Talk) => told(CARDS[key] ?? [], talk
 export const loreBoards = (talk: Talk): Array<[string, string]> =>
   BOARDS.flatMap(([head, line, ...needs]) =>
     fits(head + line, talk) && needs.every((n) => talk[n] !== undefined)
-      ? [[fill(head, talk).toUpperCase().replace(/ MM\b/g, ' mm'), fill(line, talk)] as [string, string]]
+      ? [[fill(head, talk).toUpperCase().replace(/ MM\b/g, ' mm'), fill(line, talk)] satisfies [string, string]]
       : [],
   )
 export const loreSite = (step: string, talk: Talk | undefined) => {
   const list = talk ? told(SITE[step] ?? [], talk) : []
-  return list.length ? list[Math.floor(Math.random() * list.length)] : null
+  return list.length !== 0 ? list[Math.floor(Math.random() * list.length)] : null
 }

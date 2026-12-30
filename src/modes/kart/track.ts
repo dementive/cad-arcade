@@ -1,7 +1,7 @@
 // Builds the track of a course: the main road, its forks, the boxes, pads and hazards, and the world they stand in.
 import type { Part } from '../../core/part'
 import type { CoursePlan, HazardPlan } from './courses'
-import { AIR, buildPath, index, mod, type Path, V } from './path'
+import { type V, AIR, buildPath, index, mod, type Path } from './path'
 import { clutter, makeProps, makeWorld, type Skin } from './props'
 
 /** Another way round: leaves the main road at `s0` and is back on it at `s1`. */
@@ -71,8 +71,10 @@ const nearest = (p: Path, q: ReturnType<typeof V>, up: ReturnType<typeof V>) => 
   let best = 0
   let least = Infinity
   for (let i = 0; i < p.n; i++) {
-    if (p.N[i].dot(up) < 0.5) continue
-    const d = p.C[i].distanceToSquared(q)
+    if (p.N[i]!.dot(up) < 0.5) {
+      continue
+    }
+    const d = p.C[i]!.distanceToSquared(q)
     if (d < least) {
       least = d
       best = i
@@ -87,39 +89,41 @@ export const buildTrack = (part: Part, plan: CoursePlan): Track => {
   const main = plan.main ?? spin(buildPath(world, plan.runs, true), plan.line)
   const forks = plan.forks.map((f, i): Fork => {
     const path = buildPath(world, f.runs, false, i + 1)
-    const a = nearest(main, path.C[0], path.N[0])
-    const b = nearest(main, path.C[path.n - 1], path.N[path.n - 1])
+    const a = nearest(main, path.C[0]!, path.N[0]!)
+    const b = nearest(main, path.C[path.n - 1]!, path.N[path.n - 1]!)
     // Which side it is on, a little way in.
     const m = Math.min(path.n - 1, 14)
-    const near = nearest(main, path.C[m], path.N[m])
-    const side = path.C[m].clone().sub(main.C[near]).dot(main.S[near]) < 0 ? -1 : 1
+    const near = nearest(main, path.C[m]!, path.N[m]!)
+    const side = path.C[m]!.clone().sub(main.C[near]!).dot(main.S[near]!) < 0 ? -1 : 1
     // No fence or wall across the mouths.
     const j = side < 0 ? 0 : 1
     for (const [from, to] of [
       [a, a + 26],
       [b - 26, b],
-    ]) {
+    ] as const) {
       for (let k = from; k <= to; k++) {
         const q = mod(k, main.n)
-        const other = path.C[nearest(path, main.C[q], main.N[q])]
-        const d = other.distanceTo(main.C[q])
-        if (d < main.half[q] + path.half[0] + 1.5) {
+        const other = path.C[nearest(path, main.C[q]!, main.N[q]!)]!
+        const d = other.distanceTo(main.C[q]!)
+        if (d < main.half[q]! + path.half[0]! + 1.5) {
           main.rail[j][q] = 0
           main.drop[j][q] = 0
-          main.edge[j][q] = Math.max(main.edge[j][q], d + 1)
+          main.edge[j][q] = Math.max(main.edge[j][q]!, d + 1)
         }
       }
     }
     for (const end of [0, 1]) {
       for (let k = 0; k < 24; k++) {
-        const q = end ? path.n - 1 - k : k
-        const o = nearest(main, path.C[q], path.N[q])
-        if (main.C[o].distanceTo(path.C[q]) > main.half[o] + path.half[q] + 1) break
+        const q = end !== 0 ? path.n - 1 - k : k
+        const o = nearest(main, path.C[q]!, path.N[q]!)
+        if (main.C[o]!.distanceTo(path.C[q]!) > main.half[o]! + path.half[q]! + 1) {
+          break
+        }
         // The side towards the main road is open.
-        const s = main.C[o].clone().sub(path.C[q]).dot(path.S[q]) < 0 ? 0 : 1
+        const s = main.C[o]!.clone().sub(path.C[q]!).dot(path.S[q]!) < 0 ? 0 : 1
         path.rail[s][q] = 0
         path.drop[s][q] = 0
-        path.edge[s][q] = Math.max(path.edge[s][q], path.half[q] + 1)
+        path.edge[s][q] = Math.max(path.edge[s][q]!, path.half[q]! + 1)
       }
     }
     return { path, s0: a * main.ds, s1: b * main.ds, side, taken: f.taken }
@@ -140,9 +144,16 @@ export const buildTrack = (part: Part, plan: CoursePlan): Track => {
   }
   for (const h of plan.hazards) {
     const sign = main.signs.find((s) => s.name === h.sign)
-    if (!sign) continue
+    if (!sign) {
+      continue
+    }
     const s0 = mod(sign.s + h.at, main.length)
-    track.hazards.push({ ...h, path: h.fork ?? 0, s0: h.fork ? h.at : s0, s1: (h.fork ? h.at : s0) + (h.long ?? 0) })
+    track.hazards.push({
+      ...h,
+      path: h.fork ?? 0,
+      s0: (h.fork ?? 0) !== 0 ? h.at : s0,
+      s1: ((h.fork ?? 0) !== 0 ? h.at : s0) + (h.long ?? 0),
+    })
   }
   layOut(track)
   return track
@@ -159,12 +170,14 @@ const layOut = (track: Track) => {
     for (let d = from; d <= to; d += 2) {
       const i = index(main, s + d)
       sum +=
-        Math.abs(main.bend[i]) +
-        0.6 * Math.abs(main.pitch[i]) +
+        Math.abs(main.bend[i]!) +
+        0.6 * Math.abs(main.pitch[i]!) +
         (main.kind[i] === AIR ? 1 : 0) +
-        (main.half[i] < 2.4 ? 0.2 : 0)
+        (main.half[i]! < 2.4 ? 0.2 : 0)
     }
-    if (raster && s + to > raster.s0 - 6 && s + from < raster.s1 + 6) sum += 3
+    if (raster && s + to > raster.s0 - 6 && s + from < raster.s1 + 6) {
+      sum += 3
+    }
     return sum + track.hazards.filter((h) => h.path === 0 && mod(s - h.s0 + 12, length) < h.s1 - h.s0 + 24).length
   }
   const calm = (s: number, span: number, from: number, to: number) => {
@@ -182,35 +195,48 @@ const layOut = (track: Track) => {
   const rows = Math.max(3, Math.round(length / 330))
   for (let r = 0; r < rows; r++) {
     const { s } = calm(((r + 0.5) / rows) * length, length / rows / 4, -6, 10)
-    const h = main.half[index(main, s)]
+    const h = main.half[index(main, s)]!
     const count = h > 3.8 ? 4 : 3
-    for (let k = 0; k < count; k++) track.boxes.push({ path: 0, s, t: ((k + 0.5) / count - 0.5) * 2 * (h - 0.5) })
+    for (let k = 0; k < count; k++) {
+      track.boxes.push({ path: 0, s, t: ((k + 0.5) / count - 0.5) * 2 * (h - 0.5) })
+    }
   }
   const pads = Math.round(length / 210)
   for (let r = 0; r < pads; r++) {
     const { s, rough: x } = calm(((r + 0.95) / pads) * length, length / pads / 3, -4, 30)
-    if (x > 0.7 || s < 12 || s > length - 40 || track.boxes.some((b) => Math.abs(b.s - s) < 16)) continue
-    track.pads.push({ path: 0, s, t: (r % 2 ? 1 : -1) * Math.max(0, main.half[index(main, s)] - 2.3) })
+    if (x > 0.7 || s < 12 || s > length - 40 || track.boxes.some((b) => Math.abs(b.s - s) < 16)) {
+      continue
+    }
+    track.pads.push({ path: 0, s, t: (r % 2 !== 0 ? 1 : -1) * Math.max(0, main.half[index(main, s)]! - 2.3) })
   }
   // The way the cutter went: over, along, back, along.
-  if (raster)
-    for (let k = 0; k < 4; k++) track.pads.push({ path: 0, s: raster.s0 + 4 + k * 15, t: (k % 2 ? 1 : -1) * RASTER })
+  if (raster) {
+    for (let k = 0; k < 4; k++) {
+      track.pads.push({ path: 0, s: raster.s0 + 4 + k * 15, t: (k % 2 !== 0 ? 1 : -1) * RASTER })
+    }
+  }
   // A long jump always has a pad in front of it.
   for (let i = 1; i < main.n; i++) {
-    if (main.kind[i] !== AIR || main.kind[i - 1] === AIR) continue
+    if (main.kind[i] !== AIR || main.kind[i - 1] === AIR) {
+      continue
+    }
     let size = 0
-    while (main.kind[mod(i + size, main.n)] === AIR) size++
-    if (size > 40)
+    while (main.kind[mod(i + size, main.n)] === AIR) {
+      size++
+    }
+    if (size > 40) {
       track.pads.push(
         { path: 0, s: mod(i * main.ds - 26, length), t: -1.9 },
         { path: 0, s: mod(i * main.ds - 26, length), t: 1.9 },
       )
+    }
   }
   for (const f of track.forks) {
     const p = f.path
     const s = p.length * 0.5
     track.boxes.push({ path: p.id, s, t: 0 })
-    if (p.length > f.s1 - f.s0)
+    if (p.length > f.s1 - f.s0) {
       track.pads.push({ path: p.id, s: p.length * 0.3, t: 0 }, { path: p.id, s: p.length * 0.72, t: 0 })
+    }
   }
 }

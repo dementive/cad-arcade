@@ -1,5 +1,5 @@
 // Pausing is the same in every game: the button left of the sound button, or Escape; again to go on.
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { Icon } from './icons'
 
 const now: { toggle: (() => void) | null } = { toggle: null }
@@ -11,19 +11,23 @@ export const escapePauses = () => {
 
 /** The game's pause button, while it is `on`. Escape does the same as a click. */
 export const PauseButton = ({ on, paused, toggle }: { on: boolean; paused: boolean; toggle: () => void }) => {
-  const latest = useRef(toggle)
-  latest.current = toggle
   useEffect(() => {
-    if (!on) return
-    const mine = () => latest.current()
-    now.toggle = mine
-    return () => {
-      if (now.toggle === mine) now.toggle = null
+    if (!on) {
+      return
     }
-  }, [on])
-  if (!on) return null
+    now.toggle = toggle
+    return () => {
+      if (now.toggle === toggle) {
+        now.toggle = null
+      }
+    }
+  }, [on, toggle])
+  if (!on) {
+    return null
+  }
   return (
     <button
+      type="button"
       className="pause-button"
       onClick={toggle}
       title={paused ? 'Resume (Esc)' : 'Pause (Esc)'}

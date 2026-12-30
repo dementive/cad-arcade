@@ -1,9 +1,10 @@
 // Part Kart: the title, the course picker and the race around the part.
+import { must, or } from '../../core/must'
 import { PauseButton } from '../../core/Pause'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { type PerspectiveCamera, type Vector3, Ray, DoubleSide, Vector3 as Vec } from 'three'
+import { PerspectiveCamera, type Vector3, Ray, DoubleSide, Vector3 as Vec } from 'three'
 import type { ModeProps } from '..'
 import { Icon } from '../../core/icons'
 import { Loading } from '../../core/Loading'
@@ -26,14 +27,16 @@ const url = new URLSearchParams(location.search)
 
 /** The first connected gamepad, read as the controls the game uses; null when there is none. */
 const readGamepad = () => {
-  const p = navigator.getGamepads?.().find((g) => g?.connected)
-  if (!p) return null
+  const p = 'getGamepads' in navigator ? navigator.getGamepads().find((g) => g?.connected) : undefined
+  if (!p) {
+    return null
+  }
   return {
-    x: Math.abs(p.axes[0]) > 0.15 ? p.axes[0] : 0,
-    gas: p.buttons[0].pressed || p.buttons[7]?.pressed,
-    brake: p.buttons[1].pressed || p.buttons[6]?.pressed,
-    drift: p.buttons[5]?.pressed || p.buttons[4]?.pressed,
-    item: p.buttons[2].pressed || p.buttons[3].pressed,
+    x: Math.abs(p.axes[0]!) > 0.15 ? p.axes[0]! : 0,
+    gas: p.buttons[0]!.pressed || p.buttons[7]?.pressed,
+    brake: p.buttons[1]!.pressed || p.buttons[6]?.pressed,
+    drift: p.buttons[5]?.pressed === true || p.buttons[4]?.pressed === true,
+    item: p.buttons[2]!.pressed || p.buttons[3]!.pressed,
   }
 }
 
@@ -48,7 +51,7 @@ interface StageProps {
   onBanner: (b: Omit<Banner, 'id'>) => void
   say: (text: string, how?: { tone?: Notice['tone']; rank?: number; life?: number }) => void
   learned: (id: string) => void
-  music: React.MutableRefObject<KartAudio | null>
+  music: React.RefObject<KartAudio | null>
   talk: Talk
   onGame: (g: Game) => void
 }
@@ -71,15 +74,18 @@ const Stage = ({
   talk,
   onGame,
 }: StageProps) => {
+  'use no memo' // changes three.js objects and the live game in frames
   const { gl, camera, size, setDpr } = useThree()
   const keys = useKeys()
-  const game = useMemo(() => new Game(ready.track, racer, CLASSES[level], run + 1), [ready, racer, level, run])
+  const game = useMemo(() => new Game(ready.track, racer, CLASSES[level]!, run + 1), [ready, racer, level, run])
   const view = useMemo(() => new KartScene(gl, ready, game), [gl, ready, game])
   const sound = music
   const stopped = useRef(paused)
-  stopped.current = paused
   const ended = useRef(over)
-  ended.current = over
+  useEffect(() => {
+    stopped.current = paused
+    ended.current = over
+  }, [paused, over])
   const padItem = useRef(false)
   const ms = useRef({ cpu: 0, start: 0, frames: 0, slow: 0 })
   /** The commentary box: seconds since anything was said at the top, and how long you have led. */
@@ -94,13 +100,19 @@ const Stage = ({
       game.auto = true
       game.clock = -0.02
     } else {
-      if (url.has('auto')) game.auto = true
-      if (!url.has('skip')) game.clock = -4 - INTRO
+      if (url.has('auto')) {
+        game.auto = true
+      }
+      if (!url.has('skip')) {
+        game.clock = -4 - INTRO
+      }
     }
     keys.clear()
   }, [game, view, title, keys, onGame])
   useEffect(() => {
-    if (title) return
+    if (title) {
+      return
+    }
     const a = new KartAudio()
     a.startMusic()
     sound.current = a
@@ -108,36 +120,45 @@ const Stage = ({
       a.dispose()
       sound.current = null
     }
-  }, [title])
+  }, [title, sound])
 
   useEffect(() => {
     // For headless checks: run the race without drawing it.
-    ;(window as unknown as Record<string, unknown>).__kart = {
-      game,
-      view,
-      camera,
-      ready,
-      // Is a point inside the metal? Two of three rays decide.
-      inside: (p: Vector3) => {
-        let votes = 0
-        for (const d of [new Vec(0.31, 0.52, 0.79), new Vec(-0.7, 0.11, 0.7), new Vec(0.2, -0.9, 0.37)])
-          votes += ready.part.bvh.raycast(new Ray(p, d.normalize()), DoubleSide).length % 2
-        return votes >= 2
-      },
-      sim: (seconds: number, look = true, input?: () => Controls, each?: () => void) => {
-        const dt = 1 / 60
-        for (let t = 0; t < seconds; t += dt) {
-          game.step(dt, input?.() ?? { gas: 1, steer: 0, drift: false, item: false, back: false })
-          if (look) {
-            for (const e of game.events) view.handle(e)
-            view.update(camera as PerspectiveCamera, dt, false)
+    Object.assign(window, {
+      __kart: {
+        game,
+        view,
+        camera,
+        ready,
+        // Is a point inside the metal? Two of three rays decide.
+        inside: (p: Vector3) => {
+          let votes = 0
+          for (const d of [new Vec(0.31, 0.52, 0.79), new Vec(-0.7, 0.11, 0.7), new Vec(0.2, -0.9, 0.37)]) {
+            votes += ready.part.bvh.raycast(new Ray(p, d.normalize()), DoubleSide).length % 2
           }
-          each?.()
-          game.events.length = 0
-        }
+          return votes >= 2
+        },
+        sim: (seconds: number, look = true, input?: () => Controls, each?: () => void) => {
+          const dt = 1 / 60
+          for (let t = 0; t < seconds; t += dt) {
+            game.step(dt, input?.() ?? { gas: 1, steer: 0, drift: false, item: false, back: false })
+            if (look) {
+              for (const e of game.events) {
+                view.handle(e)
+              }
+              if (camera instanceof PerspectiveCamera) {
+                view.update(camera, dt, false)
+              }
+            }
+            each?.()
+            game.events.length = 0
+          }
+        },
       },
+    })
+    return () => {
+      Reflect.deleteProperty(window, '__kart')
     }
-    return () => void delete (window as unknown as Record<string, unknown>).__kart
   }, [game, view, camera, ready])
 
   /** Everything at the top goes through here, so the commentary box knows when it has been quiet. */
@@ -163,7 +184,7 @@ const Stage = ({
     const p = readGamepad()
     const input: Controls = {
       gas: p?.gas ? 1 : p?.brake ? -1 : keys.y(),
-      steer: p?.x || keys.x(),
+      steer: p !== null && p.x !== 0 ? p.x : keys.x(),
       drift: keys.down('Space', 'ShiftLeft', 'ShiftRight') || !!p?.drift,
       item: false,
       back: keys.down('KeyS', 'ArrowDown') || !!p?.brake,
@@ -180,8 +201,12 @@ const Stage = ({
       sound.current?.update(game, true)
       return
     }
-    if (!title && game.clock < -4 && (enter || space)) game.clock = -4
-    if (keys.hit('KeyR') && game.phase === 'race' && !title) game.rescue(game.player)
+    if (!title && game.clock < -4 && (enter || space)) {
+      game.clock = -4
+    }
+    if (keys.hit('KeyR') && game.phase === 'race' && !title) {
+      game.rescue(game.player)
+    }
     if (keys.hit('KeyC') && !title) {
       view.close = !view.close
       localStorage.setItem('kart-close', view.close ? '1' : '0')
@@ -193,21 +218,29 @@ const Stage = ({
     }
     for (const event of game.events) {
       view.handle(event)
-      if (title) continue
+      if (title) {
+        continue
+      }
       sound.current?.handle(event, game)
-      const now = performance.now()
       const banner = bannerFor(event)
-      if (banner) onBanner(event.type === 'count' ? { ...banner, sub: box.current.count[3 - event.n] } : banner)
+      if (banner) {
+        onBanner(event.type === 'count' ? { ...banner, sub: box.current.count[3 - event.n]! } : banner)
+      }
       const news = noticeFor(event, game)
-      if (news) tell(news.text, { tone: news.tone, rank: news.rank })
+      if (news) {
+        tell(news.text, { tone: news.tone, rank: news.rank })
+      }
       if ('kart' in event && event.kart.human) {
-        if (event.type === 'use') learned(`item-${event.item}`)
-        if (event.type === 'finish' && talk.features)
+        if (event.type === 'use') {
+          learned(`item-${event.item}`)
+        }
+        if (event.type === 'finish' && talk.features) {
           speak(event.kart.place === 1 ? 'first' : event.kart.place === game.karts.length ? 'last' : 'part')
+        }
       }
     }
     game.events.length = 0
-    if (!title && game.phase === 'race' && !game.player.finished) {
+    if (!title && game.phase === 'race' && game.player.finished === 0) {
       const b = box.current
       b.quiet += dt
       b.leading = game.player.place === 1 ? b.leading + dt : 0
@@ -215,14 +248,19 @@ const Stage = ({
       if (talk.features && !b.started && game.clock > 1.5) {
         b.started = true
         speak('part')
-      } else if (b.quiet > IDLE && game.clock > 4 && (talk.features || b.leading > 20))
+      } else if (b.quiet > IDLE && game.clock > 4 && (talk.features || b.leading > 20)) {
         speak(b.leading > 20 ? 'lead' : 'part')
+      }
     }
-    view.update(camera as PerspectiveCamera, dt, title)
+    if (camera instanceof PerspectiveCamera) {
+      view.update(camera, dt, title)
+    }
     sound.current?.update(game, title)
   })
   useFrame(() => {
-    if (!title && !ended.current && game.clock > -4) view.drawMini({ x: size.width - 282, y: 10, w: 270, h: 186 })
+    if (!title && !ended.current && game.clock > -4) {
+      view.drawMini({ x: size.width - 282, y: 10, w: 270, h: 186 })
+    }
     const m = ms.current
     const spent = performance.now() - m.start
     m.cpu += (spent - m.cpu) * 0.03
@@ -270,9 +308,12 @@ const Results = ({
   onAgain: () => void
   onTitle: () => void
 }) => {
+  // 'use no memo': reads the live game while drawing.
+  'use no memo'
   const time = (k: Kart) =>
-    k.finished ||
-    game.clock + Math.max(0.4, (game.track.laps * game.track.length - k.progress) / (game.level.speed * 1.05))
+    k.finished !== 0
+      ? k.finished
+      : game.clock + Math.max(0.4, (game.track.laps * game.track.length - k.progress) / (game.level.speed * 1.05))
   const me = game.player
   const fastest = Math.min(...me.laps)
   const paper = useMemo(() => report(me.place, game.stats, me.laps, talk), [me, game, talk])
@@ -287,9 +328,7 @@ const Results = ({
             size={84}
           />
           {me.place === 1 &&
-            [0, 1, 2, 3, 4, 5].map((i) => (
-              <Icon key={i} n="sparkle" tone="gold" size={26} style={{ '--i': i } as React.CSSProperties} />
-            ))}
+            [0, 1, 2, 3, 4, 5].map((i) => <Icon key={i} n="sparkle" tone="gold" size={26} style={{ '--i': i }} />)}
         </div>
       )}
       <h2 className="ink">{paper.head}</h2>
@@ -299,7 +338,7 @@ const Results = ({
       </p>
       <ol>
         {game.ranking.map((k) => (
-          <li key={k.index} className={k.human ? 'me' : ''} style={{ '--c': k.racer.color } as React.CSSProperties}>
+          <li key={k.index} className={k.human ? 'me' : ''} style={{ '--c': k.racer.color }}>
             <b>{k.place}</b>
             <i />
             {k.racer.name}
@@ -327,17 +366,21 @@ const Results = ({
         </p>
       </div>
       <div className="row">
-        <button className="go" style={{ fontSize: 22, padding: '8px 28px' }} onClick={onAgain}>
+        <button type="button" className="go" style={{ fontSize: 22, padding: '8px 28px' }} onClick={onAgain}>
           <Icon n="arrow-clockwise" tone="glass" move="turn" size={26} />
           Again!
         </button>
-        <button onClick={onTitle}>Course and racer</button>
+        <button type="button" onClick={onTitle}>
+          Course and racer
+        </button>
       </div>
     </div>
   )
 }
 
 export default ({ part }: ModeProps) => {
+  // 'use no memo': reads the live game while drawing.
+  'use no memo'
   const [plans, setPlans] = useState<Array<CoursePlan>>([])
   const [pick, setPick] = useState(url.get('course') ?? '')
   const [ready, setReady] = useState<Ready | null>(null)
@@ -371,13 +414,17 @@ export default ({ part }: ModeProps) => {
         const known =
           done.current.get(plan.id) ?? (await prepare(part, plan, (text) => mine === turn.current && setBusy(text)))
         done.current.set(plan.id, known)
-        if (mine !== turn.current || !alive.current) return
+        if (mine !== turn.current || !alive.current) {
+          return
+        }
         setReady(known)
       } catch (e) {
         console.error(e)
         setFailed(String(e instanceof Error ? e.message : e))
       }
-      if (mine === turn.current) setBusy(null)
+      if (mine === turn.current) {
+        setBusy(null)
+      }
     },
     [part],
   )
@@ -388,7 +435,9 @@ export default ({ part }: ModeProps) => {
       try {
         const { makePlan } = await import('./generate')
         const plan = await makePlan(part, seed, breather(), (text) => setBusy(text))
-        if (!alive.current) return
+        if (!alive.current) {
+          return
+        }
         setPlans((now) => [...now.filter((p) => !p.id.startsWith('made-')), plan])
         await load(plan)
       } catch (e) {
@@ -405,11 +454,15 @@ export default ({ part }: ModeProps) => {
     setFaces(portraits())
     const hand = handMade(part)
     setPlans(hand)
-    if (url.has('seed') || !hand.length) void generate(Number(url.get('seed') ?? firstSeed(part)))
-    else void load(hand.find((p) => p.id === url.get('course')) ?? hand[0])
+    if (url.has('seed') || hand.length === 0) {
+      void generate(Number(url.get('seed') ?? firstSeed(part)))
+    } else {
+      void load(hand.find((p) => p.id === url.get('course')) ?? hand[0]!)
+    }
     const timer = window.setInterval(() => setBeat((b) => b + 1), 66)
     return () => {
       alive.current = false
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- a counter that stops stale loads, not an element
       turn.current++
       window.clearInterval(timer)
     }
@@ -420,9 +473,13 @@ export default ({ part }: ModeProps) => {
   }, [racer, level])
   // Pictures of the courses, once there is time for it.
   useEffect(() => {
-    if (busy || !title) return
+    if (busy || !title) {
+      return
+    }
     const plan = plans.find((p) => !views[p.id])
-    if (!plan) return
+    if (!plan) {
+      return
+    }
     const t = window.setTimeout(
       () => setViews((v) => ({ ...v, [plan.id]: preview(part, plan, done.current.get(plan.id)?.track) })),
       60,
@@ -432,12 +489,14 @@ export default ({ part }: ModeProps) => {
 
   const show = useCallback((b: Omit<Banner, 'id'>) => setBanner({ ...b, id: Math.random() }), [])
   useEffect(() => {
-    if (!banner) return
+    if (!banner) {
+      return
+    }
     const t = window.setTimeout(() => setBanner(null), 900)
     return () => window.clearTimeout(t)
   }, [banner])
-  const doing = useMemo(() => busy && stage(busy, talk), [busy, talk])
-  const bio = useMemo(() => any(BIOS[racer] ?? BIOS.hex), [racer])
+  const doing = useMemo(() => (busy ? stage(busy, talk) : ''), [busy, talk])
+  const bio = useMemo(() => any(BIOS[racer] ?? must(BIOS.hex, 'bio')), [racer])
 
   const start = useCallback(() => {
     setBanner(null)
@@ -445,31 +504,37 @@ export default ({ part }: ModeProps) => {
     setPaused(false)
     setTitle(false)
     setRun((r) => r + 1)
-  }, [])
+  }, [clear])
 
   useEffect(() => {
-    if (!title || busy || !ready) return
+    if (!title || busy || !ready) {
+      return
+    }
     const onKey = (e: KeyboardEvent) => {
       const i = RACERS.findIndex((r) => r.id === racer)
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault()
         start()
-      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') setRacer(RACERS[(i + 1) % RACERS.length].id)
-      else if (e.code === 'ArrowLeft' || e.code === 'KeyA') setRacer(RACERS[(i + RACERS.length - 1) % RACERS.length].id)
-      else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        setRacer(RACERS[(i + 1) % RACERS.length]!.id)
+      } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        setRacer(RACERS[(i + RACERS.length - 1) % RACERS.length]!.id)
+      } else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
         const k = plans.findIndex((p) => p.id === pick)
-        void load(plans[(k + 1) % plans.length])
+        void load(plans[(k + 1) % plans.length]!)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [title, busy, ready, racer, start, plans, pick, load])
 
-  const over = !title && game?.player.finished && game.clock - game.player.finished > 2.2
+  const over = !title && game !== null && game.player.finished !== 0 && game.clock - game.player.finished > 2.2
   const best = useMemo(() => {
-    if (!over || !game) return 0
+    if (!over) {
+      return 0
+    }
     const key = `kart2-best-${part.id}-${game.track.id}-${level}`
-    const mine = Math.min(...game.player.laps, Number(localStorage.getItem(key)) || Infinity)
+    const mine = Math.min(...game.player.laps, or(Number(localStorage.getItem(key)), Infinity))
     localStorage.setItem(key, String(mine))
     return mine
   }, [over, game, level, part.id])
@@ -480,16 +545,25 @@ export default ({ part }: ModeProps) => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey) return
-      if (e.code === 'KeyM' && !title && game) toggleMusic()
-      if (e.code === 'KeyP' && playing) setPaused((p) => !p)
-      else if (paused && (e.code === 'Space' || e.code === 'Enter')) setPaused(false)
+      if (e.repeat || e.metaKey || e.ctrlKey) {
+        return
+      }
+      if (e.code === 'KeyM' && !title && game) {
+        toggleMusic()
+      }
+      if (e.code === 'KeyP' && playing) {
+        setPaused((p) => !p)
+      } else if (paused && (e.code === 'Space' || e.code === 'Enter')) {
+        setPaused(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [title, game, playing, paused, toggleMusic])
   useEffect(() => {
-    if (!playing) setPaused(false)
+    if (!playing) {
+      setPaused(false)
+    }
   }, [playing])
 
   return (
@@ -503,14 +577,14 @@ export default ({ part }: ModeProps) => {
         >
           <Steady game="kart" />
           <Stage
-            key={`${ready.track.id}-${run}-${title}`}
+            key={`${ready.track.id}-${run}-${String(title)}`}
             ready={ready}
             racer={racer}
             level={level}
             title={title}
             run={run}
             paused={paused}
-            over={!!over}
+            over={over}
             onBanner={show}
             say={say}
             learned={learned}
@@ -524,7 +598,7 @@ export default ({ part }: ModeProps) => {
         <RaceHud game={game} banner={banner} notice={notice} hint={hint} ask={ask} tick={beat} />
       )}
       <PauseButton on={playing} paused={paused} toggle={() => setPaused((p) => !p)} />
-      {playing && paused && game && (
+      {playing && paused && (
         <Pause game={game} music={musicOn} onResume={() => setPaused(false)} onRestart={start} onMusic={toggleMusic} />
       )}
       {flying && !busy && plan && (
@@ -542,7 +616,7 @@ export default ({ part }: ModeProps) => {
           </h1>
           <div className="courses">
             {plans.map((p) => (
-              <button key={p.id} className={p.id === pick ? 'on' : ''} onClick={() => void load(p)}>
+              <button type="button" key={p.id} className={p.id === pick ? 'on' : ''} onClick={() => void load(p)}>
                 {views[p.id] ? (
                   <img src={views[p.id]} alt="" />
                 ) : (
@@ -559,9 +633,10 @@ export default ({ part }: ModeProps) => {
           <div className="racers">
             {RACERS.map((r, i) => (
               <button
+                type="button"
                 key={r.id}
                 className={r.id === racer ? 'on' : ''}
-                style={{ '--c': r.color } as React.CSSProperties}
+                style={{ '--c': r.color }}
                 onClick={() => setRacer(r.id)}
               >
                 {faces[i] && <img src={faces[i]} alt="" />}
@@ -575,17 +650,17 @@ export default ({ part }: ModeProps) => {
           </p>
           <div className="row">
             {CLASSES.map((c, i) => (
-              <button key={c.name} className={i === level ? 'on' : ''} onClick={() => setLevel(i)}>
+              <button type="button" key={c.name} className={i === level ? 'on' : ''} onClick={() => setLevel(i)}>
                 {c.name}
                 <small>{c.note}</small>
               </button>
             ))}
-            <button onClick={() => void generate(2 + Math.floor(Math.random() * 9000))}>
+            <button type="button" onClick={() => void generate(2 + Math.floor(Math.random() * 9000))}>
               <Icon n="dice-five" size={24} />
               {plans.some((p) => p.id.startsWith('made-')) ? 'Another course' : 'Make up a course'}
             </button>
           </div>
-          <button className="go" disabled={!!busy} onClick={start}>
+          <button type="button" className="go" disabled={!!busy} onClick={start}>
             {busy ? `${doing}…` : 'CYCLE START'}
           </button>
           <div className="keys">
@@ -601,9 +676,7 @@ export default ({ part }: ModeProps) => {
           </div>
         </div>
       )}
-      {over && !busy && game && (
-        <Results game={game} best={best} talk={talk} onAgain={start} onTitle={() => setTitle(true)} />
-      )}
+      {over && !busy && <Results game={game} best={best} talk={talk} onAgain={start} onTitle={() => setTitle(true)} />}
       {failed && (
         <div className="loading-kart ink">
           <div>

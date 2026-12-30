@@ -9,7 +9,10 @@ import { clock } from './matter'
 const PAPER = ['#ff9a4c', '#f4d35e', '#e2554a', '#7fc4b8', '#f3f0ea', '#d86fa4']
 /** Dust, chips, leaves and stars. */
 export class Dust {
-  constructor(private motes: Motes) {}
+  private motes: Motes
+  constructor(motes: Motes) {
+    this.motes = motes
+  }
   /** A single one, where a tool touches. */
   puff(x: number, y: number, z: number, size: number, color: string) {
     this.motes.burst('cloud', x, y, z, 2, { tint: color, size: size * 3, wide: 0.6 })
@@ -54,11 +57,21 @@ export class Dust {
   }
 }
 
+/** What the shader of a line reads, kept here to be changed without looking it up. */
+interface Lit {
+  uC: { value: Color }
+  uA: { value: number }
+  uDash: { value: number }
+}
+
 /** Lines of light that lie on the ground: how far something reaches, what clicked where, what is in hand. */
 export class Chalk {
   readonly group = new Group()
-  private lines = new Map<string, { mesh: Mesh; key: string; seen: boolean }>()
-  constructor(readonly land: Ground) {}
+  private lines = new Map<string, { mesh: Mesh<BufferGeometry, ShaderMaterial>; key: string; seen: boolean; u: Lit }>()
+  readonly land: Ground
+  constructor(land: Ground) {
+    this.land = land
+  }
   begin() {
     for (const l of this.lines.values()) l.seen = false
   }
@@ -75,6 +88,7 @@ export class Chalk {
     const key = `${pts.length}:${pts[0]?.map((v) => v.toFixed(2))}:${pts[Math.floor(pts.length / 2)]?.map((v) => v.toFixed(2))}:${pts[pts.length - 1]?.map((v) => v.toFixed(2))}:${w}:${dash}`
     let l = this.lines.get(id)
     if (!l) {
+      const u: Lit = { uC: { value: new Color() }, uA: { value: 0 }, uDash: { value: 0 } }
       const m = quick(
         new ShaderMaterial({
           transparent: true,
@@ -83,24 +97,23 @@ export class Chalk {
           polygonOffset: true,
           polygonOffsetFactor: -2,
           polygonOffsetUnits: -6,
-          uniforms: { uC: { value: new Color() }, uA: { value: 0 }, uDash: { value: 0 }, uClock: clock },
+          uniforms: { ...u, uClock: clock },
           vertexShader:
             'attribute vec2 aS; varying vec2 vS; void main(){ vS = aS; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
           fragmentShader:
             'uniform vec3 uC; uniform float uA, uDash, uClock; varying vec2 vS; void main(){ float a = uA * smoothstep(1., .55, abs(vS.y)); if (uDash > 0.) a *= smoothstep(.0, .12, abs(fract(vS.x / uDash - uClock * .25) - .5) - .18); gl_FragColor = vec4(uC * 1.6, a); }',
         }),
       )
-      l = { mesh: new Mesh(new BufferGeometry(), m), key: '', seen: true }
+      l = { mesh: new Mesh(new BufferGeometry(), m), key: '', seen: true, u }
       l.mesh.frustumCulled = false
       l.mesh.renderOrder = 8
       this.lines.set(id, l)
       this.group.add(l.mesh)
     }
     l.seen = true
-    const m = l.mesh.material as ShaderMaterial
-    ;(m.uniforms.uC.value as Color).set(color)
-    m.uniforms.uA.value += (alpha - m.uniforms.uA.value) * 0.35
-    m.uniforms.uDash.value = dash
+    l.u.uC.value.set(color)
+    l.u.uA.value += (alpha - l.u.uA.value) * 0.35
+    l.u.uDash.value = dash
     if (l.key === key) return
     l.key = key
     const n = pts.length
@@ -108,27 +121,27 @@ export class Chalk {
     const index: Array<number> = []
     let run = 0
     for (let i = 0; i < n; i++) {
-      const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(n - 1, i + 1)]]
+      const [a, b] = [pts[Math.max(0, i - 1)]!, pts[Math.min(n - 1, i + 1)]!]
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
       const d = Math.hypot(dx, dy) || 1
-      if (i) run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+      if (i) run += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])
       for (const e of [0, 1]) {
         const q = e ? 1 : -1
-        const [x, y] = [pts[i][0] - (dy / d) * w * q, pts[i][1] + (dx / d) * w * q]
+        const [x, y] = [pts[i]![0] - (dy / d) * w * q, pts[i]![1] + (dx / d) * w * q]
         const o = (i * 2 + e) * 3
-        const h = pts[i].length > 2 ? (pts[i] as [number, number, number])[2] : this.land.over(x, y)
+        const h = pts[i]!.length > 2 ? (pts[i] as [number, number, number])[2] : this.land.over(x, y)
         pos[o] = x
         pos[o + 1] = y
-        pos[o + 2] = (h > -Infinity ? h : this.land.over(pts[Math.max(0, i - 1)][0], pts[Math.max(0, i - 1)][1])) + up
-        if (!(pos[o + 2] > -1e6)) pos[o + 2] = i ? pos[o - 4] : 0
+        pos[o + 2] = (h > -Infinity ? h : this.land.over(pts[Math.max(0, i - 1)]![0], pts[Math.max(0, i - 1)]![1])) + up
+        if (!(pos[o + 2]! > -1e6)) pos[o + 2] = i ? pos[o - 4]! : 0
         s[(i * 2 + e) * 2] = run
         s[(i * 2 + e) * 2 + 1] = q
       }
       // Where the ground breaks off the line does not go down the wall.
       if (
         i &&
-        Math.max(pos[i * 6 + 2], pos[i * 6 + 5], pos[i * 6 - 4], pos[i * 6 - 1]) -
-          Math.min(pos[i * 6 + 2], pos[i * 6 + 5], pos[i * 6 - 4], pos[i * 6 - 1]) <
+        Math.max(pos[i * 6 + 2]!, pos[i * 6 + 5]!, pos[i * 6 - 4]!, pos[i * 6 - 1]!) -
+          Math.min(pos[i * 6 + 2]!, pos[i * 6 + 5]!, pos[i * 6 - 4]!, pos[i * 6 - 1]!) <
           1.2
       )
         index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
@@ -139,17 +152,16 @@ export class Chalk {
     g.setAttribute('aS', new BufferAttribute(s, 2))
     g.setIndex(index)
     l.mesh.geometry = g
-    ;(l.mesh.material as ShaderMaterial).side = 2
+    l.mesh.material.side = 2
   }
   finish() {
     for (const [id, l] of this.lines) {
       if (l.seen) continue
-      const m = l.mesh.material as ShaderMaterial
-      m.uniforms.uA.value *= 0.7
-      if (m.uniforms.uA.value < 0.01) {
+      l.u.uA.value *= 0.7
+      if (l.u.uA.value < 0.01) {
         this.group.remove(l.mesh)
         l.mesh.geometry.dispose()
-        m.dispose()
+        l.mesh.material.dispose()
         this.lines.delete(id)
       }
     }

@@ -1,4 +1,6 @@
 // The 3D models of Bar Stock: the machine, drills, goods, finds, people and signs.
+import { isMesh } from '../../core/surface'
+import { must } from '../../core/must'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -12,6 +14,7 @@ import {
   IcosahedronGeometry,
   InstancedMesh,
   LatheGeometry,
+  Line,
   type Material,
   Matrix4,
   Mesh,
@@ -24,6 +27,7 @@ import {
   Shape,
   SphereGeometry,
   SRGBColorSpace,
+  Texture,
   TorusGeometry,
   Vector2,
 } from 'three'
@@ -31,13 +35,16 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Find } from './finds'
 import type { Look } from './look'
+
+/** All the models need of the look: a material lit the way the place is. */
+export type Lit = Pick<Look, 'lit'>
 import type { Levels } from './rules'
 
 export const canvas = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  draw(c.getContext('2d')!)
+  draw(must(c.getContext('2d')))
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 8
@@ -50,16 +57,31 @@ const put = (g: BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) =>
   g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Object3D().rotation.set(rx, ry, rz)).setPosition(x, y, z))
 const join = (...list: Array<BufferGeometry>) => {
   const flat = list.map((g) => (g.index ? g.toNonIndexed() : g))
-  for (const g of flat)
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
-  return mergeGeometries(flat)!
+  for (const g of flat) {
+    for (const k of Object.keys(g.attributes)) {
+      if (!['position', 'normal', 'uv'].includes(k)) {
+        g.deleteAttribute(k)
+      }
+    }
+  }
+  return mergeGeometries(flat)
 }
-const add = (to: Object3D, g: BufferGeometry, m: MeshStandardMaterial | MeshBasicMaterial, x = 0, y = 0, z = 0) => {
+const add = <M extends MeshStandardMaterial | MeshBasicMaterial>(
+  to: Object3D,
+  g: BufferGeometry,
+  m: M,
+  x = 0,
+  y = 0,
+  z = 0,
+) => {
   const mesh = new Mesh(g, m)
   mesh.position.set(x, y, z)
   to.add(mesh)
   return mesh
 }
+
+export const isTexture = (v: unknown): v is Texture => v instanceof Texture
+export const isLine = (o: Object3D): o is Line => o instanceof Line
 
 /**
  * Makes one mesh per material of everything in `root` that never moves by itself: each separate thing costs time in every
@@ -70,20 +92,29 @@ export const melt = (root: Object3D, moves: Array<Object3D> = []) => {
   const back = root.matrixWorld.clone().invert()
   const piles = new Map<Material, Array<BufferGeometry>>()
   const walk = (o: Object3D) => {
-    for (const c of [...o.children]) if (!moves.includes(c) && c.visible) walk(c)
-    if (o === root || o.children.length) return
-    if (!(o instanceof Mesh)) {
-      if (o.type === 'Group') o.removeFromParent()
+    for (const c of o.children.slice()) {
+      if (!moves.includes(c) && c.visible) {
+        walk(c)
+      }
+    }
+    if (o === root || o.children.length !== 0) {
+      return
+    }
+    if (!isMesh(o)) {
+      if (o.type === 'Group') {
+        o.removeFromParent()
+      }
       return
     }
     if (
       o instanceof InstancedMesh ||
       Array.isArray(o.material) ||
       o.material.transparent ||
-      o.renderOrder ||
-      !o.geometry.getAttribute('uv')
-    )
+      o.renderOrder !== 0 ||
+      !o.geometry.hasAttribute('uv')
+    ) {
       return
+    }
     const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(
       back.clone().multiply(o.matrixWorld),
     )
@@ -91,7 +122,9 @@ export const melt = (root: Object3D, moves: Array<Object3D> = []) => {
     o.removeFromParent()
   }
   walk(root)
-  for (const [m, list] of piles) root.add(new Mesh(join(...list), m))
+  for (const [m, list] of piles) {
+    root.add(new Mesh(join(...list), m))
+  }
 }
 
 /** A twist drill along +X, tip at `long`. Two flutes, and a proper point. */
@@ -99,7 +132,7 @@ export const drillGeometry = (r: number, long: number, turns: number, around = 3
   const tip = r * 0.75
   const pos: Array<number> = []
   const index: Array<number> = []
-  for (let j = 0; j <= along; j++)
+  for (let j = 0; j <= along; j++) {
     for (let i = 0; i <= around; i++) {
       const x = (j / along) * long
       const a = (i / around) * Math.PI * 2
@@ -115,6 +148,7 @@ export const drillGeometry = (r: number, long: number, turns: number, around = 3
         index.push(k, k + around + 1, k + 1, k + 1, k + around + 1, k + around + 2)
       }
     }
+  }
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3))
   g.setIndex(index)
@@ -139,20 +173,20 @@ export class Machine {
   body = new Group()
   nose = new Group()
   belly = new Group()
-  private bits: Array<Mesh> = []
-  private treads: InstancedMesh
-  private wheels: InstancedMesh
-  private heap: Mesh
-  private armour = new Group()
-  private tank: Mesh
-  private lamps: Array<Mesh> = []
+  private readonly bits: Array<Mesh<BufferGeometry, MeshStandardMaterial>> = []
+  private readonly treads: InstancedMesh
+  private readonly wheels: InstancedMesh
+  private readonly heap: Mesh
+  private readonly armour = new Group()
+  private readonly tank: Mesh
+  private readonly lamps: Array<Mesh> = []
   jets: Array<{ at: Object3D; flame: Mesh; core: Mesh }> = []
   head = new Group()
   gary = new Group()
-  private m = new Matrix4()
-  private o = new Object3D()
+  private readonly m = new Matrix4()
+  private readonly o = new Object3D()
 
-  constructor(look: Look) {
+  constructor(look: Lit) {
     const own = { own: 0.42, out: true }
     const paint = look.lit({ color: YELLOW, roughness: 0.32, metalness: 0.1 }, own)
     const dark = look.lit({ color: '#23262d', roughness: 0.55, metalness: 0.4 }, own)
@@ -232,13 +266,14 @@ export class Machine {
     )
     const lump = new IcosahedronGeometry(0.17, 3)
     const p = lump.getAttribute('position')
-    for (let i = 0; i < p.count; i++)
+    for (let i = 0; i < p.count; i++) {
       p.setXYZ(
         i,
         p.getX(i) * 0.86,
         p.getY(i) * 0.55 * (1 + Math.sin(p.getX(i) * 90 + p.getZ(i) * 70) * 0.16),
         p.getZ(i) * 1.05,
       )
+    }
     lump.computeVertexNormals()
     this.heap = add(
       b,
@@ -276,8 +311,9 @@ export class Machine {
       this.lamps.push(l)
     }
     // Plates: more of them the more was paid.
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       add(this.armour, box(0.13, 0.17 + (i % 2) * 0.015, 0.02, 0.012), steel, -0.29 + i * 0.145, 0.0, 0.245)
+    }
     b.add(this.armour)
     // Running gear.
     const track = new Shape()
@@ -355,7 +391,7 @@ export class Machine {
       [0.3, 0.17],
       [-0.36, -0.17],
       [0.3, -0.17],
-    ]) {
+    ] as const) {
       const at = new Object3D()
       at.position.set(x, -0.1, z)
       b.add(at)
@@ -378,16 +414,18 @@ export class Machine {
       ...this.lamps,
       ...this.jets.map((j) => j.at),
     ])
-    for (const j of this.jets) melt(j.at, [j.flame, j.core])
+    for (const j of this.jets) {
+      melt(j.at, [j.flame, j.core])
+    }
     // Somebody on the back, later.
     this.gary.visible = false
     b.add(this.gary)
   }
 
   dress(levels: Levels) {
-    const [color, metal, rough] = BITS[levels.drill]
+    const [color, metal, rough] = BITS[levels.drill]!
     for (const bit of this.bits) {
-      const m = bit.material as MeshStandardMaterial
+      const m = bit.material
       m.color.set(color)
       m.metalness = metal
       m.roughness = rough
@@ -402,7 +440,7 @@ export class Machine {
     this.lamps.forEach((l, i) => {
       l.visible = i <= levels.lights
       l.position.y = 0.34
-      l.scale.setScalar(1 + (i ? 0 : 0) + levels.lights * 0.03)
+      l.scale.setScalar(1 + (i !== 0 ? 0 : 0) + levels.lights * 0.03)
     })
     this.jets.forEach((j) => j.at.scale.setScalar(0.85 + levels.jets * 0.08))
   }
@@ -421,23 +459,29 @@ export class Machine {
     this.nose.scale.x = 0.35 + 0.65 * o.nose
     this.belly.scale.x = 0.02 + 0.98 * o.belly
     this.belly.visible = o.belly > 0.03
-    this.bits[0].rotation.x = this.bits[1].rotation.x = -o.spin
+    this.bits[0]!.rotation.x = this.bits[1]!.rotation.x = -o.spin
     const [L, T] = [0.25, 0.103]
-    for (let i = 0; i < 8; i++)
+    for (let i = 0; i < 8; i++) {
       this.wheels.setMatrixAt(
         i,
-        this.m.makeRotationZ(-o.roll / 0.098).setPosition([-L, -0.085, 0.085, L][i % 4], -0.232, i < 4 ? 0.2 : -0.2),
+        this.m.makeRotationZ(-o.roll / 0.098).setPosition([-L, -0.085, 0.085, L][i % 4]!, -0.232, i < 4 ? 0.2 : -0.2),
       )
+    }
     this.wheels.instanceMatrix.needsUpdate = true
     const all = L * 4 + T * Math.PI * 2
     for (let i = 0; i < 48; i++) {
       const side = i < 24 ? 0.2 : -0.2
       let s = (((((i % 24) / 24) * all - o.roll) % all) + all) % all
-      let [x, y, a] = [0, 0, 0]
-      if (s < L * 2) [x, y, a] = [-L + s, T, 0]
-      else if ((s -= L * 2) < T * Math.PI) [x, y, a] = [L + Math.sin(s / T) * T, Math.cos(s / T) * T, -s / T]
-      else if ((s -= T * Math.PI) < L * 2) [x, y, a] = [L - s, -T, Math.PI]
-      else {
+      let x: number
+      let y: number
+      let a: number
+      if (s < L * 2) {
+        ;[x, y, a] = [-L + s, T, 0]
+      } else if ((s -= L * 2) < T * Math.PI) {
+        ;[x, y, a] = [L + Math.sin(s / T) * T, Math.cos(s / T) * T, -s / T]
+      } else if ((s -= T * Math.PI) < L * 2) {
+        ;[x, y, a] = [L - s, -T, Math.PI]
+      } else {
         s -= L * 2
         ;[x, y, a] = [-L - Math.sin(s / T) * T, -Math.cos(s / T) * T, Math.PI - s / T]
       }
@@ -517,7 +561,7 @@ export const goodShapes = (): Array<BufferGeometry> => {
 }
 
 /** One-off things, about 0.55 across, in the round. */
-export const findModel = (look: Look, shape: Find['shape']) => {
+export const findModel = (look: Lit, shape: Find['shape']) => {
   const g = new Group()
   const o = { own: 0.012, out: true }
   const steel = look.lit({ color: '#cdd5dd', roughness: 0.22, metalness: 1 }, o)
@@ -596,7 +640,9 @@ export const findModel = (look: Look, shape: Find['shape']) => {
     )
   } else if (shape === 'glasses') {
     const lens = look.lit({ color: '#a8e4ff', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55 }, o)
-    for (const x of [-0.14, 0.14]) add(g, put(cyl(0.12, 0.02, 22), x, 0, 0, Math.PI / 2).scale(1, 0.78, 1), lens)
+    for (const x of [-0.14, 0.14]) {
+      add(g, put(cyl(0.12, 0.02, 22), x, 0, 0, Math.PI / 2).scale(1, 0.78, 1), lens)
+    }
     add(
       g,
       join(
@@ -645,7 +691,7 @@ export const findModel = (look: Look, shape: Find['shape']) => {
 }
 
 /** A person of few parts. `kind` picks the clothes. */
-export const person = (look: Look, o: { shirt: string; hat: string; beard?: string; own?: number }) => {
+export const person = (look: Lit, o: { shirt: string; hat: string; beard?: string; own?: number }) => {
   const g = new Group()
   const l = { own: o.own ?? 0.12, out: true }
   const cloth = look.lit({ color: o.shirt, roughness: 0.85 }, l)
@@ -695,7 +741,9 @@ export const person = (look: Look, o: { shirt: string; hat: string; beard?: stri
     b.scale(1, 1.75, 0.75)
     add(head, b, look.lit({ color: o.beard, roughness: 1 }, l), 0, -0.095, 0.03)
     add(head, new SphereGeometry(0.016, 8, 8), skin, 0, -0.012, 0.085)
-  } else add(head, new SphereGeometry(0.015, 8, 8), skin, 0, -0.014, 0.084)
+  } else {
+    add(head, new SphereGeometry(0.015, 8, 8), skin, 0, -0.014, 0.084)
+  }
   melt(head)
   melt(g, [...arms, head])
   return { root: g, arms, head }

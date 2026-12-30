@@ -20,7 +20,7 @@ export const bakeNoise = () => {
           const [fx, fy, fz] = [(x / N) * n, (y / N) * n, (z / N) * n]
           const [ix, iy, iz] = [fx | 0, fy | 0, fz | 0]
           const [tx, ty, tz] = [s(fx - ix), s(fy - iy), s(fz - iz)]
-          const at = (a: number, b: number, c: number) => v[((ix + a) % n) + n * (((iy + b) % n) + n * ((iz + c) % n))]
+          const at = (a: number, b: number, c: number) => v[((ix + a) % n) + n * (((iy + b) % n) + n * ((iz + c) % n))]!
           sum +=
             w *
             mix(

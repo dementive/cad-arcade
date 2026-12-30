@@ -1,3 +1,4 @@
+import { or } from '../../../core/must'
 import type { Rng } from '../streets/grid'
 
 /*
@@ -21,7 +22,7 @@ export const cross = (a: V, b: V): V => [
 ]
 export const len = (a: V) => Math.hypot(a[0], a[1], a[2])
 export const unit = (a: V): V => {
-  const l = len(a) || 1
+  const l = or(len(a), 1)
   return [a[0] / l, a[1] / l, a[2] / l]
 }
 export const mix = (a: V, b: V, t: number): V => [
@@ -42,19 +43,19 @@ export type Cell = [number, number, number, number]
 
 export interface Leaf {
   /** Where the bough it belongs to has its middle: it is lit as part of that. */
-  of?: V
-  flex?: number
+  of?: V | undefined
+  flex?: number | undefined
   /** Between the first color of the plant and the second. */
-  hue?: number
+  hue?: number | undefined
   /** Not lit like the crown but the way it lies. */
-  flat?: number
-  ao?: number
+  flat?: number | undefined
+  ao?: number | undefined
   /** How much darker it is at its foot, where the others stand round it. */
-  foot?: number
+  foot?: number | undefined
   /** Always drawn, however far off. */
-  keep?: boolean
+  keep?: boolean | undefined
   /** Also seen from its edge, where a twig among others would be left out. */
-  whole?: boolean
+  whole?: boolean | undefined
 }
 
 export class Sprout {
@@ -62,14 +63,17 @@ export class Sprout {
   /** How thick each piece of wood is: from afar the thin ones go first. */
   thick: Array<number> = []
   leaves: Array<Array<number>> = []
-  private fixed: Array<boolean> = []
-  private at: Array<V> = []
-  private bough: Array<V> = []
-  private flat: Array<number> = []
-  private area: Array<number> = []
-  private set: Array<boolean> = []
-  private foot: Array<number> = []
-  constructor(readonly rng: Rng) {}
+  private readonly fixed: Array<boolean> = []
+  private readonly at: Array<V> = []
+  private readonly bough: Array<V> = []
+  private readonly flat: Array<number> = []
+  private readonly area: Array<number> = []
+  private readonly set: Array<boolean> = []
+  private readonly foot: Array<number> = []
+  readonly rng: Rng
+  constructor(rng: Rng) {
+    this.rng = rng
+  }
 
   /** Wood along a path. `bark` is the layer of its picture, `tile` how long one picture of bark is. */
   tube(
@@ -78,11 +82,11 @@ export class Sprout {
     sides: number,
     bark: number,
     o: {
-      flex?: [number, number]
-      tile?: number
-      round?: number
-      flare?: (a: number, t: number) => number
-      ao?: number
+      flex?: [number, number] | undefined
+      tile?: number | undefined
+      round?: number | undefined
+      flare?: ((a: number, t: number) => number) | undefined
+      ao?: number | undefined
     } = {},
   ) {
     const n = path.length - 1
@@ -90,15 +94,17 @@ export class Sprout {
     const phase = this.rng.next()
     const tile = o.tile ?? 0.22
     const wide = Math.max(1, Math.round((r(0) * TAU) / tile))
-    let u = aside(unit(sub(path[1], path[0])))
+    let u = aside(unit(sub(path[1]!, path[0]!)))
     let v = 0
     let was: { p: V; rad: Array<number>; dir: Array<V>; v: number; t: number } | null = null
     for (let i = 0; i <= n; i++) {
-      const d = unit(sub(path[Math.min(n, i + 1)], path[Math.max(0, i - 1)]))
+      const d = unit(sub(path[Math.min(n, i + 1)]!, path[Math.max(0, i - 1)]!))
       u = unit(sub(u, mul(d, dot(u, d))))
       const w = cross(d, u)
       const t = i / n
-      if (i) v += len(sub(path[i], path[i - 1])) / tile
+      if (i !== 0) {
+        v += len(sub(path[i]!, path[i - 1]!)) / tile
+      }
       const dir: Array<V> = []
       const rad: Array<number> = []
       for (let k = 0; k <= sides; k++) {
@@ -106,8 +112,8 @@ export class Sprout {
         dir.push(add(mul(u, Math.cos(a)), w, Math.sin(a)))
         rad.push(r(t) * (o.flare ? o.flare(a, t) : 1))
       }
-      const now = { p: path[i], rad, dir, v, t }
-      if (was)
+      const now = { p: path[i]!, rad, dir, v, t }
+      if (was) {
         for (let k = 0; k < sides; k++) {
           const q: Array<number> = []
           for (const [e, s] of [
@@ -115,13 +121,14 @@ export class Sprout {
             [was, k + 1],
             [now, k],
             [now, k + 1],
-          ] as Array<[typeof now, number]>) {
-            const x = mul(e.dir[s], e.rad[s])
-            q.push(...e.p, f0 + (f1 - f0) * e.t, ...x, phase, ...e.dir[s], o.ao ?? 1, (s / sides) * wide, e.v, bark, 0)
+          ] satisfies Array<[typeof now, number]>) {
+            const x = mul(e.dir[s]!, e.rad[s]!)
+            q.push(...e.p, f0 + (f1 - f0) * e.t, ...x, phase, ...e.dir[s]!, o.ao ?? 1, (s / sides) * wide, e.v, bark, 0)
           }
           this.wood.push(q)
-          this.thick.push((was.rad[k] + now.rad[k]) / 2)
+          this.thick.push((was.rad[k]! + now.rad[k]!) / 2)
         }
+      }
       was = now
     }
     return this
@@ -138,7 +145,7 @@ export class Sprout {
       [1, -0.5],
       [-1, 0.5],
       [1, 0.5],
-    ])
+    ] as const) {
       q.push(
         ...mid,
         o.flex ?? 0.6,
@@ -153,6 +160,7 @@ export class Sprout {
         -1 - hue,
         0,
       )
+    }
     this.push(q, mid, o, 2 * len(up) * len(side))
     return this
   }
@@ -163,29 +171,29 @@ export class Sprout {
     half: (t: number) => number,
     up: V,
     cell: Cell,
-    o: Leaf & { fold?: number; flexes?: [number, number]; one?: boolean } = {},
+    o: Leaf & { fold?: number | undefined; flexes?: [number, number] | undefined; one?: boolean | undefined } = {},
   ) {
     const n = path.length - 1
     const [f0, f1] = o.flexes ?? [o.flex ?? 0.2, o.flex ?? 0.8]
     const [phase, hue] = [2 + this.rng.next(), Math.min(0.999, Math.max(0, o.hue ?? 0))]
     const fold = o.fold ?? 0
     const rows = path.map((p, i) => {
-      const d = unit(sub(path[Math.min(n, i + 1)], path[Math.max(0, i - 1)]))
+      const d = unit(sub(path[Math.min(n, i + 1)]!, path[Math.max(0, i - 1)]!))
       const s = unit(cross(d, up))
       const nn = unit(cross(s, d))
       return { p, s, nn, w: half(i / n), t: i / n }
     })
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       for (const e of o.one ? [0] : [-1, 1]) {
         const q: Array<number> = []
-        const [a, b] = [rows[i], rows[i + 1]]
+        const [a, b] = [rows[i]!, rows[i + 1]!]
         const mid = mix(a.p, b.p, 0.5)
         for (const [w, k] of [
           [a, 0],
           [a, 1],
           [b, 0],
           [b, 1],
-        ] as Array<[typeof a, number]>) {
+        ] satisfies Array<[typeof a, number]>) {
           const x = o.one ? k * 2 - 1 : e < 0 ? k - 1 : k
           const c = add(add(w.p, w.s, x * w.w * Math.cos(fold)), w.nn, Math.abs(x) * w.w * Math.sin(fold))
           const nor = unit(add(w.nn, w.s, -x * Math.sin(fold)))
@@ -205,6 +213,7 @@ export class Sprout {
         }
         this.push(q, mid, { flat: 0.75, keep: true, ...o }, (a.w + b.w) * len(sub(b.p, a.p)) * (o.one ? 1 : 0.5))
       }
+    }
     return this
   }
   private push(q: Array<number>, mid: V, o: Leaf, area: number) {
@@ -224,66 +233,77 @@ export class Sprout {
    */
   finish(
     o: {
-      dense?: number
-      round?: number
-      low?: number
-      /** Exactly fills a box one high and this wide. */ box?: number
+      dense?: number | undefined
+      round?: number | undefined
+      low?: number | undefined
+      /** Exactly fills a box one high and this wide. */ box?: number | undefined
     } = {},
   ): Plant {
     const { leaves, at } = this
     const lo: V = [Infinity, Infinity, Infinity]
     const hi: V = [-Infinity, -Infinity, -Infinity]
-    for (const p of at)
+    for (const p of at) {
       for (let k = 0; k < 3; k++) {
-        lo[k] = Math.min(lo[k], p[k])
-        hi[k] = Math.max(hi[k], p[k])
+        lo[k] = Math.min(lo[k]!, p[k]!)
+        hi[k] = Math.max(hi[k]!, p[k]!)
       }
+    }
     const c = mix(lo, hi, 0.5)
-    if (o.low !== undefined) c[2] = lo[2] + (hi[2] - lo[2]) * o.low
-    const half = lo.map((v, k) => Math.max(1e-3, (hi[k] - v) / 2))
+    if (o.low !== undefined) {
+      c[2] = lo[2] + (hi[2] - lo[2]) * o.low
+    }
+    const half = lo.map((v, k) => Math.max(1e-3, (hi[k]! - v) / 2))
     // How many leaves there are in every little box.
     const N = 12
     const cube = new Float32Array(N * N * N)
-    const cell = (p: V, k: number) => Math.min(N - 1, Math.max(0, Math.floor(((p[k] - lo[k]) / (half[k] * 2)) * N)))
-    const size = Math.cbrt(half[0] * half[1] * half[2] * 8) / N
+    const cell = (p: V, k: number) => Math.min(N - 1, Math.max(0, Math.floor(((p[k]! - lo[k]!) / (half[k]! * 2)) * N)))
+    const size = Math.cbrt(half[0]! * half[1]! * half[2]! * 8) / N
     at.forEach((p, i) => {
-      cube[cell(p, 0) + N * (cell(p, 1) + N * cell(p, 2))] += this.area[i] / (size * size)
+      cube[cell(p, 0) + N * (cell(p, 1) + N * cell(p, 2))]! += this.area[i]! / (size * size)
     })
     const through = (p: V, d: V) => {
       let sum = 0
       for (let i = 1; i < 9; i++) {
-        const q = add(p, [d[0] * half[0] * 2, d[1] * half[1] * 2, d[2] * half[2] * 2], (i * 1.1) / N)
-        if (q.some((v, k) => v < lo[k] || v > hi[k])) break
-        sum += cube[cell(q, 0) + N * (cell(q, 1) + N * cell(q, 2))]
+        const q = add(p, [d[0] * half[0]! * 2, d[1] * half[1]! * 2, d[2] * half[2]! * 2], (i * 1.1) / N)
+        if (q.some((v, k) => v < lo[k]! || v > hi[k]!)) {
+          break
+        }
+        sum += cube[cell(q, 0) + N * (cell(q, 1) + N * cell(q, 2))]!
       }
       return Math.exp(-sum * (o.dense ?? 0.5))
     }
     const order = leaves.map((_, i) => i)
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(this.rng.next() * (i + 1))
-      ;[order[i], order[j]] = [order[j], order[i]]
+      ;[order[i], order[j]] = [order[j]!, order[i]!]
     }
     order.sort((a, b) => Number(this.fixed[b]) - Number(this.fixed[a]))
     leaves.forEach((q, i) => {
-      const p = at[i]
-      const out = unit([(p[0] - c[0]) / half[0], (p[1] - c[1]) / half[1], (p[2] - c[2]) / half[2] + 0.15])
-      const own = sub(p, this.bough[i])
+      const p = at[i]!
+      const out = unit([(p[0] - c[0]) / half[0]!, (p[1] - c[1]) / half[1]!, (p[2] - c[2]) / half[2]! + 0.15])
+      const own = sub(p, this.bough[i]!)
       const bough = len(own) > 1e-4 ? unit(own) : out
       const round = o.round ?? 0.5
       if (!this.set[i]) {
         const ao = 0.24 + 0.76 * (0.55 * through(p, [0, 0, 1]) + 0.45 * through(p, out))
-        for (let k = 0; k < 4; k++) q[k * 16 + 11] = ao
+        for (let k = 0; k < 4; k++) {
+          q[k * 16 + 11] = ao
+        }
       }
-      if (this.foot[i] < 1) for (let k = 0; k < 2; k++) q[k * 16 + 11] *= this.foot[i]
-      const flat = this.flat[i]
+      if (this.foot[i]! < 1) {
+        for (let k = 0; k < 2; k++) {
+          q[k * 16 + 11]! *= this.foot[i]!
+        }
+      }
+      const flat = this.flat[i]!
       for (let k = 0; k < 4; k++) {
         const e = k * 16
-        const n: V = [q[e + 8], q[e + 9], q[e + 10]]
+        const n: V = [q[e + 8]!, q[e + 9]!, q[e + 10]!]
         const lit = unit(
           add(
             add(mul(out, round), bough, 1 - round),
-            [q[e + 4], q[e + 5], q[e + 6]],
-            (1.6 * round) / Math.max(half[0], half[2]),
+            [q[e + 4]!, q[e + 5]!, q[e + 6]!],
+            (1.6 * round) / Math.max(half[0]!, half[2]!),
           ),
         )
         const s = dot(n, lit) < 0 ? -1 : 1
@@ -293,13 +313,15 @@ export class Sprout {
         q[e + 10] = w[2]
       }
     })
-    const wood = this.wood.map((_, i) => i).sort((a, b) => this.thick[b] - this.thick[a])
+    const wood = this.wood.map((_, i) => i).sort((a, b) => this.thick[b]! - this.thick[a]!)
     const out = new Float32Array((wood.length + order.length) * FLOATS)
-    wood.forEach((i, j) => out.set(this.wood[i], j * FLOATS))
+    wood.forEach((i, j) => out.set(this.wood[i]!, j * FLOATS))
     order.forEach((i, j) => {
       const rank = this.fixed[i] ? 0 : j / order.length
-      const q = leaves[i]
-      for (let k = 0; k < 4; k++) q[k * 16 + 15] = rank
+      const q = leaves[i]!
+      for (let k = 0; k < 4; k++) {
+        q[k * 16 + 15] = rank
+      }
       out.set(q, (wood.length + j) * FLOATS)
     })
     // Its box, over every corner.
@@ -307,41 +329,48 @@ export class Sprout {
       [Infinity, Infinity, Infinity],
       [-Infinity, -Infinity, -Infinity],
     ]
-    for (let i = 0; i < out.length; i += 16)
+    for (let i = 0; i < out.length; i += 16) {
       for (let k = 0; k < 3; k++) {
-        const v = out[i + k] + out[i + 4 + k]
-        if (v < a[k]) a[k] = v
-        if (v > b[k]) b[k] = v
+        const v = out[i + k]! + out[i + 4 + k]!
+        if (v < a[k]!) {
+          a[k] = v
+        }
+        if (v > b[k]!) {
+          b[k] = v
+        }
       }
-    if (o.box) {
+    }
+    const box = o.box ?? 0
+    if (box !== 0) {
       const c = mix(a, b, 0.5)
-      const [w, h] = [Math.max(b[0] - a[0], b[1] - a[1]) / o.box, b[2] - a[2]]
+      const [w, h] = [Math.max(b[0] - a[0], b[1] - a[1]) / box, b[2] - a[2]]
       for (let i = 0; i < out.length; i += 16) {
         for (const [k, d] of [
           [0, w],
           [1, w],
           [2, h],
-        ]) {
-          out[i + k] = (out[i + k] - (k < 2 ? c[k] : a[2])) / d
-          out[i + 4 + k] /= d
+        ] as const) {
+          out[i + k] = (out[i + k]! - (k < 2 ? c[k] : a[2])) / d
+          out[i + 4 + k]! /= d
         }
       }
       const at = (p: V): V => [(p[0] - c[0]) / w, (p[1] - c[1]) / w, (p[2] - a[2]) / h]
       const [p, q] = [at(a), at(b)]
       for (let k = 0; k < 3; k++) {
-        a[k] = p[k]
-        b[k] = q[k]
+        a[k] = p[k]!
+        b[k] = q[k]!
       }
     }
     const mid = mix(a, b, 0.5)
     let wide = 0
-    for (let i = 0; i < out.length; i += 16)
-      wide = Math.max(wide, Math.hypot(out[i] + out[i + 4] - mid[0], out[i + 1] + out[i + 5] - mid[1]))
+    for (let i = 0; i < out.length; i += 16) {
+      wide = Math.max(wide, Math.hypot(out[i]! + out[i + 4]! - mid[0], out[i + 1]! + out[i + 5]! - mid[1]))
+    }
     return {
       data: out,
       wood: wood.length,
       leaves: order.length,
-      thick: wood.map((i) => this.thick[i]),
+      thick: wood.map((i) => this.thick[i]!),
       mid,
       wide,
       half: (b[2] - a[2]) / 2,

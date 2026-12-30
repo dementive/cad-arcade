@@ -1,4 +1,5 @@
 // The page around every game: the part list and game menu, dropped files, and the chosen game on the chosen part.
+import { must } from './core/must'
 import { escapePauses } from './core/Pause'
 import { type DragEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -16,7 +17,7 @@ import {
   turnPart,
 } from './core/library'
 import { asset } from './core/asset'
-import { closeArcade, hosted, onHanded } from './core/host'
+import { type Handed, closeArcade, hosted, onHanded } from './core/host'
 import type { Part } from './core/part'
 import { isMuted, setMuted } from './core/sound'
 import { Icon } from './core/icons'
@@ -30,10 +31,20 @@ const param = (name: string) => new URLSearchParams(location.search).get(name)
 /** Sets or clears URL parameters, so a link opens the same game on the same part. */
 const go = (changes: Record<string, string | null>) => {
   const url = new URL(location.href)
-  if ('mode' in changes)
-    for (const key of [...url.searchParams.keys()]) if (key !== 'part') url.searchParams.delete(key)
-  for (const [key, value] of Object.entries(changes))
-    value ? url.searchParams.set(key, value) : url.searchParams.delete(key)
+  if ('mode' in changes) {
+    for (const key of new Set(url.searchParams.keys())) {
+      if (key !== 'part') {
+        url.searchParams.delete(key)
+      }
+    }
+  }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value !== null && value !== '') {
+      url.searchParams.set(key, value)
+    } else {
+      url.searchParams.delete(key)
+    }
+  }
   // Inside another page, that page's Back button is its own.
   history[hosted ? 'replaceState' : 'pushState'](null, '', url)
 }
@@ -56,23 +67,31 @@ export const App = () => {
   const waiting = useRef<Part | null>(null)
   const [news, setNews] = useState<string | null>(null)
   const playing = useRef<Part | null>(null)
-  playing.current = part
+  useEffect(() => {
+    playing.current = part
+  }, [part])
   /** Counts restarts, so a game starts again on a part it already has. */
   const [round, setRound] = useState(0)
   /** The analysis with Toolpath that is running: what it is doing, and how to stop it. */
   const [analysis, setAnalysis] = useState<{ id: string; step: string; stop: AbortController } | null>(null)
 
   const load = useCallback(async (name: string, open: () => Promise<Part>) => {
-    const mine = ++turn.current
+    turn.current += 1
+    const mine = turn.current
     setBusy(name)
     setError(null)
     try {
       const next = await open()
-      if (mine === turn.current) setPart(next)
+      if (mine === turn.current) {
+        setPart(next)
+      }
     } catch (cause) {
-      if (mine === turn.current) setError(`${name}: ${cause instanceof Error ? cause.message : cause}`)
-    } finally {
-      if (mine === turn.current) setBusy(null)
+      if (mine === turn.current) {
+        setError(`${name}: ${cause instanceof Error ? cause.message : String(cause)}`)
+      }
+    }
+    if (mine === turn.current) {
+      setBusy(null)
     }
   }, [])
 
@@ -90,15 +109,18 @@ export const App = () => {
       const next = await analyzePart(target, (step) => setAnalysis({ id, step, stop }), stop.signal)
       setPart((now) => (now && baseId(now) === id ? next : now))
     } catch (cause) {
-      if (!stop.signal.aborted) setError(cause instanceof Error ? cause.message : 'The analysis did not finish.')
-    } finally {
-      setAnalysis(null)
+      if (!stop.signal.aborted) {
+        setError(cause instanceof Error ? cause.message : 'The analysis did not finish.')
+      }
     }
+    setAnalysis(null)
   }
 
   /** Puts the newer result under the games. */
   const takeNews = useCallback(() => {
-    if (!waiting.current) return
+    if (!waiting.current) {
+      return
+    }
     setPart(waiting.current)
     setRound((n) => n + 1)
     waiting.current = null
@@ -109,41 +131,60 @@ export const App = () => {
     (id: string | null) => {
       go({ mode: id })
       setModeId(id)
-      if (!id) takeNews()
+      if (!id) {
+        takeNews()
+      }
     },
     [takeNews],
   )
 
   const openFiles = (files: Array<File>) => {
-    if (!files.length) return
+    if (files.length === 0) {
+      return
+    }
     go({ part: null })
     setFile('')
-    void load(files[0].name, () => openDropped(files))
+    void load(files[0]!.name, () => openDropped(files))
   }
 
   useEffect(() => {
     void listLocal().then(setLibrary)
     void toolpathKeyIsSet().then(setHasKey)
     const first = param('part')
-    if (!hosted) void load(partLabel(first), () => openLocal(first))
+    if (!hosted) {
+      // oxlint-disable-next-line react/set-state-in-effect -- opens the first part when the page opens
+      void load(partLabel(first), () => openLocal(first))
+    }
     const onPop = () => {
       setModeId(param('mode'))
       setFile((now) => {
         const next = param('part')
-        if (next !== now) void load(partLabel(next), () => openLocal(next))
+        if (next !== now) {
+          void load(partLabel(next), () => openLocal(next))
+        }
         return next
       })
     }
     // One press could be a slip of the finger, and leaving ends the round.
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape' || e.repeat) return
-      if (!param('mode')) return hosted ? closeArcade() : undefined
-      if (escapePauses()) return
+      if (e.code !== 'Escape' || e.repeat) {
+        return
+      }
+      if (!param('mode')) {
+        if (hosted) {
+          closeArcade()
+        }
+        return
+      }
+      if (escapePauses()) {
+        return
+      }
       clearTimeout(asked.current)
-      if (asked.current) {
+      if (asked.current !== 0) {
         asked.current = 0
         setLeaving(false)
-        return openMode(null)
+        openMode(null)
+        return
       }
       setLeaving(true)
       asked.current = window.setTimeout(() => {
@@ -160,29 +201,46 @@ export const App = () => {
   }, [load, openMode])
 
   useEffect(() => {
-    if (!hosted) return
+    if (!hosted) {
+      return
+    }
     // A page that puts the arcade in a frame and hands over nothing gets the arcade as it is.
     const alone = setTimeout(() => void load(partLabel(null), () => openLocal(null)), 5000)
     let latest = 0
-    const stop = onHanded(async (given) => {
+    const hand = async (given: Handed) => {
       clearTimeout(alone)
-      const mine = ++latest
+      latest += 1
+      const mine = latest
       if (mine === 1) {
         setFile('')
-        return load(given.name, async () => {
+        await load(given.name, async () => {
           const next = await openHanded(given)
           setHanded(next)
           return next
         })
+        return
       }
-      const next = await openHanded(given).catch((cause) => void console.warn('This result does not open.', cause))
-      if (!next || mine !== latest) return
+      const next = await openHanded(given).catch((cause: unknown) => {
+        console.warn('This result does not open.', cause)
+        return null
+      })
+      if (next === null || mine !== latest) {
+        return
+      }
       setHanded(next)
       // Somebody may have picked another part meanwhile.
-      if (playing.current && !baseId(playing.current).startsWith('handed:')) return
+      if (playing.current && !baseId(playing.current).startsWith('handed:')) {
+        return
+      }
       waiting.current = next
-      if (param('mode')) setNews(given.plan ? 'Plan ready' : 'Analysis done')
-      else takeNews()
+      if (param('mode')) {
+        setNews(given.plan ? 'Plan ready' : 'Analysis done')
+      } else {
+        takeNews()
+      }
+    }
+    const stop = onHanded((given) => {
+      void hand(given)
     })
     return () => {
       clearTimeout(alone)
@@ -204,9 +262,19 @@ export const App = () => {
       }}
     >
       {error && (
-        <p className="error" onClick={() => setError(null)}>
+        <div
+          className="error"
+          role="button"
+          tabIndex={0}
+          onClick={() => setError(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              setError(null)
+            }
+          }}
+        >
           {error}
-        </p>
+        </div>
       )}
       {busy &&
         (!part || mode) &&
@@ -222,6 +290,7 @@ export const App = () => {
       )}
       {mode && (
         <button
+          type="button"
           className="back"
           data-leaving={leaving}
           data-news={!!news}
@@ -236,8 +305,12 @@ export const App = () => {
         <div className="landed" role="status" key={news}>
           <Icon n="check-circle" tone="green" size={20} />
           <b>{news}</b>
-          <button onClick={takeNews}>Restart with it</button>
-          <button onClick={closeArcade}>Back to Quoting</button>
+          <button type="button" onClick={takeNews}>
+            Restart with it
+          </button>
+          <button type="button" onClick={closeArcade}>
+            Back to Quoting
+          </button>
         </div>
       )}
       {!mode && (
@@ -253,7 +326,7 @@ export const App = () => {
         </a>
       )}
       {hosted && !mode && (
-        <button className="leave" onClick={closeArcade} title="Back to Quoting (Esc)">
+        <button type="button" className="leave" onClick={closeArcade} title="Back to Quoting (Esc)">
           <Icon n="arrow-u-up-left" tone="sky" size={20} />
           Back to Quoting
         </button>
@@ -267,15 +340,16 @@ export const App = () => {
           <div className="cards">
             {MODES.filter((m) => !m.soon).map((m) => (
               <button
+                type="button"
                 key={m.id}
                 className="card"
                 disabled={!!busy}
-                style={{ '--c': m.color } as React.CSSProperties}
+                style={{ '--c': m.color }}
                 onClick={() => openMode(m.id)}
               >
                 <img src={asset(`cards/${m.id}.webp`)} alt="" draggable={false} />
                 <i>
-                  <Icon n={m.icon} move={m.move} tone={m.color as `#${string}`} size={26} />
+                  <Icon n={m.icon} move={m.move} tone={m.color} size={26} />
                 </i>
                 <span>
                   <b>{m.title}</b>
@@ -287,7 +361,7 @@ export const App = () => {
           <aside className="parts">
             <header>
               <b>Parts</b>
-              <button onClick={() => picker.current!.click()}>
+              <button type="button" onClick={() => must(picker.current, 'current').click()}>
                 <Icon n="folder-open" tone="gold" size={20} />
                 Open file…
               </button>
@@ -297,7 +371,7 @@ export const App = () => {
                 hidden
                 multiple
                 onChange={(e) => {
-                  openFiles([...e.target.files!])
+                  openFiles([...must(e.target.files, 'files')])
                   e.target.value = ''
                 }}
               />
@@ -305,6 +379,7 @@ export const App = () => {
             <div className="list">
               {handed && (
                 <button
+                  type="button"
                   aria-pressed={baseId(part) === baseId(handed)}
                   onClick={() => {
                     setFile('')
@@ -315,19 +390,21 @@ export const App = () => {
                 </button>
               )}
               {BUILT_IN.map((p) => (
-                <button key={p.id} aria-pressed={(file ?? DEFAULT_PART) === p.id} onClick={() => choose(p.id)}>
+                <button
+                  type="button"
+                  key={p.id}
+                  aria-pressed={(file ?? DEFAULT_PART) === p.id}
+                  onClick={() => choose(p.id)}
+                >
                   {p.name} <small>built in</small>
                 </button>
               ))}
               {folders.map(([folder, files]) => (
                 <section key={folder}>
                   <h2>{folder}</h2>
-                  {files!.map((f) => (
-                    <button key={f} aria-pressed={file === f} onClick={() => choose(f)}>
-                      {f
-                        .split('/')
-                        .pop()!
-                        .replace(/\.[^.]+$/, '')}
+                  {must(files, 'files').map((f) => (
+                    <button type="button" key={f} aria-pressed={file === f} onClick={() => choose(f)}>
+                      {must(f.split('/').pop()).replace(/\.[^.]+$/, '')}
                     </button>
                   ))}
                 </section>
@@ -335,7 +412,7 @@ export const App = () => {
             </div>
           </aside>
           <footer className="now">
-            <b>{busy ? `Loading ${busy.split('/').pop()}…` : part.name}</b>
+            <b>{busy ? `Loading ${must(busy.split('/').pop())}…` : part.name}</b>
             <small>
               {part.size
                 .toArray()
@@ -354,14 +431,14 @@ export const App = () => {
                 {analysis ? (
                   <>
                     <small>{analysis.step}…</small>
-                    <button onClick={() => analysis.stop.abort()}>
+                    <button type="button" onClick={() => analysis.stop.abort()}>
                       <Icon n="x-circle" tone="rose" size={18} />
                       Cancel
                     </button>
                   </>
                 ) : (
                   <>
-                    <button onClick={() => void analyze(part)}>
+                    <button type="button" onClick={() => void analyze(part)}>
                       <Icon n="cloud-arrow-up" tone="sky" size={18} />
                       Analyze with Toolpath
                     </button>
@@ -373,11 +450,11 @@ export const App = () => {
             {canTurn(part) && !busy && (
               <span>
                 Wrong way up?
-                <button onClick={() => setPart(turnPart(part, 'x'))}>
+                <button type="button" onClick={() => setPart(turnPart(part, 'x'))}>
                   <Icon n="arrow-clockwise" tone="sky" move="turn" size={18} />
                   Tip
                 </button>
-                <button onClick={() => setPart(turnPart(part, 'y'))}>
+                <button type="button" onClick={() => setPart(turnPart(part, 'y'))}>
                   <Icon n="arrow-bend-right-down" tone="sky" size={18} />
                   Roll
                 </button>
@@ -387,6 +464,7 @@ export const App = () => {
         </main>
       )}
       <button
+        type="button"
         className="mute"
         onClick={() => {
           setMuted(!mute)

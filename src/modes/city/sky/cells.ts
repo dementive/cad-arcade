@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3, Vector4 } from 'three'
+import { type Vector4, DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three'
 
 /*
  * Where the clouds stand: the sky is cut into squares that drift with the wind, and each may hold one. Which one, how large and
@@ -35,19 +35,21 @@ export interface Layer {
   /** How far above the foot of the layer the highest of them float. */
   lift: number
   /** In lines from square to square, so each fills its own. */
-  streets?: boolean
+  streets?: boolean | undefined
   /** More of them than there should be, or fewer. */
-  more?: number
+  more?: number | undefined
 }
 export class Cells {
   /** Two for each square: grown, which, how wide, how high; and where in the square, how far up, and a number of its own. */
   readonly map: DataTexture
-  private data: Float32Array<ArrayBuffer>
-  private who: Int32Array
-  private wide: Float32Array
-  private grown: Float32Array
+  private readonly data: Float32Array<ArrayBuffer>
+  private readonly who: Int32Array
+  private readonly wide: Float32Array
+  private readonly grown: Float32Array
   private turn = 0
-  constructor(readonly layers: Array<Layer>) {
+  readonly layers: Array<Layer>
+  constructor(layers: Array<Layer>) {
+    this.layers = layers
     this.data = new Float32Array(MANY * 2 * MANY * layers.length * 4)
     this.who = new Int32Array(MANY * MANY * layers.length * 2).fill(1 << 30)
     this.wide = new Float32Array(MANY * MANY * layers.length)
@@ -60,9 +62,9 @@ export class Cells {
   /** One layer a turn. `air`: how much cloud there is at a place and how high it piles up. `now`: do not wait for them to grow; `all`: every layer. */
   /** Others may stand here from now on: those that are there melt away first. */
   recast(n: number) {
-    this.age[n]++
+    this.age[n]!++
   }
-  private age = [0, 0]
+  private readonly age = [0, 0]
   private old: Int32Array
   update(
     dt: number,
@@ -75,7 +77,9 @@ export class Cells {
   ) {
     const { layers, data, who, wide: most, grown } = this
     for (const [n, l] of layers.entries()) {
-      if (!all && n !== this.turn % layers.length) continue
+      if (!all && n !== this.turn % layers.length) {
+        continue
+      }
       const size = l.k.y
       const j0 = Math.floor((y - l.go.y) / size) - MANY / 2
       for (let b = 0; b < MANY; b++) {
@@ -88,11 +92,11 @@ export class Cells {
           const o = (u * 2 + MANY * 2 * (v + MANY * n)) * 4
           const id = (u + MANY * (v + MANY * n)) * 2
           const gone = who[id] === i && who[id + 1] === j && this.old[id / 2] !== this.age[n]
-          const fresh = who[id] !== i || who[id + 1] !== j || (gone && (now || grown[id / 2] < 0.03))
+          const fresh = who[id] !== i || who[id + 1] !== j || (gone && (now || grown[id / 2]! < 0.03))
           if (fresh) {
             who[id] = i
             who[id + 1] = j
-            this.old[id / 2] = this.age[n]
+            this.old[id / 2] = this.age[n]!
             const wide = l.streets ? 0.97 + 0.03 * hash(i, j, 3 + n) : 0.66 + 0.34 * hash(i, j, 3 + n)
             data[o + 1] =
               l.slots[
@@ -100,24 +104,24 @@ export class Cells {
                   l.slots.length - 1,
                   Math.floor(hash(i, j, 5 + n) * 0.55 * l.slots.length + hash(i, j, 1 + n) * 0.5 * l.slots.length),
                 )
-              ]
+              ]!
             most[id / 2] = wide * size
             data[o + 4] = (0.5 + (hash(i, j, 7 + n) - 0.5) * (1 - wide)) * size
             data[o + 5] = (0.5 + (hash(i, j, 9 + n) - 0.5) * (1 - wide)) * size
             data[o + 6] = hash(i, j, 11 + n) ** 1.6 * l.lift
             data[o + 7] = hash(i, j, 13 + n)
           }
-          const [cx, cy] = [(i + by) * size + data[o + 4] + l.go.x, j * size + data[o + 5] + l.go.y]
+          const [cx, cy] = [(i + by) * size + data[o + 4]! + l.go.x, j * size + data[o + 5]! + l.go.y]
           const [cover, tall] = air(cx, cy)
           const want =
             gone && !fresh ? 0 : Math.min(1, Math.max(0, (l.many(cover) + (l.more ?? 0) - hash(i, j, 1 + n)) / 0.2))
-          const high = l.tall(tall) * (0.85 + 0.3 * data[o + 7])
+          const high = l.tall(tall) * (0.85 + 0.3 * data[o + 7]!)
           const ease = fresh || now ? 1 : 1 - Math.exp(-dt * layers.length * 0.11)
-          grown[id / 2] += (want - grown[id / 2]) * ease
-          data[o] = grown[id / 2] * clear(n, cx, cy, most[id / 2], data[o + 6])
-          data[o + 3] += (high - data[o + 3]) * ease
+          grown[id / 2]! += (want - grown[id / 2]!) * ease
+          data[o] = grown[id / 2]! * clear(n, cx, cy, most[id / 2]!, data[o + 6]!)
+          data[o + 3]! += (high - data[o + 3]!) * ease
           // It gets thicker and thinner where it stands, and hardly larger or smaller.
-          data[o + 2] = most[id / 2] * swollen(data[o])
+          data[o + 2] = most[id / 2]! * swollen(data[o])
         }
       }
       this.map.needsUpdate = true

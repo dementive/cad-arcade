@@ -164,9 +164,9 @@ const flock = (b: Builder) => {
     [2.3, 1.9, 0.72],
     [-1.7, -2.2, 0.62],
     [0.2, 0.7, 0.5],
-  ]) {
+  ] as const) {
     puff(cx, cy, 0.3, 1.1 * s, 0.85 * s, 0.32 * s)
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       head(
         b,
         cx + jitter(0.85) * s,
@@ -177,6 +177,7 @@ const flock = (b: Builder) => {
         (0.4 + rand() * 0.25) * s,
         9,
       )
+    }
     for (let i = 0; i < 9; i++) {
       const a = rand() * 6.3
       const q = 0.12 + rand() * 0.2
@@ -212,15 +213,18 @@ const tower = (b: Builder) => {
   for (let i = 0; i < 34; i++) {
     const r = rand() * 0.91 + 0.53
     const [x, y] = [jitter(6.8) + 1.2, jitter(4)]
-    if (Math.hypot((x - 1.2) / 7.6, y / 5) < 1) puff(x, y, 8.6 + jitter(0.22), r * 2.2, r * 1.5, r * 0.36, 0.14)
+    if (Math.hypot((x - 1.2) / 7.6, y / 5) < 1) {
+      puff(x, y, 8.6 + jitter(0.22), r * 2.2, r * 1.5, r * 0.36, 0.14)
+    }
   }
   for (const [x, y, r] of [
     [-1.5, -0.2, 1.7],
     [-2.6, 0.7, 1.05],
     [-0.6, 0.9, 1.1],
     [-1.9, -1.2, 0.9],
-  ])
+  ] as const) {
     head(b, x, y, 9.2, r, r * 0.95, r * 0.85, 12)
+  }
 }
 /** The mother of all storms: a stack of plates that turns, and a lower one that hangs out of its foot. */
 const mother = ({ puff, rand, jitter }: Builder) => {
@@ -240,8 +244,9 @@ const mother = ({ puff, rand, jitter }: Builder) => {
   }
   // The wall cloud, and its tail that points into the rain.
   puff(-1.6, -0.9, 0.1, 1.25, 1.1, 0.85, 0.2)
-  for (let i = 0; i < 8; i++)
+  for (let i = 0; i < 8; i++) {
     puff(-1.6 + i * 0.42, -0.9 - i * 0.12, -0.1 + i * 0.09, 0.5 - i * 0.035, 0.42, 0.32 - i * 0.022, 0.14)
+  }
 }
 /** What a storm pushes ahead of itself: a bow of cloud miles long. The steps in it come from the noise, a roll goes in front. */
 const shelf = ({ puff, room, rand, jitter }: Builder) => {
@@ -256,7 +261,7 @@ const shelf = ({ puff, room, rand, jitter }: Builder) => {
       [-0.6, 1.1, 0.8],
       [-1.7, 1.9, 1.2],
       [-3, 2.8, 1.5],
-    ]) {
+    ] as const) {
       const [u, v] = at(a, R + r)
       room(u, v, z, w * 1.2, w * 1.2, w)
     }
@@ -273,11 +278,13 @@ const lens = ({ puff, rand, jitter }: Builder) => {
   const slide = 0.25 + jitter(0.3)
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1)
-    const r = [3.1, 4.3, 3.5, 3.9, 2.3][i] + jitter(0.2)
+    const r = [3.1, 4.3, 3.5, 3.9, 2.3][i]! + jitter(0.2)
     const [x, z] = [slide * (i - 1) + jitter(0.2), 0.9 + 2.5 * t]
     puff(x, jitter(0.24), z, r, r * 0.72, 0.27 + (1 - t) * 0.08)
     puff(x + 0.12, jitter(0.15), z - 0.12, r * 0.84, r * 0.6, 0.21)
-    if (rand() < 0.5) puff(x - r * 0.3, 0.2, z + 0.16, r * 0.5, r * 0.4, 0.16)
+    if (rand() < 0.5) {
+      puff(x - r * 0.3, 0.2, z + 0.16, r * 0.5, r * 0.4, 0.16)
+    }
   }
 }
 /** One alone, as clean as if it had been turned. Somebody always calls the paper. */
@@ -289,7 +296,9 @@ const saucer = ({ puff }: Builder) => {
 }
 /** Wind blows over still air and the edge between them breaks like surf. */
 const breakers = ({ room }: Builder) => {
-  for (let i = 0; i < 12; i++) room(-5.5 + i, 0, 0.85, 1.1, 1.7, 1.05)
+  for (let i = 0; i < 12; i++) {
+    room(-5.5 + i, 0, 0.85, 1.1, 1.7, 1.05)
+  }
 }
 /** One long roll from horizon to horizon, and smaller ones that come after it. */
 const roll = ({ puff, jitter }: Builder) => {
@@ -297,7 +306,7 @@ const roll = ({ puff, jitter }: Builder) => {
     [2.6, 0.95, 0.86],
     [-1.6, 1.05, 0.6],
     [-5, 1.15, 0.42],
-  ])
+  ] as const) {
     for (let i = 0; i < 64; i++) {
       const y = (i / 63 - 0.5) * 21
       const end =
@@ -312,6 +321,7 @@ const roll = ({ puff, jitter }: Builder) => {
         0.25,
       )
     }
+  }
 }
 /** A tower of heads that grows faster than it can lean. */
 const TALL: Array<Head> = [
@@ -327,12 +337,15 @@ const TALL: Array<Head> = [
 /** Towers in a row on one wall: rain by the evening. */
 const castles = (b: Builder) => {
   const { puff, rand, jitter } = b
-  for (let i = 0; i < 26; i++) puff(-4 + i * 0.32, jitter(0.22), 0.3 + rand() * 0.1, 0.55, 0.42 + rand() * 0.2, 0.2)
+  for (let i = 0; i < 26; i++) {
+    puff(-4 + i * 0.32, jitter(0.22), 0.3 + rand() * 0.1, 0.55, 0.42 + rand() * 0.2, 0.2)
+  }
   for (let i = 0; i < 9; i++) {
     const [x, y, r] = [-3.8 + i * 0.95 + jitter(0.18), jitter(0.2), 0.3 + rand() * 0.16]
     const h = (0.5 + rand() * 1.5) * (1 - ((i - 4) / 7) ** 2)
-    for (let z = 0.35, k = 0; z < 0.4 + h; z += r * 0.75, k++)
+    for (let z = 0.35, k = 0; z < 0.4 + h; z += r * 0.75, k++) {
       head(b, x + jitter(0.07), y + jitter(0.07), z, r * (1 - k * 0.05), r * (1 - k * 0.05), r * 0.9, 7)
+    }
   }
 }
 /** Rain or ice that is gone again before it gets anywhere. The noise draws it out. */
@@ -353,7 +366,9 @@ const virga = (b: Builder) => {
     )
   }
   puff(1.2, 0, 3.4, 2.3, 1.7, 0.2)
-  for (let i = 0; i < 7; i++) room(1.1 - i * i * 0.075, 0, 3.1 - i * 0.55, 2.4, 2, 0.6)
+  for (let i = 0; i < 7; i++) {
+    room(1.1 - i * i * 0.075, 0, 3.1 - i * 0.55, 2.4, 2, 0.6)
+  }
 }
 /** Air that spins as it goes up over a warm field: a horseshoe, for a minute or two. */
 const horseshoe = ({ puff, jitter }: Builder) => {
@@ -374,14 +389,16 @@ const horseshoe = ({ puff, jitter }: Builder) => {
 /** Two lines of small heaps along the wind, from one end of the square to the other. */
 const street = (b: Builder) => {
   const { puff, rand, jitter } = b
-  for (const y of [-2.35, 2.35])
+  for (const y of [-2.35, 2.35]) {
     for (let i = 0; i < 17; i++) {
       const x = -4.5 + i * 0.56 + jitter(0.2)
       const r = (0.34 + rand() * 0.42) * (1 - 0.35 * Math.abs(Math.sin(i * 0.9 + y)))
       puff(x, y + jitter(0.12), 0.26, r * 1.25, r * 1.1, 0.26)
-      if (rand() < 0.86)
+      if (rand() < 0.86) {
         head(b, x + jitter(0.15), y + jitter(0.24), 0.3 + r * 0.5, r, r * 0.95, r * (0.7 + rand() * 0.55), 10)
+      }
     }
+  }
 }
 /** A handful of tiny ones, new this morning. */
 const lambs = (b: Builder) => {
@@ -389,8 +406,9 @@ const lambs = (b: Builder) => {
   for (let i = 0; i < 11; i++) {
     const [x, y, r] = [jitter(3.6), jitter(3.6), 0.26 + rand() * 0.34]
     puff(x, y, 0.22, r * 1.5, r * 1.2, 0.2)
-    for (let j = 0; j < 3; j++)
+    for (let j = 0; j < 3; j++) {
       head(b, x + jitter(r), y + jitter(r * 0.7), 0.25 + r * 0.5 * rand(), r * 0.7, r * 0.65, r * 0.6, 7)
+    }
   }
 }
 /** Two plates with nothing in between, and a smaller one that has got loose. */
@@ -399,7 +417,7 @@ const plates = ({ puff, jitter }: Builder) => {
     [0, 0, 0.7, 4.4],
     [0.6, 0.2, 1.55, 3.1],
     [2.4, 1.3, 2.35, 1.6],
-  ]) {
+  ] as const) {
     puff(x, y, z, r, r * 0.6, 0.27, 0.05)
     puff(x + 0.2, y + jitter(0.1), z + 0.1, r * 0.66, r * 0.42, 0.3, 0.08)
   }
@@ -416,32 +434,41 @@ const scud = ({ puff, rand, jitter }: Builder) => {
 }
 /** Shallow cells in rows with clear slots between them. */
 const deck = ({ puff, rand, jitter, wide }: Builder) => {
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < 10; i++) {
     for (let j = 0; j < 11; j++) {
-      if (rand() < 0.17) continue
+      if (rand() < 0.17) {
+        continue
+      }
       const x = (i / 10) * wide + jitter(0.73)
       const y = (j / 11) * wide + 0.48 * Math.sin((x / wide) * Math.PI * 6 + j * 0.8) + jitter(0.23)
       const r = 0.7 + rand() * 0.84
       puff(x, y, 0.83 + jitter(0.13), 1.36 * r, 0.8 * r, 0.54 * r, 0.14)
       puff(x - 0.63, y + 0.16, 0.94 + jitter(0.24), r, 0.62 * r, 0.47 * r)
     }
+  }
 }
 /** Pouches that hang from a canopy. */
 const pouches = ({ puff, rand, jitter, wide }: Builder) => {
-  for (let j = 0; j < 14; j++)
+  for (let j = 0; j < 14; j++) {
     for (let i = 0; i < 13; i++) {
       const r = 0.72 + rand() * 0.4
       const h = 1.17 + rand() * 1.09
       const [x, y] = [((i + 0.5 * (j & 1)) / 13) * wide + jitter(0.34), (j / 14) * wide + jitter(0.39)]
       puff(x, y, 4.5, 2, 2, 0.9)
       puff(x, y, 3.29 + jitter(0.23), r, r * 0.96, h, 0.14)
-      if (rand() < 0.32) puff(x + 0.57, y - 0.51, 3.18, r * 0.58, r * 0.52, h * 0.78, 0.15)
+      if (rand() < 0.32) {
+        puff(x + 0.57, y - 0.51, 3.18, r * 0.58, r * 0.52, h * 0.78, 0.15)
+      }
     }
+  }
 }
 /** Waves of the air itself, under a closed sky: the noise makes them. */
 const swell = ({ room, wide }: Builder) => {
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 6; j++) room(((i + 0.5) / 6) * wide, ((j + 0.5) / 6) * wide, 2.2, 3, 3, 2)
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 6; j++) {
+      room(((i + 0.5) / 6) * wide, ((j + 0.5) / 6) * wide, 2.2, 3, 3, 2)
+    }
+  }
 }
 /** Long swell comes from the noise. These break its surface. */
 const sea = ({ puff, rand, wide }: Builder) => {
@@ -535,7 +562,9 @@ export const MOST = 3
 const kept = new Map<Form, Rough>()
 export function* rough(form: Form): Steps<Rough> {
   const old = kept.get(form)
-  if (old) return old
+  if (old) {
+    return old
+  }
   const [n, nz] = ROUGH
   const data = new Uint8Array(n * n * nz)
   const rand = dice(form.seed)
@@ -553,8 +582,10 @@ export function* rough(form: Form): Steps<Rough> {
   const [s, sz] = [n / form.wide, nz / form.high]
   const gain = 127.5 / 0.84
   for (let q = 0; q < list.length; q += 7) {
-    if (q % 42 === 35) yield
-    const [x, y, z, rx, ry, rz, k] = list.slice(q, q + 7)
+    if (q % 42 === 35) {
+      yield
+    }
+    const [x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, k = 0] = list.slice(q, q + 7)
     const r = Math.min(rx, ry, rz)
     const far = 1 + Math.min(0.86, 0.49 / r)
     const [cx, cy, cz] = [
@@ -581,14 +612,18 @@ export function* rough(form: Form): Steps<Rough> {
       const dz = ((l - cz) / az) ** 2
       for (let j = y0; j < y1; j++) {
         const d = dz + ((j - cy) / ay) ** 2
-        if (d > far * far) continue
+        if (d > far * far) {
+          continue
+        }
         const row = (l * n + (((j % n) + n) % n)) * n
         for (let m = x0; m < x1; m++) {
           const e = d + ((m - cx) / ax) ** 2
-          if (e > far * far) continue
+          if (e > far * far) {
+            continue
+          }
           const i = row + (((m % n) + n) % n)
           const v = 127.5 + gain * r * (1 - Math.sqrt(e))
-          const b = data[i]
+          const b = data[i]!
           const t = Math.max(0, width - Math.abs(b - v))
           data[i] = Math.min(255, Math.max(v, b) + (0.25 * t * t) / width + 0.5)
         }
@@ -608,13 +643,16 @@ const around = function* (form: Form, data: Uint8Array, spare: Array<number>): S
   const d = new Float32Array(m * m * mz).fill(MOST)
   const lo = [m, m, mz]
   const hi = [-1, -1, -1]
-  for (let l = 0; l < mz; l++)
-    for (let j = 0; j < m; j++)
+  for (let l = 0; l < mz; l++) {
+    for (let j = 0; j < m; j++) {
       for (let i = 0; i < m; i++) {
-        if (i + j === 0) yield
+        if (i + j === 0) {
+          yield
+        }
         let most = 0
-        for (let q = 0; q < 8; q++)
-          most = Math.max(most, data[((l * 2 + (q >> 2)) * n + j * 2 + ((q >> 1) & 1)) * n + i * 2 + (q & 1)])
+        for (let q = 0; q < 8; q++) {
+          most = Math.max(most, data[((l * 2 + (q >> 2)) * n + j * 2 + ((q >> 1) & 1)) * n + i * 2 + (q & 1)]!)
+        }
         // Noise pushes the skin out by up to half a kilometer: that far from the rough one there may be some.
         if (most < 54) {
           const [x, y, z] = [
@@ -624,12 +662,12 @@ const around = function* (form: Form, data: Uint8Array, spare: Array<number>): S
           ]
           let any = false
           for (let q = 0; q < spare.length && !any; q += 6) {
-            let [u, v] = [x - spare[q] - (round ? 0 : form.wide / 2), y - spare[q + 1] - (round ? 0 : form.wide / 2)]
+            let [u, v] = [x - spare[q]! - (round ? 0 : form.wide / 2), y - spare[q + 1]! - (round ? 0 : form.wide / 2)]
             if (round) {
               u -= Math.round(u / form.wide) * form.wide
               v -= Math.round(v / form.wide) * form.wide
             }
-            any = (u / spare[q + 3]) ** 2 + (v / spare[q + 4]) ** 2 + ((z - spare[q + 2]) / spare[q + 5]) ** 2 < 1
+            any = (u / spare[q + 3]!) ** 2 + (v / spare[q + 4]!) ** 2 + ((z - spare[q + 2]!) / spare[q + 5]!) ** 2 < 1
           }
           // The veil over its head.
           if (form.cap) {
@@ -637,50 +675,72 @@ const around = function* (form: Form, data: Uint8Array, spare: Array<number>): S
             const e = Math.hypot(x - form.wide / 2 - a, y - form.wide / 2 - b, (z - c) / 0.62)
             any ||= Math.abs(e - r) < 0.35 && z > c - 0.3
           }
-          if (!any) continue
+          if (!any) {
+            continue
+          }
         }
         d[(l * m + j) * m + i] = 0
         for (const [k, v] of [i, j, l].entries()) {
-          lo[k] = Math.min(lo[k], v)
-          hi[k] = Math.max(hi[k], v)
+          lo[k] = Math.min(lo[k]!, v)
+          hi[k] = Math.max(hi[k]!, v)
         }
       }
+    }
+  }
   const [s, sz] = [form.wide / m, form.high / mz]
   // There and back, each cell asks the ones before it.
   const near: Array<[number, number, number, number]> = []
-  for (let z = -1; z <= 0; z++)
-    for (let y = -1; y <= 1; y++)
-      for (let x = -1; x <= 1; x++)
-        if (z < 0 || y < 0 || (y === 0 && x < 0)) near.push([x, y, z, Math.hypot(x * s, y * s, z * sz)])
+  for (let z = -1; z <= 0; z++) {
+    for (let y = -1; y <= 1; y++) {
+      for (let x = -1; x <= 1; x++) {
+        if (z < 0 || y < 0 || (y === 0 && x < 0)) {
+          near.push([x, y, z, Math.hypot(x * s, y * s, z * sz)])
+        }
+      }
+    }
+  }
   for (let pass = 0; pass < (round ? 4 : 2); pass++) {
-    const back = pass & 1 ? -1 : 1
+    const back = (pass & 1) !== 0 ? -1 : 1
     for (let c = 0; c < d.length; c++) {
-      if (c % 6000 === 0) yield
+      if (c % 6000 === 0) {
+        yield
+      }
       const at = back > 0 ? c : d.length - 1 - c
-      if (d[at] === 0) continue
+      if (d[at] === 0) {
+        continue
+      }
       const [i, j, l] = [at % m, Math.floor(at / m) % m, Math.floor(at / (m * m))]
-      let v = d[at]
+      let v = d[at]!
       for (const [x, y, z, far] of near) {
         let [a, b] = [i + x * back, j + y * back]
         const e = l + z * back
-        if (e < 0 || e >= mz) continue
+        if (e < 0 || e >= mz) {
+          continue
+        }
         if (round) {
           a = (a + m) % m
           b = (b + m) % m
-        } else if (a < 0 || b < 0 || a >= m || b >= m) continue
-        const w = d[(e * m + b) * m + a] + far
-        if (w < v) v = w
+        } else if (a < 0 || b < 0 || a >= m || b >= m) {
+          continue
+        }
+        const w = d[(e * m + b) * m + a]! + far
+        if (w < v) {
+          v = w
+        }
       }
       d[at] = v
     }
   }
   // Half a cell more or less, and the way round corners is a little longer than it is.
   const far = new Uint8Array(d.length)
-  for (let i = 0; i < d.length; i++) far[i] = Math.min(255, Math.max(0, (d[i] * 0.92 - s * 0.9) / MOST) * 255)
+  for (let i = 0; i < d.length; i++) {
+    far[i] = Math.min(255, Math.max(0, (d[i]! * 0.92 - s * 0.9) / MOST) * 255)
+  }
   const box = [0, 1, 2].map((k) => {
     const [q, w] = k < 2 ? [s, form.wide] : [sz, form.high]
-    const [a, b] = [Math.max(0, lo[k] - 1) * q, Math.min(k < 2 ? m : mz, hi[k] + 2) * q]
+    const [a, b] = [Math.max(0, lo[k]! - 1) * q, Math.min(k < 2 ? m : mz, hi[k]! + 2) * q]
     return [(a + b) / 2 - w / 2 + (k < 2 ? 0 : form.mid), (b - a) / 2]
   })
-  return { far, box: [box[0][0], box[1][0], box[2][0], box[0][1], box[1][1], box[2][1]] as Rough['box'] }
+  const wrap: Rough['box'] = [box[0]![0]!, box[1]![0]!, box[2]![0]!, box[0]![1]!, box[1]![1]!, box[2]![1]!]
+  return { far, box: wrap }
 }

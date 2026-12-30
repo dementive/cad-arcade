@@ -1,7 +1,7 @@
-import { Mesh } from 'three'
+import { Mesh, type Object3D } from 'three'
 import { detail } from './kit'
-import { type ArmId, type Tier } from './tables'
-import { Model } from './arms/kit'
+import type { ArmId, Tier } from './tables'
+import type { Model } from './arms/kit'
 import { regret } from './arms/regret'
 import { tide } from './arms/tide'
 import { tuesday } from './arms/tuesday'
@@ -24,6 +24,8 @@ const TRIM: Partial<Record<ArmId, Partial<Record<Tier, number>>>> = {
 }
 /** Drawn from life for the cards, and then standing about in the world: cut a little coarser than it could be. */
 const DETAIL = 0.72
+/** What each mesh cast before it was lent out. */
+const shadows = new WeakMap<Object3D, boolean>()
 const makeArm = (id: ArmId, tier: Tier): Model => {
   detail.k = DETAIL
   const m = { regret, tide, tuesday, shy, choir, needle }[id](tier)
@@ -40,20 +42,35 @@ export const lend = (id: ArmId, tier: Tier): Model => {
   keys.set(m, key)
   m.root.position.set(0, 0, 0)
   m.root.traverse((o) => {
-    if (!(o instanceof Mesh)) return
-    o.castShadow = o.userData.casts ??= o.castShadow
+    if (!(o instanceof Mesh)) {
+      return
+    }
+    const casts = shadows.get(o) ?? o.castShadow
+    shadows.set(o, casts)
+    o.castShadow = casts
   })
   return m
 }
 export const giveBack = (m: Model) => {
-  const key = keys.get(m)!
+  const key = keys.get(m)
   m.root.removeFromParent()
+  if (key === undefined) {
+    m.dispose()
+    return
+  }
   const list = spare.get(key) ?? []
   spare.set(key, list)
-  if (list.length < 6) list.push(m)
-  else m.dispose()
+  if (list.length < 6) {
+    list.push(m)
+  } else {
+    m.dispose()
+  }
 }
 /** Their shapes stay, but not on a graphics chip that is gone. */
 export const freeSpares = () => {
-  for (const list of spare.values()) for (const m of list) m.dispose()
+  for (const list of spare.values()) {
+    for (const m of list) {
+      m.dispose()
+    }
+  }
 }

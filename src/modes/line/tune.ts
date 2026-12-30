@@ -24,10 +24,13 @@ export const won = (field: Field, g: Game) => play(field, SENSIBLE(g.plan), g.se
  * so a few workers share them.
  */
 export class Tuner {
-  private done: Array<{ x: number; won: boolean }> = []
+  private readonly done: Array<{ x: number; won: boolean }> = []
   private mu = USUAL
   round = 0
-  constructor(readonly level: Level) {}
+  readonly level: Level
+  constructor(level: Level) {
+    this.level = level
+  }
   next(): Array<Game> {
     const k0 = this.round++ * BATCH
     // Wide steps first: it has to find out roughly where to look.
@@ -39,7 +42,7 @@ export class Tuner {
     }))
   }
   learn(games: Array<Game>, results: Array<boolean>) {
-    games.forEach((g, i) => this.done.push({ x: g.x, won: results[i] }))
+    games.forEach((g, i) => this.done.push({ x: g.x, won: results[i]! }))
     // The strength at which half of these results would be expected, leaning a little towards the usual.
     for (let i = 0; i < 8; i++) {
       let slope = -(this.mu - USUAL) / 0.3 ** 2

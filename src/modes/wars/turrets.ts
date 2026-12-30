@@ -1,4 +1,5 @@
 import type { IconName } from '../../core/icons'
+import { byId } from './maths'
 import { COST, powerOf, r5 } from './roster'
 
 /** What can be bought into a slot of the shop. Three of each age: a quick one, one for crowds, one that reaches far. */
@@ -56,7 +57,7 @@ const BASE: Record<Job, Omit<Turret, 'id' | 'age' | 'job' | 'name' | 'use' | 'bi
 type Bits = Partial<typeof BASE.quick & { pierce: boolean }>
 const make = (id: TurretId, age: number, job: Job, name: string, use: string, bio: string, more: Bits = {}): Turret => {
   const k = { ...BASE[job], ...more }
-  return { id, age, job, name, use, bio, ...k, cost: r5(k.cost * COST[age]), dmg: k.dmg * powerOf(age) }
+  return { id, age, job, name, use, bio, ...k, cost: r5(k.cost * COST[age]!), dmg: k.dmg * powerOf(age) }
 }
 
 export const TURRETS: Array<Turret> = [
@@ -145,7 +146,7 @@ export const TURRETS: Array<Turret> = [
     pierce: true,
   }),
 ]
-export const turret = Object.fromEntries(TURRETS.map((t) => [t.id, t])) as Record<TurretId, Turret>
+export const turret = byId<TurretId, Turret>(TURRETS)
 export const turretsOf = [0, 1, 2, 3, 4].map((a) => TURRETS.filter((t) => t.age === a))
 export const JOB: Record<Job, { icon: IconName; name: string }> = {
   quick: { icon: 'lightning', name: 'Quick' },

@@ -17,12 +17,14 @@ export type Poured = { t: number; label: string } | { park: PackedPark } | { err
 /** A second pair of hands, for what does not have to wait its turn. */
 const mate = new Worker(new URL('./trowel.worker.ts', import.meta.url), { type: 'module' })
 const give = (job: Job) => mate.postMessage(job)
+const isMessage = <K extends Smooth['is']>(data: Smooth, is: K): data is Extract<Smooth, { is: K }> => data.is === is
 const take = <K extends Smooth['is']>(is: K) =>
   new Promise<Extract<Smooth, { is: K }>>((done, fail) => {
-    mate.addEventListener(
-      'message',
-      ({ data }: MessageEvent<Smooth>) => data.is === is && done(data as Extract<Smooth, { is: K }>),
-    )
+    mate.addEventListener('message', ({ data }: MessageEvent<Smooth>) => {
+      if (isMessage(data, is)) {
+        done(data)
+      }
+    })
     mate.addEventListener('error', (e) => fail(new Error(e.message)))
   })
 const trowel = async ({ nx, ny, nz, cell, origin, data, bare, open, radius }: Field) => {
@@ -32,8 +34,7 @@ const trowel = async ({ nx, ny, nz, cell, origin, data, bare, open, radius }: Fi
 
 /** Pours the park where nobody has to wait for it: the page goes on moving. */
 self.onmessage = async ({ data }: MessageEvent<Order>) => {
-  const say = (message: Poured, move: Array<Transferable> = []) =>
-    (self as unknown as Worker).postMessage(message, move)
+  const say = (message: Poured, move: Array<Transferable> = []) => self.postMessage(message, { transfer: move })
   try {
     const made = Promise.all([take('noise'), take('body'), take('field')])
     // Said again below, where it is waited for.

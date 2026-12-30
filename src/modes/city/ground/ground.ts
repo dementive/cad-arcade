@@ -1,15 +1,16 @@
 /** The flat plates of streets, pavements and lawns, and the material they are drawn with. */
+import { or } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import {
+  type Data3DTexture,
+  type Vector3,
   BufferAttribute,
   BufferGeometry,
   Color,
   type ColorRepresentation,
-  Data3DTexture,
   MeshStandardMaterial,
   ShapeUtils,
   Vector2,
-  Vector3,
 } from 'three'
 import { type P2, resample, signedArea, simplify, smoothLoop } from '../streets/grid'
 import type { Uniforms } from '../render/shaders'
@@ -54,7 +55,9 @@ const KNOWN: Record<string, [number, string]> = {
 }
 const made = (color: ColorRepresentation): [number, Color] => {
   const known = typeof color === 'string' ? KNOWN[color.toLowerCase()] : undefined
-  if (known) return [known[0], new Color(known[1])]
+  if (known) {
+    return [known[0], new Color(known[1])]
+  }
   const c = new Color(color)
   const { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 }, 'srgb')
   return [
@@ -93,8 +96,8 @@ export class Plates {
     const sc = new Color(sideColor ?? c)
     const from = this.pos.length
     const clean = loops
-      .filter((l) => l.length > (tidy ? 5 : 2))
-      .map((l) => simplify(tidy ? smoothLoop(resample(l, 0.25, true), tidy) : l, 0.012))
+      .filter((l) => l.length > (tidy !== 0 ? 5 : 2))
+      .map((l) => simplify(tidy !== 0 ? smoothLoop(resample(l, 0.25, true), tidy) : l, 0.012))
       .filter((l) => l.length > 2)
     const outers = clean.filter((l) => signedArea(l) > 0.08)
     const holes = clean.filter((l) => signedArea(l) < -0.04)
@@ -103,24 +106,26 @@ export class Plates {
       const mine = holes.filter(
         (h) =>
           -signedArea(h) < area &&
-          inside(h[0], outer) &&
-          !outers.some((o) => o !== outer && signedArea(o) < area && inside(h[0], o) && signedArea(o) > -signedArea(h)),
+          inside(h[0]!, outer) &&
+          !outers.some(
+            (o) => o !== outer && signedArea(o) < area && inside(h[0]!, o) && signedArea(o) > -signedArea(h),
+          ),
       )
       const v = (l: Array<P2>) => l.map(([x, y]) => new Vector2(x, y))
       const all = [outer, ...mine].flat()
-      for (const [a, b, d] of ShapeUtils.triangulateShape(v(outer), mine.map(v))) {
-        for (const i of [a, b, d]) {
-          this.pos.push(all[i][0], all[i][1], z)
+      for (const triangle of ShapeUtils.triangulateShape(v(outer), mine.map(v))) {
+        for (const i of triangle) {
+          this.pos.push(all[i]![0], all[i]![1], z)
           this.nor.push(0, 0, 1)
           this.col.push(c.r, c.g, c.b)
         }
       }
-      if (drop)
-        for (const l of [outer, ...mine])
+      if (drop !== 0) {
+        for (const l of [outer, ...mine]) {
           for (let i = 0; i < l.length; i++) {
-            const [ax, ay] = l[i]
-            const [bx, by] = l[(i + 1) % l.length]
-            const len = Math.hypot(bx - ax, by - ay) || 1
+            const [ax, ay] = l[i]!
+            const [bx, by] = l[(i + 1) % l.length]!
+            const len = or(Math.hypot(bx - ax, by - ay), 1)
             // Ground that is as thin as a carpet is lit like its top all the way down, or its edge would be a dark line.
             const n = drop <= 0.1 && (kind === 3 || kind > 9) ? [0, 0, 1] : [(by - ay) / len, -(bx - ax) / len, 0]
             this.pos.push(ax, ay, z - drop, bx, by, z - drop, bx, by, z, ax, ay, z - drop, bx, by, z, ax, ay, z)
@@ -129,22 +134,29 @@ export class Plates {
               this.col.push(sc.r, sc.g, sc.b)
             }
           }
-      while (this.kind.length < this.pos.length / 3) this.kind.push(kind)
-      if (drop && (kind === 2 || kind === 6) && this.pos.length > from)
-        for (const l of [outer, ...mine]) this.kerb(l, z)
+        }
+      }
+      while (this.kind.length < this.pos.length / 3) {
+        this.kind.push(kind)
+      }
+      if (drop !== 0 && (kind === 2 || kind === 6) && this.pos.length > from) {
+        for (const l of [outer, ...mine]) {
+          this.kerb(l, z)
+        }
+      }
     }
   }
   /** A kerbstone just inside the edge of a pavement. */
   private kerb(l: Array<P2>, z: number) {
     const n = l.length
     const inner = l.map(([x, y], i): P2 => {
-      const [a, b] = [l[(i + n - 1) % n], l[(i + 1) % n]]
-      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const [a, b] = [l[(i + n - 1) % n]!, l[(i + 1) % n]!]
+      const d = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1)
       return [x - ((b[1] - a[1]) / d) * 0.062, y + ((b[0] - a[0]) / d) * 0.062]
     })
     const k = 0.42
     for (let i = 0; i < n; i++) {
-      const [a, b, c, d] = [l[i], l[(i + 1) % n], inner[(i + 1) % n], inner[i]]
+      const [a, b, c, d] = [l[i]!, l[(i + 1) % n]!, inner[(i + 1) % n]!, inner[i]!]
       for (const [x, y] of [a, b, c, a, c, d]) {
         this.pos.push(x, y, z + 0.007)
         this.nor.push(0, 0, 1)
@@ -161,14 +173,14 @@ export class Plates {
     thick: number,
     color: ColorRepresentation,
     closed = false,
-    o: { from?: P2; to?: P2; tag?: string } = {},
+    o: { from?: P2 | undefined; to?: P2 | undefined; tag?: string } = {},
   ) {
     const [kind, c] = made(color)
     const n = path.length
     const at = (i: number) => {
-      const a = path[closed ? (i + n - 1) % n : Math.max(0, i - 1)]
-      const b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)]
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const a = path[closed ? (i + n - 1) % n : Math.max(0, i - 1)]!
+      const b = path[closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!
+      const l = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1)
       let nx = (b[1] - a[1]) / l
       let ny = -(b[0] - a[0]) / l
       let half_ = half
@@ -180,65 +192,76 @@ export class Plates {
         ;[nx, ny] = [t[1], -t[0]]
       }
       const h = typeof z === 'number' ? z : z(i)
-      const [x, y] = path[i]
+      const [x, y] = path[i]!
       return { r: [x + nx * half_, y + ny * half_, h], l: [x - nx * half_, y - ny * half_, h], n: [nx, ny] }
     }
     const quad = (p: Array<Array<number>>, normal: Array<number>) => {
       for (const i of [0, 1, 2, 0, 2, 3]) {
-        this.pos.push(...p[i])
+        this.pos.push(...p[i]!)
         this.nor.push(...normal)
         this.col.push(c.r, c.g, c.b)
         this.kind.push(kind)
       }
     }
-    const down = (p: Array<number>) => [p[0], p[1], p[2] - thick]
-    if (o.tag && !closed && n > 1)
+    const down = (p: Array<number>) => [p[0]!, p[1]!, p[2]! - thick]
+    if (o.tag && !closed && n > 1) {
       for (const [i, j] of [
         [0, 1],
         [n - 1, n - 2],
-      ]) {
+      ] as const) {
         const e = at(i)
         this.ribbons.push({
           tag: o.tag,
-          at: path[i],
-          out: [path[j][0] - path[i][0], path[j][1] - path[i][1]],
-          r: [e.r[0], e.r[1]],
-          l: [e.l[0], e.l[1]],
+          at: path[i]!,
+          out: [path[j]![0] - path[i]![0], path[j]![1] - path[i]![1]],
+          r: [e.r[0]!, e.r[1]!],
+          l: [e.l[0]!, e.l[1]!],
         })
       }
+    }
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const p = at(i)
       const q = at((i + 1) % n)
       quad([p.r, q.r, q.l, p.l], [0, 0, 1])
-      quad([down(p.r), down(q.r), q.r, p.r], [p.n[0], p.n[1], 0])
-      quad([p.l, q.l, down(q.l), down(p.l)], [-p.n[0], -p.n[1], 0])
-      if (thick > 0.05) quad([down(p.l), down(q.l), down(q.r), down(p.r)], [0, 0, -1])
+      quad([down(p.r), down(q.r), q.r, p.r], [p.n[0]!, p.n[1]!, 0])
+      quad([p.l, q.l, down(q.l), down(p.l)], [-p.n[0]!, -p.n[1]!, 0])
+      if (thick > 0.05) {
+        quad([down(p.l), down(q.l), down(q.r), down(p.r)], [0, 0, -1])
+      }
     }
   }
   *geometry(): Steps<BufferGeometry> {
     const n = this.pos.length / 3
-    while (this.kind.length < n) this.kind.push(0)
+    while (this.kind.length < n) {
+      this.kind.push(0)
+    }
     // Corners that are the same are worked out once. Compared by the thousandth, in one long table.
     const all = new Int32Array(n * 10)
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 3; k++) {
-        all[i * 10 + k] = Math.round(this.pos[i * 3 + k] * 1000)
-        all[i * 10 + 3 + k] = Math.round(this.nor[i * 3 + k] * 1000)
-        all[i * 10 + 6 + k] = Math.round(this.col[i * 3 + k] * 1000)
+        all[i * 10 + k] = Math.round(this.pos[i * 3 + k]! * 1000)
+        all[i * 10 + 3 + k] = Math.round(this.nor[i * 3 + k]! * 1000)
+        all[i * 10 + 6 + k] = Math.round(this.col[i * 3 + k]! * 1000)
       }
-      all[i * 10 + 9] = Math.round(this.kind[i] * 1000)
-      if (i % 9000 === 0) yield
+      all[i * 10 + 9] = Math.round(this.kind[i]! * 1000)
+      if (i % 9000 === 0) {
+        yield
+      }
     }
     let size = 1024
-    while (size < n * 2) size *= 2
+    while (size < n * 2) {
+      size *= 2
+    }
     const table = new Int32Array(size).fill(-1)
     const index = new Uint32Array(n)
     const kept: Array<number> = []
     for (let i = 0; i < n; i++) {
       let h = 17
-      for (let k = 0; k < 10; k++) h = Math.imul(h ^ all[i * 10 + k], 0x9e3779b1) ^ (h >>> 15)
+      for (let k = 0; k < 10; k++) {
+        h = Math.imul(h ^ all[i * 10 + k]!, 0x9e3779b1) ^ (h >>> 15)
+      }
       for (let at = (h ^ (h >>> 13)) & (size - 1); ; at = (at + 1) & (size - 1)) {
-        const o = table[at]
+        const o = table[at]!
         if (o < 0) {
           table[at] = kept.length
           index[i] = kept.length
@@ -246,13 +269,17 @@ export class Plates {
           break
         }
         let same = true
-        for (let k = 0; k < 10 && same; k++) same = all[kept[o] * 10 + k] === all[i * 10 + k]
+        for (let k = 0; k < 10 && same; k++) {
+          same = all[kept[o]! * 10 + k] === all[i * 10 + k]
+        }
         if (same) {
           index[i] = o
           break
         }
       }
-      if (i % 9000 === 0) yield
+      if (i % 9000 === 0) {
+        yield
+      }
     }
     const g = new BufferGeometry()
     for (const [name, from, wide] of [
@@ -263,7 +290,9 @@ export class Plates {
     ] as const) {
       const a = new Float32Array(kept.length * wide)
       kept.forEach((i, j) => {
-        for (let k = 0; k < wide; k++) a[j * wide + k] = from[i * wide + k]
+        for (let k = 0; k < wide; k++) {
+          a[j * wide + k] = from[i * wide + k]!
+        }
       })
       g.setAttribute(name, new BufferAttribute(a, wide))
       yield
@@ -453,7 +482,7 @@ export const groundMaterial = (u: Uniforms, glow: GroundUniforms, metal = false)
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + mat3(viewMatrix) * tilt);')
     relight(s, { ...u, ...glow }, 'vec4(transformed, 1.)', { metal })
   }
-  m.customProgramCacheKey = () => `ground-${metal}`
+  m.customProgramCacheKey = () => `ground-${String(metal)}`
   return m
 }
 export interface GlowUniforms {

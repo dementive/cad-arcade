@@ -1,7 +1,9 @@
-import { Color, Mesh, Object3D, ShaderMaterial, DoubleSide, PlaneGeometry } from 'three'
+import type { Object3D } from 'three'
+import { Color, Mesh, ShaderMaterial, DoubleSide, PlaneGeometry } from 'three'
 import { ball, box, clock, cone, hoop, lump, MAT, rod, wire } from '../kit'
-import { type Tier } from '../tables'
-import { BRASS, Bolts, DARK, FROST, GUN, HUE, Kit, LIE, Model, Mood, STEEL, bar, ringAt, round } from './kit'
+import type { Tier } from '../tables'
+import type { Model, Mood } from './kit'
+import { BRASS, Bolts, DARK, FROST, GUN, HUE, Kit, LIE, STEEL, bar, ringAt, round } from './kit'
 
 const portal = (hue: string) =>
   new ShaderMaterial({
@@ -16,7 +18,7 @@ const portal = (hue: string) =>
 export const needle = (tier: Tier): Model => {
   const k = new Kit(HUE.needle, tier)
   const b = new Bolts(k)
-  const pipes = k.use(portal(HUE.needle))
+  const pipes = k.adopt(portal(HUE.needle))
   const kick = (m: Mood) => Math.exp(-m.since * 7)
   const alloy = tier >= 2 ? '#ffb08a' : '#e8eefc'
   const gate = (x: number, y: number, z: number, r: number) => {
@@ -73,11 +75,11 @@ export const needle = (tier: Tier): Model => {
     const len = last ? long * 1.25 : long
     const piece = k.mesh(
       [
-        bar(w, last ? len * 0.62 : len, i ? alloy : tier >= 2 ? '#ff9a74' : '#c3cbe0', [0, 0, 0], 14),
+        bar(w, last ? len * 0.62 : len, i !== 0 ? alloy : tier >= 2 ? '#ff9a74' : '#c3cbe0', [0, 0, 0], 14),
         ...(last ? [lump(cone(w * 1.5, len * 0.42, 14), '#ffffff', [len * 0.82, 0, 0], LIE)] : []),
         // Stages that push it along.
         ...Array.from({ length: tier === 0 ? 1 : 2 }, (_, j) =>
-          ringAt(w * 1.35, w * 0.34, j % 2 ? BRASS : GUN, [len * (0.25 + j * 0.25), 0, 0], 18),
+          ringAt(w * 1.35, w * 0.34, j % 2 !== 0 ? BRASS : GUN, [len * (0.25 + j * 0.25), 0, 0], 18),
         ),
       ],
       MAT.metal,
@@ -85,10 +87,15 @@ export const needle = (tier: Tier): Model => {
       [x, side, z],
     )
     slide.push({ o: piece, x })
-    if (i) gate(x, side, z, 0.14)
-    if (!last) gate(x + len, side, z, 0.14)
-    else k.muzzle.position.set(x + len, side, z)
-    if (i)
+    if (i !== 0) {
+      gate(x, side, z, 0.14)
+    }
+    if (!last) {
+      gate(x + len, side, z, 0.14)
+    } else {
+      k.muzzle.position.set(x + len, side, z)
+    }
+    if (i !== 0) {
       b.metal.push(
         lump(
           wire(
@@ -103,9 +110,10 @@ export const needle = (tier: Tier): Model => {
           STEEL,
         ),
       )
+    }
     x += len * 0.7
-    z += i % 2 ? -0.22 : 0.27
-    side = i % 2 ? 0 : 0.17 * (i % 4 ? -1 : 1)
+    z += i % 2 !== 0 ? -0.22 : 0.27
+    side = i % 2 !== 0 ? 0 : 0.17 * (i % 4 !== 0 ? -1 : 1)
   }
   k.moves.push((m) => slide.forEach((s) => (s.o.position.x = s.x + 0.02 * Math.sin(clock.value * 1.4) - 0.2 * kick(m))))
   if (tier >= 1) {

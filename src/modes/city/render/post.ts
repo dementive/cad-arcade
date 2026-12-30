@@ -3,7 +3,6 @@
  * One class instead of a stack of effects, because the blur has to know about depth, focus and speed at once.
  */
 import {
-  type Camera,
   Color,
   DepthTexture,
   HalfFloatType,
@@ -16,11 +15,12 @@ import {
   NoBlending,
   OrthographicCamera,
   PlaneGeometry,
+  type IUniform,
   type PerspectiveCamera,
   RedFormat,
   RGFormat,
   type Scene,
-  ShaderMaterial,
+  type ShaderMaterial,
   type Texture,
   UnsignedIntType,
   Vector2,
@@ -32,6 +32,7 @@ import type { Steps } from '../plan/pace'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { AIR_IN, AIR_OUT, AIR_PARS, type Volume } from '../sky/volume'
 import { MOVE, MOVE_PARS, Resolve } from './resolve'
+import { Pass } from '../sky/pass'
 export type Focus = 'off' | 'soft' | 'mini'
 
 /** The numbers that make the picture: change the look here. */
@@ -63,8 +64,8 @@ uniform vec2 uRange;
 vec3 real(vec3 c){ return c.r + c.g + c.b < 1e5 ? c : vec3(0.); }
 float depthAt(vec2 uv){ float d = texture2D(tDepth, uv).r; return uRange.x * uRange.y / (uRange.y - d * (uRange.y - uRange.x)); }
 `
-const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
-  new ShaderMaterial({
+const pass = <U extends Record<string, IUniform>>(fragmentShader: string, uniforms: U) =>
+  new Pass({
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: PARS + fragmentShader,
     uniforms,
@@ -87,21 +88,21 @@ float cocAt(float z){
 export class Look {
   /** Whatever has to be drawn before the picture itself, which is `w` by `h`. */
   before?: (camera: PerspectiveCamera, w: number, h: number) => void
-  private quad = new FullScreenQuad()
-  private main: WebGLRenderTarget
-  private half: WebGLRenderTarget
-  private ao: WebGLRenderTarget
-  private ao2: WebGLRenderTarget
-  private far2: WebGLRenderTarget
-  private blur: WebGLRenderTarget
-  private mips: Array<WebGLRenderTarget> = []
-  private probe: WebGLRenderTarget
-  private resolve?: Resolve
+  private readonly quad = new FullScreenQuad()
+  private readonly main: WebGLRenderTarget
+  private readonly half: WebGLRenderTarget
+  private readonly ao: WebGLRenderTarget
+  private readonly ao2: WebGLRenderTarget
+  private readonly far2: WebGLRenderTarget
+  private readonly blur: WebGLRenderTarget
+  private readonly mips: Array<WebGLRenderTarget> = []
+  private readonly probe: WebGLRenderTarget
+  private readonly resolve?: Resolve
   private w = 0
   private h = 0
-  private range = { value: new Vector2(1, 100) }
-  private depth: { value: Texture | null } = { value: null }
-  private coc = {
+  private readonly range = { value: new Vector2(1, 100) }
+  private readonly depth: { value: Texture | null } = { value: null }
+  private readonly coc = {
     uFocus: { value: 50 },
     uCap: { value: 4 },
     uAmount: { value: 0 },
@@ -109,15 +110,16 @@ export class Look {
     uNear: { value: new Vector2(2, 5) },
     uFront: { value: 0.3 },
   }
-  private mAo
-  private mAoBlur
-  private mFar
-  private mPre
-  private mGather
-  private mDown
-  private mUp
-  private mOut
-  private mProbe
+  private readonly mAo
+  private readonly mAoBlur
+  private readonly mFar
+  private readonly mPre
+  private readonly mGather
+  private readonly mDown
+  private readonly mUp
+  private readonly mOut
+  private readonly mProbe
+  private readonly mEye
   /** Where the lens is set, in millimetres, and where it is going. */
   focus = 0
   private want = 0
@@ -126,11 +128,11 @@ export class Look {
   private front = 1
   private wantDeep = 1
   private wantFront = 1
-  private seen: Array<number> = []
+  private readonly seen: Array<number> = []
   private reading = false
   private wait = 0
   private amount = 0
-  private last = { p: new Vector3(), d: new Vector3(), ready: false }
+  private readonly last = { p: new Vector3(), d: new Vector3(), ready: false }
   private rush = 0
   haze = new Color()
   /** Light of the sun, the tint of the open sky, and where the sun stands. */
@@ -162,12 +164,14 @@ export class Look {
   after?: (gl: WebGLRenderer, seen: WebGLRenderTarget, far: WebGLRenderTarget, camera: PerspectiveCamera) => void
   /** `air`: clouds, fog and whatever else is soft. The gallery has none. */
   /** `sharp`: shows it as sharp as the screen is, whatever size it is drawn at. Give `size` both. */
-  constructor(
-    readonly gl: WebGLRenderer,
-    readonly air?: Volume,
-    sharp = false,
-  ) {
-    if (sharp) this.resolve = new Resolve()
+  readonly gl: WebGLRenderer
+  readonly air: Volume | undefined
+  constructor(gl: WebGLRenderer, air?: Volume, sharp = false) {
+    this.gl = gl
+    this.air = air
+    if (sharp) {
+      this.resolve = new Resolve()
+    }
     const rt = (
       type: typeof HalfFloatType | typeof FloatType = HalfFloatType,
       format?: typeof RedFormat | typeof RGFormat,
@@ -175,7 +179,7 @@ export class Look {
     ) =>
       new WebGLRenderTarget(4, 4, {
         type,
-        ...(format && { format }),
+        ...(format === undefined ? {} : { format }),
         minFilter: filter,
         magFilter: filter,
         depthBuffer: false,
@@ -206,7 +210,9 @@ export class Look {
     this.ao2 = rt(HalfFloatType, RGFormat)
     this.probe = rt(FloatType, undefined, NearestFilter)
     this.probe.setSize(16, 12)
-    for (let i = 0; i < 4; i++) this.mips.push(small())
+    for (let i = 0; i < 4; i++) {
+      this.mips.push(small())
+    }
     this.mEye = pass(
       `
       uniform sampler2D tMap, tOld; uniform float uPace;
@@ -219,7 +225,7 @@ export class Look {
         float now = sum / w, old = texture2D(tOld, vec2(.5)).r;
         gl_FragColor = vec4(old > -.01 || !(old > -9.) ? now : mix(old, now, uPace));
       }`,
-      { tMap: { value: null }, tOld: { value: null }, uPace: { value: 0.045 } },
+      { tMap: { value: null as Texture | null }, tOld: { value: null as Texture | null }, uPace: { value: 0.045 } },
     )
     const { range: uRange, depth: tDepth } = this
     const base = { uRange, tDepth }
@@ -253,7 +259,13 @@ export class Look {
         }
         gl_FragColor = vec4(clamp(1. - sum / float(N) * 2.1, 0., 1.), p.z, 0., 1.);
       }`,
-      { ...base, uTexel: texel(), uOne: texel(), uLens: { value: new Vector2() }, tFar: { value: null } },
+      {
+        ...base,
+        uTexel: texel(),
+        uOne: texel(),
+        uLens: { value: new Vector2() },
+        tFar: { value: null as Texture | null },
+      },
     )
     // Every other pixel's depth, in millimetres.
     this.mFar = pass(
@@ -273,7 +285,7 @@ export class Look {
         }
         gl_FragColor = vec4(w > .01 ? sum / w : c.r, c.g, 0., 1.);
       }`,
-      { ...base, tMap: { value: null }, uTexel: texel() },
+      { ...base, tMap: { value: null as Texture | null }, uTexel: texel() },
     )
     this.mPre = pass(
       `
@@ -285,7 +297,7 @@ export class Look {
         c *= min(1., uMost / max(l, 1e-4));
         gl_FragColor = vec4(c, cocAt(depthAt(vUv)));
       }`,
-      { ...base, ...this.coc, tMap: { value: null }, uMost: { value: 2 } },
+      { ...base, ...this.coc, tMap: { value: null as Texture | null }, uMost: { value: 2 } },
     )
     this.mGather = pass(
       `
@@ -305,14 +317,14 @@ export class Look {
         }
         gl_FragColor = vec4(sum / w, c.a);
       }`,
-      { ...base, tMap: { value: null }, uTexel: texel(), uTaps: { value: 14 } },
+      { ...base, tMap: { value: null as Texture | null }, uTexel: texel(), uTaps: { value: 14 } },
     )
     this.mDown = pass(
       `
       uniform sampler2D tMap; uniform vec2 uTexel; uniform float uCut, uMost;
       vec3 take(vec2 o){ vec3 c = real(texture2D(tMap, vUv + o * uTexel).rgb); if (uCut <= 0.) return c; c *= min(1., uMost / max(max(c.r, max(c.g, c.b)), 1e-4)); float l = max(c.r, max(c.g, c.b)); return c * max(0., l - uCut) / max(l, 1e-4) ; }
       void main(){ gl_FragColor = vec4((take(vec2(-1., -1.)) + take(vec2(1., -1.)) + take(vec2(-1., 1.)) + take(vec2(1., 1.))) * .25, 1.); }`,
-      { ...base, tMap: { value: null }, uTexel: texel(), uCut: { value: 0 }, uMost: { value: 1.7 } },
+      { ...base, tMap: { value: null as Texture | null }, uTexel: texel(), uCut: { value: 0 }, uMost: { value: 1.7 } },
     )
     this.mUp = pass(
       `
@@ -321,7 +333,7 @@ export class Look {
         c += (texture2D(tMap, vUv + uTexel * vec2(1., 0.)).rgb + texture2D(tMap, vUv - uTexel * vec2(1., 0.)).rgb + texture2D(tMap, vUv + uTexel * vec2(0., 1.)).rgb + texture2D(tMap, vUv - uTexel * vec2(0., 1.)).rgb) * 2.;
         c += texture2D(tMap, vUv + uTexel).rgb + texture2D(tMap, vUv - uTexel).rgb + texture2D(tMap, vUv + uTexel * vec2(1., -1.)).rgb + texture2D(tMap, vUv + uTexel * vec2(-1., 1.)).rgb;
         gl_FragColor = vec4(c / 16. * .8 + texture2D(tAdd, vUv).rgb, 1.); }`,
-      { ...base, tMap: { value: null }, tAdd: { value: null }, uTexel: texel() },
+      { ...base, tMap: { value: null as Texture | null }, tAdd: { value: null as Texture | null }, uTexel: texel() },
     )
     this.mProbe = pass(
       `
@@ -403,10 +415,10 @@ export class Look {
         ...air?.out,
         ...this.resolve?.out,
         uCrisp: { value: 0.35 },
-        tMap: { value: null },
-        tAo: { value: null },
-        tBlur: { value: null },
-        tBloom: { value: null },
+        tMap: { value: null as Texture | null },
+        tAo: { value: null as Texture | null },
+        tBlur: { value: null as Texture | null },
+        tBloom: { value: null as Texture | null },
         uTexel: texel(),
         uHalf: texel(),
         uLens: { value: new Vector2() },
@@ -418,7 +430,7 @@ export class Look {
         uNight: { value: 0 },
         uSun: { value: new Vector3() },
         uSunSee: { value: new Vector3() },
-        tEye: { value: null },
+        tEye: { value: null as Texture | null },
         uSkyTone: { value: new Vector3(1, 1, 1) },
         uExposure: { value: 1 },
         uBloom: { value: 0.1 },
@@ -434,12 +446,16 @@ export class Look {
     w = Math.round(w)
     h = Math.round(h)
     this.resolve?.size(w, h, Math.round(W), Math.round(H))
-    if (w === this.w && h === this.h) return
+    if (w === this.w && h === this.h) {
+      return
+    }
     this.w = w
     this.h = h
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)]
     this.main.setSize(w, h)
-    for (const t of [this.half, this.blur, this.ao, this.ao2, this.far2]) t.setSize(a, b)
+    for (const t of [this.half, this.blur, this.ao, this.ao2, this.far2]) {
+      t.setSize(a, b)
+    }
     this.mips.forEach((t, i) => t.setSize(Math.max(2, a >> (i + 1)), Math.max(2, b >> (i + 1))))
   }
 
@@ -451,7 +467,7 @@ export class Look {
   get first() {
     return this.main
   }
-  private passes() {
+  private passes(): Array<ShaderMaterial> {
     return [
       this.mFar,
       this.mAo,
@@ -488,16 +504,15 @@ export class Look {
               : m === this.mProbe
                 ? this.probe
                 : m === this.mEye
-                  ? this.eyes[0]
+                  ? this.eyes[0]!
                   : m === this.mDown || m === this.mUp
-                    ? this.mips[3]
+                    ? this.mips[3]!
                     : this.half,
       )
       yield reached(this.gl)
     }
   }
-  private mEye: ShaderMaterial
-  private eyes = [0, 1].map(
+  private readonly eyes = [0, 1].map(
     () =>
       new WebGLRenderTarget(1, 1, {
         type: HalfFloatType,
@@ -515,7 +530,9 @@ export class Look {
 
   /** Read what is under the middle of the picture, now and then, without waiting for it. */
   private look(aspect: number) {
-    if (this.reading) return
+    if (this.reading) {
+      return
+    }
     this.reading = true
     this.mProbe.uniforms.uAspect.value = aspect
     this.draw(this.mProbe, this.probe)
@@ -530,7 +547,9 @@ export class Look {
           const [x, y] = [((i % 16) - 7.5) / 8, (Math.floor(i / 16) - 5.5) / 6]
           const w = Math.exp(-(x * x + y * y) * 0.8)
           total += w
-          if (out[i * 4] > 0 && out[i * 4] < this.range.value.y * 0.5) all.push([out[i * 4], w])
+          if (out[i * 4]! > 0 && out[i * 4]! < this.range.value.y * 0.5) {
+            all.push([out[i * 4]!, w])
+          }
         }
         all.sort((a, b) => a[0] - b[0])
         const weigh = (a: number, b: number) => all.reduce((n, [z, w]) => n + (z >= a && z <= b ? w : 0), 0)
@@ -538,30 +557,41 @@ export class Look {
         let best = 0
         let at = this.fallback
         let deep = 1
-        if (weigh(0, Infinity) > total * 0.2)
+        if (weigh(0, Infinity) > total * 0.2) {
           for (const [z] of all) {
-            const w = weigh(z, z * 1.3) * (1 + 0.25 / (1 + z / all[0][0]))
+            const w = weigh(z, z * 1.3) * (1 + 0.25 / (1 + z / all[0]![0]))
             if (w > best) {
               best = w
               at = z * 1.12
             }
           }
+        }
         // Whatever else is large there and not far behind or in front stays sharp with it.
-        for (const [z] of all)
-          if (z > at && z < at * 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) deep = Math.max(deep, z / at)
+        for (const [z] of all) {
+          if (z > at && z < at * 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
+            deep = Math.max(deep, z / at)
+          }
+        }
         let front = 1
-        for (const [z] of all)
-          if (z < at && z > at / 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) front = Math.max(front, at / z)
+        for (const [z] of all) {
+          if (z < at && z > at / 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
+            front = Math.max(front, at / z)
+          }
+        }
         this.wantDeep = deep
         this.wantFront = front
         this.seen.push(at)
-        if (this.seen.length > 7) this.seen.shift()
-        const mid = (l: Array<number>) => [...l].sort((a, b) => a - b)[l.length >> 1]
+        if (this.seen.length > 7) {
+          this.seen.shift()
+        }
+        const mid = (l: Array<number>) => [...l].sort((a, b) => a - b)[l.length >> 1]!
         // A big jump, such as passing the edge of a tower, is taken up quickly; a wheel turning in the middle is not.
         const now = mid(this.seen.slice(-3))
-        const m = Math.abs(Math.log(now / (this.want || now))) > 0.5 ? now : mid(this.seen)
+        const m = Math.abs(Math.log(now / (this.want !== 0 ? this.want : now))) > 0.5 ? now : mid(this.seen)
         // Stay put for small changes: hunting is worse than being a little off, and the sharp zone is wide.
-        if (!this.want || Math.abs(Math.log(m / this.want)) > 0.18) this.want = m
+        if (this.want === 0 || Math.abs(Math.log(m / this.want)) > 0.18) {
+          this.want = m
+        }
       },
       () => {
         this.reading = false
@@ -580,17 +610,20 @@ export class Look {
     this.before?.(camera, this.w, this.h)
     gl.setRenderTarget(this.main)
     gl.clear()
-    gl.render(scene, camera as Camera)
+    gl.render(scene, camera)
 
     // Focus: the thing you picked or follow, else what is under the middle, eased by ratio so near and far feel alike.
     const dir = camera.getWorldDirection(new Vector3())
-    if (this.pin) this.want = Math.max(camera.near * 2, this.pin.clone().sub(camera.position).dot(dir))
-    else if (this.mode !== 'off' && (this.wait -= dt) < 0) {
+    if (this.pin) {
+      this.want = Math.max(camera.near * 2, this.pin.clone().sub(camera.position).dot(dir))
+    } else if (this.mode !== 'off' && (this.wait -= dt) < 0) {
       this.wait = 0.16
       this.look(aspect)
     }
-    if (!this.focus) this.focus = this.want || this.fallback
-    if (this.want) {
+    if (this.focus === 0) {
+      this.focus = this.want !== 0 ? this.want : this.fallback
+    }
+    if (this.want !== 0) {
       // Never faster than an eye would, however long the frame took.
       const most = (this.pin ? 5 : 2.4) * Math.min(dt, 1 / 30)
       const go = Math.log(this.want / this.focus) * (1 - Math.exp(-dt * (this.pin ? 9 : 4)))
@@ -620,7 +653,9 @@ export class Look {
           (1 - step(mini ? 170 : 100, mini ? 330 : 175, this.focus)) *
           (1 - step(0.86, 0.975, -dir.z))
     this.amount += (strength - this.amount) * (1 - Math.exp(-dt * 6))
-    if (this.amount < 0.004) this.amount = 0
+    if (this.amount < 0.004) {
+      this.amount = 0
+    }
     coc.uAmount.value = this.amount
     coc.uFocus.value = this.focus
     coc.uCap.value = (this.h / 2) * (mini ? 0.0125 : 0.0052)
@@ -647,7 +682,7 @@ export class Look {
     this.draw(this.mAoBlur, this.ao2)
 
     // The half-size picture is only for the blur; without one the glow starts straight from the full picture.
-    if (this.amount) {
+    if (this.amount !== 0) {
       this.mPre.uniforms.tMap.value = this.main.texture
       this.mPre.uniforms.uMost.value = 1.7
       this.draw(this.mPre, this.half)
@@ -657,14 +692,14 @@ export class Look {
       this.mGather.uniforms.uTaps.value = mini ? 30 : 14
       this.draw(this.mGather, this.blur)
     }
-    let from = this.amount ? this.half : this.main
+    let from = this.amount !== 0 ? this.half : this.main
     this.mips.forEach((to, i) => {
       this.mDown.uniforms.tMap.value = from.texture
       this.mDown.uniforms.uTexel.value.set(
         (from === this.main ? 1 : 0.5) / from.width,
         (from === this.main ? 1 : 0.5) / from.height,
       )
-      this.mDown.uniforms.uCut.value = i ? 0 : LOOK.bloom.from
+      this.mDown.uniforms.uCut.value = i !== 0 ? 0 : LOOK.bloom.from
       this.draw(this.mDown, to)
       from = to
     })
@@ -673,12 +708,12 @@ export class Look {
       const u = this.mUp.uniforms
       u.tMap.value = from.texture
       u.uTexel.value.set(1 / from.width, 1 / from.height)
-      const to = this.mips[i]
+      const to = this.mips[i]!
       u.tAdd.value = to.texture
       this.up[i] ??= new WebGLRenderTarget(4, 4, { type: UnsignedInt101111Type, format: RGBFormat, depthBuffer: false })
-      this.up[i].setSize(to.width, to.height)
-      this.draw(this.mUp, this.up[i])
-      from = this.up[i]
+      this.up[i]!.setSize(to.width, to.height)
+      this.draw(this.mUp, this.up[i]!)
+      from = this.up[i]!
     }
 
     this.air?.render(gl, camera, this.main.depthTexture, this.w, this.h)
@@ -698,9 +733,9 @@ export class Look {
     this.mEye.uniforms.tMap.value = this.main.texture
     // Fireworks do not dazzle it: the city would go dark and bright with every rocket.
     this.mEye.uniforms.uPace.value = this.dazzled ? 0.004 : 0.045
-    this.mEye.uniforms.tOld.value = this.eyes[1].texture
-    this.draw(this.mEye, this.eyes[0])
-    u.tEye.value = this.eyes[0].texture
+    this.mEye.uniforms.tOld.value = this.eyes[1]!.texture
+    this.draw(this.mEye, this.eyes[0]!)
+    u.tEye.value = this.eyes[0]!.texture
     u.uWhole.value = this.far
     u.uBloom.value = LOOK.bloom.day + LOOK.bloom.night * this.night
     u.uSun.value.copy(this.sun)
@@ -718,7 +753,7 @@ export class Look {
   }
   /** How big the thing is that `pin` is the middle of. */
   reach = 1.5
-  private up: Array<WebGLRenderTarget> = []
+  private readonly up: Array<WebGLRenderTarget> = []
 
   dispose() {
     this.resolve?.dispose()
@@ -734,8 +769,9 @@ export class Look {
       ...this.eyes,
       ...this.mips,
       ...this.up,
-    ])
-      t?.dispose()
+    ]) {
+      t.dispose()
+    }
     for (const m of [
       this.mAo,
       this.mAoBlur,
@@ -747,18 +783,23 @@ export class Look {
       this.mOut,
       this.mProbe,
       this.mEye,
-    ])
+    ]) {
       m.dispose()
+    }
     this.quad.dispose()
   }
 }
 
 /** When the graphics chip has got as far as this. */
 export const reached = async (gl: WebGLRenderer) => {
-  const c = gl.getContext() as WebGL2RenderingContext
+  const c = gl.getContext()
+  if (!(c instanceof WebGL2RenderingContext)) {
+    return
+  }
   const mark = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
   c.flush()
-  for (let i = 0; mark && i < 600 && c.getSyncParameter(mark, c.SYNC_STATUS) !== c.SIGNALED; i++)
+  for (let i = 0; mark && i < 600 && c.getSyncParameter(mark, c.SYNC_STATUS) !== c.SIGNALED; i++) {
     await new Promise((go) => setTimeout(go, i < 6 ? 1 : 12))
+  }
   c.deleteSync(mark)
 }

@@ -1,4 +1,5 @@
 // Fills the part into a grid of cubes.
+import { must } from './must'
 import { DoubleSide, Ray, Vector3 } from 'three'
 import type { Part } from './part'
 
@@ -29,16 +30,20 @@ export const voxelize = (part: Part, cell: number, pad = 2): Voxels => {
       let depth = 0
       let from = 0
       for (const hit of hits) {
-        const entering = hit.face!.normal.z < 0
+        const entering = must(hit.face, 'face').normal.z < 0
         if (entering) {
-          if (depth === 0) from = hit.distance - 1
+          if (depth === 0) {
+            from = hit.distance - 1
+          }
           depth++
         } else if (depth > 0) {
           depth--
           if (depth === 0) {
             const a = Math.max(0, Math.ceil(from / cell - 0.5))
             const b = Math.min(nz - 1, Math.floor((hit.distance - 1) / cell - 0.5))
-            for (let z = a; z <= b; z++) solid[x + nx * (y + ny * z)] = 1
+            for (let z = a; z <= b; z++) {
+              solid[x + nx * (y + ny * z)] = 1
+            }
           }
         }
       }

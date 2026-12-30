@@ -1,5 +1,6 @@
 import { quick } from '../render/resolve'
 import {
+  type Vector2,
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
@@ -17,10 +18,9 @@ import {
   PlaneGeometry,
   RedFormat,
   ShaderMaterial,
-  Vector2,
   Vector3,
-  type Vector4,
 } from 'three'
+import { keysOf } from '../../../core/must'
 import type { Uniforms } from '../render/kit'
 import type { Steps } from '../plan/pace'
 import type { Weather } from './weather'
@@ -52,16 +52,17 @@ float fade(vec3 p){ vec3 b = uSpan * vec3(1.5, 1.5, 1.1), e = abs(p - uAt) / b *
 
 export class Falling {
   group = new Group()
-  private list: Array<{ what: What; mesh: Mesh; m: ShaderMaterial; move: Vector3; on: number }> = []
-  private roof: DataTexture
-  private high: Uint16Array
-  private share
-  private light = new Color()
-  constructor(
-    u: Uniforms,
-    readonly weather: Weather,
-    readonly top: (x: number, y: number) => number,
-  ) {
+  private readonly list: Array<{ what: What; mesh: Mesh; m: ShaderMaterial; move: Vector3; vel: Vector3; on: number }> =
+    []
+  private readonly roof: DataTexture
+  private readonly high: Uint16Array
+  private readonly share
+  private readonly light = new Color()
+  readonly weather: Weather
+  readonly top: (x: number, y: number) => number
+  constructor(u: Uniforms, weather: Weather, top: (x: number, y: number) => number) {
+    this.weather = weather
+    this.top = top
     const { min, max } = weather
     const [nx, ny] = [Math.ceil(max.x - min.x + 12), Math.ceil(max.y - min.y + 12)]
     const data = (this.high = new Uint16Array(nx * ny))
@@ -73,7 +74,7 @@ export class Falling {
       uRoof: { value: this.roof },
       uBox: { value: weather.box },
       uRoofBox: { value: weather.ground.clone() },
-      uGale: u.uGale as { value: Vector4 },
+      uGale: u.uGale,
       uAt: { value: new Vector3() },
       uEye: u.uEye,
       uSpan: { value: 20 },
@@ -94,14 +95,16 @@ export class Falling {
     const { width: nx, height: ny } = roof.image as { width: number; height: number }
     const [w, d] = [max.x - min.x + 12, max.y - min.y + 12]
     for (let j = 0; j < ny; j++) {
-      if (j % 8 === 7) yield
+      if (j % 8 === 7) {
+        yield
+      }
       for (let i = 0; i < nx; i++) {
         const z = top(min.x - 6 + ((i + 0.5) / nx) * w, min.y - 6 + ((j + 0.5) / ny) * d)
         high[i + nx * j] = DataUtils.toHalfFloat(Number.isFinite(z) ? z : -9999)
       }
     }
     roof.needsUpdate = true
-    for (const what of Object.keys(SETS) as Array<What>) {
+    for (const what of keysOf(SETS)) {
       yield
       this.make(what)
     }
@@ -114,7 +117,9 @@ export class Falling {
     const g = new InstancedBufferGeometry()
     const from = what === 'chips' ? curl() : new PlaneGeometry(1, 1)
     g.index = from.index
-    for (const k of Object.keys(from.attributes)) g.setAttribute(k, from.attributes[k])
+    for (const k of Object.keys(from.attributes)) {
+      g.setAttribute(k, from.attributes[k]!)
+    }
     g.setAttribute('aA', new InstancedBufferAttribute(a, 4))
     g.instanceCount = q.n
     const size = q.wide.toFixed(4)
@@ -122,7 +127,7 @@ export class Falling {
     const amount =
       what === 'sand'
         ? 'texture2D(uAir, w).a * .9'
-        : `texture2D(uFalls, w).${{ rain: 'r', snow: 'g', hail: 'b', chips: 'a', splash: 'r' }[what as Exclude<What, 'sand'>]}`
+        : `texture2D(uFalls, w).${{ rain: 'r', snow: 'g', hail: 'b', chips: 'a', splash: 'r' }[what]}`
     const vertexShader =
       what === 'splash'
         ? `${HEAD}
@@ -170,6 +175,7 @@ export class Falling {
         : what === 'chips'
           ? `varying vec3 vN; uniform vec3 light, uSun; void main(){ float d = abs(dot(normalize(vN), uSun)); gl_FragColor = vec4(vec3(.72, .78, .86) * light * (.35 + .7 * d + 3.2 * pow(d, 24.)), 1.); }`
           : `varying vec2 vU; varying float vA; uniform vec3 light, tint; void main(){ vec2 q = abs(vU - .5) * 2.; float a = ${what === 'rain' || what === 'sand' ? '(1. - q.x) * smoothstep(0., .5, vU.y) * (1. - q.y * q.y)' : 'smoothstep(1., .35, length(q))'}; if (a * vA < .01) discard; gl_FragColor = vec4(tint * light, a * vA * ${q.alpha}); }`
+    const vel = new Vector3()
     const m = new ShaderMaterial({
       transparent: what !== 'chips',
       depthWrite: what === 'chips',
@@ -178,21 +184,23 @@ export class Falling {
       uniforms: {
         ...this.share,
         uMove: { value: move },
-        uVel: { value: new Vector3() },
+        uVel: { value: vel },
         tint: { value: new Color(q.color) },
       },
       vertexShader,
       fragmentShader,
     })
     // Gone the next frame: must not be waited for.
-    if (what !== 'chips') quick(m)
+    if (what !== 'chips') {
+      quick(m)
+    }
     const mesh = new Mesh(g, m)
     mesh.name = what
     mesh.frustumCulled = false
     mesh.renderOrder = 8
     mesh.visible = false
     this.group.add(mesh)
-    this.list.push({ what, mesh, m, move, on: 0 })
+    this.list.push({ what, mesh, m, move, vel, on: 0 })
   }
   /** `focus` is what you look at, `light` the light in the open. */
   update(dt: number, eye: Vector3, focus: Vector3, light: Color, _size: Vector2 | null = null) {
@@ -212,12 +220,13 @@ export class Falling {
       chips: part.chips + mean.chips,
       splash: part.rain + mean.fall + mean.hail,
     }
-    for (const { what, mesh, m, move } of this.list) {
+    for (const { what, mesh, vel: v, move } of this.list) {
       mesh.visible = there[what] > 0.006 && (what !== 'splash' || span < 38)
-      if (!mesh.visible) continue
+      if (!mesh.visible) {
+        continue
+      }
       const s = SETS[what]
       const blow = g.z * (what === 'rain' ? 8 : what === 'hail' ? 6 : what === 'snow' ? 11 : what === 'sand' ? 17 : 5)
-      const v = m.uniforms.uVel.value as Vector3
       v.set(g.x * blow, g.y * blow, -s.speed)
       move.addScaledVector(v, dt * pace)
     }

@@ -1,4 +1,5 @@
 // Plain facts about a part's features and operations (which are holes or pockets, how big, where, what they are called), for games to quote.
+import { must } from './must'
 import { Vector3 } from 'three'
 import type { Part } from './part'
 import type { Op, Shop, ShopFeature } from './shop'
@@ -6,6 +7,11 @@ import type { Op, Shop, ShopFeature } from './shop'
 /** 19.05, 4.9, 0.04: to the hundredth, which is as far as anybody would say aloud. */
 export const say = (v: number) => String(Math.round(v * (v >= 100 ? 10 : 100) + 1e-6) / (v >= 100 ? 10 : 100))
 export const comma = (v: number) => Math.round(v).toLocaleString('en-US')
+
+/** Said and not zero. NaN counts as said. */
+const given = (v: number | undefined): v is number => v !== undefined && v !== 0
+/** Said, and neither zero nor NaN. */
+const nonzero = (v: number | undefined): v is number => given(v) && !Number.isNaN(v)
 
 export const isHole = (f: ShopFeature) => /hole/.test(f.type)
 /** Something with a floor and walls round it, that a tool has to go down into. */
@@ -18,7 +24,9 @@ const once = (list: Array<ShopFeature>) => {
   for (const f of list) {
     const key = `${f.type} ${[...f.faces].sort((a, b) => a - b).join()}`
     const old = seen.get(key)
-    if (!old || f.reach < old.reach) seen.set(key, f)
+    if (!old || f.reach < old.reach) {
+      seen.set(key, f)
+    }
   }
   return [...seen.values()]
 }
@@ -32,8 +40,10 @@ export const listOf = (shop: Shop, what: 'holes' | 'pockets' | 'undercuts' | 'al
     undercuts: isUndercut,
     all: () => true,
   }[what]
-  if (!known.has(what)) known.set(what, once(shop.features.filter(test)))
-  return known.get(what)!
+  if (!known.has(what)) {
+    known.set(what, once(shop.features.filter(test)))
+  }
+  return must(known.get(what))
 }
 
 /** How much wider than deep: a scratch 0.2 deep is no pocket, whatever it is called. */
@@ -44,14 +54,14 @@ const real = (f: ShopFeature) => f.depth > 0.6
  */
 export const tightOnes = (shop: Shop) =>
   listOf(shop, 'pockets')
-    .filter((f) => f.gap && f.pinches.length && real(f))
-    .sort((a, b) => a.gap! - b.gap!)
+    .filter((f) => (f.gap ?? 0) !== 0 && f.pinches.length !== 0 && real(f))
+    .sort((a, b) => must(a.gap, 'gap') - must(b.gap, 'gap'))
 /** Holes and closed pockets by how far a tool must stick out for its width, worst first. */
 export const longOnes = (shop: Shop) => {
   const wide = (f: ShopFeature) => f.diameter ?? f.gap
   return [...listOf(shop, 'holes'), ...listOf(shop, 'pockets').filter((f) => f.type === 'pocket')]
-    .filter((f) => wide(f) && real(f))
-    .sort((a, b) => b.reach / wide(b)! - a.reach / wide(a)!)
+    .filter((f) => (wide(f) ?? 0) !== 0 && real(f))
+    .sort((a, b) => b.reach / must(wide(b)) - a.reach / must(wide(a)))
 }
 
 /** Middle of a feature's faces, and the way they look on average, in play space. */
@@ -67,7 +77,7 @@ export const placeOf = (part: Part, f: ShopFeature) => {
   ]
   let area = 0
   for (const r of f.faces) {
-    const { start, end } = part.model.regions[r].triangles
+    const { start, end } = part.model.regions[r]!.triangles
     for (let t = start; t < end; t++) {
       a.fromArray(pos, t * 9)
       b.fromArray(pos, t * 9 + 3)
@@ -79,7 +89,7 @@ export const placeOf = (part: Part, f: ShopFeature) => {
       area += w
     }
   }
-  return { at: at.divideScalar(area || 1), normal: normal.normalize(), area }
+  return { at: at.divideScalar(area !== 0 ? area : 1), normal: normal.normalize(), area }
 }
 /** Which face a triangle of the mesh belongs to, as a place in `part.model.regions`. */
 export const faceOf = (part: Part, triangle: number) => {
@@ -88,10 +98,14 @@ export const faceOf = (part: Part, triangle: number) => {
   let hi = regions.length - 1
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
-    const { start, end } = regions[mid].triangles
-    if (triangle < start) hi = mid - 1
-    else if (triangle >= end) lo = mid + 1
-    else return mid
+    const { start, end } = regions[mid]!.triangles
+    if (triangle < start) {
+      hi = mid - 1
+    } else if (triangle >= end) {
+      lo = mid + 1
+    } else {
+      return mid
+    }
   }
   return -1
 }
@@ -99,7 +113,7 @@ export const faceOf = (part: Part, triangle: number) => {
 /** 'FinishWall' as people write it on a traveler. */
 export const workOf = (op: Op) =>
   (
-    ({ AdaptiveRough: 'Adaptive rough', FinishWall: 'Finish walls', FinishFloor: 'Finish floor' }) as Record<
+    ({ AdaptiveRough: 'Adaptive rough', FinishWall: 'Finish walls', FinishFloor: 'Finish floor' }) satisfies Record<
       string,
       string
     >
@@ -120,40 +134,50 @@ export const kindOf = (f: ShopFeature) =>
       undercut_wall: 'undercut',
       undercut_tslot: 'undercut',
       undercut_filleted_tslot: 'undercut',
-    }) as Record<string, string>
+    }) satisfies Record<string, string>
   )[f.type] ?? f.type.replaceAll('_', ' ')
 /** 'Ø4.9 blind hole', 'R0.6 fillet', '45° chamfer', 'pocket'. */
 export const nameOf = (f: ShopFeature) => {
   const kind = kindOf(f)
-  if (f.diameter) return `Ø${say(f.diameter)} ${f.counterbore ? 'counterbore' : kind}`
-  if (/fillet$/.test(f.type) && f.radius) return `R${say(f.radius)} ${kind}`
-  if (f.angle && (f.type === 'chamfer' || f.type === 'slanted_face')) return `${say(f.angle)}° ${kind}`
+  if (given(f.diameter)) {
+    return `Ø${say(f.diameter)} ${f.counterbore ? 'counterbore' : kind}`
+  }
+  if (/fillet$/.test(f.type) && given(f.radius)) {
+    return `R${say(f.radius)} ${kind}`
+  }
+  if (given(f.angle) && (f.type === 'chamfer' || f.type === 'slanted_face')) {
+    return `${say(f.angle)}° ${kind}`
+  }
   return kind
 }
 /** The one number worth knowing about it, short enough for a sign. */
 export const factOf = (f: ShopFeature) =>
   isHole(f)
-    ? `Ø${say(f.diameter!)} ${f.type === 'through_hole' ? 'THRU' : `x ${say(f.depth)} DEEP`}`
+    ? `Ø${say(must(f.diameter, 'diameter'))} ${f.type === 'through_hole' ? 'THRU' : `x ${say(f.depth)} DEEP`}`
     : isPocket(f)
-      ? `${say(f.depth)} DEEP${f.gap && real(f) ? `, GAP ${say(f.gap)}` : ''}`
-      : f.diameter
+      ? `${say(f.depth)} DEEP${given(f.gap) && real(f) ? `, GAP ${say(f.gap)}` : ''}`
+      : given(f.diameter)
         ? `Ø${say(f.diameter)} x ${say(f.depth)} HIGH`
-        : /fillet$/.test(f.type) && f.radius
+        : /fillet$/.test(f.type) && given(f.radius)
           ? `R${say(f.radius)}`
-          : f.angle
+          : given(f.angle)
             ? `${say(f.angle)}°`
-            : f.wallLength
+            : given(f.wallLength)
               ? `${say(f.depth)} HIGH, ${say(f.wallLength)} LONG`
               : `${comma(f.area)} mm²`
 /** 'OP 20 TO 80', or just 'OP 20'. */
 export const spanOf = (list: ReadonlyArray<Op>) =>
-  !list.length
+  list.length === 0
     ? ''
     : list.length === 1
-      ? `OP ${list[0].n}`
-      : `OP ${list[0].n} ${list.length === 2 ? 'AND' : 'TO'} ${list[list.length - 1].n}`
+      ? `OP ${list[0]!.n}`
+      : `OP ${list[0]!.n} ${list.length === 2 ? 'AND' : 'TO'} ${list[list.length - 1]!.n}`
 /** What a machinist's label says about an operation: 'Ø19.05 S5,093 F2,911'. */
 export const cardOf = (op: Op) =>
-  [op.tool.diameter && `Ø${say(op.tool.diameter)}`, op.speed && `S${comma(op.speed)}`, op.feed && `F${comma(op.feed)}`]
+  [
+    nonzero(op.tool.diameter) && `Ø${say(op.tool.diameter)}`,
+    nonzero(op.speed) && `S${comma(op.speed)}`,
+    nonzero(op.feed) && `F${comma(op.feed)}`,
+  ]
     .filter(Boolean)
     .join(' ')

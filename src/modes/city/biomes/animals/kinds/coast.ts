@@ -24,7 +24,7 @@ const seal = (c: Clay) => {
         11,
       )
       c.both((s) =>
-        c.flat(
+        c.sheet(
           [
             [-0.23, s * 0.006, 0.03],
             [-0.3, s * 0.052, 0.012],
@@ -67,8 +67,9 @@ const seal = (c: Clay) => {
     c.fine(() =>
       c.both((s) => {
         c.ball(0.184, s * 0.03, 0.194, 0.02, 0.013, 0.02, BLACK)
-        for (const h of [-0.004, 0.004])
+        for (const h of [-0.004, 0.004]) {
           c.rod([0.208, s * 0.018, 0.17 + h], [0.2, s * 0.056, 0.164 + h * 3], 0.0014, 0.0008, '#f2f0ea', 3)
+        }
       }),
     )
   })
@@ -135,7 +136,7 @@ const crab = (c: Clay) => {
     (_a, up) => (up < -0.2 ? '#f2d8b8' : r),
     10,
   )
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 3; i++) {
     for (const s of [1, -1] as const) {
       const y = 0.026 - i * 0.026
       c.on(LEGS, [s * 0.035, 0.05, 0.05, (i * 0.5 + (s > 0 ? 0 : 0.5)) % 1], () =>
@@ -144,6 +145,7 @@ const crab = (c: Clay) => {
           .rod([s * 0.085, y * 1.5, 0.068], [s * 0.118, y * 1.8, 0], 0.007, 0.0025, r, 5),
       )
     }
+  }
   for (const s of [1, -1] as const) {
     c.rod([s * 0.036, 0.034, 0.055], [s * 0.076, 0.07, 0.062], 0.009, 0.01, d, 5)
     const big = s > 0 ? 1.35 : 1
@@ -165,7 +167,7 @@ const crab = (c: Clay) => {
   c.bones = { fore: 0.035, hind: -0.035, hip: 0.05, neck: [0, 0.05], skull: [0, 0.05], nose: [0.06, 0.05], belly: 0.03 }
 }
 const fin = (c: Clay, p: Array<V3>, color: string, t = 0.006) => {
-  c.flat(p, color).flat(p.map(([x, y, z]): V3 => [x, y, z - t]).reverse(), color)
+  c.sheet(p, color).sheet(p.map(([x, y, z]): V3 => [x, y, z - t]).reverse(), color)
 }
 const dolphin = (c: Clay) => {
   const coat = under('#5d7488', '#e4e9ea', -0.3, 0.25)
@@ -290,7 +292,9 @@ const otter = (c: Clay) => {
     ),
   )
   c.ball(0.018, 0, 0.066, 0.05, 0.052, 0.024, '#d8b8a8', 0.2).fine(() => {
-    for (const y of [-0.014, 0, 0.014]) c.ball(0.02, y, 0.077, 0.044, 0.006, 0.01, '#b98d7c', 0.2, 0)
+    for (const y of [-0.014, 0, 0.014]) {
+      c.ball(0.02, y, 0.077, 0.044, 0.006, 0.01, '#b98d7c', 0.2, 0)
+    }
   })
   c.on(FACE, [0.09, 0.015, 0.1, 0.02], () => {
     c.ball(0.135, 0, 0.034, 0.078, 0.07, 0.066, '#c9ab86').ball(0.116, 0, 0.064, 0.036, 0.042, 0.032, '#e6d2b4')

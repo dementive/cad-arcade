@@ -1,4 +1,5 @@
 // The `Part` every game plays on: its mesh, faces, size and what the Toolpath API said about it.
+import { must } from './must'
 import type { PartModel } from '@toolpath/viewer'
 import type { BufferGeometry, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
@@ -21,15 +22,15 @@ export interface Part {
   /** Play units per real millimetre. Every part is resized to the same bounding-box diagonal, about 257. */
   scale: number
   /** What the Toolpath API said about it, where there is a saved result: the built-in parts and any analyzed with a key. */
-  shop?: Shop
+  shop?: Shop | undefined
 }
 
 export const finishPart = (base: Pick<Part, 'id' | 'name' | 'model' | 'geometry' | 'scale' | 'shop'>): Part => {
   const { geometry } = base
   // indirect: the BVH must not reorder triangles, or region ranges stop matching.
-  const bvh = new MeshBVH(geometry, { indirect: true } as object)
+  const bvh = new MeshBVH(geometry, { indirect: true })
   geometry.computeBoundingBox()
-  const { min, max } = geometry.boundingBox!
+  const { min, max } = must(geometry.boundingBox, 'boundingBox')
   return {
     ...base,
     bvh,

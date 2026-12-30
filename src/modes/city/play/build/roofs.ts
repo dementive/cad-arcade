@@ -41,14 +41,19 @@ const blanket = (
         const v = f + (high - f) * t
         return [Math.min(hi(v), Math.max(lo(v), u)), v, r === 0 && t === 0 ? lift - 0.01 : thick(u, v, f)]
       }
-      const p: Array<V3> = [at(u0, f0, rows[r]), at(u1, f1, rows[r]), at(u1, f1, rows[r + 1]), at(u0, f0, rows[r + 1])]
-      if (p[1][0] - p[0][0] < 0.004 && p[2][0] - p[3][0] < 0.004) continue
+      const p: Array<V3> = [
+        at(u0, f0, rows[r]!),
+        at(u1, f1, rows[r]!),
+        at(u1, f1, rows[r + 1]!),
+        at(u0, f0, rows[r + 1]!),
+      ]
+      if (p[1]![0] - p[0]![0] < 0.004 && p[2]![0] - p[3]![0] < 0.004) continue
       k.quad(
-        p[0],
-        p[1],
-        p[2],
-        p[3],
-        [p[0][0], p[0][1], p[1][0], p[1][1], p[2][0], p[2][1], p[3][0], p[3][1]],
+        p[0]!,
+        p[1]!,
+        p[2]!,
+        p[3]!,
+        [p[0]![0], p[0]![1], p[1]![0], p[1]![1], p[2]![0], p[2]![1], p[3]![0], p[3]![1]],
         r === 0 ? [0, -0.75, 0.66] : [0, r === 1 ? -0.3 : 0, 1],
       )
     }
@@ -93,8 +98,8 @@ export const cover = (
           [clip(b, v1), v1, t],
           [clip(a, v1), v1, t],
         ]
-        if (p[1][0] - p[0][0] < 0.001 && p[2][0] - p[3][0] < 0.001) continue
-        k.quad(p[0], p[1], p[2], p[3], [p[0][0], v0, p[1][0], v0, p[2][0], v1, p[3][0], v1], UP)
+        if (p[1]![0] - p[0]![0] < 0.001 && p[2]![0] - p[3]![0] < 0.001) continue
+        k.quad(p[0]!, p[1]!, p[2]!, p[3]!, [p[0]![0], v0, p[1]![0], v0, p[2]![0], v1, p[3]![0], v1], UP)
       }
       const [e0, e1] = [clip(a, 0), clip(b, 0)]
       const t = look.top === 'thatch' ? 0.13 : 0.03
@@ -125,12 +130,12 @@ export const cover = (
             [clip(u1, v1), v1, t - 0.05],
             [clip(u0, v1), v1, t - 0.05],
           ]
-          if (v[1][0] - v[0][0] < 0.001 && v[2][0] - v[3][0] < 0.001) continue
+          if (v[1]![0] - v[0]![0] < 0.001 && v[2]![0] - v[3]![0] < 0.001) continue
           k.quad(
-            v[0],
-            v[1],
-            v[2],
-            v[3],
+            v[0]!,
+            v[1]!,
+            v[2]!,
+            v[3]!,
             [u0, v0, u1, v0, u1, v1, u0, v1],
             [
               [0, -0.35, 1],
@@ -140,10 +145,10 @@ export const cover = (
             ],
           )
           k.of(M.straw, color, 0.72).quad(
-            [v[0][0], p + 0.03, i ? t - 0.08 : -0.03],
-            [v[1][0], q + 0.03, i ? t - 0.08 : -0.03],
-            [v[1][0], q, t],
-            [v[0][0], p, t],
+            [v[0]![0], p + 0.03, i ? t - 0.08 : -0.03],
+            [v[1]![0], q + 0.03, i ? t - 0.08 : -0.03],
+            [v[1]![0], q, t],
+            [v[0]![0], p, t],
             [u0, 0, u1, 0, u1, 0.2, u0, 0.2],
             [0, -1, 0.1],
           )
@@ -167,8 +172,8 @@ export const cover = (
         [clip(b, v1), v1, -0.004],
         [clip(a, v1), v1, -0.004],
       ]
-      if (p[1][0] - p[0][0] > 0.001 || p[2][0] - p[3][0] > 0.001)
-        k.quad(p[0], p[1], p[2], p[3], [0, 0, 1, 0, 1, 1, 0, 1], UP)
+      if (p[1]![0] - p[0]![0] > 0.001 || p[2]![0] - p[3]![0] > 0.001)
+        k.quad(p[0]!, p[1]!, p[2]!, p[3]!, [0, 0, 1, 0, 1, 1, 0, 1], UP)
     }
     for (let r = 0; r < rows; r++) {
       const v0 = r * step
@@ -202,19 +207,19 @@ export const cover = (
         const uv: [number, number, number, number, number, number, number, number] = wood
           ? [q, u0, q, u1, q + step, u1, q + step, u0]
           : [u0, v0 + q, u1, v0 + q, u1, v1 + q, u0, v1 + q]
-        if (flat) k.quad(p[0], p[1], p[2], p[3], uv, [tilt * 3, -0.12, 1])
+        if (flat) k.quad(p[0]!, p[1]!, p[2]!, p[3]!, uv, [tilt * 3, -0.12, 1])
         else
-          k.quad(p[0], p[1], p[2], p[3], uv, [
+          k.quad(p[0]!, p[1]!, p[2]!, p[3]!, uv, [
             [-0.5, -0.16, 1],
             [0.5, -0.16, 1],
             [0.5, -0.1, 1],
             [-0.5, -0.1, 1],
           ])
         k.quad(
-          [p[0][0], p[0][1] + 0.004, -0.01],
-          [p[1][0], p[1][1] + 0.004, -0.01],
-          p[1],
-          p[0],
+          [p[0]![0], p[0]![1] + 0.004, -0.01],
+          [p[1]![0], p[1]![1] + 0.004, -0.01],
+          p[1]!,
+          p[0]!,
           [u0, 0, u1, 0, u1, 0.05, u0, 0.05],
           [0, -1, 0],
         )
@@ -262,12 +267,12 @@ export const ridge = (k: Mason, key: string, look: Item['look'], a: V3, b: V3, s
     ]
     for (let j = 0; j + 1 < arc.length; j++)
       k.quad(
-        at(arc[j], t0, big),
-        at(arc[j + 1], t0, big),
-        at(arc[j + 1], t1, 0.94),
-        at(arc[j], t1, 0.94),
+        at(arc[j]!, t0, big),
+        at(arc[j + 1]!, t0, big),
+        at(arc[j + 1]!, t1, 0.94),
+        at(arc[j]!, t1, 0.94),
         [t0, j * 0.05, t0, j * 0.05 + 0.05, t1, j * 0.05 + 0.05, t1, j * 0.05],
-        [nn(arc[j]), nn(arc[j + 1]), nn(arc[j + 1]), nn(arc[j])].map((v) => [-v[0], -v[1], v[2]] as V3) as never,
+        [nn(arc[j]!), nn(arc[j + 1]!), nn(arc[j + 1]!), nn(arc[j]!)].map((v) => [-v[0], -v[1], v[2]] as V3) as never,
       )
   }
 }
@@ -407,18 +412,18 @@ export const dormers = (k: Mason, it: Item, site: Site, s: Shape, d: Dress, colo
         for (const q of [-1, 1]) {
           const e = w / 2 + o
           const long = back + 0.42
-          const [p0, p1]: Array<V3> = [
+          const [p0, p1]: [V3, V3] = [
             [u + q * e, -o, z + h + 0.05 - o * slope],
             [u + q * e, long * 0.62, z + h + 0.05 - o * slope],
           ]
-          const [r0, r1]: Array<V3> = [
+          const [r0, r1]: [V3, V3] = [
             [u, -o, z + h + rise + 0.01],
             [u, long + 0.1, z + h + rise + 0.01],
           ]
           k.of(look.top === 'thatch' ? M.thatch : look.top === 'copper' ? M.copper : M.roof, topColor(look))
           const lift = (v: V3, t: number): V3 => [v[0], v[1], v[2] + t]
           const pts: Array<V3> = q > 0 ? [p0, p1, r1, r0] : [p1, p0, r0, r1]
-          k.flat(lift(pts[0], 0.04), lift(pts[1], 0.04), lift(pts[2], 0.04), lift(pts[3], 0.04))
+          k.flat(lift(pts[0]!, 0.04), lift(pts[1]!, 0.04), lift(pts[2]!, 0.04), lift(pts[3]!, 0.04))
           k.of(M.wood, d.trim).bar(
             [u + q * e, -o - 0.01, z + h + 0.05 - o * slope],
             [u, -o - 0.01, z + h + rise + 0.01],
@@ -457,7 +462,7 @@ export const flatRoof = (k: Mason, it: Item, site: Site, s: Shape, d: Dress, col
     onSide(k, side, side % 2 ? hl : hd, () => {
       for (let i = 0; i < n; i++) {
         const u = -w / 2 + ((i + 0.5) / n) * w
-        const [a, b] = FRAMES[side]
+        const [a, b] = FRAMES[side]!
         const half = side % 2 ? hl : hd
         const [gx, gy] = global(it, -b[0] * (half + 0.12) + a[0] * u, -b[1] * (half + 0.12) + a[1] * u)
         // Where the neighbor goes on at the same height, one roof goes on into the other.
@@ -478,7 +483,7 @@ export const flatRoof = (k: Mason, it: Item, site: Site, s: Shape, d: Dress, col
     k.of(code, color).box(sx, hd - 0.5, z, 0.7, 0.7, 0.78)
     k.of(M.ashlar, d.trim).box(sx, hd - 0.5, z + 0.78, 0.8, 0.8, 0.05)
     k.on([sx, hd - 0.85, z + 0.04], [1, 0, 0], [0, 1, 0], UP, () => {
-      k.of(M.plank, DOORS[Math.floor(g(111) * DOORS.length)]).quad(
+      k.of(M.plank, DOORS[Math.floor(g(111) * DOORS.length)]!).quad(
         [-0.16, -0.01, 0],
         [0.16, -0.01, 0],
         [0.16, -0.01, 0.6],
@@ -508,7 +513,7 @@ export const flatRoof = (k: Mason, it: Item, site: Site, s: Shape, d: Dress, col
       [-Math.sign(sx) * (hl - 0.1), -hd + 0.1, z + 1.11],
       0.5,
     )
-    const cloth = ['#c65b3f', '#e8d9b0', '#5f8f94', '#d99a3f'][Math.floor(g(112) * 4)]
+    const cloth = ['#c65b3f', '#e8d9b0', '#5f8f94', '#d99a3f'][Math.floor(g(112) * 4)]!
     for (let i = 0; i < 6; i++) {
       k.of(M.cloth, i % 2 ? '#efe6cf' : cloth)
       const [a, b] = [tx - aw / 2 - 0.06 + (i / 6) * (aw + 0.12), tx - aw / 2 - 0.06 + ((i + 1) / 6) * (aw + 0.12)]

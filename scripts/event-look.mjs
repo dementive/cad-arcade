@@ -20,11 +20,14 @@ await p.evaluate((h) => window.__city.run(h), +hour)
 await p.waitForTimeout(500)
 const said = await p.evaluate((what) => {
   const c = window.__city
-  if (what !== '-') return c.world.shows.able.some((q) => q.id === what) ? String(c.event(what)) : String(c.cause(what))
+  if (what !== '-') {
+    return c.world.shows.able.some((q) => q.id === what) ? String(c.event(what)) : String(c.cause(what))
+  }
 }, what)
-if (eye.startsWith('near:'))
+if (eye.startsWith('near:')) {
   await p.waitForFunction(() => window.__city.world.shows.seen, null, { timeout: 20000 }).catch(() => {})
-if (eye && eye !== 'stay')
+}
+if (eye && eye !== 'stay') {
   await p.evaluate(
     ([e, h]) => {
       const c = window.__city
@@ -36,7 +39,9 @@ if (eye && eye !== 'stay')
       if (e.startsWith('near:')) {
         const [d, a, u] = e.slice(5).split(',').map(Number),
           T = c.world.shows.seen
-        if (!T) return
+        if (!T) {
+          return
+        }
         const [A, U] = [(a * Math.PI) / 180, (u * Math.PI) / 180]
         c.look(
           T.x + Math.cos(A) * Math.cos(U) * d,
@@ -55,6 +60,7 @@ if (eye && eye !== 'stay')
     },
     [eye, +hour],
   )
+}
 let t = 0
 for (const s of secs.split(',').map(Number)) {
   await p.waitForTimeout(Math.max(0, (s - t) * 1000))

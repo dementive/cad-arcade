@@ -1,9 +1,10 @@
 /** What the drive-in is made of: the film and its screen shader, the beam from the booth, the parked cars and their people. */
 
+import { must } from '../../../core/must'
 import { paint } from '../render/kit'
 import { box } from '../render/models'
 import { NOISE } from './bits'
-import { CanvasTexture, LinearFilter, BufferGeometry, BufferAttribute, BoxGeometry } from 'three'
+import { type BufferGeometry, BufferAttribute, CanvasTexture, LinearFilter, BoxGeometry } from 'three'
 
 export const FILM = 64
 export const LENGTH = 150
@@ -215,7 +216,7 @@ export const text = () => {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = 1024
-  const g = c.getContext('2d')!
+  const g = must(c.getContext('2d'))
   g.fillStyle = '#000'
   g.fillRect(0, 0, 1024, 1024)
   g.fillStyle = '#fff'
@@ -259,8 +260,14 @@ void main(){
 
 /** What belongs to nobody in particular: switch off the lamps that a parked car does not have on. */
 export const parked = (g: BufferGeometry) => {
-  const a = g.getAttribute('paint') as BufferAttribute
-  for (let i = 0; i < a.count; i++) if (a.getW(i) < -10.5) a.setW(i, 0)
+  const a = g.getAttribute('paint')
+  if (a instanceof BufferAttribute) {
+    for (let i = 0; i < a.count; i++) {
+      if (a.getW(i) < -10.5) {
+        a.setW(i, 0)
+      }
+    }
+  }
   return g
 }
 export const CARS = [
@@ -302,8 +309,8 @@ export const siding = (
 ) => {
   const out: Array<BufferGeometry> = [box(cx, cy, 0, w, d, hgt, '#3d3226')]
   const bw = 0.034
-  for (const sy of [-1, 1])
-    for (let i = 0; i < Math.round(w / bw); i++)
+  for (const sy of [-1, 1]) {
+    for (let i = 0; i < Math.round(w / bw); i++) {
       out.push(
         box(
           cx - w / 2 + (i + 0.5) * (w / Math.round(w / bw)),
@@ -312,11 +319,13 @@ export const siding = (
           (w / Math.round(w / bw)) * 0.88,
           0.005,
           hgt - 0.01,
-          boards[Math.floor(h1(i * 3.1 + seed + sy) * boards.length)],
+          boards[Math.floor(h1(i * 3.1 + seed + sy) * boards.length)]!,
         ),
       )
-  for (const sx of [-1, 1])
-    for (let i = 0; i < Math.round(d / bw); i++)
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < Math.round(d / bw); i++) {
       out.push(
         box(
           cx + sx * (w / 2 + 0.002),
@@ -325,11 +334,16 @@ export const siding = (
           0.005,
           (d / Math.round(d / bw)) * 0.88,
           hgt - 0.01,
-          boards[Math.floor(h1(i * 5.3 + seed + sx) * boards.length)],
+          boards[Math.floor(h1(i * 5.3 + seed + sx) * boards.length)]!,
         ),
       )
-  for (const sx of [-1, 1])
-    for (const sy of [-1, 1]) out.push(box(cx + (sx * w) / 2, cy + (sy * d) / 2, 0, 0.02, 0.02, hgt, trim))
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      out.push(box(cx + (sx * w) / 2, cy + (sy * d) / 2, 0, 0.02, 0.02, hgt, trim))
+    }
+  }
   out.push(box(cx, cy, 0, w + 0.016, d + 0.016, 0.02, trim), box(cx, cy, hgt - 0.02, w + 0.016, d + 0.016, 0.02, trim))
   return out
 }
@@ -337,15 +351,16 @@ export const siding = (
 export const tiles = (cx: number, cy: number, w: number, d: number, z: number, colors: Array<string>) => {
   const out: Array<BufferGeometry> = [box(cx, cy, z, w, d, 0.02, '#2a2a2e')]
   const n = Math.round(d / 0.034)
-  for (let r = 0; r < n; r++)
+  for (let r = 0; r < n; r++) {
     out.push(
       paint(
         new BoxGeometry(w * 0.99, (d / n) * 1.35, 0.008)
           .rotateX(0.2)
           .translate(cx, cy - d / 2 + (r + 0.5) * (d / n), z + 0.022),
-        colors[r % colors.length],
+        colors[r % colors.length]!,
       ),
     )
+  }
   out.push(box(cx, cy, z + 0.02, w, d, 0.002, '#2a2a2e'))
   return out
 }

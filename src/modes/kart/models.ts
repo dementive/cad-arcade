@@ -1,4 +1,5 @@
 // The models of karts and drivers, and the shapes they are built from (fluted tools, nuts, canvas textures).
+import { must } from '../../core/must'
 import {
   BufferAttribute,
   type BufferGeometry,
@@ -37,6 +38,7 @@ const lump = (
   scale: [number, number, number] | number = 1,
 ) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry
+  const colorAt = typeof color === 'string' ? null : color
   const m = new Matrix4().makeRotationFromEuler(new Group().rotation.set(...turn))
   const s = typeof scale === 'number' ? [scale, scale, scale] : scale
   const fixed = typeof color === 'string' ? new Color(color) : null
@@ -44,18 +46,21 @@ const lump = (
   const colors = new Float32Array(count * 3)
   const p = new Vector3()
   for (let i = 0; i < count; i++) {
-    const c = fixed ?? (color as (p: Vector3) => Color)(p.fromBufferAttribute(g.getAttribute('position'), i))
+    const c = fixed ?? must(colorAt, 'colour')(p.fromBufferAttribute(g.getAttribute('position'), i))
     colors.set([c.r, c.g, c.b], i * 3)
   }
   g.setAttribute('color', new BufferAttribute(colors, 3))
-  g.scale(s[0], s[1], s[2])
+  g.scale(s[0]!, s[1]!, s[2]!)
     .applyMatrix4(m)
     .translate(...at)
-  for (const name of Object.keys(g.attributes))
-    if (!['position', 'normal', 'color'].includes(name)) g.deleteAttribute(name)
+  for (const name of Object.keys(g.attributes)) {
+    if (!['position', 'normal', 'color'].includes(name)) {
+      g.deleteAttribute(name)
+    }
+  }
   return g
 }
-const weld = (lumps: Array<BufferGeometry>) => mergeGeometries(lumps)!
+const weld = (lumps: Array<BufferGeometry>) => mergeGeometries(lumps)
 
 /** A bright edge all round, so a small kart reads against big shiny metal. */
 const rimmed = (m: MeshStandardMaterial, power: number) => {
@@ -113,8 +118,11 @@ export const hexNut = (r = 1, hole = 0.55, thick = 0.8) => {
   const shape = new Shape()
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6
-    if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-    else shape.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+    if (i !== 0) {
+      shape.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+    } else {
+      shape.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+    }
   }
   shape.closePath()
   shape.holes.push(new Path().absarc(0, 0, hole, 0, Math.PI * 2, true))
@@ -196,18 +204,21 @@ const DRIVERS: Record<string, (r: Racer) => [Array<BufferGeometry>, Array<Buffer
       [
         lump(tube, (p) => {
           const t = Math.min(0.999, Math.max(0, (3.5 - p.y) / 2.1)) * 3
-          return hot[Math.floor(t)].clone().lerp(hot[Math.floor(t) + 1], t % 1)
+          return hot[Math.floor(t)]!.clone().lerp(hot[Math.floor(t) + 1]!, t % 1)
         }),
       ],
     ]
   },
   bolt: () => {
-    const socket = new Shape().absarc(0, 0, 0.98, 0, Math.PI * 2, false) as Shape
+    const socket = new Shape().absarc(0, 0, 0.98, 0, Math.PI * 2, false)
     const hex = new Path()
     for (let i = 0; i <= 6; i++) {
       const a = (i / 6) * Math.PI * 2
-      if (i) hex.lineTo(Math.cos(a) * 0.52, Math.sin(a) * 0.52)
-      else hex.moveTo(0.52, 0)
+      if (i !== 0) {
+        hex.lineTo(Math.cos(a) * 0.52, Math.sin(a) * 0.52)
+      } else {
+        hex.moveTo(0.52, 0)
+      }
     }
     socket.holes.push(hex)
     const head = new ExtrudeGeometry(socket, {
@@ -242,7 +253,11 @@ const DRIVERS: Record<string, (r: Racer) => [Array<BufferGeometry>, Array<Buffer
       ...gloves('#fff'),
       smile(1.88, -0.55),
       ...[-1, 0, 1].map((k) =>
-        lump(new SphereGeometry(0.13, 10, 8), '#ff3b8d', [k * 0.45, 3.42 + (k ? 0 : 0.18), -0.62 + Math.abs(k) * 0.14]),
+        lump(new SphereGeometry(0.13, 10, 8), '#ff3b8d', [
+          k * 0.45,
+          3.42 + (k !== 0 ? 0 : 0.18),
+          -0.62 + Math.abs(k) * 0.14,
+        ]),
       ),
     ],
     [
@@ -253,7 +268,11 @@ const DRIVERS: Record<string, (r: Racer) => [Array<BufferGeometry>, Array<Buffer
       ),
       lump(new TorusGeometry(0.75, 0.09, 8, 30), '#ffd23f', [0, 3.22, 0], [Math.PI / 2, 0, 0]),
       ...[-1, 0, 1].map((k) =>
-        lump(new ConeGeometry(0.14, 0.5 + (k ? 0 : 0.2), 8), '#ffd23f', [k * 0.45, 3.42, -0.6 + Math.abs(k) * 0.14]),
+        lump(new ConeGeometry(0.14, 0.5 + (k !== 0 ? 0 : 0.2), 8), '#ffd23f', [
+          k * 0.45,
+          3.42,
+          -0.6 + Math.abs(k) * 0.14,
+        ]),
       ),
     ],
   ],
@@ -282,7 +301,9 @@ const DRIVERS: Record<string, (r: Racer) => [Array<BufferGeometry>, Array<Buffer
         .toArray()
         .map((x) => x.toFixed(2))
         .join()
-      if (seen.has(key) || p.y < -0.55 || (p.z < -0.62 && p.y < 0.75)) continue
+      if (seen.has(key) || p.y < -0.55 || (p.z < -0.62 && p.y < 0.75)) {
+        continue
+      }
       seen.add(key)
       const cone = new ConeGeometry(0.17, 0.62, 6).translate(0, 0.25, 0)
       cone.applyMatrix4(new Matrix4().makeRotationFromQuaternion(new Group().quaternion.setFromUnitVectors(up, p)))
@@ -349,11 +370,12 @@ export const makeKart = (racer: Racer): KartModel => {
   const body = new Group()
   root.add(body)
   const painted: Array<Mesh> = []
+  const skins = new Map<Mesh, MeshStandardMaterial>()
   const add = (g: BufferGeometry, m: MeshStandardMaterial, parent: Group) => {
     const mesh = new Mesh(g, m)
     mesh.castShadow = true
     mesh.receiveShadow = true
-    mesh.userData.material = m
+    skins.set(mesh, m)
     painted.push(mesh)
     parent.add(mesh)
     return g
@@ -361,7 +383,7 @@ export const makeKart = (racer: Racer): KartModel => {
   const geometries = [add(chassis, paint, body), add(engine, metal, body)]
   const driver = new Group()
   body.add(driver)
-  const [soft, hard] = DRIVERS[racer.id](racer)
+  const [soft, hard] = DRIVERS[racer.id]!(racer)
   const hands = soft
   geometries.push(add(weld(hands), paint, driver), add(weld(hard), metal, driver))
   const steering = new Group()
@@ -406,23 +428,29 @@ export const makeKart = (racer: Racer): KartModel => {
     ),
   ])
   geometries.push(tyre)
-  const wheels = [
-    [-1.3, -1.35],
-    [1.3, -1.35],
-    [-1.36, 1.35],
-    [1.36, 1.35],
-  ].map(([x, z], i) => {
+  const wheels = (
+    [
+      [-1.3, -1.35],
+      [1.3, -1.35],
+      [-1.36, 1.35],
+      [1.36, 1.35],
+    ] as const
+  ).map(([x, z], i) => {
     const hub = new Group()
     hub.position.set(x, 0.74, z)
     const mesh = new Mesh(tyre, paint)
     mesh.castShadow = true
-    if (i > 1) mesh.scale.set(1.2, 1, 1)
+    if (i > 1) {
+      mesh.scale.set(1.2, 1, 1)
+    }
     hub.add(mesh)
     root.add(hub)
     return hub
   })
   const setGold = (on: boolean) => {
-    for (const mesh of painted) mesh.material = on ? goldMaterial : mesh.userData.material
+    for (const mesh of painted) {
+      mesh.material = on ? goldMaterial : must(skins.get(mesh), 'skin')
+    }
   }
   return { root, body, driver, wheels, steering, setGold, geometries }
 }
@@ -431,7 +459,7 @@ export const canvasTexture = (w: number, h: number, draw: (g: CanvasRenderingCon
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  draw(canvas.getContext('2d')!)
+  draw(must(canvas.getContext('2d')))
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 16

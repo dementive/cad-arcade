@@ -89,7 +89,7 @@ for (const e of all.filter((q) => !only || only.split(',').includes(q.id))) {
             people,
             left:
               Object.entries(left)
-                .filter(([k, v]) => v > 0)
+                .filter(([, v]) => v > 0)
                 .map(([k, v]) => `${k} ${v}`)
                 .join(' ') || 'nothing',
             ended: n < 9000,

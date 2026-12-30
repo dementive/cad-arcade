@@ -43,7 +43,7 @@ const noise = (x: number, y: number) => {
   let [f, g] = [x - i, y - j]
   f *= f * (3 - 2 * f)
   g *= g * (3 - 2 * g)
-  const at = (a: number, b: number) => lattice[((a & 63) + (b & 63) * 64) & 4095]
+  const at = (a: number, b: number) => lattice[((a & 63) + (b & 63) * 64) & 4095]!
   return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g
 }
 const billow = (x: number, y: number) =>
@@ -70,10 +70,12 @@ const puff = (n: number, wide: number, flat = 1): Paint => {
       y + (billow(x * 2.6, y * 2.6 + off) - 0.5) * 0.34,
     ]
     let [high, nx, ny, all] = [0, 0, 0, 0]
-    for (const [hx, hy, r, up] of heaps) {
+    for (const [hx = 0, hy = 0, r = 0, up = 0] of heaps) {
       const [dx, dy] = [(u - hx) / r, (v - hy) / r]
       const d = dx * dx + dy * dy
-      if (d >= 1.7) continue
+      if (d >= 1.7) {
+        continue
+      }
       const h = Math.exp(-d * 1.9)
       const w = h * h * (1 + up)
       nx += dx * w
@@ -136,13 +138,15 @@ const note: Paint = (x, y) => {
 const maple: Paint = (x, y) => {
   const [r, a] = [Math.hypot(x, y + 0.12), Math.atan2(x, y + 0.12)]
   const lobes = Math.max(
-    ...[
-      [0, 0.92, 2.6],
-      [1.05, 0.82, 3],
-      [-1.05, 0.82, 3],
-      [2.05, 0.56, 3.4],
-      [-2.05, 0.56, 3.4],
-    ].map(([at, long, thin]) => long * (1 - Math.min(1, Math.abs(a - at) * thin * 0.42) ** 0.8) + 0.24),
+    ...(
+      [
+        [0, 0.92, 2.6],
+        [1.05, 0.82, 3],
+        [-1.05, 0.82, 3],
+        [2.05, 0.56, 3.4],
+        [-2.05, 0.56, 3.4],
+      ] as const
+    ).map(([at, long, thin]) => long * (1 - Math.min(1, Math.abs(a - at) * thin * 0.42) ** 0.8) + 0.24),
   )
   const d = Math.min(
     r - lobes * (0.93 + 0.07 * Math.sin(a * 26)),
@@ -309,7 +313,7 @@ export function* atlas(): Steps<DataTexture> {
   const data = new Uint8Array(w * h * 4)
   for (const [k, paint] of PAINT.entries()) {
     const [ox, oy] = [(k % ACROSS) * N, Math.floor(k / ACROSS) * N]
-    for (let j = 0; j < N; j++)
+    for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         // A little room round each, or the small copies would show their neighbors.
         const [much, nx, ny, tone] = paint((((i + 0.5) / N) * 2 - 1) * 1.12, (((j + 0.5) / N) * 2 - 1) * 1.12)
@@ -319,6 +323,7 @@ export function* atlas(): Steps<DataTexture> {
           (ox + i + w * (oy + j)) * 4,
         )
       }
+    }
     yield
   }
   const t = new DataTexture(data, w, h, RGBAFormat, UnsignedByteType)

@@ -42,7 +42,9 @@ const pool = (name, from = POOL) =>
 const again = ({ course, footing, frameOf, pathOf }, body, all) =>
   all.map((t, i) => {
     t.at = i
-    if (t.trip.notes.end !== undefined) return t
+    if (t.trip.notes.end !== undefined) {
+      return t
+    }
     const c = course(body, frameOf(body, t.setup, t.r), pathOf(t.trip), t.u)
     const [start, end] = footing(body, c)
     Object.assign(t.trip.notes, { start, end })
@@ -52,13 +54,16 @@ const again = ({ course, footing, frameOf, pathOf }, body, all) =>
 /** The roads that were picked for a part by hand, or the best three. */
 const chosen = (tools, picks, name, count = 0) => {
   const body = bodyOf(tools.bodyFrom, name)
-  if (picks[name] && !count)
+  if (picks[name] && !count) {
     return picks[name].map(([i, title, from], k) => ({
       ...again(tools, body, pool(name, from ? `${ROOT}shots/${from}` : POOL))[i],
       name: title,
       level: ['easy', 'medium', 'hard'][k],
     }))
-  if (!existsSync(`${POOL}/${name}.json`)) return []
+  }
+  if (!existsSync(`${POOL}/${name}.json`)) {
+    return []
+  }
   const all = again(tools, body, pool(name))
   // SETUP looks at one side only.
   const side = count && process.env.SETUP ? all.filter((t) => process.env.SETUP.split(',').includes(t.setup)) : all
@@ -69,7 +74,9 @@ if (!isMainThread) {
   const { explore, bodyFrom } = await load()
   const bodies = new Map()
   parentPort.on('message', ({ id, name, setup, size, effort }) => {
-    if (!bodies.has(name)) bodies.set(name, bodyOf(bodyFrom, name))
+    if (!bodies.has(name)) {
+      bodies.set(name, bodyOf(bodyFrom, name))
+    }
     try {
       parentPort.postMessage({ id, out: explore(bodies.get(name), setup, size, ...(effort ?? [])) })
     } catch (e) {
@@ -78,7 +85,9 @@ if (!isMainThread) {
     }
   })
   parentPort.postMessage({ id: -1 })
-} else await main()
+} else {
+  await main()
+}
 
 async function open() {
   const browser = await chrome()
@@ -95,7 +104,9 @@ async function meshes(filter) {
   const fits = (name) => filter === 'all' || words.some((w) => name.toLowerCase().includes(w))
   const known = `${MESHES}/files.json`
   const list = existsSync(known) ? JSON.parse(readFileSync(known, 'utf8')) : null
-  if (list?.every((n) => !fits(n) || existsSync(`${MESHES}/${n}.json`))) return list.filter(fits)
+  if (list?.every((n) => !fits(n) || existsSync(`${MESHES}/${n}.json`))) {
+    return list.filter(fits)
+  }
   const { browser, page } = await open()
   const { files } = await page.evaluate(() => fetch('/parts').then((r) => r.json()))
   const names = []
@@ -105,7 +116,9 @@ async function meshes(filter) {
       .pop()
       .replace(/\.\w+$/, '')
     names.push(name)
-    if (!fits(name) || existsSync(`${MESHES}/${name}.json`)) continue
+    if (!fits(name) || existsSync(`${MESHES}/${name}.json`)) {
+      continue
+    }
     const mesh = await page
       .evaluate(async (file) => {
         const L = await import('/src/core/library.ts')
@@ -113,20 +126,32 @@ async function meshes(filter) {
         return pack(await L.openLocal(file))
       }, file)
       .catch((e) => console.log(name, 'does not open:', e.message.slice(0, 120)))
-    if (mesh) writeFileSync(`${MESHES}/${name}.json`, JSON.stringify(mesh))
+    if (mesh) {
+      writeFileSync(`${MESHES}/${name}.json`, JSON.stringify(mesh))
+    }
   }
   await browser.close()
   const all = names.filter((n) => existsSync(`${MESHES}/${n}.json`))
-  if (filter === 'all') writeFileSync(known, JSON.stringify(all))
+  if (filter === 'all') {
+    writeFileSync(known, JSON.stringify(all))
+  }
   return all.filter(fits)
 }
 
 async function main() {
   const [what, filter = 'all', out = 'shots/line-roads'] = process.argv.slice(2)
-  if (what === 'find') return find(await meshes(filter))
-  if (what === 'draw') return draw(filter, out)
-  if (what === 'show') return show(await meshes(filter), out)
-  if (what === 'keep') return keep(process.argv[3])
+  if (what === 'find') {
+    return find(await meshes(filter))
+  }
+  if (what === 'draw') {
+    return draw(filter, out)
+  }
+  if (what === 'show') {
+    return show(await meshes(filter), out)
+  }
+  if (what === 'keep') {
+    return keep(process.argv[3])
+  }
   console.log('find, draw, show or keep')
 }
 
@@ -202,7 +227,7 @@ async function find(names) {
         if (id >= 0) {
           got[id] = out
           const { name } = jobs[id]
-          if (process.env.LOG)
+          if (process.env.LOG) {
             console.log(
               name,
               jobs[id].setup,
@@ -213,6 +238,7 @@ async function find(names) {
               'best',
               out.tracks[0]?.score.toFixed(0),
             )
+          }
           // Each part as soon as it is done.
           if (jobs.every((j, i) => j.name !== name || got[i])) {
             const all = jobs.flatMap((j, i) => (j.name === name ? got[i].tracks : []))
@@ -227,10 +253,15 @@ async function find(names) {
               `${name}: ${all.length} roads, best ${Math.max(...all.map((t) => t.score)).toFixed(0)}, after ${((performance.now() - t0) / 1000).toFixed(0)} s`,
             )
           }
-          if (!--left) go()
+          if (!--left) {
+            go()
+          }
         }
-        if (next < jobs.length) w.postMessage({ id: next, ...jobs[next++] })
-        else void w.terminate()
+        if (next < jobs.length) {
+          w.postMessage({ id: next, ...jobs[next++] })
+        } else {
+          void w.terminate()
+        }
       })
     }
   })
@@ -274,7 +305,9 @@ async function draw(filter, out) {
     shots.forEach(({ file, url, info }, i) => {
       writeFileSync(`${ROOT}${out}/${file}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
       // Its number in the pool, for keep.
-      if (info) console.log(`${file}: [${picked[i].at}] end ${picked[i].trip.notes.end.toFixed(2)} ${info}`)
+      if (info) {
+        console.log(`${file}: [${picked[i].at}] end ${picked[i].trip.notes.end.toFixed(2)} ${info}`)
+      }
     })
   }
   await browser.close()

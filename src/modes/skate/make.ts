@@ -8,4 +8,4 @@ import { compile, type Feel, PRESETS } from './tune'
 
 /** The sim the tune asks for: `OldSim` when its `classic` knob is on, the regular `Sim` otherwise. */
 export const makeSim = (park: Park, toys?: Toys, k: Feel = compile(PRESETS['Arcade'])) =>
-  k.classic ? new OldSim(park, toys, k) : new Sim(park, toys, k)
+  k.classic !== 0 ? new OldSim(park, toys, k) : new Sim(park, toys, k)

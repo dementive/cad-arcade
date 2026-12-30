@@ -7,7 +7,6 @@ import {
   blk,
   canvas,
   cyl,
-  ease,
   fuse,
   lantern,
   lathe,
@@ -60,7 +59,9 @@ const outline = (z: number, internal: boolean) => {
     put(rf, c - pitch / 2 + 0.0001)
     put(rf, c - (pitch / 2 + t0) / 2)
     put(rf, c - t0)
-    if (rf < rb) put(rb, c - t0)
+    if (rf < rb) {
+      put(rb, c - t0)
+    }
     for (let k = 1; k <= 6; k++) {
       const r = rs + ((ra - rs) * k) / 6
       put(r, c - half(r))
@@ -70,7 +71,9 @@ const outline = (z: number, internal: boolean) => {
       const r = rs + ((ra - rs) * k) / 6
       put(r, c + half(r))
     }
-    if (rf < rb) put(rb, c + t0)
+    if (rf < rb) {
+      put(rb, c + t0)
+    }
     put(rf, c + t0)
     put(rf, c + (pitch / 2 + t0) / 2)
   }
@@ -103,7 +106,9 @@ export const gears: Fixture = {
   label: 'Gear fountain',
   *raise(h, group: Group) {
     const spot = yield* settle(h, group, 'gears', 2.3)
-    if (!spot) return null
+    if (!spot) {
+      return null
+    }
     const u = h.u
     const main = stuff(u)
     const water = stuff(u, { water: true, opacity: 0.72 })
@@ -164,7 +169,9 @@ export const gears: Fixture = {
       0,
       0.7,
     )
-    for (const r of [1.75, 1.95]) add(at(ring(r, 0.006, 90, 4), 0, 0, 0.046), '#8c908c', 0, 0.9)
+    for (const r of [1.75, 1.95]) {
+      add(at(ring(r, 0.006, 90, 4), 0, 0, 0.046), '#8c908c', 0, 0.9)
+    }
     add(at(ring(1.62, 0.011, 90, 6), 0, 0.15, 0.046), BRASS, 0.9, 0.3)
     // ---- the basin: a granite coping, tiled floor, brass lamps under the water
     const B: [number, number] = [0, 0.15]
@@ -208,7 +215,9 @@ export const gears: Fixture = {
       0.2,
       0.4,
     )
-    for (const r of [0.45, 0.9, 1.2]) add(at(ring(r, 0.006, 70, 4), B[0], B[1], 0.052), '#8fd0d8', 0.2, 0.4)
+    for (const r of [0.45, 0.9, 1.2]) {
+      add(at(ring(r, 0.006, 70, 4), B[0], B[1], 0.052), '#8fd0d8', 0.2, 0.4)
+    }
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2
       add(
@@ -310,15 +319,23 @@ export const gears: Fixture = {
     for (const [x, y, a] of [
       [-1.1, 1.65, 0.45],
       [1.1, 1.65, -0.45],
-    ] as Array<[number, number, number]>)
-      for (const g of bench(1.05)) S.push(at(g, x, y, 0.045, a))
+    ] satisfies Array<[number, number, number]>) {
+      for (const g of bench(1.05)) {
+        S.push(at(g, x, y, 0.045, a))
+      }
+    }
     for (const [x, y] of [
       [-1.78, 0.2],
       [1.8, 0.4],
-    ] as Array<[number, number]>)
-      for (const g of bed(h, x, y, 0.34)) S.push(g)
+    ] satisfies Array<[number, number]>) {
+      for (const g of bed(h, x, y, 0.34)) {
+        S.push(g)
+      }
+    }
     const LP: V3 = [-1.55, -0.9, 0]
-    for (const g of lantern(1.3)) S.push(at(g, LP[0], LP[1], 0.05))
+    for (const g of lantern(1.3)) {
+      S.push(at(g, LP[0], LP[1], 0.05))
+    }
     const plaque = lectern(
       u,
       [
@@ -330,7 +347,9 @@ export const gears: Fixture = {
       0.7,
       0.3,
     )
-    for (const g of plaque.place(0, 1.95, 0.045, 0)) S.push(g)
+    for (const g of plaque.place(0, 1.95, 0.045, 0)) {
+      S.push(g)
+    }
     group.add(plaque.node)
     for (const g of floods(
       [
@@ -340,8 +359,9 @@ export const gears: Fixture = {
         [-1.9, -0.7],
       ],
       0.045,
-    ))
+    )) {
       S.push(g)
+    }
     mesh(fuse(S), main, group)
 
     const home = people(h, spot, [
@@ -357,13 +377,15 @@ export const gears: Fixture = {
     const mid = spot.at(0, GY, 1.7)
     const pool = spot.at(0, 0.15, 0.4)
     const lampP = spot.at(LP[0], LP[1], 1.45)
-    const _a = new Vector3()
+    const a_ = new Vector3()
     let t = 0
     let seen = 0
     const drive = (th: number) => {
       sunG.rotation.y = -(((ZS + ZR) / ZS) * th)
       carrier.rotation.y = -th
-      for (const g of planets) g.rotation.y = -(Math.PI / ZP - (ZR / ZP) * th)
+      for (const g of planets) {
+        g.rotation.y = -(Math.PI / ZP - (ZR / ZP) * th)
+      }
     }
     drive(0)
     return {
@@ -371,8 +393,12 @@ export const gears: Fixture = {
       update(dt, time, eye) {
         home.tick(h.hour)
         const far = eye.distanceTo(mid)
-        if (far > 90) return true
-        if (far < 60) h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        if (far > 90) {
+          return true
+        }
+        if (far < 60) {
+          h.lamp(flo.x, flo.y, flo.z, '#ffbf70', 1.05 * h.night, 5.5 * spot.k)
+        }
         t += dt * 0.2
         drive(t)
         sheetMap.offset.y += dt * 1.15
@@ -381,23 +407,24 @@ export const gears: Fixture = {
           const k = spot.k
           // three threads over the top, a curtain from the lower edge, splashes where it lands
           for (const x of [-0.22, 0, 0.22]) {
-            const p = spot.at(x, GY + 0.17, GZ + 1.3, _a)
+            const p = spot.at(x, GY + 0.17, GZ + 1.3, a_)
             h.motes.burst('fountain', p.x, p.y, p.z, 0.45, { size: 1.3, wide: 0.25 })
           }
-          const p = spot.at((Math.random() - 0.5) * 0.9, GY + 0.19, 0.52, _a)
+          const p = spot.at((Math.random() - 0.5) * 0.9, GY + 0.19, 0.52, a_)
           h.motes.burst('fountain', p.x, p.y, p.z, 1.6, { size: 1.5, wide: 0.3, floor: spot.z + 0.15 * k })
-          const q = spot.at((Math.random() - 0.5) * 0.9, GY + 0.22, 0.17, _a)
+          const q = spot.at((Math.random() - 0.5) * 0.9, GY + 0.22, 0.17, a_)
           h.motes.burst('splash', q.x, q.y, q.z, 1.3, { size: 1.3, wide: 0.3 })
-          if (Math.random() < 0.3) h.motes.burst('spray', q.x, q.y, q.z, 1, { size: 0.5 })
+          if (Math.random() < 0.3) {
+            h.motes.burst('spray', q.x, q.y, q.z, 1, { size: 0.5 })
+          }
         }
         if (far < 70) {
           const night = h.night
           h.lamp(pool.x, pool.y, pool.z, '#8fe6ff', 0.75 * night, 5 * spot.k)
           h.lamp(lampP.x, lampP.y, lampP.z, '#ffd49a', 0.7 * night, 4 * spot.k)
-          const up = spot.at(0, GY + 0.5, 1.2, _a)
+          const up = spot.at(0, GY + 0.5, 1.2, a_)
           h.lamp(up.x, up.y, up.z, '#ffe0b0', 0.55 * night, 4.5 * spot.k)
         }
-        void ease
         return true
       },
       pick: (ray, wall) =>
