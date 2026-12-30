@@ -9,6 +9,7 @@ import type { Part } from './core/part'
 import { isMuted, setMuted } from './core/sound'
 import { Icon } from './core/icons'
 import { Loading } from './core/Loading'
+import { closed, doing } from './core/trace'
 import { MODES, type ModeProps } from './modes'
 import { toolpathKeyIsSet } from './core/toolpath'
 
@@ -53,7 +54,9 @@ export const App = () => {
   const [library, setLibrary] = useState<{ folder: string; files: Array<string> }>({ folder: '', files: [] })
   const [busy, setBusy] = useState<string | null>('part')
   const [error, setError] = useState<string | null>(null)
-  const [modeId, setModeId] = useState(() => param('mode'))
+  /** Until it is touched away: that the phone closed the page, and where. The game that did it is not opened again by itself. */
+  const [note, setNote] = useState(closed)
+  const [modeId, setModeId] = useState(() => (closed === null ? param('mode') : ''))
   const [mute, setMute] = useState(isMuted)
   const turn = useRef(0)
   const picker = useRef<HTMLInputElement>(null)
@@ -133,6 +136,7 @@ export const App = () => {
     (id: string | null) => {
       go({ mode: id })
       setModeId(id)
+      setNote(null)
       if (!id) {
         takeNews()
       }
@@ -268,6 +272,21 @@ export const App = () => {
       on = false
     }
   }, [mode])
+  useEffect(() => {
+    if (!mode) {
+      doing(null)
+    }
+  }, [mode])
+  useEffect(() => {
+    // The chip lets go of pictures that nobody shows any more, too: those are not on the page.
+    const lost = () => setError('The graphics of this device gave up. Reload the page to try again.')
+    document.addEventListener('webglcontextlost', lost, true)
+    return () => document.removeEventListener('webglcontextlost', lost, true)
+  }, [])
+  const dismiss = () => {
+    setError(null)
+    setNote(null)
+  }
   const groups = new Map<string, Array<string>>()
   for (const f of library.files) {
     const folder = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : 'parts'
@@ -284,19 +303,19 @@ export const App = () => {
         openFiles([...e.dataTransfer.files])
       }}
     >
-      {error && (
+      {(error ?? note) !== null && (
         <div
           className="error"
           role="button"
           tabIndex={0}
-          onClick={() => setError(null)}
+          onClick={dismiss}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
-              setError(null)
+              dismiss()
             }
           }}
         >
-          {error}
+          {error ?? note}
         </div>
       )}
       {mode &&

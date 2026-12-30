@@ -1,4 +1,5 @@
 import { keysOf, must } from '../../../core/must'
+import { TOUCH } from '../../../core/phone'
 import { compose, cut, type Cutout, type Palette, rgb, type Shape, SLOTS } from './figure'
 import type { Order } from './loom.worker'
 
@@ -19,7 +20,7 @@ const hands: Array<{ w: Worker; busy: Job | null }> = []
 let n = 0
 /** How many at a time: more when somebody waits for it, one when it is only for later. Whoever plays needs the machine too. */
 const HANDS = Math.min(
-  3,
+  TOUCH ? 1 : 3,
   Math.max(1, Math.floor((typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency) / 2) - 1),
 )
 const most = (soon: number) => (soon >= 3 ? HANDS : soon >= 1.5 ? Math.min(2, HANDS) : 1)

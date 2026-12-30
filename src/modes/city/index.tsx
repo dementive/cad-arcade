@@ -29,6 +29,7 @@ import { Pause } from './ui/pause'
 import { PauseButton } from '../../core/Pause'
 import { Talk } from './ui/talk'
 import { Lens, perspective } from './ui/lens'
+import { lighten } from './render/lighten'
 import { solidOf } from './play/solid'
 import { layTrack } from './ui/track'
 import { pace, quietly } from './plan/pace'
@@ -138,6 +139,7 @@ const Scene = ({
     camera.lookAt(0, 0, 0)
     scene.add(world.root)
     ready.current = false
+    const rest = lighten(world.root)
     void pace(
       world.warm(gl, scene, perspective(camera), look),
       () => {},
@@ -156,7 +158,7 @@ const Scene = ({
         void solidOf(world, true).then((solid) => {
           if (!gone) {
             director.lens = new Lens(world, solid)
-            void layTrack(solid, world)
+            void layTrack(solid, world).then(rest)
           }
         })
       }

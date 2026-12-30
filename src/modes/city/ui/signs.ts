@@ -1,4 +1,5 @@
 /** Everything in the city that can be read, on one sheet: big boards are 512 by 256, long ones 512 by 128, small ones half a long one. */
+import { TOUCH } from '../../../core/phone'
 import { must, or } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import {
@@ -28,6 +29,8 @@ import { relight } from '../render/shade'
 import type { StreetMap } from '../streets/streetmap'
 import { BUS_ENDS, BUS_LINES, doorName } from './words'
 const [W, H] = [4096, 2688]
+/** How large it is really painted. */
+const FINE = TOUCH ? 0.5 : 1
 type Size = 'big' | 'long' | 'small'
 type Pen = CanvasRenderingContext2D
 interface Cell {
@@ -37,13 +40,14 @@ interface Cell {
   h: number
 }
 class Sheet {
-  canvas = Object.assign(document.createElement('canvas'), { width: W, height: H })
+  canvas = Object.assign(document.createElement('canvas'), { width: W * FINE, height: H * FINE })
   g: Pen = must(this.canvas.getContext('2d'))
   private big = 0
   private long = 0
   private half: Cell | null = null
   private readonly seen = new Map<string, Cell>()
   constructor() {
+    this.g.scale(FINE, FINE)
     this.g.fillStyle = '#4a4d54'
     this.g.fillRect(0, 0, W, H)
   }

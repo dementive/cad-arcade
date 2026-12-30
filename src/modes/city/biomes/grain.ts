@@ -1,3 +1,4 @@
+import { once } from '../../../core/phone'
 import {
   DataTexture,
   LinearFilter,
@@ -48,6 +49,7 @@ export const grainMap = () => {
   t.needsUpdate = true
   void drawn.then((all) => {
     all.forEach((l, i) => levels[i]!.set(l))
+    once(t)
     t.needsUpdate = true
   })
   return t

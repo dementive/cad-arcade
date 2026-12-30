@@ -1,3 +1,4 @@
+import { TOUCH } from '../../../core/phone'
 import {
   ClampToEdgeWrapping,
   Data3DTexture,
@@ -41,7 +42,7 @@ export const DEEP = /* glsl */ `
 float deep(float e){ return e > .25 ? e - .55 : (e - .25) * 8. - .3; }`
 const NOISE = 96
 /** Cells across and up in one cloud, how many stand side by side each way, and how many on top of each other. */
-export const HEAP_PLAN = { n: 128, high: 96, side: 2, tall: 6 }
+export const HEAP_PLAN = { n: TOUCH ? 96 : 128, high: TOUCH ? 72 : 96, side: 2, tall: 6 }
 export const SHEET_PLAN = { n: 160, high: 48, side: 1, tall: 4 }
 type Plan = typeof HEAP_PLAN
 

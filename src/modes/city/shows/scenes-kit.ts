@@ -1,3 +1,4 @@
+import { TOUCH } from '../../../core/phone'
 import { must } from '../../../core/must'
 import {
   BoxGeometry,
@@ -442,9 +443,11 @@ export const ink = (w: number, h: number, draw: Ink['draw']): Ink => {
 /** Draws them all on one canvas. */
 export const atlas = () => {
   const size = 2048
+  const fine = TOUCH ? 0.5 : 1
   const c = document.createElement('canvas')
-  c.width = c.height = size
+  c.width = c.height = size * fine
   const x = must(c.getContext('2d'))
+  x.scale(fine, fine)
   let [px, py, row] = [2, 2, 0]
   for (const i of INKS) {
     if (px + i.w + 2 > size) {

@@ -1,3 +1,4 @@
+import { once } from '../../../core/phone'
 import { Color, DataArrayTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector2, Vector4 } from 'three'
 import { fromKeys, keysOf } from '../../../core/must'
 import type { Steps } from '../plan/pace'
@@ -517,7 +518,7 @@ export function* soilMap(
       ? Math.max(0, (255 * (low[n]! - z0)) / (z1 - z0 !== 0 ? z1 - z0 : 1))
       : 0
   }
-  const t = new DataArrayTexture(data, w, h, ALL)
+  const t = once(new DataArrayTexture(data, w, h, ALL))
   t.format = RGBAFormat
   t.type = UnsignedByteType
   t.minFilter = t.magFilter = LinearFilter

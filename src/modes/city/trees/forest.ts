@@ -1,3 +1,5 @@
+import type { Leafage } from './leaves'
+import { once, TOUCH } from '../../../core/phone'
 import { must } from '../../../core/must'
 import {
   BufferAttribute,
@@ -113,6 +115,24 @@ const floats = (data: Float32Array, w: number, h: number) => {
   t.generateMipmaps = false
   t.needsUpdate = true
   return t
+}
+/** The leaves at half the size: four points become one. Their colors are weighed by how solid they are already. */
+const smaller = ({ color, lie, wide, high }: Leafage): Leafage => {
+  const [w, h] = [wide / 2, high / 2]
+  const half = (from: Uint8Array) => {
+    const to = new Uint8Array(w * h * 4)
+    for (let y = 0, o = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const a = (y * 2 * wide + x * 2) * 4
+        const b = a + wide * 4
+        for (let k = 0; k < 4; k++, o++) {
+          to[o] = (from[a + k]! + from[a + 4 + k]! + from[b + k]! + from[b + 4 + k]! + 2) >> 2
+        }
+      }
+    }
+    return to
+  }
+  return { color: half(color), lie: half(lie), wide: w, high: h }
 }
 /** A picture that is looked at from near and far. */
 const picture = <T extends DataTexture | DataArrayTexture>(t: T) => {
@@ -271,7 +291,8 @@ export class Forest {
       yield* own.raise(kinds)
       stock = own.pack()
     }
-    const { forms: list, plants, bark, leaves } = stock
+    const { forms: list, plants, bark } = stock
+    const leaves = TOUCH ? smaller(stock.leaves) : stock.leaves
     this.forms = list.map((f) => {
       const far = Math.round(((KINDS[f.name] as Kind).far ?? 0) * 0.78)
       return { ...f, far, box: far !== 0 ? roomFor(f, far, plants) : f.plant }
@@ -325,14 +346,14 @@ export class Forest {
     }
     yield
     const forms = new Float32Array(this.forms.length * 16)
-    const rind = picture(new DataArrayTexture(bark, BARK, BARK, BARKS.length))
+    const rind = once(picture(new DataArrayTexture(bark, BARK, BARK, BARKS.length)))
     rind.wrapS = rind.wrapT = RepeatWrapping
     const own: Own = {
-      uPlants: { value: floats(plants, (LINE * FLOATS) / 4, plants.length / LINE / FLOATS) },
+      uPlants: { value: once(floats(plants, (LINE * FLOATS) / 4, plants.length / LINE / FLOATS)) },
       uTrees: { value: floats(table, wide, table.length / 4 / wide) },
       uForms: { value: floats(forms, this.forms.length * 4, 1) },
-      uLeaf: { value: picture(new DataTexture(leaves.color, leaves.wide, leaves.high)) },
-      uLie: { value: picture(new DataTexture(leaves.lie, leaves.wide, leaves.high)) },
+      uLeaf: { value: once(picture(new DataTexture(leaves.color, leaves.wide, leaves.high))) },
+      uLie: { value: once(picture(new DataTexture(leaves.lie, leaves.wide, leaves.high))) },
       uBark: { value: rind },
       uLeafSize: { value: new Vector2(leaves.wide, leaves.high) },
       uShotA: { value: null },
@@ -403,7 +424,8 @@ export class Forest {
     const boxes = new Map<Form, [number, number, number, number]>()
     for (const f of this.forms.filter((q) => q.far !== 0).sort((a, b) => b.far - a.far)) {
       const { wide, half } = f.box
-      const [h, w] = [f.far, Math.max(12, Math.ceil(f.far * Math.min(1, wide / Math.max(half, wide * 0.8))))]
+      const h = Math.round(f.far * (TOUCH ? 0.6 : 1))
+      const w = Math.max(12, Math.ceil(h * Math.min(1, wide / Math.max(half, wide * 0.8))))
       if (x + w * GRID > W) {
         x = 0
         y += row
