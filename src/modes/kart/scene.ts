@@ -53,7 +53,7 @@ import type { GameEvent, Kart, Mover, Thing } from './state'
 import { drawBench, drawSheet, type Look, makeLook, makeShop, type Open, openAt } from './look'
 import { canvasTexture, fluted, hexNut, type KartModel, lump, makeKart, metal, paint, weld } from './models'
 import { at, clamp, ease, index, V } from './path'
-import { artNumber, artText, type Board, checkBoards, planBoards } from './signs'
+import { artNumber, artText, type Board, planBoards } from './signs'
 import { face, fenceGeometry, legGeometry, roadGeometry, roadShader, slabGeometry, strip } from './road'
 import { bananaSkin, loadBanana } from './things'
 import { RASTER, type Track } from './track'
@@ -695,9 +695,6 @@ export class KartScene {
 
   /** Where the boards stand, and a count of any that stand wrong (all zero). */
   boards: Array<Board> = []
-  boardCheck() {
-    return checkBoards(this.ready.track, this.boards)
-  }
 
   private buildStart(keep: Keep) {
     const { main } = this.ready.track

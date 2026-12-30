@@ -1,4 +1,3 @@
-import { must } from '../../../../core/must'
 import { Vector3 } from 'three'
 import type { Paperplane } from './paper'
 import type { Pirates } from './pirates'
@@ -9,7 +8,7 @@ import { clamp, turnTo } from './wings'
 const v_ = new Vector3()
 const DOWN = new Vector3(0, 0, -1)
 /** Stick towards a point. */
-export const towards = (b: { p: Vector3; yaw: number; pitch: number }, to: Vector3, gain = 1.9) => {
+const towards = (b: { p: Vector3; yaw: number; pitch: number }, to: Vector3, gain = 1.9) => {
   v_.subVectors(to, b.p)
   return {
     x: clamp(-turnTo(b.yaw, Math.atan2(v_.y, v_.x)) * gain, -1, 1),
@@ -18,7 +17,7 @@ export const towards = (b: { p: Vector3; yaw: number; pitch: number }, to: Vecto
 }
 
 /** How far along a way to look, seen from here. */
-export const along = (way: Array<Vector3>, p: Vector3, i: number, ahead: number) => {
+const along = (way: Array<Vector3>, p: Vector3, i: number, ahead: number) => {
   while (i < way.length - 1 && way[i]!.distanceTo(p) < ahead) {
     i++
   }
@@ -470,143 +469,3 @@ export class PirateBot {
   }
 }
 const u_ = new Vector3()
-
-/** Somebody who never flew before: late by a quarter of a second, overdoes it, looks at the scenery, and points at things because they are pretty. */
-export class Novice {
-  secs = 0
-  bumps = 0
-  private readonly late: Array<{ x: number; y: number }> = []
-  private readonly to = new Vector3()
-  private left = 0
-  private idle = 0
-  private n = 5
-  readonly g: Pirates | Paperplane
-  constructor(g: Pirates | Paperplane) {
-    this.g = g
-  }
-  private dice() {
-    this.n = (this.n * 16807) % 2147483647
-    return this.n / 2147483647
-  }
-  step(dt: number) {
-    const { g } = this
-    const { air } = g
-    const b = 'plane' in g ? g.plane : g.me.body
-    this.secs += dt
-    const { min, max } = air.world.part
-    if ((this.left -= dt) < 0 || this.to.distanceTo(b.p) < 6) {
-      this.left = 3 + this.dice() * 6
-      this.idle = this.dice() < 0.25 ? 1.5 : 0
-      const x = min.x + (max.x - min.x) * this.dice()
-      const y = min.y + (max.y - min.y) * this.dice()
-      const h = air.solid.ray(v_.set(x, y, max.z + 60), DOWN, 400, 0.2)
-      this.to.set(x, y, (h?.z ?? max.z) + 2 + this.dice() * 9)
-    }
-    this.idle -= dt
-    const s = towards(b, this.to, 3)
-    const want =
-      this.idle > 0
-        ? { x: 0, y: 0 }
-        : { x: clamp(s.x * 1.3, -1, 1), y: clamp((s.rise - ('plane' in g ? -0.1 : b.pitch)) * 2.6, -1, 1) }
-    this.late.push(want)
-    const now = this.late.length > 15 ? must(this.late.shift()) : { x: 0, y: 0 }
-    air.pilot.bot = {
-      x: clamp(now.x + Math.sin(this.secs * 3.7) * 0.18, -1, 1),
-      y: clamp(now.y + Math.sin(this.secs * 2.9 + 1) * 0.15, -1, 1),
-    }
-  }
-}
-
-/** Somebody who knows only what is on the picture: points at the mark, or follows the arrow at the rim, a third of a second late and a bit too far. */
-export class Rookie {
-  secs = 0
-  private readonly late: Array<{ x: number; y: number; fire: boolean }> = []
-  /** Seconds in the air with somebody to fight, and seconds of those in which nobody was to be seen. */
-  fight = 0
-  blind = 0
-  longest = 0
-  private run = 0
-  firstHit = -1
-  firstKill = -1
-  private pops = 0
-  private mx = 0
-  private my = 0
-  readonly g: Pirates
-  readonly delay: number
-  constructor(g: Pirates, delay = 0.32) {
-    this.g = g
-    this.delay = delay
-  }
-  step(dt: number) {
-    const { g } = this
-    const { air } = g
-    this.secs += dt
-    const b = g.me.body
-    const foes = g.others.filter((w) => w.side === 'foe' && w.alive)
-    if (foes.length !== 0 && g.down <= 0) {
-      this.fight += dt
-      const seen = foes.some((w) => {
-        v_.copy(w.p).project(air.stage.camera)
-        return (
-          Math.abs(v_.x) < 0.95 &&
-          Math.abs(v_.y) < 0.92 &&
-          v_.z < 1 &&
-          w.p.distanceTo(b.p) < 90 &&
-          air.solid.sees(air.stage.camera.position, w.p, 0.3)
-        )
-      })
-      this.run = seen ? 0 : this.run + dt
-      if (!seen) {
-        this.blind += dt
-      }
-      this.longest = Math.max(this.longest, this.run)
-    }
-    if (this.firstHit < 0 && g.hits > 0) {
-      this.firstHit = this.secs
-    }
-    const dead = g.others.filter((w) => w.side === 'foe' && !w.alive).length
-    if (this.firstKill < 0 && dead > this.pops) {
-      this.firstKill = this.secs
-    }
-    this.pops = dead
-    const { marks } = air.board
-    const m = marks.get('aim') ?? [...marks.entries()].find(([k]) => k[0] === 'j')?.[1]
-    const [w, h] = [window.innerWidth, window.innerHeight]
-    const full = Math.min(w, h) * 0.4
-    let [x, y, fire] = [0, 0, false]
-    if (m) {
-      x = ((m.x - w / 2) / full) * 1.15
-      y = (-(m.y - h / 2) / full) * 1.15
-      const s = v_.copy(b.p).addScaledVector(b.fwd, 30).project(air.stage.camera)
-      fire =
-        !m.out &&
-        g.aim?.kind === 'shoot' &&
-        Math.hypot(m.x - ((s.x + 1) / 2) * w, m.y - ((1 - s.y) / 2) * h) < full * 0.28
-    }
-    // One sees it coming and lets go in time.
-    if (m) {
-      const k = (clamp(1 - Math.abs(m.x - this.mx) / 200) * 0.34) / dt
-      const [dx, dy] = [((m.x - this.mx) / full) * k, (-(m.y - this.my) / full) * k]
-      this.mx = m.x
-      this.my = m.y
-      if (!m.out) {
-        x += dx
-        y += dy
-      }
-    }
-    if (b.ahead < b.v * 0.5) {
-      y = 0.6
-      x += x < 0 ? -0.5 : 0.5
-    }
-    this.late.push({ x, y, fire })
-    const now = this.late.length > this.delay / dt ? must(this.late.shift()) : { x: 0, y: 0, fire: false }
-    const l = Math.max(1, Math.hypot(now.x, now.y))
-    air.pilot.bot = Object.assign(
-      { x: now.x / l + Math.sin(this.secs * 3.1) * 0.06, y: now.y / l + Math.sin(this.secs * 2.3 + 1) * 0.06 },
-      { soft: true },
-    )
-    g.trigger = now.fire
-    // Straight ahead and nothing in the way: one holds Shift.
-    g.hurry = g.aim?.kind === 'fly' && Math.hypot(now.x, now.y) < 0.35 && g.gas > 0.25 && b.ahead > 18
-  }
-}

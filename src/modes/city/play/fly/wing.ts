@@ -184,7 +184,6 @@ export class Wing {
   /** Burning and going down. */
   dying = 0
   hitAt = -9
-  paid = false
   readonly sky: Skies
   readonly kind: PlaneId
   readonly side: Side
@@ -555,9 +554,6 @@ export class Wing {
   restart(i = 0) {
     this.i = i
     this.way = null
-  }
-  get at() {
-    return this.i
   }
   end() {
     this.sky.air.stuff.remove(this.group)

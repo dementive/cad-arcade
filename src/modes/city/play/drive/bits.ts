@@ -4,14 +4,11 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CapsuleGeometry,
   Color,
   type ColorRepresentation,
-  ConeGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
-  LatheGeometry,
   type Material,
   Mesh,
   type Object3D,
@@ -293,18 +290,6 @@ export class Bag {
       o.k,
     )
   }
-  cone(
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    h: number,
-    color: ColorRepresentation,
-    s: Stuff = 'matte',
-    o: Turn & { n?: number } = {},
-  ) {
-    return this.put(turn(new ConeGeometry(r, h, o.n ?? 20).rotateX(Math.PI / 2), o, x, y, z + h / 2), color, s)
-  }
   ball(
     x: number,
     y: number,
@@ -315,18 +300,6 @@ export class Bag {
     o: Turn & { sx?: number; sy?: number; sz?: number; k?: number } = {},
   ) {
     return this.put(turn(ball(r, o.sx ?? 1, o.sy ?? 1, o.sz ?? 1), o, x, y, z), color, s, o.k)
-  }
-  pill(
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    l: number,
-    color: ColorRepresentation,
-    s: Stuff = 'matte',
-    o: Turn = {},
-  ) {
-    return this.put(turn(new CapsuleGeometry(r, l, 6, 14).rotateX(Math.PI / 2), o, x, y, z), color, s)
   }
   ring(
     x: number,
@@ -339,31 +312,6 @@ export class Bag {
     o: Turn & { arc?: number; n?: number } = {},
   ) {
     return this.put(turn(new TorusGeometry(r, t, 10, o.n ?? 30, o.arc), o, x, y, z), color, s)
-  }
-  /** Turned on a lathe: (radius, height) pairs. */
-  spun(
-    x: number,
-    y: number,
-    z: number,
-    p: Array<[number, number]>,
-    color: ColorRepresentation,
-    s: Stuff = 'matte',
-    o: Turn = {},
-  ) {
-    return this.put(
-      turn(
-        new LatheGeometry(
-          p.map(([a, b]) => new Vector2(a, b)),
-          28,
-        ).rotateX(Math.PI / 2),
-        o,
-        x,
-        y,
-        z,
-      ),
-      color,
-      s,
-    )
   }
   /** A flat outline with some thickness, standing on z. */
   cut(

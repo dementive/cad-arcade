@@ -32,7 +32,7 @@ export type What =
   | 'doctor'
   | 'museum'
   | 'look'
-export type Role = 'worker' | 'pupil' | 'student' | 'retired' | 'home'
+type Role = 'worker' | 'pupil' | 'student' | 'retired' | 'home'
 
 export interface Loc {
   link: number

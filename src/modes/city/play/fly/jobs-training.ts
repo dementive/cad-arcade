@@ -118,15 +118,12 @@ export function* shake(p: Pirates): Script {
 /** Several go the same way: who is where, and nobody gets lost. */
 class Field {
   counts = new Map<Wing, number>()
-  mine = 0
   readonly p: Pirates
   readonly them: Array<Wing>
-  readonly line: Array<Vector3>
   readonly pace: number
-  constructor(p: Pirates, them: Array<Wing>, line: Array<Vector3>, pace: number) {
+  constructor(p: Pirates, them: Array<Wing>, pace: number) {
     this.p = p
     this.them = them
-    this.line = line
     this.pace = pace
     for (const w of them) {
       this.counts.set(w, 0)
@@ -198,7 +195,7 @@ export function* race(p: Pirates): Script {
     w.p.copy(grid([0, 2, 3][i]!))
     return w
   })
-  const field = new Field(p, them, line, 1)
+  const field = new Field(p, them, 1)
   p.say('Dot', 'Tool Room Derby. First one through the door gets lunch.')
   // On the line, engines running.
   for (let n = 3; n > 0; n--) {

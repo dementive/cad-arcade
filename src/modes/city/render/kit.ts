@@ -21,7 +21,7 @@ import { type KindName, KINDS, NAMES } from '../trees/kinds'
 import { type ShapeName, SHAPES, LEAFY, FAR, DOTS, SIZES, TILE, SWAP } from './shapes'
 import type { Materials } from './shaders'
 import type { Lods, Lod } from './lods'
-export { makeUniforms, moverMaterial, makeMaterials, beamMaterial, ALIVE } from './shaders'
+export { moverMaterial, beamMaterial, ALIVE } from './shaders'
 export type { Uniforms, Materials } from './shaders'
 export { LEAFY } from './shapes'
 export type { ShapeName } from './shapes'
@@ -177,13 +177,6 @@ export class Kit {
       }
     })
     return out
-  }
-  /** Start an object anywhere, the right way up for its own bit of ground. */
-  stand(p: Vector3, x: Vector3, up: Vector3, seed = 0, home?: number) {
-    this.base = [p.x, p.y, p.z, dice(seed, home)]
-    this.zoom = 1
-    this.frame.makeBasis(x, p_.crossVectors(up, x), up).setPosition(p)
-    return this
   }
   /** One part, in the current object's axes: its bottom centre and its size. */
   put(
@@ -613,26 +606,6 @@ export class Kit {
     }
     return group
   }
-}
-/** What is in a kit so far: how many pieces, and how many triangles from close by and from further off. For the gallery and the checks. */
-export const weigh = (k: Kit) => {
-  let [parts, near, far] = [0, 0, 0]
-  const tris = (g: BufferGeometry) => {
-    const n = (g.index?.count ?? g.getAttribute('position').count) / 3
-    g.dispose()
-    return n
-  }
-  for (const name of keysOf(k.bins)) {
-    const n = k.bins[name].b.length / 4
-    if (n === 0 || LEAFY.has(name)) {
-      continue
-    }
-    const full = tris(SHAPES[name]())
-    parts += n
-    near += n * full
-    far += n * (FAR[name] ? tris(FAR[name]()) : full)
-  }
-  return { parts, near, far }
 }
 /** Paint every vertex of a geometry one colour, for merging small models. `glow` is stored in alpha. */
 export const paint = (g: BufferGeometry, color: ColorRepresentation, glow = 0) => {

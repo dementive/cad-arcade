@@ -208,7 +208,6 @@ export const rope: Kind = {
 export const moon: Kind = {
   id: 'moon',
   icon: 'moon',
-  tone: 'violet',
   names: ['Full Radius Bridge', 'Half Moon Bridge', 'Ball Nose Bridge'],
   loads: ['feet'],
   long: [2.2, 7],
@@ -385,7 +384,6 @@ export const log: Kind = {
 export const roots: Kind = {
   id: 'roots',
   icon: 'tree',
-  tone: 'green',
   names: ['Root Radius Bridge', 'Thread Root Bridge'],
   loads: ['feet'],
   long: [2.6, 13],
@@ -508,7 +506,6 @@ export const roots: Kind = {
 export const ice: Kind = {
   id: 'ice',
   icon: 'cube',
-  tone: 'sky',
   names: ['Cold Start Arch', 'Cryogenic Arch', 'Shrink Fit Arch'],
   loads: ['feet'],
   long: [2.6, 14],
@@ -597,7 +594,6 @@ export const ice: Kind = {
 export const bamboo: Kind = {
   id: 'bamboo',
   icon: 'plant',
-  tone: 'green',
   names: ['Split Collet Bridge', 'Hollow Stock Bridge'],
   loads: ['feet'],
   long: [2.6, 11],
@@ -683,7 +679,6 @@ export const bamboo: Kind = {
 export const boards: Kind = {
   id: 'boards',
   icon: 'bird',
-  tone: 'green',
   names: ['Drip Tray Boardwalk', 'Coolant Tray Boardwalk'],
   loads: ['feet'],
   long: [2.4, 20],

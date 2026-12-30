@@ -96,7 +96,6 @@ export class Unit {
   /** Where it stands when told to hold. */
   post: { p: number; t: number } | null = null
   home: number
-  lean = 0
   second = 0
   readonly team: 0 | 1
   readonly k: Kind
@@ -206,7 +205,6 @@ export interface Gun {
   /** Seconds since it last went off. */
   since: number
   shots: number
-  born: number
 }
 
 export interface Side {
@@ -485,7 +483,7 @@ export class Sim {
     const cost = this.gunCost(team, slot, id)
     x.money -= cost
     x.spent += cost
-    x.slots[slot] = { k: turret[id], cool: 1.4, target: null, since: 9, shots: 0, born: this.time }
+    x.slots[slot] = { k: turret[id], cool: 1.4, target: null, since: 9, shots: 0 }
     this.events.push({ is: 'turret', team, slot, id })
     return true
   }

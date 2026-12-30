@@ -259,12 +259,6 @@ export class Spans {
     moves.forEach((q, i) => l.mesh.setMatrixAt(i, moved(l.bridge.place, q, t, m_)))
     l.mesh.instanceMatrix.needsUpdate = true
   }
-  /** Opens now, or as soon as everybody is off it. */
-  ring(o: Opening) {
-    if (o.state === 'shut') {
-      o.next = 0
-    }
-  }
 
   update(dt: number, time: number) {
     if (dt === 0) {

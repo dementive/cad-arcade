@@ -12,7 +12,7 @@ const THIN = 0.3
 export const M = 0.2
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
-export const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const a_ = new Vector3()
 const b_ = new Vector3()
 const c_ = new Vector3()
@@ -47,9 +47,6 @@ export class Eye {
     this.spin.v = 0
     this.add.turn -= dx * 0.0052
     this.add.tip = clamp(this.add.tip + dy * 0.004, -1, 1)
-  }
-  zoom(k: number) {
-    this.far = clamp(this.far * k, 0.9, 7)
   }
   snap(p: Vector3, h: number) {
     this.yaw = h
@@ -243,8 +240,5 @@ export class Eye {
       }
     }
     return d
-  }
-  get close() {
-    return this.near.x
   }
 }

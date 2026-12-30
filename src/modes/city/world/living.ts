@@ -1286,10 +1286,6 @@ export class Living {
     }
     return a.at >= 0 ? this.sim.facing(a.at) + Math.PI : null
   }
-  dispose() {
-    this.walker.dispose()
-    this.folk.dispose()
-  }
 }
 /** Children are smaller, and nobody is quite the same height. */
 const size = (a: Agent) => (a.age < 17 ? 0.6 + 0.36 * (a.age / 17) : 0.94 + 0.12 * hash(a.id, 41))

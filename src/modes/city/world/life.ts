@@ -129,10 +129,8 @@ export class Trains implements Actor {
   pos = new Vector3()
   dir = new Vector3(1, 0, 0)
   readonly z: number
-  readonly level: Level
   constructor(loop: Array<P2>, z: number, material: Material, level: Level) {
     this.z = z
-    this.level = level
     this.path = [...loop, loop[0]!]
     this.at = cumulative(this.path)
     this.len = this.at[this.at.length - 1]!
@@ -558,10 +556,7 @@ export class Machines implements Actor {
     })
     this.group.add(beams)
   }
-  /** Where the stands are, if there are any. */
-  stand: Machine | null = null
   private crowd(m: Machine) {
-    this.stand = m
     // Fans doing the wave, and two teams with no plan.
     const rng = new Rng(4)
     const seats: Array<{ x: number; y: number; z: number; a: number; r: number }> = []

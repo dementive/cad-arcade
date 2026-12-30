@@ -1,7 +1,7 @@
 // The side panel with a slider for every knob in the tune, shown while you skate.
 
 import { useState, useSyncExternalStore } from 'react'
-import { GROUPS, type Group, inUse, KNOBS, type KnobName } from './tune'
+import { GROUPS, type Group, KNOBS, type KnobName, NAMES } from './tune'
 import {
   changed,
   dropMine,
@@ -32,7 +32,6 @@ export const Tuner = ({ close }: { close: () => void }) => {
   )
   const [copied, setCopied] = useState(false)
   const moved = new Set(changed())
-  const names = inUse(now.tune)
   const row = (name: KnobName) => {
     const knob = KNOBS[name]
     const value = now.tune[name]
@@ -96,7 +95,7 @@ export const Tuner = ({ close }: { close: () => void }) => {
             key={g}
             type="button"
             aria-pressed={g === group}
-            data-moved={names.some((n) => KNOBS[n].group === g && moved.has(n))}
+            data-moved={NAMES.some((n) => KNOBS[n].group === g && moved.has(n))}
             onClick={(e) => {
               release(e)
               setGroup(g)
@@ -107,7 +106,7 @@ export const Tuner = ({ close }: { close: () => void }) => {
           </button>
         ))}
       </nav>
-      <div className="rows">{names.filter((n) => KNOBS[n].group === group).map(row)}</div>
+      <div className="rows">{NAMES.filter((n) => KNOBS[n].group === group).map(row)}</div>
     </aside>
   )
 }

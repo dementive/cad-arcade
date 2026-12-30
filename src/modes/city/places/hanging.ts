@@ -1,27 +1,9 @@
 /** Things that hang under the city, right way up: lanterns, roots, gardens in trays on stone posts, and the dock of an airship. */
 import type { Rng } from '../streets/grid'
 import { face, LEAVES, ROOFS } from './houses'
-import { BLOCKS, GREENS, held, type Kit, lamp, METAL, PLANKS, SLATES, SMOOTH } from '../render/kit'
+import { BLOCKS, GREENS, held, type Kit, lamp, METAL, PLANKS, SLATES } from '../render/kit'
 import { CORBEL, FLIP, IRON, hanger, FLOWERS, lantern } from './cliffwork'
 
-/** Columns under a road deck. */
-export const pier = (k: Kit, x: number, y: number, low: number, high: number, angle: number, w: number) => {
-  if (high - low < 0.25) {
-    return
-  }
-  k.at(x, y, low, angle, 0.4)
-  k.put('box', 0, 0, -0.1, 0.3, Math.min(0.8, w), high - low - 0.2, '#a5a098', SMOOTH).put(
-    'box',
-    0,
-    0,
-    high - low - 0.42,
-    0.42,
-    w * 1.7,
-    0.22,
-    '#aea99f',
-    SMOOTH,
-  )
-}
 // ------------------------------------------------------------ hanging things, for under the city
 
 export const lanterns = (k: Kit, x: number, y: number, z: number, len: number, rng: Rng) => {

@@ -159,20 +159,6 @@ export class World {
     this.clock = ((h % 24) + 24) % 24
     this.jump = 0.22
   }
-  /** For a game that has gone indoors: puts everybody where they are at the new hour, a little at a time, while nobody looks. True when that is done. */
-  settle(dt: number, ms = 7) {
-    if (this.jump > 0 && (this.jump -= dt) <= 0) {
-      this.moving = this.move()
-      this.late = 0
-    }
-    const until = performance.now() + ms
-    while (this.moving && performance.now() < until) {
-      if (this.moving.next().done) {
-        this.moving = null
-      }
-    }
-    return this.jump <= 0 && !this.moving
-  }
   private *move(): Steps {
     for (const t of this.towns) {
       yield* t.sim.wake(this.clock, 30)
@@ -265,7 +251,7 @@ export class World {
     this.clock = hour
     this.part = plan.part
     this.top = plan.levels[0]!
-    this.sky = new Sky(this.u, this.part.center, this.part.size)
+    this.sky = new Sky(this.u)
     this.shades = new Shades(this.u, this.part.center, this.part.size)
   }
 
@@ -442,7 +428,7 @@ export class World {
     const foul = part.rain + part.snow * 0.6 + part.dust * 0.8 + part.chips * 0.6 + Math.max(0, part.wind - 0.7) > 0.16
     for (const t of this.towns) {
       t.sim.weather(foul)
-      t.sim.feet.panic = t.sim.cars.panic = u.uPanic.value
+      t.sim.cars.panic = u.uPanic.value
       if (!this.moving) {
         t.update(look)
       }

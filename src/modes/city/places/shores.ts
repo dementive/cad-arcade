@@ -32,7 +32,6 @@ export const moat = (m: Mayor, p: Plateau) => {
     area: cells.length * f.c * f.c,
     center: p.spot,
     river: true,
-    plateau: p.id,
     cells,
   }
   level.waters.push(water)
@@ -122,7 +121,6 @@ export const lake = (m: Mayor, l: Ledge, place: number, name: string, open: bool
     area: cells.length * f.c * f.c,
     center: p.spot,
     river: false,
-    plateau: p.id,
     cells,
   })
   level.lake ??= { loops: [], z: p.z + 0.14, x: p.spot[0], y: p.spot[1] }
@@ -250,7 +248,6 @@ export const harbour = (m: Mayor, l: Ledge, place: number, quay: number, open: b
     area: cells.length * f.c * f.c,
     center: p.spot,
     river: false,
-    plateau: p.id,
     cells,
   }
   level.waters.push(water)
@@ -613,7 +610,6 @@ export const stream = (m: Mayor, p: Plateau) => {
     area: cells.length * f.c * f.c,
     center: lake,
     river: true,
-    plateau: p.id,
     cells,
   }
   level.waters.push(w)

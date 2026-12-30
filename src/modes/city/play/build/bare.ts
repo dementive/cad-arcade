@@ -123,7 +123,6 @@ const mere = (m: Mayor, p: Plateau) => {
     area: cells.length * f.c * f.c,
     center: p.spot,
     river: false,
-    plateau: p.id,
     cells,
   })
   for (let i = 0; i < p.area * 0.05; i++) {

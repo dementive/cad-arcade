@@ -26,10 +26,6 @@ export class Director {
   get dark() {
     return this.fly?.dark ?? 0
   }
-  /** On its way somewhere, or about to be. */
-  get busy() {
-    return !!this.fly || !!this.ask || this.joining
-  }
   /** What it is on its way to see. */
   readonly goal = new Vector3()
   /** Asked for, and off as soon as there is a way. */

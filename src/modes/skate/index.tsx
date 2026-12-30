@@ -3,16 +3,7 @@
 import { must, or } from '../../core/must'
 import { Canvas, type RootState, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, HueSaturation, ToneMapping, Vignette } from '@react-three/postprocessing'
-import {
-  type ComponentRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { type ComponentRef, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { MathUtils, type Mesh, RGBFormat, UnsignedInt101111Type, Vector3, PerspectiveCamera } from 'three'
 import type { ModeProps } from '..'
 import { Loading } from '../../core/Loading'
@@ -30,7 +21,6 @@ import { openTier } from './goals'
 import { Hud, type HudHandle, type Options, type Tab } from './Hud'
 import { labPart } from './lab'
 import { bench, labKeys, LabPanel, LabWorld } from './LabView'
-import { makeSim } from './make'
 import { Spots } from './orders'
 import { WORD } from './landmarks'
 import { PHOTO, photographer } from './photo'
@@ -45,7 +35,7 @@ import { clearSite, makeSite, type Site } from './site'
 import { Skater } from './skater'
 import { Toys } from './toys'
 import { Tuner } from './Tuner'
-import { feel, tuning, watchTuning } from './tuning'
+import { feel, tuning } from './tuning'
 import { View } from './view'
 import { DECKS, type Kit, OUTFITS, WHEELS, WHO } from './wardrobe'
 import { caption as say, FAILED, ORDER_NOTES, spotted, stage, stamped, traveler, type Traveler } from './words'
@@ -136,7 +126,7 @@ const Game = ({
     const lab = !!park.stations
     // Nothing moves in the lab but you.
     const toys = lab ? undefined : new Toys(park)
-    const real = makeSim(park, toys, feel)
+    const real = new Sim(park, toys, feel)
     const view = new View(real)
     const auto = params().get('auto')
     const film = new Recorder()
@@ -178,8 +168,7 @@ const Game = ({
     slow: 1,
     slowFor: 0,
     slowWait: 0,
-    hold: 0,
-    snap: '',
+    snap: false,
     snapWait: 0,
     photos: new Array<Photo>(),
     scrap: null as Scrap | null,
@@ -306,8 +295,7 @@ const Game = ({
         slow: 1,
         slowFor: 0,
         slowWait: 3,
-        hold: 0,
-        snap: '',
+        snap: false,
         snapWait: 4,
         photos: [],
         scrap: phase === 'scrap' ? new Scrap(park) : null,
@@ -449,7 +437,6 @@ const Game = ({
     s.slowFor = Math.max(0, s.slowFor - past)
     s.slowWait = Math.max(0, s.slowWait - past)
     s.snapWait = Math.max(0, s.snapWait - past)
-    s.hold = Math.max(0, s.hold - past)
     const height = sim.airTop - sim.airFrom
     const styling = sim.grab !== null || sim.flip !== null || sim.body !== null || sim.act !== null
     if (
@@ -458,19 +445,19 @@ const Game = ({
       styling &&
       height > feel.slowTopFrom &&
       Math.abs(sim.v.z) < 14 &&
-      sim.toLand > (feel.classic !== 0 ? 0.55 : 0.35) &&
+      sim.toLand > 0.35 &&
       s.slowWait === 0
     ) {
       s.slowFor = 0.55
       s.slowWait = 9
       rig.punch = 1
       if (s.snapWait === 0) {
-        s.snap = 'top'
+        s.snap = true
       }
     }
     const target = sim.mode === 'bail' && sim.bailTime < 0.7 ? feel.slowBail : s.slowFor > 0 ? feel.slowTop : 1
     s.slow = MathUtils.lerp(s.slow, target, 1 - Math.exp(-past * (target < s.slow ? 16 : 7)))
-    const running = !real.frozen && s.hold === 0 && !flying && phase !== 'over' && !posing && !paused
+    const running = !real.frozen && !flying && phase !== 'over' && !posing && !paused
     const robot = auto || (phase === 'title' && !posing)
     const step = (at: number) => {
       const input = script.play ? script.play(real) : robot ? bot.input() : keys.line.read(at)
@@ -502,7 +489,7 @@ const Game = ({
       }
       view.blend(bench.held ? 1 : clock.alpha)
       // Nothing done in a menu is a trick.
-      if (!running && s.hold === 0) {
+      if (!running) {
         keys.line.clear(keys.state())
       }
     }
@@ -527,7 +514,7 @@ const Game = ({
     if (running) {
       marks.update(sim)
       trail.update(sim, skater.board.position)
-      if (sim.mode === 'grind' && !sim.lip && (feel.classic !== 0 || sim.modeTime > 0.07)) {
+      if (sim.mode === 'grind' && !sim.lip && sim.modeTime > 0.07) {
         for (let i = 0; i < 8; i++) {
           a.copy(sim.p).addScaledVector(sim.nose, rnd(1.6))
           b.copy(sim.v).multiplyScalar(-0.25 - Math.random() * 0.5)
@@ -564,7 +551,7 @@ const Game = ({
           { life: 0.5, size: 0.14, gravity: RISE },
         )
       }
-      if (sim.mode === 'ride' && speed > (feel.classic !== 0 ? 55 : 32) && Math.random() < 0.5) {
+      if (sim.mode === 'ride' && speed > 32 && Math.random() < 0.5) {
         pool.emit(a.copy(sim.p).addScaledVector(sim.nose, -2), b.set(rnd(6), rnd(6), 4), '#e8dccb', {
           life: 0.35,
           size: 0.1,
@@ -626,7 +613,7 @@ const Game = ({
         }
       }
       if (e.type === 'land') {
-        rig.shake = Math.max(rig.shake, feel.classic !== 0 ? e.impact * 0.7 : e.impact ** 2 * 1.6)
+        rig.shake = Math.max(rig.shake, e.impact ** 2 * 1.6)
         for (let i = 0; i < 10 + e.impact * 24; i++) {
           a.copy(sim.p).addScaledVector(sim.up, 0.2)
           b.set(rnd(17), rnd(17), rnd(17)).addScaledVector(sim.up, 7).addScaledVector(sim.v, 0.25)
@@ -676,15 +663,13 @@ const Game = ({
       } else if (e.type === 'act') {
         rig.punch = 1
         s.slowFor = Math.max(s.slowFor, 0.25)
-        s.snap = 'act'
+        s.snap = true
       } else if (e.type === 'gap') {
         rig.punch = Math.max(rig.punch, 0.7)
         hype.current = 1
       } else if (e.type === 'quality' && !e.good && playing) {
         // That was close. Time keeps its pace, though: the next trick is already on its way.
-        if (feel.classic !== 0) {
-          s.slowFor = Math.max(s.slowFor, 0.22)
-        }
+
         rig.punch = Math.max(rig.punch, 0.6)
       } else if (e.type === 'bank') {
         hype.current = Math.max(hype.current, Math.min(1.3, e.points / 9000))
@@ -889,8 +874,7 @@ const Game = ({
     if (!s.snap || s.photos.length > 11) {
       return
     }
-    const why = s.snap
-    s.snap = ''
+    s.snap = false
     s.snapWait = 14
     const { width: W, height: H } = gl.domElement
     // Crop to the skater.
@@ -900,9 +884,7 @@ const Game = ({
     const caption = say(
       named([sim.grab?.name, sim.flip?.name, sim.body?.name, sim.tricks[sim.tricks.length - 1]?.name]) ?? 'Air',
     )
-    if (feel.classic !== 0) {
-      s.hold = why === 'top' ? 0.09 : 0.06
-    }
+
     const { photos: list } = s
     void photos
       .shoot(
@@ -1040,8 +1022,6 @@ const Skate = ({
   const setPaused = useCallback((on: boolean) => setPausedIn(on ? phase : null), [phase])
   const [tuner, setTuner] = useState(() => params().get('tune') === '1')
   const [, redraw] = useReducer((n: number) => n + 1, 0)
-  // The Old preset draws a different skater, so changing it remounts the game.
-  const classic = useSyncExternalStore(watchTuning, () => feel.classic)
   useEffect(() => controls.attach(), [controls])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) =>
@@ -1072,7 +1052,6 @@ const Skate = ({
         gl={{ alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' }}
       >
         <Game
-          key={classic}
           site={site}
           open={open}
           onProgress={onProgress}

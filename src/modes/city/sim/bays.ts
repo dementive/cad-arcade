@@ -67,7 +67,7 @@ export const work = (sim: Cars, p: ParkingPlace, v: Footprint): Moves | null => 
   return v.kind === 'car' || v.kind === 'bike' ? first : null
 }
 
-export const path = (sim: Cars, p: ParkingPlace, v: Footprint, back: number, tight: number): Moves | null => {
+const path = (sim: Cars, p: ParkingPlace, v: Footprint, back: number, tight: number): Moves | null => {
   const { M, net } = sim
   const l = net.lanes[p.lane]
   if (!l || l.turn) {

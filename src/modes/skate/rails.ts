@@ -325,7 +325,7 @@ export const findLips = (field: Field, heights: Float32Array, rails: Array<Rail>
       if (length < (closed ? 26 : 7.5)) {
         continue
       }
-      found.push({ id: 0, points, at: steps, length, closed, z: top, name: '', traced: true })
+      found.push({ id: 0, points, at: steps, length, closed, z: top, name: '' })
     }
   }
   return found

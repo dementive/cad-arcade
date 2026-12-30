@@ -69,7 +69,6 @@ interface Plan {
 export class Flight {
   /** Every half unit of the way, from the touchdown on. */
   way: Array<Pose> = []
-  length = 0
   /** Once round, in seconds. */
   time = 0
   /** How much room there is everywhere, beyond what there should be. Less than nothing is too close. */
@@ -320,7 +319,7 @@ export class Flight {
 }
 
 /** Where a point of the aeroplane is in the world. */
-export const place = (p: Pose, u: number, v: number, w: number): [number, number, number] => {
+const place = (p: Pose, u: number, v: number, w: number): [number, number, number] => {
   const [cb, sb, cp, sp, cy, sy] = [
     Math.cos(p.bank),
     Math.sin(p.bank),

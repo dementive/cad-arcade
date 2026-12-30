@@ -194,8 +194,6 @@ export class Forest {
   standing(): { trees: ReadonlyArray<{ kind: string }>; table: Float32Array | undefined } {
     return { trees: this.trees, table: this.own === undefined ? undefined : this.table }
   }
-  /** How many squares and trees were drawn last time. */
-  drawn = { squares: 0, near: 0, far: 0 }
   private readonly asked = new Set<KindName>()
   /** Raises the plants beside the page, from the first kit on. */
   private helper?: Worker | undefined
@@ -701,7 +699,7 @@ export class Forest {
       next[i] = heads[b]!
       heads[b] = i
     }
-    let [count, squares, trunks] = [0, 0, 0]
+    let count = 0
     let [pick, more] = [this.pickData, this.moreData]
     for (let b = 0; b < 96; b++) {
       for (let i = heads[b]!; i >= 0; i = next[i]!) {
@@ -719,7 +717,6 @@ export class Forest {
         if (near <= 0) {
           continue
         }
-        trunks++
         const [keep, grown] = thinned(plant, high)
         const lo = stout(plant, high)
         const leaves = Math.ceil(plant.leaves * keep)
@@ -740,7 +737,6 @@ export class Forest {
             pick[p + 3] = keep
             more[count * 2] = near
             more[count++ * 2 + 1] = grown
-            squares += Math.min(LOT, some - q)
           }
         }
       }
@@ -758,7 +754,6 @@ export class Forest {
     far.geometry.instanceCount = away
     near.visible = count > 0
     far.visible = away > 0
-    this.drawn = { squares, near: trunks, far: away }
   }
   dispose() {
     this.helper?.terminate()

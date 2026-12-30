@@ -136,7 +136,7 @@ const hex = (v: RGB) =>
     .join('')}`
 const inkOf = (l: number) => (l > 0.66 ? '#10141f' : '#ffffff')
 
-export const YOUR_BLUE = '#2489ff'
+const YOUR_BLUE = '#2489ff'
 /** Everything but blue: that is you, and nobody else. */
 const PAINTS: Array<RGB> = []
 for (let h = 0; h < 360; h += 20) {

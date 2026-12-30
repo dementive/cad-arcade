@@ -17,7 +17,6 @@ import type { Uniforms } from '../render/shaders'
 import { NOISE, relight } from '../render/shade'
 import { SOIL, type SoilUniforms } from '../biomes/soil'
 import { inside } from './skylight'
-export { glowMap } from './skylight'
 
 /** What a plate is made of, read off its colour, and the colour it really gets. */
 const KNOWN: Record<string, [number, string]> = {

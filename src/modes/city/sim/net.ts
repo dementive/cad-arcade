@@ -2,7 +2,7 @@
 import { must } from '../../../core/must.ts'
 import { atOnce, type Steps } from '../plan/pace.ts'
 import type { DriveLane, Junction, StreetMap, WalkLink } from '../streets/streetmap.ts'
-import { clamp, hash, Heap, type Point, point, Track } from './geom.ts'
+import { hash, Heap, type Point, point, Track } from './geom.ts'
 
 /** A stretch of one turn that another turn touches: [a0, a1] on mine, [b0, b1] on the other. */
 interface Zone {
@@ -724,4 +724,3 @@ export class Net {
     return !!this.walks[link] && !((this.town[must(this.nodeOf.get(this.walks[link].link.a))] ?? 0) === 0)
   }
 }
-export { clamp }

@@ -44,7 +44,6 @@ export interface ShopFeature {
   /** No radius where a round tool would need one. */
   sharp: boolean
   ballOnly: boolean
-  edgeBreak: boolean
   /** Which operations of the plan cut it, as places in `shop.ops`. */
   ops: Array<number>
 }
@@ -61,7 +60,6 @@ export interface Op {
   feed?: number | undefined
   /** Sideways and down per pass, mm. */
   stepover?: number | undefined
-  stepdown?: number | undefined
   features: Array<ShopFeature>
 }
 
@@ -147,7 +145,6 @@ export const buildShop = (analysis: SavedAnalysis, plan: SavedPlan | null, toPla
       threaded: Boolean(facts.threading),
       sharp: Boolean(three.hasSharpCorner),
       ballOnly: Boolean(three.useOnlyBallToolsForFinish),
-      edgeBreak: Boolean(three.isEdgeBreak),
       ops: [],
     }
   })
@@ -172,7 +169,6 @@ export const buildShop = (analysis: SavedAnalysis, plan: SavedPlan | null, toPla
         speed: a.feedSpeed?.spindleSpeed,
         feed: a.feedSpeed?.cuttingFeedRate,
         stepover: a.feedSpeed?.stepover,
-        stepdown: a.feedSpeed?.stepdown,
         features: a.featureTags.flatMap((t) => byTag.get(t) ?? []),
       }
       for (const f of op.features) {

@@ -57,7 +57,6 @@ export const lump = (
   lean = 0,
   detail = 1,
 ) => paint(new IcosahedronGeometry(0.5, detail).scale(l, w, h).rotateY(-lean).translate(x, y, z), color, code)
-export { bar } from '../render/models'
 
 /** Shapes made once for the whole part. */
 export type Frames = Map<string, Frame>

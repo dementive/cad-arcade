@@ -50,14 +50,14 @@ export class Bot {
   private lost = 0
   private wander: { left: number; x: number; down: boolean } | null = null
   private still = { dug: 0, x: 0, y: 0, time: 0 }
+  /** Nothing left to dig: see scripts/stock-check.mjs. */
+  done = false
   private straight = false
   private best = Infinity
   /** What did not work before, in seconds of extra cost. */
   readonly avoid: Map<number, number>
   private readonly cost = new Float32Array(W * H)
   private readonly from = new Int32Array(W * H)
-  /** For the report. */
-  done = false
   private tries = 0
   log = {
     replans: 0,

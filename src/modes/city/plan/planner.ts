@@ -1580,7 +1580,6 @@ export function* build(m: Mayor, r: Region, opts: { finds: number }): Steps {
       .sort((p, q) => p.d - q.d)[0]
     if (near && near.d < 15) {
       near.c.kind = 'zebra'
-      near.c.rail.more.marked = true
     }
   }
   // People who are only out for a stroll.

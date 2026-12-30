@@ -53,10 +53,8 @@ export class Kit {
   readonly own: Array<Material | Texture> = []
   readonly moves: Array<(m: Mood) => void> = []
   readonly hue: string
-  readonly tier: Tier
   constructor(hue: string, tier: Tier) {
     this.hue = hue
-    this.tier = tier
     this.root.add(this.head)
     this.head.add(this.muzzle)
     // A turned foot that goes a little into the metal, so it sits on round faces too.

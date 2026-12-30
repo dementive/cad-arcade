@@ -1,7 +1,7 @@
 // What a saved Toolpath API result keeps: only what the games read. Ids, versions, links and dates are left out,
 // so the built-in parts and the results saved from the API have one shape and a result says nothing about who made it.
 
-export interface Vec {
+interface Vec {
   x: number
   y: number
   z: number

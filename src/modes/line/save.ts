@@ -15,8 +15,7 @@ export interface Progress {
   /** The map somebody chose last. */
   level: Level
 }
-/** Parts had one map once: what was won there counts for the one in the middle. */
-export const bestOf = (part: string, level: Level) => (level === 'medium' ? part : `${part}#${level}`)
+export const bestOf = (part: string, level: Level) => `${part}#${level}`
 const fresh = (): Progress => ({ stars: 0, bought: [], best: {}, games: 0, level: 'medium' })
 const num = (v: unknown, most = 1e6) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(most, Math.max(0, Math.floor(v))) : 0

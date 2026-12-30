@@ -7,7 +7,7 @@ import { raycast } from '../../../core/surface'
 import type { ShopFeature } from '../../../core/shop'
 import type { Patch } from '../streets/survey'
 
-export type Kind =
+type Kind =
   | 'top'
   | 'ledge'
   | 'pocket'

@@ -2,7 +2,6 @@
 //   PORT=5330 node scripts/city-check.mjs [part,part|all] [-v] [-land]
 // -v shows the first few of each, -land looks at the biomes only.
 // JSON=file keeps all of them.
-// A city without a `level.map` (before the street map) is measured from its old road net, as far as that goes.
 import { writeFileSync } from 'node:fs'
 import { BUILT_IN, base, chrome } from './lib/page.mjs'
 const which = process.argv[2] ?? 'all'
@@ -106,7 +105,7 @@ function measure(onlyLand) {
   const t = window.__city.world.top
   const f = t.field
   const map = t.map
-  const M = map?.metre ?? 0.2
+  const M = map.metre
   const bad = {}
   const no = (k, ...what) => (bad[k] ??= []).push(what.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)))
   const rule = (...ks) => ks.forEach((k) => (bad[k] ??= []))
@@ -1058,12 +1057,12 @@ function measure(onlyLand) {
       }
     }
     for (const [kind, list] of [
-      ['walk', map?.walks ?? []],
-      ['lane', map?.lanes ?? []],
-      ['track', map?.rails ?? []],
+      ['walk', map.walks],
+      ['lane', map.lanes],
+      ['track', map.rails],
     ]) {
       for (const r of list) {
-        if (r.tunnel || !r.path || map.roads?.some((q) => q.id === r.road && q.tunnel)) {
+        if (r.tunnel || !r.path || map.roads.some((q) => q.id === r.road && q.tunnel)) {
           continue
         }
         const { pts } = r.path
@@ -1220,95 +1219,6 @@ function measure(onlyLand) {
     'too steep',
     'crossings not square',
   )
-  if (!map) {
-    // ---- the old net
-    const net = t.net
-    const on = new Set()
-    for (const e of net.edges) {
-      strip(
-        e.path.map(([x, y], i) => [x, y, e.zs[i]]),
-        e.half - 0.02,
-        'building on road',
-        on,
-      )
-    }
-    const joints = net.nodes.filter((n) => n.degree > 2)
-    joints.forEach((a, i) =>
-      joints.slice(i + 1).forEach((b) => {
-        if (Math.abs(a.z - b.z) < 0.5 && hyp(a.x - b.x, a.y - b.y) < 38 * M) {
-          no('junctions too close', a.x, a.y, hyp(a.x - b.x, a.y - b.y) / M)
-        }
-      }),
-    )
-    for (const n of joints) {
-      if (n.degree > 4) {
-        no('more than 4 arms', n.x, n.y, n.degree)
-      }
-      const g = n.out
-        .map((l) => {
-          const e = l.edge
-          const p = l.from === e.a ? e.path : [...e.path].reverse()
-          const q = p[Math.min(4, p.length - 1)]
-          return Math.atan2(q[1] - p[0][1], q[0] - p[0][0])
-        })
-        .sort((a, b) => a - b)
-      if (g.some((a, i) => (g[(i + 1) % g.length] - a + 6.2832) % 6.2832 < 1.03)) {
-        no('sharp junctions', n.x, n.y)
-      }
-    }
-    for (const e of net.edges) {
-      const roads = Math.min(net.nodes[e.a].degree, net.nodes[e.b].degree)
-      if (e.length < 12 * M || (roads === 1 && e.length < 30 * M)) {
-        no('stub streets', e.path[0][0], e.path[0][1], e.length / M)
-      }
-      let [tight, steep] = [false, 0]
-      for (let i = 2; i < e.path.length - 2; i++) {
-        const [a, b, c] = [e.path[i - 2], e.path[i], e.path[i + 2]]
-        const [u, v] = [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(c[1] - b[1], c[0] - b[0])]
-        const turn = Math.abs(((v - u + 9.4248) % 6.2832) - 3.1416)
-        if (turn > 0.05 && hyp(c[0] - a[0], c[1] - a[1]) / 2 / turn < 7 * M) {
-          tight = true
-        }
-        steep = Math.max(
-          steep,
-          Math.abs(e.zs[i + 2] - e.zs[i - 2]) / (hyp(b[0] - a[0], b[1] - a[1]) + hyp(c[0] - b[0], c[1] - b[1])),
-        )
-      }
-      if (tight) {
-        no('bend too tight', e.path[0][0], e.path[0][1])
-      }
-      if (steep > 0.145) {
-        no('too steep', e.name, steep)
-      }
-      // A zebra was painted 0.98 from every node, square to the first bit of road, whatever the junction looked like.
-      for (const [node, p] of [
-        [e.a, e.path],
-        [e.b, [...e.path].reverse()],
-      ]) {
-        if (net.nodes[node].degree > 2 && e.length > 3) {
-          const q = p[Math.min(3, p.length - 1)]
-          const a = Math.atan2(q[1] - p[0][1], q[0] - p[0][0])
-          if (
-            net.nodes[node].out.some((l) => {
-              if (l.edge === e) {
-                return false
-              }
-              const r = l.from === l.edge.a ? l.edge.path : [...l.edge.path].reverse()
-              const v = r[Math.min(4, r.length - 1)]
-              const d = Math.abs(((Math.atan2(v[1] - r[0][1], v[0] - r[0][0]) - a + 9.4248) % 6.2832) - 3.1416)
-              return d < 1.03
-            })
-          ) {
-            no('crossings not square', p[0][0], p[0][1])
-          }
-        }
-      }
-    }
-    return {
-      bad,
-      has: { junctions: joints.length, streets: net.edges.length, buildings: solid.length, finds: t.finds.length },
-    }
-  }
   // ---- the map
   const at = (p, s) => {
     let i = 1
@@ -1326,7 +1236,7 @@ function measure(onlyLand) {
       dy: (b[1] - a[1]) / l,
     }
   }
-  const road = (l) => map.roads?.[l.road]
+  const road = (l) => map.roads[l.road]
   const { lanes, junctions, walkNodes, walks } = map
   rule(
     'lane on a pavement',
@@ -1562,7 +1472,7 @@ function measure(onlyLand) {
     if (w.tunnel || w.hung || ['stairs', 'lift', 'bridge', 'platform'].includes(w.kind)) {
       continue
     }
-    const over = map.roads?.find((r) => r.bridge && r.name === w.street)
+    const over = map.roads.find((r) => r.bridge && r.name === w.street)
     for (let s = 0; s <= w.path.length; s += 0.35) {
       const o = at(w.path, s)
       const h = f.heightAt(o.x, o.y)

@@ -46,7 +46,6 @@ interface Chunk {
   far: Mesh | null
   shade: Mesh | null
   ball: Sphere
-  stale: boolean
 }
 interface Dying {
   mesh: Mesh
@@ -693,7 +692,6 @@ export class Town {
           far: null,
           shade: null,
           ball: new Sphere(),
-          stale: false,
         }),
       )
     const [fine, coarse] = [new Clay(), new Clay()]

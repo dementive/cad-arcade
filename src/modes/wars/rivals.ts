@@ -34,7 +34,6 @@ const TASTE: Style = { mix: [1, 1, 1], save: 0.5, wave: 0, guns: [], counter: 0.
 export interface Rival {
   id: string
   name: string
-  boss: string
   color: string
   dark: string
   /** Whose picture goes on the card. */
@@ -46,7 +45,6 @@ export interface Rival {
   style: Style
   /** Bought between battles, like yours. */
   up: Partial<Upgrades>
-  hello: string
   shouts: Array<string>
   won: Array<string>
   lost: Array<string>
@@ -57,7 +55,6 @@ export const RIVALS: Array<Rival> = [
     id: 'dave',
     face: 'apprentice',
     name: 'Dave’s Garage',
-    boss: 'Dave',
     color: '#e2553d',
     dark: '#8c2a1d',
     habit: 'One guy at a time. Buys every age second-hand, after you.',
@@ -65,7 +62,6 @@ export const RIVALS: Array<Rival> = [
     tip: 'He sends singles. Two at once beats one, twice.',
     style: { ...TASTE, mix: [5, 1, 0.5], save: 0.42, counter: 0, special: 7, gap: 2.7, after: 270 },
     up: {},
-    hello: 'Dave says he can do it cheaper. Dave has not seen the drawing.',
     shouts: [
       'Hold it with your hand, it is fine!',
       'I have a buddy with a lathe!',
@@ -79,7 +75,6 @@ export const RIVALS: Array<Rival> = [
     id: 'bidder',
     face: 'button',
     name: 'Lowest Bidder LLC',
-    boss: 'Purchasing',
     color: '#f0892b',
     dark: '#93480d',
     habit: 'Crowds of the cheapest. Always.',
@@ -87,7 +82,6 @@ export const RIVALS: Array<Rival> = [
     tip: 'A crowd of cheap people is what a big hammer is for.',
     style: { ...TASTE, mix: [9, 0.7, 0.3], save: 0.45, wave: 5, counter: 0, special: 5 },
     up: { income: 1 },
-    hello: 'They quoted before they opened the file.',
     shouts: [
       'More people! Cheaper ones!',
       'Material? What material?',
@@ -101,7 +95,6 @@ export const RIVALS: Array<Rival> = [
     id: 'union',
     face: 'handwheel',
     name: 'Local 404',
-    boss: 'The Steward',
     color: '#d93a6a',
     dark: '#7f1739',
     habit: 'Everybody together, between tea breaks.',
@@ -118,7 +111,6 @@ export const RIVALS: Array<Rival> = [
       breaks: [46, 13],
     },
     up: { walls: 1 },
-    hello: 'They are in a meeting about whether to fight you.',
     shouts: ['Tools down! ... Tools up!', 'That is not in my job description!', 'All out!', 'Kettle is on!'],
     won: ['Motion carried. Your shop is now the canteen.'],
     lost: ['A strongly worded letter is on its way.'],
@@ -127,7 +119,6 @@ export const RIVALS: Array<Rival> = [
     id: 'reach',
     face: 'probe',
     name: 'Long Reach Tooling',
-    boss: '12xD Dan',
     color: '#c94bd0',
     dark: '#6b1d74',
     habit: 'Stays far away and throws.',
@@ -144,7 +135,6 @@ export const RIVALS: Array<Rival> = [
       special: 5,
     },
     up: { walls: 1, twists: ['oilcan'] },
-    hello: 'Their shortest tool is 200 mm. It is the drill for the short holes.',
     shouts: ['More stickout!', 'Do not get close to it!', 'It is supposed to sing!', 'Tap it, it will stop!'],
     won: ['Hit from 12 diameters away. With taper.'],
     lost: ['Snapped at the shank. Everybody saw it coming.'],
@@ -153,7 +143,6 @@ export const RIVALS: Array<Rival> = [
     id: 'iso',
     face: 'oilcan',
     name: 'ISO 9001 & Sons',
-    boss: 'The Auditor',
     color: '#c9a227',
     dark: '#6e5610',
     habit: 'Builds everything first, then comes.',
@@ -175,7 +164,6 @@ export const RIVALS: Array<Rival> = [
       special: 5,
     },
     up: { income: 2, walls: 1, start: 2, twists: ['oldhand', 'oilcan'] },
-    hello: 'Before the battle: form 27-B, in three copies.',
     shouts: ['Is that calibrated?', 'Where is your traveler?', 'Sign here before the attack!', 'That is a finding!'],
     won: ['Major nonconformance: you.'],
     lost: ['Certificate withdrawn. The frame was nice.'],
@@ -184,7 +172,6 @@ export const RIVALS: Array<Rival> = [
     id: 'heavy',
     face: 'oldhand',
     name: 'Heavy Cuts Inc.',
-    boss: 'Big Marge',
     color: '#b8433a',
     dark: '#5a1712',
     habit: 'Saves up for the biggest thing going.',
@@ -192,7 +179,6 @@ export const RIVALS: Array<Rival> = [
     tip: 'Heavy, slow, and nobody can duck. Throw things.',
     style: { ...TASTE, mix: [1.1, 0.4, 6], save: 0.55, guns: [['splash', 90]], counter: 0.05, special: 4 },
     up: { income: 2, walls: 2, twists: ['oldhand', 'kneemill'] },
-    hello: 'Ten millimeters deep, full width, no questions.',
     shouts: ['DEEPER!', 'Who said finishing pass?', 'Lean on it!', 'That noise is NORMAL!'],
     won: ['They took it all off in one pass. Including you.'],
     lost: ['Spindle load 180%. Then silence.'],
@@ -201,7 +187,6 @@ export const RIVALS: Array<Rival> = [
     id: 'aero',
     face: 'programmer',
     name: 'Chase Aerospace',
-    boss: 'The Roadmap',
     color: '#e06a9b',
     dark: '#84304f',
     habit: 'Runs for the next age, thin in between.',
@@ -220,7 +205,6 @@ export const RIVALS: Array<Rival> = [
       special: 4,
     },
     up: { income: 3, start: 2, twists: ['programmer', 'vmc'] },
-    hello: 'They already have a slide about beating you.',
     shouts: ['Phase two!', 'It simulated beautifully!', 'We pivot at dawn!', 'Titanium! Everything titanium!'],
     won: ['You have been disrupted.'],
     lost: ['Out of runway. Lovely slides.'],
@@ -229,7 +213,6 @@ export const RIVALS: Array<Rival> = [
     id: 'oem',
     face: 'cell',
     name: 'The OEM',
-    boss: 'Vendor Portal',
     color: '#7a4fd0',
     dark: '#35206b',
     habit: 'Answers exactly what you send.',
@@ -250,7 +233,6 @@ export const RIVALS: Array<Rival> = [
       special: 6,
     },
     up: { income: 3, walls: 2, start: 2, twists: ['apprentice', 'coolant', 'trunnion', 'cobot', 'cell'] },
-    hello: 'Your account manager has been replaced by a form.',
     shouts: ['Your password has expired.', 'Please re-submit in PDF/A.', 'We need it 5% cheaper.', 'Ticket closed.'],
     won: ['Your quote has been declined. No reason was given.'],
     lost: ['The portal is down for maintenance. For good.'],
@@ -294,7 +276,6 @@ const merged = (n: number): Rival => {
         .filter((_, i) => (i * 7 + n) % 15 < 4 + n),
     },
     shouts: [...a.shouts, ...b.shouts],
-    hello: 'They merged. Nobody was asked.',
   }
 }
 export const rivalAt = (rung: number) => (rung < RIVALS.length ? RIVALS[rung]! : merged(rung - RIVALS.length))
@@ -334,8 +315,6 @@ export class Brain {
   private out = false
   private gone = 0
   private last = -9
-  /** Says what it is doing, for the checks. */
-  mood = ''
   readonly sim: Sim
   readonly team: 0 | 1
   readonly style: Style
@@ -388,7 +367,6 @@ export class Brain {
       return
     }
     if (style.breaks && sim.time % style.breaks[0] > style.breaks[0] - style.breaks[1] && !danger) {
-      this.mood = 'tea'
       return
     }
 
@@ -405,7 +383,6 @@ export class Brain {
       }
       // Puts money aside, more the closer it is, unless somebody is at the door.
       if (!danger && me.money < sim.toll(team) && (style.save >= 1 || a > b * (1.25 - style.save))) {
-        this.mood = 'saving'
         return
       }
     }
@@ -494,7 +471,6 @@ export class Brain {
   private orders(a: number, b: number, near: number) {
     const { sim, team, style } = this
     if (style.camp !== undefined && style.camp !== 0 && sim.time < style.camp) {
-      this.mood = 'camping'
       const x = sim.sides[team]
       if (x.order === 'attack' && a > 1 && sim.front(team) > 44) {
         sim.order(team, 'hold')

@@ -499,7 +499,6 @@ interface Flyer {
   left: number
   light: number
   early: boolean
-  mouth: number
   height: number
 }
 
@@ -601,7 +600,6 @@ export const balloonfest: Event = {
         light: 0,
         left: k < 6 ? 3.5 + h.rng.next() * 1.5 : 0,
         early: k < 6,
-        mouth: b.mouth,
         height: b.height,
       })
       if (k === 0) {

@@ -5,7 +5,6 @@ import { Quaternion, Vector3 } from 'three'
 import type { Rng } from '../streets/grid'
 import { BLOCKS, type Kit, lamp, MATTE, PLANKS, RIBS, SMOOTH } from '../render/kit'
 import { TAU } from '../sim/geom'
-const Y = new Vector3(0, 1, 0)
 const tip = (a: number, by: number) => new Quaternion().setFromAxisAngle(new Vector3(-Math.sin(a), Math.cos(a), 0), by)
 const start = (k: Kit, x: number, y: number, z: number, rng: Rng) => k.at(x, y, z, rng.range(0, TAU), rng.next())
 
@@ -33,46 +32,11 @@ export const birch = (k: Kit, x: number, y: number, z: number, s: number, rng: R
   start(k, x, y, z, rng).plant('birch', 0, 0, 0, s * 1.4, rng.pick(['#8fa548', '#a8ab45', '#b9a83f', '#c9a13a']), {
     bark: '#ece8dc',
   })
-export const blossom = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('cherry', 0, 0, 0, s * 1.05, '#7d6a3e', {
-    second: rng.pick(['#f0b2c8', '#f4c6d4', '#f7dbe3', '#ea9fbc']),
-    bark: '#4d3a35',
-  })
-/** Flat on top, bare below. */
-export const acacia = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('acacia', 0, 0, 0, s * 1.05, rng.pick(['#7f8c3e', '#8a8f45', '#6f8038']), {
-    bark: '#6d5540',
-  })
-export const palm = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('coconut', 0, 0, 0, s * 1.35, rng.pick(['#64863c', '#587c38', '#728f42']), {
-    second: '#a98d58',
-    bark: '#9a8a74',
-  })
-/** A tall one out of the jungle: roots like fins, a bare trunk, and all its leaves at the top. */
-export const kapok = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('kapok', 0, 0, 0, s * 1.55, rng.pick(['#2f6b34', '#3b7a38', '#28592f']), {
-    bark: '#9c917c',
-  })
-/** Stands in the water on its own legs. */
-export const mangrove = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('mangrove', 0, 0, -0.06, s * 1.1, rng.pick(['#4d7a3a', '#5a8240', '#436c38']), {
-    bark: '#7a6450',
-  })
 /** Hangs its hair in the water. */
 export const willow = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
   start(k, x, y, z, rng).plant('willow', 0, 0, 0, s * 1.2, rng.pick(['#93a650', '#86a04c', '#a0ad58']), {
     bark: '#6a5742',
   })
-export const saguaro = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) =>
-  start(k, x, y, z, rng).plant('saguaro', 0, 0, 0, s * 1.05, '#5a7a48', {
-    bark: rng.pick(['#5f8450', '#6b8e58', '#567a4c']),
-    wide: 1.1,
-  })
-export const barrel = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) => {
-  start(k, x, y, z, rng)
-    .put('ball', 0, 0, s * 0.4, s, s, s, '#5f8a4c', RIBS)
-    .put('bloom', 0, 0, s * 0.72, s * 0.5, s * 0.5, s * 0.26, rng.pick(['#e0567c', '#f0b440', '#e8743c']))
-}
 const ROCKS = ['#8f8c84', '#9c978c', '#7e7b75']
 export const rock = (
   k: Kit,
@@ -131,42 +95,6 @@ export const flowers = (k: Kit, x: number, y: number, z: number, s: number, rng:
     second: c,
     bark: '#d8a020',
   })
-}
-export const toadstool = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) => {
-  start(k, x, y, z, rng)
-  for (const [px, py, q] of [
-    [0, 0, 1],
-    [0.6, 0.3, 0.6],
-    [-0.3, 0.6, 0.45],
-  ] as const) {
-    k.put('cyl', px * s, py * s, -0.03, s * 0.2 * q, s * 0.2 * q, s * 0.5 * q + 0.03, '#efe6d2').put(
-      'dome',
-      px * s,
-      py * s,
-      s * 0.42 * q,
-      s * 0.75 * q,
-      s * 0.75 * q,
-      s * 0.7 * q,
-      '#c0392b',
-    )
-  }
-}
-export const log = (k: Kit, x: number, y: number, z: number, s: number, rng: Rng) => {
-  start(k, x, y, z, rng)
-    .put(
-      'cyl',
-      -s * 0.5,
-      0,
-      s * 0.09,
-      s * 0.22,
-      s * 0.22,
-      s,
-      '#6a5340',
-      MATTE,
-      new Quaternion().setFromAxisAngle(Y, Math.PI / 2),
-    )
-    .put('leaf', 0, 0, s * 0.1, s * 0.5, s * 0.22, s * 0.14, '#6c8a44')
-    .plant('fern', s * 0.3, s * 0.1, -0.02, s * 0.3, '#5f8a3e')
 }
 export const lilies = (k: Kit, x: number, y: number, z: number, rng: Rng) => {
   start(k, x, y, z, rng)

@@ -145,16 +145,15 @@ Built with React, three.js and `@toolpath/viewer`. Run `pnpm install` and `pnpm 
 A mode is `src/modes/<id>/index.tsx` with a default export taking `{ part }`, listed in `src/modes/index.ts`.
 It fills the page (`position: absolute; inset: 0`). The app draws a Back button top left and a mute button top right.
 
-| In `src/core`          | Contents                                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| `part.ts`              | `Part`: geometry, BVH, regions and features (`model`), bounds. Millimeters, Z up                     |
-| `surface.ts`           | `closest`, `raycast`, and `SurfaceWalker`: sticks to the part, wraps over edges, climbs walls, jumps |
-| `voxels.ts`            | `voxelize(part, cell)`: the solid as a grid. 1 mm takes about 50 ms                                  |
-| `PartBody.tsx`         | The part as a lit mesh with CAD edges, for a mode with its own Canvas                                |
-| `Particles.tsx`        | `useParticles` and `<Particles>`: sparks, splashes, dust                                             |
-| `input.ts`, `sound.ts` | `useKeys`; `blip`, `noise`, `audio()`                                                                |
-| `host.ts`              | Receives a part from the page that opened the arcade (`public/cad-arcade.user.js`)                   |
-| `Demo.tsx`             | Minimal example mode                                                                                 |
+| In `src/core`          | Contents                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `part.ts`              | `Part`: geometry, BVH, regions and features (`model`), bounds. Millimeters, Z up   |
+| `surface.ts`           | `closest`, `raycast`: the nearest point of the part, and what a ray hits           |
+| `voxels.ts`            | `voxelize(part, cell)`: the solid as a grid. 1 mm takes about 50 ms                |
+| `PartBody.tsx`         | The part as a lit mesh with CAD edges, for a mode with its own Canvas              |
+| `Particles.tsx`        | `useParticles` and `<Particles>`: sparks, splashes, dust                           |
+| `input.ts`, `sound.ts` | `useKeys`; `blip`, `noise`, `audio()`                                              |
+| `host.ts`              | Receives a part from the page that opened the arcade (`public/cad-arcade.user.js`) |
 
 Set `window.__arcade` to JSON each frame and `scripts/shot.mjs` prints it with each screenshot:
 

@@ -1,4 +1,7 @@
 // What is kept between visits: level, crowd and the records on each part.
+
+import { isRecord } from '../../core/must'
+
 /** How it has gone on one part. */
 interface PartRecord {
   wins: number
@@ -14,26 +17,23 @@ interface Save {
 }
 const KEY = 'arcade.fit.save'
 const empty = (): Save => ({ level: 0, crowd: 1, parts: {} })
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
 
 const read = (): Save => {
   const save = empty()
   try {
     const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (!isRec(s)) {
+    if (!isRecord(s)) {
       return save
     }
     save.level = Math.min(2, Math.floor(num(s.level)))
-    if (typeof s.crowd === 'number') {
-      save.crowd = Math.min(2, Math.floor(num(s.crowd)))
-    }
-    for (const [id, r] of Object.entries(isRec(s.parts) ? s.parts : {})) {
-      if (!isRec(r)) {
+    save.crowd = Math.min(2, Math.floor(num(s.crowd)))
+    for (const [id, r] of Object.entries(isRecord(s.parts) ? s.parts : {})) {
+      if (!isRecord(r)) {
         continue
       }
       const best: Record<string, number> = {}
-      for (const [k, v] of Object.entries(isRec(r.best) ? r.best : {})) {
+      for (const [k, v] of Object.entries(isRecord(r.best) ? r.best : {})) {
         if (num(v) > 0) {
           best[k] = num(v)
         }

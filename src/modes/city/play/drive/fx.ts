@@ -105,9 +105,7 @@ export class Beacon {
   private readonly beam: Mesh<BufferGeometry, MeshBasicMaterial>
   private readonly tip: Mesh<CylinderGeometry, MeshBasicMaterial>
   private t = 0
-  readonly r: number
   constructor(color = '#ffb84d', r = 0.5) {
-    this.r = r
     const m = quick(
       new MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }),
     )

@@ -64,7 +64,6 @@ const featureOf = (f: SawFeature): ShopFeature => ({
   threaded: false,
   sharp: false,
   ballOnly: false,
-  edgeBreak: false,
   ops: [],
 })
 

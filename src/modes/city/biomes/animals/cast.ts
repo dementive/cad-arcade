@@ -156,11 +156,7 @@ export class Cast {
   private readonly rows: InstancedInterleavedBuffer
   private readonly data: Float32Array
   private any = false
-  readonly frames: ReadonlyMap<string, Frame>
-  readonly material: Material
   constructor(frames: ReadonlyMap<string, Frame>, material: Material, count: (id: string) => number) {
-    this.frames = frames
-    this.material = material
     const most = new Map([...frames.keys()].map((id) => [id, Math.max(1, count(id))]))
     this.data = new Float32Array([...most.values()].reduce((a, b) => a + b, 0) * 2 * ROW)
     const rows = new InstancedInterleavedBuffer(this.data, ROW)

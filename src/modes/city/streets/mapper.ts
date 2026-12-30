@@ -675,7 +675,7 @@ export class Mapper {
           ],
           'crossing',
           CROSSING,
-          { marked: signals },
+          {},
         )
         c.junction = signals ? j : -1
         const s = a.out ? out(a) : a.e.len - out(a)

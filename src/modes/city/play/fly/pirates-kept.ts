@@ -49,7 +49,6 @@ export interface Kept {
   downs: number
   won: boolean
   secs: number
-  hats: number
   /** The fastest through each narrow place. */ best: Record<string, number>
   board: Array<Bounty>
   heat: number
@@ -80,7 +79,6 @@ export const FRESH: Kept = {
   downs: 0,
   won: false,
   secs: 0,
-  hats: 0,
   best: {},
   board: [],
   heat: 0,

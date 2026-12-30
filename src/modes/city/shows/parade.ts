@@ -159,7 +159,6 @@ interface Spec {
 type Slot = Spec & { e: Posted; fix: number }
 const isSlot = (s: Spec): s is Slot => 'e' in s && 'fix' in s
 interface Balloon {
-  hd: number
   mesh: Mesh
   fl: M.Floater
   back: number
@@ -179,7 +178,6 @@ interface Truck {
   model: ReturnType<typeof M.queenFloat>
   g: number
   fire: number
-  cake: boolean
   queen: Spec | null
 }
 
@@ -434,7 +432,6 @@ export const parade: Event = {
       mesh.scale.setScalar(0)
       group.add(mesh)
       const b: Balloon = {
-        hd: 0,
         mesh,
         fl,
         back: balloonAt[i]!.at,
@@ -953,7 +950,6 @@ export const parade: Event = {
           }
           // Yaw, nod, roll.
           at(Math.min(L, Math.max(0, s)))
-          b.hd = Math.atan2(p_.dy, p_.dx)
           q_.setFromAxisAngle(
             Z,
             Math.atan2(p_.dy, p_.dx) + 0.1 * Math.sin(t * 0.45 + b.ph) + (b.rel !== 0 ? b.rel * 0.02 : 0),

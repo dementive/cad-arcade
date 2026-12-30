@@ -15,7 +15,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as B from '../biomes/kits/shapes'
 
-export const up = (g: BufferGeometry) => g.rotateX(Math.PI / 2)
+const up = (g: BufferGeometry) => g.rotateX(Math.PI / 2)
 const prism = () => {
   // A gable roof: ridge along x, footprint 1 x 1, height 1.
   const v = [
@@ -88,7 +88,7 @@ const gambrel = () => {
   ])
 }
 /** No underside: nobody ever sees it. */
-export const box = () => {
+const box = () => {
   const g = new BoxGeometry(1, 1, 1).translate(0, 0, 0.5)
   g.setIndex(Array.from(must(g.index, 'index').array).filter((_, i) => i < 30))
   g.clearGroups()

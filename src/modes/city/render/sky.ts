@@ -330,12 +330,8 @@ export class Sky {
   private readonly c = { a: new Color(), b: new Color() }
   hour = 0
   readonly u: Uniforms
-  readonly center: Vector3
-  readonly size: Vector3
-  constructor(u: Uniforms, center: Vector3, size: Vector3) {
+  constructor(u: Uniforms) {
     this.u = u
-    this.center = center
-    this.size = size
     const { own } = this
     const uniforms: Record<string, { value: unknown }> = {
       uAtmo: u.uAtmo,

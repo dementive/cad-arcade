@@ -234,7 +234,6 @@ const CASTS: Record<Kind, Array<Cast>> = {
   mist: [{ id: 'mist', veil: 0.4 }],
 }
 
-const every = Object.values(CASTS).flat()
 const NOBODY: Cast = { id: 'nobody' }
 const STORMS = new Set<Shape>(['anvil', 'mother'])
 
@@ -264,7 +263,6 @@ export class Stage {
   )
   private readonly turns = new Map<Kind, number>()
   private kind: Kind | null = null
-  private fixed: Cast | null = null
   private round = 0
   private age = 0
   private told = true
@@ -296,15 +294,7 @@ export class Stage {
     this.turn = turn
     this.ready = ready
   }
-  /** Just this one, or null to leave it to the weather. */
-  show(id: string | null) {
-    this.fixed = every.find((q) => q.id === id) ?? null
-    this.kind = null
-  }
   private choose(kind: Kind) {
-    if (this.fixed) {
-      return this.fixed
-    }
     const list = CASTS[kind]
     const n = this.turns.get(kind) ?? this.seed % 97
     this.turns.set(kind, n + 1)

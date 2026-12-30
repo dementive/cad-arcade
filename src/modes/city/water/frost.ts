@@ -118,12 +118,6 @@ export class Frost {
       }
     }
   }
-  /** For pictures and tests: as if it had been like this for long. */
-  skip(temp: number) {
-    for (const o of this.all) {
-      this.settle(o, temp)
-    }
-  }
   /** The water at a place, or the one nearest to it. */
   of(x: number, y: number, z: number) {
     let [best, d]: [Icy | undefined, number] = [undefined, 3]

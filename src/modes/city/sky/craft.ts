@@ -109,11 +109,7 @@ export class Squad {
   group = new Group()
   body: InstancedMesh
   private readonly parts: Array<{ mesh: InstancedMesh; of: Moving }> = []
-  readonly model: Model
-  readonly n: number
   constructor(model: Model, n: number, material: Material, colors?: Array<string>) {
-    this.model = model
-    this.n = n
     const mesh = (g: Geo, k: number) => {
       const m = new InstancedMesh(g, material, k)
       m.instanceMatrix.setUsage(DynamicDrawUsage)

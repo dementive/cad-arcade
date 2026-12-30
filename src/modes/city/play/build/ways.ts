@@ -47,7 +47,7 @@ export interface Lay {
 
 export const STEP = 0.28
 /** Points by hand, made even and smooth. */
-export const even = (pts: Array<number>, step = STEP): Array<[number, number]> => {
+const even = (pts: Array<number>, step = STEP): Array<[number, number]> => {
   let p: Array<[number, number]> = []
   for (let i = 0; i < pts.length; i += 2) p.push([pts[i]!, pts[i + 1]!])
   if (p.length > 2)

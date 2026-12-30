@@ -21,8 +21,6 @@ export interface Rail {
   closed: boolean
   z: number
   name: string
-  /** Not an edge of the drawing: traced along a lip. */
-  traced?: boolean
 }
 
 /** A stretch of level ground. */

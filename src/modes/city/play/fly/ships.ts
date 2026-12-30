@@ -67,14 +67,12 @@ export class Airship {
   open = false
   /** Going down, seconds. */
   sinking = 0
-  name = ''
   private time = Math.random() * 50
   /** Where it goes. */
   path: Array<Vector3> | null = null
   private i = 0
   speed = 0
   readonly hangar: { half: number; high: number; from: number; to: number; z: number } | null = null
-  hitAt = -9
   readonly air: Air
   readonly big: H.Big & Partial<ReturnType<typeof H.warship>>
   readonly foe: boolean

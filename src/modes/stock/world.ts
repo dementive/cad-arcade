@@ -83,8 +83,8 @@ export interface Saved {
   open: string
   gone: string
   seen: string
-  moved?: Array<number>
-  bare?: string
+  moved: Array<number>
+  bare: string
 }
 
 const pack = (test: (i: number) => boolean, n: number) => {
@@ -133,9 +133,8 @@ export class World {
   placeOf = new Uint8Array(W * H)
   places: Array<Place> = []
   private readonly madeOf: number = 2166136261
-  /** The saved tunnels fitted; or were dug in another bar, and are here as far as they go. */
+  /** The saved tunnels were dug in this very bar, and are here. */
   kept = false
-  carried = false
   /** Distance to the outline of the part, in tiles, below zero inside. Same grid as `field`. */
   part = new Float32Array(FW * FH).fill(2)
   /** Distance to anything solid, below zero inside. */
@@ -156,16 +155,10 @@ export class World {
     for (let i = 0; i < W * H; i++) {
       this.madeOf = Math.imul(this.madeOf ^ (this.kind[i]! + this.ore[i]! * 8 + this.loot[i]! * 911), 16777619) >>> 0
     }
-    if (saved) {
-      const same = saved.made === this.madeOf
+    if (saved?.made === this.madeOf) {
       try {
-        if (same) {
-          this.restore(saved)
-        } else {
-          this.carry(saved)
-        }
-        this.kept = same
-        this.carried = !same
+        this.restore(saved)
+        this.kept = true
       } catch {
         Object.assign(this, {
           kind: this.fresh.kind.slice(),
@@ -1081,28 +1074,6 @@ export class World {
       bare: pack((i) => !((this.bare[i] ?? 0) === 0), n),
     }
   }
-  /** Tunnels from a bar that lay differently: the same ones, wherever there is stock for them here. */
-  private carry(s: Saved) {
-    const [open, seen] = [unpack(s.open, W * H), unpack(s.seen, W * H)]
-    for (let t = 0; t < W * H; t++) {
-      this.seen[t] = seen(t) ? 1 : 0
-      if (!open(t) || !canDrill(this.kind[t]!)) {
-        continue
-      }
-      this.kind[t] = OPEN
-      this.ore[t] = 0
-      this.bare[t] = (this.skin[t] ?? 0) !== 0 ? 1 : 0
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const n = t + dx + dy * W
-          if (n >= 0 && this.kind[n] === SHELL) {
-            this.kind[n] = OPEN
-            this.bare[n] = (this.skin[n] ?? 0) !== 0 ? 1 : 0
-          }
-        }
-      }
-    }
-  }
   private restore(s: Saved) {
     const n = W * H
     const [open, gone, seen] = [unpack(s.open, n), unpack(s.gone, n), unpack(s.seen, n)]
@@ -1117,11 +1088,11 @@ export class World {
       }
       this.seen[i] = seen(i) ? 1 : 0
     }
-    const bare = s.bare ? unpack(s.bare, n) : () => false
+    const bare = unpack(s.bare, n)
     for (let i = 0; i < n; i++) {
       this.bare[i] = (this.skin[i] ?? 0) !== 0 && bare(i) ? 1 : 0
     }
-    const moved = s.moved ?? []
+    const { moved } = s
     for (let i = 0; i < moved.length; i += 2) {
       if (this.kind[moved[i]!] === OPEN) {
         this.loot[moved[i]!] = moved[i + 1]!

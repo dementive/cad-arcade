@@ -62,7 +62,6 @@ export class Land {
   geysers: Array<{ x: number; y: number; z: number; high: number; every: number }> = []
   /** Pools of something hot: `glow` is lava, the rest is a spring. */
   lava: Array<{ x: number; y: number; z: number; r: number }> = []
-  herds: Array<{ kind: Beast; x: number; y: number; r: number; n: number; pond?: Pond }> = []
   steam: Array<{ x: number; y: number; z: number; r: number }> = []
   /** Where the fireflies are. */
   sparks: Array<{ x: number; y: number; z: number; r: number }> = []

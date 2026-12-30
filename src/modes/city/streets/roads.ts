@@ -75,7 +75,6 @@ export interface Water {
   area: number
   center: P2
   river: boolean
-  plateau: number
   cells: Array<number>
 }
 
@@ -519,7 +518,6 @@ export const findWater = (f: Field, p: Plateau, reach = 4.6, deep = 5): Array<Wa
       area,
       center: [sx / cells.length, sy / cells.length],
       river,
-      plateau: p.id,
       cells,
     })
   }

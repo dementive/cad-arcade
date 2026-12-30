@@ -49,9 +49,6 @@ export class Dust {
   petals(x: number, y: number, z: number, n: number) {
     for (const tint of PAPER) this.motes.burst('party', x, y, z, Math.ceil(n / PAPER.length), { tint })
   }
-  chips(x: number, y: number, z: number, n: number, color: string) {
-    this.motes.burst('bit', x, y, z, n, { tint: color, floor: z - 0.3 })
-  }
   stars(x: number, y: number, z: number, n: number) {
     this.motes.burst('pip', x, y, z, n * 2, { wide: 1.2 })
   }

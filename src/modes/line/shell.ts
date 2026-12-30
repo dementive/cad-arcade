@@ -19,10 +19,8 @@ class Shell {
   private readonly h: number
   private readonly dim: [number, number, number]
 
-  readonly part: Body
   readonly u: number
   constructor(part: Body, u: number, road: Array<Vector3>) {
-    this.part = part
     this.u = u
     const r = BALL * u
     const h = (this.h = 0.55 * u)

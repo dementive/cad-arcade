@@ -1,6 +1,6 @@
 // Rides the feel lab with scripted thumbs and prints what came out, in metres, seconds and degrees. No browser.
 //   node scripts/skate-check.mjs                      the default tune
-//   node scripts/skate-check.mjs Old                  a preset, or a .json file copied out of the tuning panel
+//   node scripts/skate-check.mjs Grounded             a preset, or a .json file copied out of the tuning panel
 //   ... --save scripts/skate-baseline.json            keep the result
 //   ... --against scripts/skate-baseline.json         show it beside another result
 //   ... --targets <file>                              only compare with the numbers of the original

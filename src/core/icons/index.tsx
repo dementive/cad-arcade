@@ -1,6 +1,6 @@
 import type { CSSProperties, FC } from 'react'
 import { asset } from '../asset'
-import phosphor from './all.json'
+import phosphor from './phosphor.json'
 import './icons.css'
 import { OWN } from './own'
 
@@ -13,7 +13,7 @@ const all = { ...phosphor, ...OWN }
  *   <Sky n="rain" />                         weather, always moving
  *   iconHtml('coin')                         where there is no React: bubbles, labels
  * An icon moves while the button around it (or anything with `data-live`) is under the pointer or has the focus, once when it is chosen (`data-on`, `aria-pressed`,
- * `aria-expanded`), and all the time with `always`. All 1512 names: https://phosphoricons.com (duotone). `all.json` has the paths; MIT, see LICENSE-phosphor. What it lacks is in `own.ts`.
+ * `aria-expanded`), and all the time with `always`. `phosphor.json` has the paths of the ones in use, from https://phosphoricons.com (duotone; the pale part has class "t"); MIT, see LICENSE-phosphor. Ours are in `own.ts`.
  *   iconUrl('star', 'gold')                  a picture for `<img>` or a canvas
  */
 export type IconName = keyof typeof all

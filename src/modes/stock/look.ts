@@ -237,12 +237,6 @@ export class Maps {
     }
     this.glow.needsUpdate = true
   }
-  /** The same light for one place, for things that are not drawn by the shaders here. */
-  at(x: number, y: number) {
-    const i =
-      (Math.max(0, Math.min(W - 1, Math.floor(x))) + Math.max(0, Math.min(GLOW_H - 1, Math.floor(y) + SKY)) * W) * 4
-    return Math.max(this.light[i]!, this.light[i + 1]!)
-  }
   dispose() {
     for (const t of [this.field, this.stuff, this.vein, this.glow, this.coat]) {
       t.dispose()
@@ -568,7 +562,7 @@ const lookUniforms = (maps: Maps) => ({
   uDay: { value: 0 },
   uPx: { value: 0.01 },
 })
-export type LookUniforms = ReturnType<typeof lookUniforms>
+type LookUniforms = ReturnType<typeof lookUniforms>
 
 export interface Look {
   back: ShaderMaterial

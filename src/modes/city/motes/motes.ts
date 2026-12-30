@@ -289,9 +289,7 @@ class Pool {
   private free = 0
   standing = 0
   readonly uEver = { value: 0 }
-  readonly lot: Lot
   constructor(lot: Lot, share: Record<string, { value: unknown }>) {
-    this.lot = lot
     ;[this.ever, this.once] = ROOM[lot]
     const g = new InstancedBufferGeometry()
     const q = lot === 'metal' ? curl() : new PlaneGeometry(1, 1)
@@ -403,15 +401,6 @@ class Pool {
     const live = this.free > time
     this.geometry.instanceCount = live ? ever + once : this.standing
     this.mesh.visible = live || this.standing > 0
-  }
-  clear() {
-    for (let i = this.ever; i < this.ever + this.once; i++) {
-      this.a[1].setW(i, -1)
-    }
-    this.fresh = true
-    this.count = this.once
-    this.from = 0
-    this.free = 0
   }
 }
 
@@ -609,10 +598,6 @@ export class Motes {
       pool.fresh = true
     }
   }
-  /** How many go on for ever, and how many there is room for. */
-  get full() {
-    return Object.fromEntries(LOTS.map((l) => [l, [this.pools[l].standing, this.pools[l].ever]]))
-  }
 
   /** A light at a place that dies away again. It lights what is within `reach` and nothing else. `life`: seconds until little is left of it. */
   light(
@@ -680,11 +665,6 @@ export class Motes {
     }
     for (const l of LOTS) {
       this.pools[l].flush(this.time)
-    }
-  }
-  clear() {
-    for (const l of LOTS) {
-      this.pools[l].clear()
     }
   }
 }

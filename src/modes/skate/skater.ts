@@ -170,7 +170,6 @@ export class Skater {
   private readonly boardGoal = { p: v3(), q: new Quaternion() }
   private readonly turned = new Quaternion()
   private pushing = 0
-  private pushPhase = 0
   private blink = 2
   private lookX = 1
   private squash = 0
@@ -680,33 +679,20 @@ export class Skater {
     const flat = sim.normal.z > 0.72
     const T = sim.time
     // Switch is the same pose the other way round, so everything below may think the nose leads.
-    const lead = sim.k.classic !== 0 ? 1 : sim.lead
+    const lead = sim.lead
     const forward = or(Math.sign(sim.v.dot(sim.nose)), 1) * lead
     const f = -1
 
-    // Push with the back foot whenever the board needs it.
-    const wantPush =
-      rolling &&
-      flat &&
-      !sim.manual &&
-      sim.crouch === 0 &&
-      speed > 0.5 &&
-      speed < (input.y > 0 ? sim.k.hustle * 0.94 : sim.k.cruise * 0.89) &&
-      input.y >= 0
-    this.pushing = sim.k.classic !== 0 ? lerp(this.pushing, wantPush ? 1 : 0, 1 - Math.exp(-dt * 9)) : 0
-    if (this.pushing > 0.05) {
-      this.pushPhase += dt * (6 + speed * 0.05)
-    }
-
+    this.pushing = 0
     let low = rolling ? 0.28 + (flat ? 0 : 0.3) : 0.35
     low = Math.max(low, sim.crouch)
     low = Math.min(1.15, low + this.squash)
     let lean = 0.25 + low * 0.45
     let side = 0
     // Leaning in as hard as the turn pulls.
-    const pull = rolling && sim.k.classic === 0 ? clamp((sim.turnRate * speed) / M / 22, -1, 1) : 0
+    const pull = rolling ? clamp((sim.turnRate * speed) / M / 22, -1, 1) : 0
     this.tilt = lerp(this.tilt, pull * 0.42, 1 - Math.exp(-dt * 9))
-    const carve = rolling ? (sim.k.classic !== 0 ? input.x * clamp(speed / 40, 0.3, 1) : -pull) : 0
+    const carve = rolling ? -pull : 0
 
     const b = this.boardGoal
     b.p.set(0, 0, 0)
@@ -733,19 +719,6 @@ export class Skater {
       g.haR.set(-1.6, f * -0.3, 3.1)
     }
 
-    if (this.pushing > 0.05 && forward > 0) {
-      const sweep = Math.cos(this.pushPhase)
-      const lift = Math.max(0, Math.sin(this.pushPhase))
-      t1.set(-0.3 + 1.3 * sweep, f * 1.05, 0.28 + lift * 1.1)
-      g.foR.lerp(t1, this.pushing)
-      low += 0.12 * this.pushing
-      side += f * 0.18 * this.pushing
-      g.haL.x -= sweep * 0.7 * this.pushing
-      g.haR.x += sweep * 0.75 * this.pushing
-      g.haR.z += lift * 0.5 * this.pushing
-      lean += 0.25 * this.pushing
-    }
-
     if (sim.kick >= 0 && rolling) {
       // One push: the back foot swings forward, plants when the sim says it pulls, sweeps back, and steps on again.
       const { pushFrom, pushFor } = sim.k
@@ -766,8 +739,7 @@ export class Skater {
       g.haR.x += (0.5 - swing) * 1.5 * off
       g.haR.z += 0.3 * off
     }
-    const braking =
-      sim.k.classic === 0 && rolling && input.y < -0.5 && !sim.manual && speed > 2 && Math.abs(sim.turnRate) < 0.8
+    const braking = rolling && input.y < -0.5 && !sim.manual && speed > 2 && Math.abs(sim.turnRate) < 0.8
     this.brake = lerp(this.brake, braking ? 1 : 0, 1 - Math.exp(-dt * 14))
     if (this.brake > 0.02) {
       // Tail on the ground, weight right back.
@@ -784,44 +756,34 @@ export class Skater {
     /** Set when the pose places hips, chest and head itself. */
     let whole = false
     if (sim.mode === 'air') {
-      const rise = clamp(1 - sim.modeTime * 5, 0, 1)
-      // Pop: nose up, then level under the feet.
-      b.q.setFromAxisAngle(Y, -0.75 * rise * (sim.vert ? 0.4 : 1))
-      low = lerp(0.9, 0.35, clamp((0.3 - sim.toLand) * 4, 0, 1))
-      if (sim.k.classic === 0) {
-        // The back leg stamps the tail, the front foot drags the nose up, both knees come up to let the board
-        // rise, and the legs reach for the ground as it gets near.
-        const t = sim.modeTime
-        const popped = this.popped
-        const stamp = popped ? Math.sin(Math.PI * clamp(t / 0.2, 0, 1)) * (1 - 0.35 * clamp(t / 0.2, 0, 1)) : 0
-        const end = sim.nollie ? -1 : 1
-        const pitch = stamp * (sim.vert ? 0.4 : 0.92) * end
-        b.q.setFromAxisAngle(Y, -pitch)
-        const tuck = clamp((t - 0.03) / 0.13, 0, 1)
-        const reach = clamp((0.24 - sim.toLand) / 0.18, 0, 1)
-        low = lerp(
-          lerp(popped ? 0 : 0.4, sim.vert ? 0.62 : 0.92, tuck * tuck * (3 - 2 * tuck)),
-          0.1,
-          reach * reach * (3 - 2 * reach),
-        )
-        // Feet stay on the deck: the board comes up to them.
-        const rise = (sim.vert ? 0.1 : 0.32) * tuck * (1 - reach)
-        b.p.z = rise
-        g.foL.z += rise + Math.sin(pitch) * 1.0
-        g.foR.z += rise - Math.sin(pitch) * 1.12
-        g.foL.x -= stamp * 0.25
-        lean = 0.35 + low * 0.35
-      }
+      // The back leg stamps the tail, the front foot drags the nose up, both knees come up to let the board
+      // rise, and the legs reach for the ground as it gets near.
+      const t = sim.modeTime
+      const popped = this.popped
+      const stamp = popped ? Math.sin(Math.PI * clamp(t / 0.2, 0, 1)) * (1 - 0.35 * clamp(t / 0.2, 0, 1)) : 0
+      const end = sim.nollie ? -1 : 1
+      const pitch = stamp * (sim.vert ? 0.4 : 0.92) * end
+      b.q.setFromAxisAngle(Y, -pitch)
+      const tuck = clamp((t - 0.03) / 0.13, 0, 1)
+      const reach = clamp((0.24 - sim.toLand) / 0.18, 0, 1)
+      low = lerp(
+        lerp(popped ? 0 : 0.4, sim.vert ? 0.62 : 0.92, tuck * tuck * (3 - 2 * tuck)),
+        0.1,
+        reach * reach * (3 - 2 * reach),
+      )
+      // Feet stay on the deck: the board comes up to them.
+      const rise = (sim.vert ? 0.1 : 0.32) * tuck * (1 - reach)
+      b.p.z = rise
+      g.foL.z += rise + Math.sin(pitch) * 1.0
+      g.foR.z += rise - Math.sin(pitch) * 1.12
+      g.foL.x -= stamp * 0.25
+      lean = 0.35 + low * 0.35
       const spin = clamp(sim.spinRate / sim.k.spinFlat, -1, 1)
-      g.haL.set(1.7 - Math.abs(spin) * 0.6, f * 0.35 + spin * 1.2, 3.6 - Math.abs(spin) * 0.7)
-      g.haR.set(-1.8 + Math.abs(spin) * 0.6, f * 0.2 - spin * 1.2, 3.8 - Math.abs(spin) * 0.7)
-      if (sim.k.classic === 0) {
-        // Arms fly up with the pop, then settle wide for the landing.
-        const up = clamp(1 - Math.abs(sim.modeTime - 0.16) / 0.2, 0, 1) * (this.popped ? 1 : 0.3)
-        const wind = spin * 1.0
-        g.haL.set(1.75 - Math.abs(spin) * 0.7, f * 0.35 + wind, 3.0 + up * 1.1)
-        g.haR.set(-1.85 + Math.abs(spin) * 0.7, f * 0.2 - wind, 3.1 + up * 1.0)
-      }
+      // Arms fly up with the pop, then settle wide for the landing.
+      const up = clamp(1 - Math.abs(sim.modeTime - 0.16) / 0.2, 0, 1) * (this.popped ? 1 : 0.3)
+      const wind = spin * 1.0
+      g.haL.set(1.75 - Math.abs(spin) * 0.7, f * 0.35 + wind, 3.0 + up * 1.1)
+      g.haR.set(-1.85 + Math.abs(spin) * 0.7, f * 0.2 - wind, 3.1 + up * 1.0)
       if (sim.toLand < 0.28) {
         // Spot the landing.
         g.haL.z -= 0.7
@@ -830,29 +792,22 @@ export class Skater {
       if (sim.flip) {
         const { at, t, hand } = sim.flip
         // Off the board while it turns, and down on it for the last tenth: that is the catch.
-        const hop =
-          sim.k.classic !== 0 ? Math.sin(Math.PI * clamp(t * 1.05, 0, 1)) : Math.sin(Math.PI * clamp(t / 0.92, 0, 1))
-        b.p.z = -0.3 * hop
+        const hop = Math.sin(Math.PI * clamp(t / 0.92, 0, 1))
         q.setFromAxisAngle(X, at.r * Math.PI * 2)
         q2.setFromAxisAngle(Z, at.y * Math.PI * 2)
         b.q
           .copy(q2)
           .multiply(q)
           .multiply(q2.setFromAxisAngle(Y, at.p * Math.PI * 2))
-        if (sim.k.classic !== 0) {
-          g.foL.set(1.35, f * 0.35, 1.9 + hop * 0.95)
-          g.foR.set(-1.35, f * 0.1, 1.85 + hop * 1.0)
-        } else {
-          // Room for the board to turn, and no more: knees up, feet over the bolts, ready to come down on it.
-          b.p.z = -0.75 * hop
-          g.foL.set(1.2, f * 0.25, 1.05 + hop * 0.85)
-          g.foR.set(-1.2, f * 0.05, 1.05 + hop * 0.8)
-        }
+        // Room for the board to turn, and no more: knees up, feet over the bolts, ready to come down on it.
+        b.p.z = -0.75 * hop
+        g.foL.set(1.2, f * 0.25, 1.05 + hop * 0.85)
+        g.foR.set(-1.2, f * 0.05, 1.05 + hop * 0.8)
         // The front foot flicks off the corner.
         if (t < 0.35) {
           g.foL.y += Math.sign(at.r !== 0 ? at.r : 1) * f * 0.7 * (1 - t / 0.35)
         }
-        low = sim.k.classic !== 0 ? 0.8 : 0.55
+        low = 0.55
         if (hand) {
           b.p.set(0.5, f * 0.5, 0.55)
           g.haL.set(1.3, f * 0.95, 1.55)
@@ -1011,7 +966,7 @@ export class Skater {
 
     /** Shift everything along the board, for slides on the nose or tail. */
     let shift = 0
-    if (sim.k.classic === 0 && sim.mode === 'ride' && !sim.wallriding && !flat) {
+    if (sim.mode === 'ride' && !sim.wallriding && !flat) {
       low = Math.max(low, 0.5 + 0.35 * clamp(-sim.normal.z + 0.7, 0, 1))
     }
     if (sim.lip) {
@@ -1139,9 +1094,7 @@ export class Skater {
     if (sim.revert > 0) {
       // Slide the back round: arms wound the other way.
       const u = sim.revert / sim.k.revertTime
-      if (sim.k.classic !== 0) {
-        b.q.premultiply(q.setFromAxisAngle(Z, u * Math.PI))
-      }
+
       low = 1.0
       g.haL.y += Math.sin(u * Math.PI) * 1.6
       g.haR.y -= Math.sin(u * Math.PI) * 1.6
@@ -1288,11 +1241,7 @@ export class Skater {
   update(sim: Sim, input: Input, dt: number) {
     for (const e of sim.events) {
       if (e.type === 'land') {
-        if (sim.k.classic !== 0) {
-          this.squash = Math.max(this.squash, 0.35 + e.impact * 0.8)
-        } else {
-          this.squashV = 5 + e.impact * 13
-        }
+        this.squashV = 5 + e.impact * 13
       } else if (e.type === 'pop') {
         this.popped = true
       } else if (e.type === 'grind' && e.on) {
@@ -1330,14 +1279,10 @@ export class Skater {
     if (sim.mode !== 'air') {
       this.popped = false
     }
-    if (sim.k.classic !== 0) {
-      this.squash *= Math.exp(-dt * 7)
-    } else {
-      // Knees: down fast, back up a little slower, and still.
-      for (let left = Math.min(dt, 0.05); left > 0; left -= 1 / 240) {
-        this.squashV += (-150 * this.squash - 21 * this.squashV) * Math.min(left, 1 / 240)
-        this.squash += this.squashV * Math.min(left, 1 / 240)
-      }
+    // Knees: down fast, back up a little slower, and still.
+    for (let left = Math.min(dt, 0.05); left > 0; left -= 1 / 240) {
+      this.squashV += (-150 * this.squash - 21 * this.squashV) * Math.min(left, 1 / 240)
+      this.squash += this.squashV * Math.min(left, 1 / 240)
     }
     const whole = this.pose(sim, input, dt)
     const fast = 1 - Math.exp(-dt * 26)
@@ -1394,7 +1339,7 @@ export class Skater {
     t1.crossVectors(sim.up, sim.nose)
     m.makeBasis(sim.nose, t1, sim.up)
     this.rot.setFromRotationMatrix(m)
-    if (sim.revert > 0 && sim.k.classic === 0) {
+    if (sim.revert > 0) {
       // Slid round, not switched round.
       const u = sim.revert / sim.k.revertTime
       this.rot.multiply(q.setFromAxisAngle(Z, u * u * (3 - 2 * u) * Math.PI))
@@ -1443,14 +1388,7 @@ export class Skater {
     } else if (!whole) {
       headUp.lerp(sim.up, 0.55)
     }
-    if (
-      sim.k.classic === 0 &&
-      !whole &&
-      !sim.lip &&
-      !sim.body &&
-      sim.v.lengthSq() > 9 &&
-      !(sim.manual && sim.manualStyle > 3)
-    ) {
+    if (!whole && !sim.lip && !sim.body && sim.v.lengthSq() > 9 && !(sim.manual && sim.manualStyle > 3)) {
       // Eyes on where this is going; in the air, on where it comes down. As far round as a neck goes.
       t3.copy(sim.v)
       if (sim.mode === 'air') {

@@ -23,7 +23,7 @@ for (const p of parts) {
   const maps = await page.evaluate(() => {
     const { top } = window.__city.world
     const h = top.high
-    const maps = window.__city.maps ?? [top.map]
+    const maps = window.__city.maps
     const high = {
       nodes: h.nodes.map((n) => ({
         x: n.x,

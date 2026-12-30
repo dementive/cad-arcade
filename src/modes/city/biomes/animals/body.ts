@@ -27,7 +27,6 @@ export interface Quad {
   /** From the shoulders to the skull, and how thick the neck is at either end. */
   neck: [number, number]
   throat: [number, number]
-  mane?: string
   /** Half length, width and height of the skull; how long the snout is, and half its width and height at the tip. */
   skull: [number, number, number]
   snout: [number, number, number]

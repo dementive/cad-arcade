@@ -546,7 +546,7 @@ export function* raiseTown(sim: World): Steps {
 }
 
 /** The highest thing at any place on the part, whatever it is: metal, roofs, masts, trees, cranes. */
-export function* skyline(sim: World): Steps<(x: number, y: number) => number> {
+function* skyline(sim: World): Steps<(x: number, y: number) => number> {
   const { top } = sim
   const f = top.field
   const cell = 1
@@ -624,7 +624,7 @@ export function* skyline(sim: World): Steps<(x: number, y: number) => number> {
   }
 }
 
-export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms): Steps {
+function* water(sim: World, top: Level, root: Group, glow: GroundUniforms): Steps {
   const { u } = sim
   const canal = new Plates()
   // Each in a color of its own: afterwards one sees which corner is whose.
@@ -680,7 +680,7 @@ export function* water(sim: World, top: Level, root: Group, glow: GroundUniforms
   sim.frozen.set(top, ice)
 }
 
-export function* makeFlood(sim: World, glow: GroundUniforms): Steps<Mesh> {
+function* makeFlood(sim: World, glow: GroundUniforms): Steps<Mesh> {
   const f = sim.top.field
   const main = sim.top.main
   const deep = main.walled > 0.45

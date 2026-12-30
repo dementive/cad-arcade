@@ -16,7 +16,7 @@ import type {
 export const hosted = window.parent !== window
 
 /** Quoting's short form of a feature's datasheet. */
-export interface HandedSheet {
+interface HandedSheet {
   zMin?: number | undefined
   zMax?: number | undefined
   extendedZMax?: number | undefined
@@ -31,7 +31,7 @@ export interface HandedSheet {
 }
 
 /** Quoting's own copy of a plan: setups, the tools by key, the stock and the material. */
-export interface HandedPlan {
+interface HandedPlan {
   material?: string | null | undefined
   stock?: SavedPlan['stock'] | null
   tools?: Record<string, SavedTool | undefined> | null | undefined

@@ -142,7 +142,7 @@ const around = (game: Game, me: Kart) => {
   return [game.ranking[at - 1], me, game.ranking[at + 1]]
 }
 
-export const Row = ({ k, pictures }: { k: Kart; pictures: Record<string, string> }) => {
+const Row = ({ k, pictures }: { k: Kart; pictures: Record<string, string> }) => {
   // 'use no memo': reads the live kart while drawing.
   'use no memo'
   return (

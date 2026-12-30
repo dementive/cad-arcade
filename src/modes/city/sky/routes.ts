@@ -69,8 +69,6 @@ export class Course {
   /** x, y, z, yaw, pitch, bank for every beat. */
   d = new Float32Array(0)
   time = 0
-  /** How far it is from touching down where it should, in height. Zero is good. */
-  off = 0
   private n = 0
 
   /** Null if it cannot be flown. */
@@ -346,7 +344,6 @@ export class Course {
     c.d = Float32Array.from(d)
     c.n = c.d.length / 6
     c.time = c.n * BEAT
-    c.off = off
     return c
   }
 

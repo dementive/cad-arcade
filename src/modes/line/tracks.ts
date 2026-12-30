@@ -221,7 +221,7 @@ const same = (a: Map<Feat, number>, b: Map<Feat, number>) => {
   return sum / size(a) / size(b)
 }
 /** The three that are good and as different as they can be. */
-export const choose = (all: Array<Track>, count = 3): Array<Track> => {
+const choose = (all: Array<Track>, count = 3): Array<Track> => {
   // The blank side of a part is only for those that have no other.
   const full = all.filter((t) => (t.trip.notes.bare ?? 0) === 0)
   const ranked = [...(full.length >= count ? full : all)].sort((a, b) => b.score - a.score)

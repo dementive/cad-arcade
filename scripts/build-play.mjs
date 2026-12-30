@@ -537,9 +537,10 @@ const jobs = {
     say(await page.evaluate(() => !document.querySelector('.build')), 'the pause panel leaves')
     await shot(page, 'keep-2')
     // The city with its streets is another one: it is planned anew.
-    await page.waitForSelector('.city-play', { timeout: 240_000 })
+    const again = page.getByRole('button', { name: 'Build', exact: true })
+    await again.waitFor({ timeout: 240_000 })
     await wait(page, 1200)
-    await page.locator('.city-play button', { hasText: 'Build' }).click()
+    await again.click()
     await page.waitForFunction(() => window.__game?.town, null, { timeout: 240_000 })
     await wait(page, 1500)
     say((await count(page)).reduce((x, y) => x + y) === n, 'and back in: all there')

@@ -286,10 +286,6 @@ export class Spot {
   get front() {
     return this.a + Math.PI / 2
   }
-  /** The city's lengths for the model's. */
-  len(l: number) {
-    return l * this.k
-  }
 }
 /**
  * A clearing for something `r` wide, or one a little smaller each time, the best first; the group is put in it and turned to face the middle of the town. Null if there is none.

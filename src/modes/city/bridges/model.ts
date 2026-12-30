@@ -341,11 +341,6 @@ export class Model {
     return this
   }
 
-  /** As something to draw. Only what is big comes first, so that from afar the rest can be left out. */
-  /** The corners of what is always drawn. */
-  get solid(): ReadonlyArray<number> {
-    return this.big.pos
-  }
   /** How high it goes. */
   high() {
     let z = 0

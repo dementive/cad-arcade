@@ -5,7 +5,7 @@ import type { Part } from '../../core/part'
 import { raycast } from '../../core/surface'
 
 /** Distance between road samples, mm. */
-export const DS = 1
+const DS = 1
 export const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 export const mod = (i: number, n: number) => ((i % n) + n) % n
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))

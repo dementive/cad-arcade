@@ -20,7 +20,6 @@ import {
   UnsignedByteType,
   Vector3,
 } from 'three'
-import type { Crowd } from './aliens'
 import { rng } from './base'
 import { INSIDE } from './lay'
 import { clamp, stand, TAU, V } from './kit'
@@ -123,11 +122,9 @@ export class Living {
 
   readonly route: Route
   readonly road: Road
-  readonly crowd: Crowd
-  constructor(route: Route, road: Road, crowd: Crowd) {
+  constructor(route: Route, road: Road) {
     this.route = route
     this.road = road
-    this.crowd = crowd
     this.count = route.count
     this.d = layers(this.count)
     this.bytes = new Uint8Array(this.count * 8)
@@ -699,26 +696,6 @@ export class Living {
     }
     this.spriteGeometry.instanceCount = count2
     this.iP.needsUpdate = this.iC.needsUpdate = true
-  }
-
-  /** The same sparks the road throws when a life is lost, for a place: used by the portal and the base. */
-  burst(p: Vector3, up: Vector3, n: number, color: Color, speed = 3) {
-    const { u } = this.route
-    for (let i = 0; i < n; i++) {
-      this.spawn(
-        p,
-        w_
-          .set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
-          .normalize()
-          .addScaledVector(up, 0.8)
-          .multiplyScalar(speed * u * (0.4 + Math.random() * 0.8)),
-        0.4 + Math.random() * 0.5,
-        0.04 * u,
-        color,
-        1,
-        { g: -2 * u },
-      )
-    }
   }
 
   dispose() {

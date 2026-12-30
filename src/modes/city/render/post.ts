@@ -36,7 +36,7 @@ import { Pass } from '../sky/pass'
 export type Focus = 'off' | 'soft' | 'mini'
 
 /** The numbers that make the picture: change the look here. */
-export const LOOK = {
+const LOOK = {
   /** Into the film: how much light, and then its contrast (power) and color. The film itself is AgX. */
   film: { light: 2.05, power: 1.45, sat: 1.24 },
   /** The eye gets used to dark and bright places: how bright a picture should be on average (day, night), how much of the difference it makes up, and between what limits. */

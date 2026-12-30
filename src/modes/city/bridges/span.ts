@@ -3,7 +3,7 @@ import type { Biome } from '../biomes/biome'
 import type { Rng } from '../streets/grid'
 import type { Matrix4 } from 'three'
 import type { Model } from './model'
-import type { IconName, Tone } from '../../../core/icons'
+import type { IconName } from '../../../core/icons'
 
 /** What goes over it. */
 export type Load = 'feet' | 'road' | 'rail' | 'water'
@@ -76,7 +76,6 @@ export interface Works {
 export interface Kind {
   id: string
   icon: IconName
-  tone?: Tone | undefined
   /** What it is called on this part. The first one with this look gets the first name. */
   names: Array<string>
   loads: Array<Load>
@@ -106,7 +105,6 @@ export interface Bridge {
   kind: string
   name: string
   icon: IconName
-  tone?: Tone | undefined
   load: Load
   /** The deck at its two ends, and its size. */
   a: [number, number, number]

@@ -10,7 +10,7 @@ import { HOUR } from './sim.ts'
 
 const p_: Point = point()
 
-export const choose = (sim: Sim, a: Agent, from: Loc, item: Item, party: Array<Agent>): Option => {
+const choose = (sim: Sim, a: Agent, from: Loc, item: Item, party: Array<Agent>): Option => {
   const to = sim.place(a, item)
   const toB = item.at
   const kids = party.length > 0
@@ -260,7 +260,7 @@ export const depart = (sim: Sim, a: Agent): boolean => {
 }
 
 /** About there, but not on anybody's toes. */
-export const stood = (sim: Sim, l: Loc, id: number): Loc => {
+const stood = (sim: Sim, l: Loc, id: number): Loc => {
   const w = sim.net.walks[l.link]!.t
   const s = clamp(l.s + ((id % 7) - 3) * 0.17, 0.05, w.length - 0.05)
   w.at(s, p_)
@@ -268,7 +268,7 @@ export const stood = (sim: Sim, l: Loc, id: number): Loc => {
 }
 
 /** Somewhere to walk to and back from. */
-export const stroll = (sim: Sim, _a: Agent, from: Loc, far: number): Loc | null => {
+const stroll = (sim: Sim, _a: Agent, from: Loc, far: number): Loc | null => {
   const t = sim.tree(from)
   let [best, top] = [-1, Infinity]
   for (let i = 0; i < 30; i++) {

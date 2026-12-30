@@ -6,7 +6,7 @@ import type { World } from '../world/world'
 import type { Steps } from '../plan/pace'
 import { no, PLATE, planesOf, HOLLOW, CROWN, LEAVES, BINS, LEAF, Pile } from './solid-kit'
 import type { Solid } from './solid'
-import { isInstanced } from './typed'
+import { isInstanced } from '../world/drawn'
 import { type Mesh, Matrix4, Vector3, type BufferGeometry } from 'three'
 import { KINDS } from '../trees/kinds'
 

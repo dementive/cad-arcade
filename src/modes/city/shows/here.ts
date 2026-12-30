@@ -19,7 +19,6 @@ import {
 import type { IconName, Tone } from '../../../core/icons'
 import { Rng } from '../streets/grid'
 import type { Motes } from '../motes/motes'
-import type { Show } from '../motes/show'
 import type { Picked, World } from '../world/world'
 
 type Steps<T = void> = Generator<Promise<unknown> | undefined, T, void>
@@ -82,7 +81,6 @@ export interface Fixture {
 export class Here {
   readonly rng: Rng
   readonly motes: Motes
-  readonly show: Show
   private readonly cell = 0.5
   private nx = 0
   private ny = 0
@@ -105,7 +103,6 @@ export class Here {
     this.above = above
     this.rng = new Rng(seed)
     this.motes = w.motes
-    this.show = w.live.show
   }
   get u() {
     return this.w.u

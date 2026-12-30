@@ -174,27 +174,27 @@ export class Sim {
   modeTime = 0
   /** 0..1 while Space is held. */
   crouch = 0
-  protected charge = -1
+  private charge = -1
   input = noInput()
-  protected last = noInput()
+  private last = noInput()
   /** The direction as a trick reads it: -1, 0 or 1 each way. */
-  protected dx = 0
-  protected dy = 0
-  protected lastDy = 0
+  private dx = 0
+  private dy = 0
+  private lastDy = 0
   /** The quick up-down: when each half was tapped, and when both had been. */
-  protected tapped = { y: 0, at: -9 }
-  protected ask = { at: -9, nose: false }
+  private tapped = { y: 0, at: -9 }
+  private ask = { at: -9, nose: false }
   /** In a manual nobody has to hold a button for. */
-  protected latched = false
-  protected early = { flip: -9, grab: -9, grind: -9, revert: -9 }
+  private latched = false
+  private early = { flip: -9, grab: -9, grind: -9, revert: -9 }
   /** How long forward and back have been held, and when forward was last tapped. */
-  protected upFor = 0
-  protected downFor = 0
-  protected upAt = -9
+  private upFor = 0
+  private downFor = 0
+  private upAt = -9
   /** When the wheels were last on something flat. */
-  protected flatAt = -9
+  private flatAt = -9
   /** and where. */
-  protected readonly flatP = new Vector3(1e9, 0, 0)
+  private readonly flatP = new Vector3(1e9, 0, 0)
 
   // Rolling
   /** Steering right now, left positive. */
@@ -203,12 +203,12 @@ export class Sim {
   lead: 1 | -1 = 1
   /** Seconds into a push, or -1 between them. */
   kick = -1
-  protected kickWait = 0
+  private kickWait = 0
   /** What speed bleeds down to. Landing tricks raises it for a while. */
-  protected cap = 0
-  protected boost = 0
+  private cap = 0
+  private boost = 0
   /** Nothing knocks you over just after getting up. */
-  protected grace = 0
+  private grace = 0
 
   // Air
   vert = false
@@ -221,48 +221,46 @@ export class Sim {
   spinRate = 0
   toLand = 1
   readonly landNormal = new Vector3(0, 0, 1)
-  protected predictIn = 0
+  private predictIn = 0
   /** How high up that is. */
   landZ = 0
   /** Time left to ollie after rolling off something. */
-  protected coyote = 0
+  private coyote = 0
   /** The steepest the ramp has been on this climb: when it starts to lie down again, that was the lip. */
-  protected readonly climb = new Vector3(0, 0, 1)
+  private readonly climb = new Vector3(0, 0, 1)
   /** The ground's normal a stride back. */
-  protected readonly settled = new Vector3(0, 0, 1)
-  protected floating = 0
-  protected spinHeld = 0
-  protected spun = false
+  private readonly settled = new Vector3(0, 0, 1)
+  private floating = 0
+  private spinHeld = 0
+  private spun = false
   /** Time left before another trick, after hitting a wall. */
   locked = 0
   nollie = false
   flip: Flip | null = null
   grab: { name: string; pose: GrabPose; t: number } | null = null
-  protected grabsThisAir = 0
+  private grabsThisAir = 0
   /** The whole skater going over, on top of whatever the board does. */
   body: (BodyKind & { t: number; duration: number }) | null = null
-  protected tip = { y: 0, at: -9 }
+  private tip = { y: 0, at: -9 }
   /** The special being thrown right now. */
   act: { id: SpecialId; t: number; duration: number } | null = null
   /** Big nuts to dive through, for one of them. */
   rings: Array<{ p: Vector3; d: Vector3 }> = []
-  /** Gravity right now: the tune's, and in `OldSim` lowered while hovering. */
-  protected g = 0
-  protected wallAt = -9
+  private wallAt = -9
   /** Just wall-rode, so one does not count twice. */
-  protected wallTime = 0
+  private wallTime = 0
   wallriding = false
   /** Space was last pressed, and the head-on wall hit it may still be pressed for. */
-  protected plantAt = -9
+  private plantAt = -9
   /** The fastest level speed of the last moments, and when: climbing a step costs speed that the kick should not. */
-  protected fast = { speed: 0, at: -9 }
-  protected readonly plantHit = { at: -9, n: new Vector3(), v: new Vector3() }
+  private fast = { speed: 0, at: -9 }
+  private readonly plantHit = { at: -9, n: new Vector3(), v: new Vector3() }
   /** A foot on the wall, before the kick. */
   plant: { t: number; perfect: boolean; n: Vector3; v: Vector3 } | null = null
   /** When the last kick off a wall was. */
   plantDone = -9
   /** The board turning round after it. */
-  protected turning: { from: Vector3; angle: number; t: number } | null = null
+  private turning: { from: Vector3; angle: number; t: number } | null = null
 
   // Balance, for grinds and manuals: past -1 or 1 you are down.
   rail: Rail | null = null
@@ -272,16 +270,16 @@ export class Sim {
   /** Counts down after a hop from one style to the next. */
   hop = 0
   lip: { pose: LipPose; name: string; t: number } | null = null
-  protected lastRail: Rail | null = null
-  protected railCool = 0
+  private lastRail: Rail | null = null
+  private railCool = 0
   balance = 0
-  protected balanceV = 0
+  private balanceV = 0
   /** Seconds of balancing in this combo: it only gets harder. */
   tired = 0
-  protected beat = 0
+  private beat = 0
   /** The direction has been let go since getting on, so holding it now means balance. */
-  protected freeSteer = false
-  protected counted = true
+  private freeSteer = false
+  private counted = true
   manual = false
   manualTime = 0
   manualLength = 0
@@ -295,8 +293,8 @@ export class Sim {
   // Scoring
   score = 0
   tricks: Array<Trick> = []
-  protected live: Trick | null = null
-  protected bankIn = 0
+  private live: Trick | null = null
+  private bankIn = 0
   special = 0
   /** Seconds left to throw the special once the meter fills. */
   hot = 0
@@ -323,21 +321,20 @@ export class Sim {
     wallrides: 0,
     whys: noWhys(),
   }
-  protected used = new Map<string, number>()
-  protected gapsThisAir = new Set<Gap>()
-  protected floorFrom = -1
-  protected blown = -9
-  protected blownAt = new Vector3()
-  protected railFrom: Rail | null = null
-  protected airTricks = 0
-  protected railRun = 0
+  private readonly used = new Map<string, number>()
+  private readonly gapsThisAir = new Set<Gap>()
+  private floorFrom = -1
+  private blown = -9
+  private readonly blownAt = new Vector3()
+  private railFrom: Rail | null = null
+  private airTricks = 0
+  private railRun = 0
 
   /** Last good spot to put the skater back. */
   readonly safe = new Vector3()
-  protected stillFor = 0
-  protected stillAt = new Vector3()
+  private stillFor = 0
+  private readonly stillAt = new Vector3()
   bailTime = 0
-  bailWhy = ''
   frozen = false
 
   /** Chance, the same every time for the same seed. */
@@ -438,16 +435,15 @@ export class Sim {
   }
 
   /** Drop everything the air was doing. */
-  protected calm() {
+  private calm() {
     this.body = null
     this.act = null
     this.lip = null
     this.rings = []
     this.tip.at = -9
-    this.g = this.k.gravity
   }
 
-  protected straighten() {
+  private straighten() {
     this.nose.addScaledVector(this.up, -this.nose.dot(this.up))
     if (this.nose.lengthSq() < 1e-6) {
       this.nose.set(1, 0, 0).cross(this.up)
@@ -458,7 +454,7 @@ export class Sim {
     this.nose.normalize()
   }
 
-  protected setMode(mode: Mode) {
+  private setMode(mode: Mode) {
     this.mode = mode
     this.modeTime = 0
   }
@@ -470,7 +466,7 @@ export class Sim {
     return 12.5
   }
   /** `worth` is what it does for the multiplier: 0 for the little hops that hold a combo together. */
-  protected add(name: string, base: number, worth = 1) {
+  private add(name: string, base: number, worth = 1) {
     const times = this.used.get(name) ?? 0
     this.used.set(name, times + 1)
     const trick = {
@@ -497,7 +493,7 @@ export class Sim {
     const real = this.tricks.filter((t) => t.mult > 0 || t.base > 200)
     return (real.length !== 0 ? real : this.tricks).map((t) => t.name)
   }
-  protected bank() {
+  private bank() {
     if (this.tricks.length === 0) {
       return
     }
@@ -537,14 +533,14 @@ export class Sim {
     this.perfects = 0
     this.tired = 0
   }
-  protected found(gap: Gap) {
+  private found(gap: Gap) {
     this.add(gap.name, gap.base)
     this.tally.gaps.add(gap.id)
     this.events.push({ type: 'gap', gap })
   }
 
   /** Spend half of what is left in the meter. */
-  protected throwSpecial(id: SpecialId, duration: number) {
+  private throwSpecial(id: SpecialId, duration: number) {
     const { name, base } = SPECIALS[id]
     this.act = { id, t: 0, duration }
     this.hot *= 0.5
@@ -671,7 +667,7 @@ export class Sim {
   }
 
   /** Up then down, or down then up, quickly: a manual, now or on landing. */
-  protected readTaps() {
+  private readTaps() {
     const { input: i, k } = this
     const way = (x: number) => (Math.abs(x) >= k.trickZone ? Math.sign(x) : 0)
     this.lastDy = this.dy
@@ -690,26 +686,22 @@ export class Sim {
       this.tapped = { y: this.dy, at: this.time }
     }
   }
-  /** Turning in the air, from the direction and the shoulder buttons. */
-  protected get turn() {
-    return clamp(this.input.x + this.input.spin, -1, 1)
-  }
 
   /** Pressed just now, or a moment too early; using it up. */
-  protected wants(key: 'flip' | 'grab') {
+  private wants(key: 'flip' | 'grab') {
     if (this.time - this.early[key] > this.k.trickBuffer) {
       return false
     }
     this.early[key] = -9
     return true
   }
-  protected pressed(key: Button) {
+  private pressed(key: Button) {
     return this.input[key] && !this.last[key]
   }
 
   // ---- Rolling
 
-  protected controlRide(dt: number) {
+  private controlRide(dt: number) {
     const { input: i, v, normal: n, k, dy } = this
     const flat = n.z > k.flat
     const hot = this.hot > 0
@@ -932,7 +924,7 @@ export class Sim {
   }
 
   /** Speed along the board, up to `most`. */
-  protected thrust(more: number, most: number, along: number) {
+  private thrust(more: number, most: number, along: number) {
     const { v } = this
     const speed = v.length()
     if (speed >= most) {
@@ -945,7 +937,7 @@ export class Sim {
     }
   }
 
-  protected pop() {
+  private pop() {
     const { normal: n, k, v } = this
     const load = clamp(this.charge / k.chargeTime, 0, 1)
     const wallie = this.wallriding
@@ -982,7 +974,7 @@ export class Sim {
   }
 
   /** What an ollie adds on the way up out of a ramp: most when slow, little when already flying. */
-  protected lipPower(power: number) {
+  private lipPower(power: number) {
     const { k, v } = this
     return power * k.lipPop * Math.max(0, 1 - v.z ** 2 / (2 * k.gravity * k.airMost))
   }
@@ -1037,7 +1029,7 @@ export class Sim {
   }
 
   /** Does the ground turn away sharply just ahead? The grid rounds every edge off, and wheels would follow it down. */
-  protected edgeAhead(speed: number) {
+  private edgeAhead(speed: number) {
     const f = this.park.field
     const { p, v, normal: n, k } = this
     a.copy(p).addScaledVector(v, k.edgeLook / speed)
@@ -1065,7 +1057,7 @@ export class Sim {
   }
 
   /** The real edge of the ramp we are leaving: its deck, if there is one just behind it. */
-  protected lipTop() {
+  private lipTop() {
     const f = this.park.field
     const { p, wall } = this
     const x = p.x - wall.x * 0.7 * M
@@ -1081,7 +1073,7 @@ export class Sim {
   }
 
   /** Where the ground is at this spot, looking from just above a kerb down to just below one. */
-  protected ground(x: number, y: number, z: number) {
+  private ground(x: number, y: number, z: number) {
     const { kerb } = this.k
     const f = this.park.field
     let at = z + kerb * 1.1
@@ -1098,7 +1090,7 @@ export class Sim {
     return null
   }
 
-  protected moveRide(h: number) {
+  private moveRide(h: number) {
     const { v, p, normal: n, park, k } = this
     const f = park.field
     const speed = v.length()
@@ -1175,7 +1167,6 @@ export class Sim {
     if (
       n.z < 0.5 &&
       p.distanceTo(this.flatP) < M &&
-      k.classic === 0 &&
       !this.wallriding &&
       Math.hypot(n.x, n.y) > 0.5 &&
       this.wallPlant(c.set(n.x, n.y, 0).normalize(), pv)
@@ -1212,7 +1203,7 @@ export class Sim {
   }
 
   /** Rolled into a wall: lose what went into it and run along it. True when it was one. */
-  protected bump(at: Vector3, speed: number) {
+  private bump(at: Vector3, speed: number) {
     const { v, k, park } = this
     park.field.normal(at, c)
     if (c.z > 0.7) {
@@ -1224,7 +1215,7 @@ export class Sim {
       return false
     }
     a.crossVectors(UP, c)
-    if (k.classic === 0 && this.wallPlant(c, v)) {
+    if (this.wallPlant(c, v)) {
       return true
     }
     const headOn = into > speed * 0.7
@@ -1256,7 +1247,7 @@ export class Sim {
 
   // ---- In the air
 
-  protected predict() {
+  private predict() {
     const f = this.park.field
     const { k, v, p } = this
     if (this.vert) {
@@ -1291,7 +1282,7 @@ export class Sim {
     }
   }
 
-  protected controlAir(dt: number) {
+  private controlAir(dt: number) {
     const { input: i, v, k } = this
     if ((this.predictIn -= dt) <= 0) {
       this.predict()
@@ -1381,7 +1372,7 @@ export class Sim {
   }
 
   /** Nobody is spinning on the way out of a ramp: turn over, to be nose down by the time it matters. */
-  protected comeAbout(dt: number) {
+  private comeAbout(dt: number) {
     const { nose, k } = this
     a.crossVectors(UP, this.wall)
     // Now, and mirrored in the top of the flight.
@@ -1405,15 +1396,15 @@ export class Sim {
     // The board's up is the wall's normal here, so a turn about it is a turn in this plane.
     this.turnInAir(rate * dt)
   }
-  protected comeFrom: number | null = null
+  private comeFrom: number | null = null
   /** Turn of the board that is nobody's spin, in radians a second. */
-  protected drift: number | null = null
+  private drift: number | null = null
 
   /**
    * Whole half turns should land straight. Out of a ramp the way down mirrors the way up, so the difference is shared
    * out over the flight. Anywhere else the board just finds the line again after a slide or a bump.
    */
-  protected settle(dt: number) {
+  private settle(dt: number) {
     const { nose, v, k } = this
     const half = (x: number) => x - Math.PI * Math.round(x / Math.PI)
     if (this.vert) {
@@ -1436,9 +1427,9 @@ export class Sim {
     const off = half(-Math.atan2(c.crossVectors(a, nose).dot(this.up), a.dot(nose)))
     nose.applyQuaternion(q.setFromAxisAngle(this.up, clamp(off, -k.spinFlat * dt, k.spinFlat * dt) * 0.9))
   }
-  protected driftFor = 0
+  private driftFor = 0
 
-  protected tricksInAir(dt: number) {
+  private tricksInAir(dt: number) {
     const { input: i, v, k, dx, dy } = this
     const dir = dirOf(dx, dy)
     const full = this.hot > 0
@@ -1568,7 +1559,7 @@ export class Sim {
     }
   }
 
-  protected startFlip(kind: FlipKind, hand: boolean, duration = 0.46) {
+  private startFlip(kind: FlipKind, hand: boolean, duration = 0.46) {
     const late = !hand && !this.act && this.modeTime > this.k.lateAfter && this.toLand < this.k.lateBefore
     this.flip = {
       ...kind,
@@ -1585,7 +1576,7 @@ export class Sim {
     this.stats.flips++
     this.events.push({ type: 'flip' })
   }
-  protected endFlip() {
+  private endFlip() {
     const f = this.flip
     this.flip = null
     if (!f?.name) {
@@ -1593,7 +1584,7 @@ export class Sim {
     }
     this.add((f.late ? 'Late ' : '') + TIMES[f.count]! + f.name, f.base * f.count * (f.late ? 1.4 : 1))
   }
-  protected endBody() {
+  private endBody() {
     const b = this.body
     this.body = null
     if (!b?.name) {
@@ -1605,7 +1596,7 @@ export class Sim {
     this.add(b.name === 'McTool' ? `McTool ${Math.max(360, turned + 180)}` : b.name, b.base)
   }
   /** Hang big nuts along the way down. */
-  protected hang() {
+  private hang() {
     this.rings = []
     a.copy(this.p)
     b.copy(this.v)
@@ -1618,17 +1609,17 @@ export class Sim {
     }
   }
 
-  protected turnInAir(angle: number) {
+  private turnInAir(angle: number) {
     this.nose.applyQuaternion(q.setFromAxisAngle(this.up, angle))
     this.spin += angle
   }
 
   /** Gravity, going up or down at `vz`. The hover board goes up like any other. It just does not fall so much as reconsider. */
-  protected pull(vz: number) {
+  private pull(vz: number) {
     return this.k.gravity * (vz < 0 && this.act?.id === 'hover' ? this.k.hoverGravity : 1)
   }
 
-  protected moveAir(h: number) {
+  private moveAir(h: number) {
     if (this.plant) {
       return
     }
@@ -1675,12 +1666,7 @@ export class Sim {
     }
     const d = f.at(p)
     if (d > 0) {
-      if (
-        d < k.wallReach &&
-        k.classic === 0 &&
-        !this.vert &&
-        (this.input.grind || this.time - this.early.grind < k.trickBuffer)
-      ) {
+      if (d < k.wallReach && !this.vert && (this.input.grind || this.time - this.early.grind < k.trickBuffer)) {
         this.nearWall(d)
       }
       return
@@ -1720,7 +1706,7 @@ export class Sim {
   }
 
   /** In the air, grind held, close to a wall and going more along it than into it: it takes you. */
-  protected nearWall(gap: number) {
+  private nearWall(gap: number) {
     const { p, v, k } = this
     const n = this.park.field.normal(p, e, this.park.field.cell)
     if (n.z > 0.6 || n.z < -0.25 || this.time - this.wallAt <= k.wallAgain) {
@@ -1743,7 +1729,7 @@ export class Sim {
    * Head on into a wall, `n` out of it and `vin` the way in. With Space just pressed, or soon to be, a foot goes on the wall.
    * Otherwise the hit is remembered for a moment, in case Space comes late.
    */
-  protected wallPlant(n: Vector3, vin: Vector3) {
+  private wallPlant(n: Vector3, vin: Vector3) {
     const { k } = this
     if (
       this.plant ||
@@ -1775,7 +1761,7 @@ export class Sim {
   }
 
   /** Space, just after the wall. */
-  protected latePlant() {
+  private latePlant() {
     const h = this.plantHit
     if (this.plant || this.mode === 'bail' || this.time - h.at > this.k.plantAfter) {
       return
@@ -1785,7 +1771,7 @@ export class Sim {
     this.startPlant(h.n, h.v, perfect)
   }
 
-  protected startPlant(n: Vector3, vin: Vector3, perfect: boolean) {
+  private startPlant(n: Vector3, vin: Vector3, perfect: boolean) {
     const { v, p, park } = this
     const out = new Vector3().copy(n)
     const was = new Vector3().copy(vin)
@@ -1814,7 +1800,7 @@ export class Sim {
   }
 
   /** Squashed on the wall; then off it, back the way we came, and up. */
-  protected stepPlant(dt: number) {
+  private stepPlant(dt: number) {
     const pl = must(this.plant, 'plant')
     const { v, k } = this
     pl.t += dt
@@ -1843,7 +1829,7 @@ export class Sim {
   }
 
   /** The board comes round to where it is going, over a moment. */
-  protected turnRound(dt: number) {
+  private turnRound(dt: number) {
     const t = must(this.turning, 'turning')
     t.t += dt
     const u = this.mode === 'air' ? Math.min(1, t.t / 0.26) : 1
@@ -1857,13 +1843,13 @@ export class Sim {
   }
 
   /** Does the wall under us come out to meet us, or go straight down? */
-  protected curvesOut() {
+  private curvesOut() {
     const { p, park } = this
     return park.field.xyz(p.x, p.y, p.z - 1.2 * M) < -0.05 * M
   }
 
   /** Asked for, fast enough, and more along the wall than into it. */
-  protected canWallride(n: Vector3) {
+  private canWallride(n: Vector3) {
     const { v, k } = this
     const level = Math.hypot(v.x, v.y)
     const square = Math.abs(v.x * n.x + v.y * n.y) / or(level * Math.hypot(n.x, n.y), 1)
@@ -1880,7 +1866,7 @@ export class Sim {
   }
 
   /** Into a wall, wheels nowhere near it. It takes the speed that went into it and nothing else, or you ride it. */
-  protected hitWall(n: Vector3, into: number) {
+  private hitWall(n: Vector3, into: number) {
     const { v, k } = this
     const ride = this.canWallride(n)
     v.addScaledVector(n, into)
@@ -1913,7 +1899,7 @@ export class Sim {
   }
 
   /** Half turns of this flight, counting a good part of the last one. */
-  protected get halves() {
+  private get halves() {
     const turned = Math.abs(this.spin)
     const whole = Math.floor(turned / Math.PI + 1e-3)
     const half = whole + (turned - whole * Math.PI > this.k.spinCounts ? 1 : 0)
@@ -1922,7 +1908,7 @@ export class Sim {
   }
 
   /** Name and count what the flight was, on landing or on a rail. */
-  protected endAir() {
+  private endAir() {
     const half = this.halves
     if (half >= 1) {
       // A spin makes everything done in it worth more.
@@ -1947,14 +1933,13 @@ export class Sim {
     this.spin = this.spinRate = this.coyote = this.floating = 0
   }
 
-  protected touchdown(n: Vector3, into: number) {
+  private touchdown(n: Vector3, into: number) {
     const { v, k } = this
     const steep = n.z < 0.34
     // Head on into a wall with Space: a foot on it, whatever a rounded corner of the grid says about the slope.
     if (
       n.z < 0.5 &&
       !this.vert &&
-      this.k.classic === 0 &&
       Math.hypot(n.x, n.y) > 0.5 &&
       !this.canWallride(n) &&
       this.wallPlant(b.set(n.x, n.y, 0).normalize(), v)
@@ -2116,7 +2101,7 @@ export class Sim {
   }
 
   /** Off balance but on your feet: the combo is gone, the ride is not. */
-  protected stumble() {
+  private stumble() {
     this.manual = this.latched = false
     this.live = null
     this.tricks = []
@@ -2131,13 +2116,13 @@ export class Sim {
   // ---- Grinds
 
   /** A fresh start on the balance: easier for a new edge, harder for the same one again. */
-  protected steady(rest: number) {
+  private steady(rest: number) {
     this.tired = Math.max(0, this.tired - rest)
     this.balance = this.balanceV = 0
     this.freeSteer = false
   }
 
-  protected tryGrind(reach = this.k.reach) {
+  private tryGrind(reach = this.k.reach) {
     const { k, dx: x, dy: y, v } = this
     const airborne = this.mode === 'air'
     // On the way down a ramp the coping is behind you.
@@ -2235,11 +2220,11 @@ export class Sim {
     this.events.push({ type: 'grind', on: true })
     return true
   }
-  protected railBefore: Rail | null = null
-  protected readonly cornerFrom = new Vector3()
+  private railBefore: Rail | null = null
+  private readonly cornerFrom = new Vector3()
 
   /** Straight up to a lip with a hand down: stop on it and show off. */
-  protected tryLip() {
+  private tryLip() {
     const { k, v, normal, p } = this
     if (this.mode === 'ride' && normal.z > 0.6) {
       return false
@@ -2284,7 +2269,7 @@ export class Sim {
     return true
   }
 
-  protected stepLip(dt: number) {
+  private stepLip(dt: number) {
     const { input: i, lip, k } = this
     must(lip, 'lip').t += dt
     railPoint(must(this.rail, 'rail'), this.railD, a)
@@ -2340,7 +2325,7 @@ export class Sim {
   }
 
   /** The balance: a lean that feeds on itself, a nudge that starts it, and the player pushing back. True when it goes over. */
-  protected wobble(dt: number, gain: number, steer: number) {
+  private wobble(dt: number, gain: number, steer: number) {
     const { k } = this
     this.tired += dt
     if (Math.abs(steer) < 0.2) {
@@ -2365,7 +2350,7 @@ export class Sim {
     return Math.abs(this.balance) > 1
   }
 
-  protected stepGrind(dt: number) {
+  private stepGrind(dt: number) {
     if (this.lip) {
       this.stepLip(dt)
       return
@@ -2493,7 +2478,7 @@ export class Sim {
     }
   }
 
-  protected leaveRail(hop: number) {
+  private leaveRail(hop: number) {
     const rail = must(this.rail, 'rail')
     const { v, p, k } = this
     const loaded = this.charge
@@ -2537,7 +2522,6 @@ export class Sim {
     this.perfects = 0
     this.calm()
     this.stats.whys[why] = (this.stats.whys[why] ?? 0) + 1
-    this.bailWhy = why
     // What was in the lost combo may be done again as new.
     for (const { name } of this.tricks) {
       this.used.set(name, Math.max(0, (this.used.get(name) ?? 1) - 1))
@@ -2563,7 +2547,7 @@ export class Sim {
     this.events.push({ type: 'bail', why })
   }
 
-  protected stepBail(dt: number) {
+  private stepBail(dt: number) {
     // A sliding point: the ragdoll hangs on it, the camera follows it.
     const { v, p, park, k } = this
     this.bailTime += dt
@@ -2588,7 +2572,7 @@ export class Sim {
     }
   }
 
-  protected getUp() {
+  private getUp() {
     // On the nearest bit of open floor, facing the most open way, or the way we were going.
     let best = this.safe
     let near = this.safe.distanceTo(this.p) + 12
@@ -2633,7 +2617,7 @@ export class Sim {
 
   // ---- Housekeeping
 
-  protected pickups() {
+  private pickups() {
     if (this.mode === 'bail') {
       return
     }
@@ -2658,7 +2642,7 @@ export class Sim {
   }
 
   /** The table ends somewhere. It does not let you go: you slide along the end of it. */
-  protected fence() {
+  private fence() {
     const { p, v, park } = this
     const { origin: o, nx, ny, cell } = park.field
     const edge = 4
@@ -2685,7 +2669,7 @@ export class Sim {
     }
   }
 
-  protected watch(dt: number) {
+  private watch(dt: number) {
     const { p, park } = this
     const floorLike =
       this.mode === 'ride' &&
@@ -2694,7 +2678,7 @@ export class Sim {
     if (floorLike) {
       this.safe.copy(p)
     }
-    if (park.arena && this.k.classic === 0 && this.mode !== 'bail') {
+    if (park.arena && this.mode !== 'bail') {
       this.fence()
     }
     // Off the edge of the world, or on the outside of a walled part.
@@ -2711,13 +2695,7 @@ export class Sim {
     const inside = (q: Vector3) => q.x > min.x && q.x < max.x && q.y > min.y && q.y < max.y
     // Down a hole in the floor, or over a side that is not there: the coolant spits you back in, combo and all.
     const hole = inside(p)
-    if (
-      outside &&
-      !park.arena &&
-      (hole || this.k.classic === 0) &&
-      this.mode !== 'bail' &&
-      this.safe.lengthSq() !== 0
-    ) {
+    if (outside && !park.arena && this.mode !== 'bail' && this.safe.lengthSq() !== 0) {
       a.set(p.x, p.y, park.floorZ + 2)
       // Under an overhang there is no way up: come out where the ground was last good.
       if (!hole || park.field.at(a) < 1.2 || a.distanceTo(this.safe) > 45) {
@@ -2729,11 +2707,9 @@ export class Sim {
       this.blown = this.time
       if (juggled) {
         this.safe.copy(park.spawn)
-        if (this.k.classic === 0) {
-          a.copy(park.spawn).z += 2
-        }
+        a.copy(park.spawn).z += 2
       }
-      if ((!juggled || this.k.classic === 0) && park.field.at(a) > 0.8) {
+      if (park.field.at(a) > 0.8) {
         p.copy(a)
         this.launch(false)
         this.v.set(this.safe.x - p.x, this.safe.y - p.y, 45)

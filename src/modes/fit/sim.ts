@@ -120,18 +120,10 @@ export class Game {
   left: number
   readonly board: Board
   readonly sides: number
-  readonly random: () => number
   readonly vigor: Array<number>
-  constructor(
-    board: Board,
-    sides: number,
-    starts: Array<number>,
-    random: () => number = Math.random,
-    vigor: Array<number> = [],
-  ) {
+  constructor(board: Board, sides: number, starts: Array<number>, vigor: Array<number> = []) {
     this.board = board
     this.sides = sides
-    this.random = random
     this.vigor = vigor
     const n = board.cells.length
     this.owner = new Int16Array(n).fill(NOBODY)
@@ -307,16 +299,6 @@ export class Game {
     this.people[push.who]! += push.n
     this.pushes = this.pushes.filter((p) => p !== push)
     this.events.push({ type: 'done', push })
-  }
-  /** People that others are sending at somebody right now. */
-  against(who: number) {
-    let n = 0
-    for (const p of this.pushes) {
-      if (p.target === who) {
-        n += p.n
-      }
-    }
-    return n
   }
 
   step(dt: number) {

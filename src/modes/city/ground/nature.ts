@@ -938,7 +938,6 @@ export function* wild(m: Mayor, o: Wild): Steps {
         area: cells.length * c * c,
         center: [p.x, p.y],
         river: false,
-        plateau: f.plateauAt(p.x, p.y),
         cells,
       })
     } else {
@@ -984,7 +983,6 @@ export function* wild(m: Mayor, o: Wild): Steps {
         area,
         center: [q.x, q.y],
         river: false,
-        plateau: f.plateauAt(q.x, q.y),
         cells,
       })
     } else {

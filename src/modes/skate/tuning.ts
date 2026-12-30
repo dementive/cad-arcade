@@ -3,10 +3,7 @@ import { compile, DEFAULT_PRESET, KNOBS, type KnobName, NAMES, PRESETS, readTune
 
 /** The tune being played, kept in this browser. The sim and camera hold on to `feel`, so a change is felt at once. */
 const KEY = 'skate-tune'
-/** One more than last time whenever the default feel gets better: everybody starts from it again. */
-const ROUND = 2
 interface Saved {
-  round?: number
   /** What it started from: a preset, or one of your own. */
   from: string
   tune: Tune
@@ -32,13 +29,6 @@ const read = (): Saved => {
     )
     const from = typeof s.from === 'string' ? s.from : ''
     const base = named[from] ?? mine[from]
-    if (s.round !== ROUND) {
-      // What was moved by hand is still there, one click away.
-      if (base && isRecord(s.tune) && Object.keys(s.tune).length !== 0) {
-        mine[free(mine)] = readTune(s.tune, base)
-      }
-      return { ...fresh, mine }
-    }
     // Only what differs from its preset was kept, so a preset can still get better underneath.
     return base ? { from, tune: readTune(s.tune, base), mine } : { ...fresh, mine }
   } catch {
@@ -54,7 +44,7 @@ const change = (next: Partial<Saved>) => {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ ...now, round: ROUND, tune: Object.fromEntries(changed().map((n) => [n, now.tune[n]])) }),
+      JSON.stringify({ ...now, tune: Object.fromEntries(changed().map((n) => [n, now.tune[n]])) }),
     )
   } catch {
     // Not kept, then.

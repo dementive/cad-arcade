@@ -178,7 +178,6 @@ export const viaduct: Kind = {
 export const aqueduct: Kind = {
   id: 'aqueduct',
   icon: 'drop',
-  tone: 'sky',
   names: ['Through-Coolant Aqueduct', 'Flood Coolant Aqueduct'],
   loads: ['water'],
   long: [5, 60],

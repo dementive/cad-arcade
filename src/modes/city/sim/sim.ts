@@ -78,7 +78,6 @@ export interface Agent extends Person {
   loc: Loc | null
   /** Waiting for the doorway to clear. */
   door: boolean
-  homeAt: number
 }
 export interface Ride {
   v: Vehicle
@@ -143,7 +142,6 @@ export class Sim {
   /** Day 0 is this day of the week, Monday 0. */
   dow = 4
   rain = false
-  panic = 0
   /** Who is in each building, and how many of them are awake. */
   inside!: Int32Array
   awake!: Int32Array
@@ -869,9 +867,6 @@ export class Sim {
     if (a.now.what !== 'sleep') {
       this.awake[b]!++
     }
-    if (b === a.home) {
-      a.homeAt = this.now
-    }
   }
   quit(a: Agent) {
     if (a.at < 0) {
@@ -1383,12 +1378,6 @@ export class Sim {
     return (shared ? Math.max(b.secs, Math.min(second.secs, b.secs + 40)) : b.secs) / HOUR
   }
 
-  // -------------------------------------------------------------- time
-
-  /** Everybody where they ought to be at some hour of today: at the start, or when somebody drags the sun about. */
-  jump(hour: number, warm = 45) {
-    atOnce(this.wake(hour, warm))
-  }
   /** The same, a few people at a time. */
   *wake(hour: number, warm = 45): Steps {
     const day = this.day
@@ -1469,7 +1458,6 @@ export class Sim {
       a.now = it
       a.at = -1
       this.enter(a, it.at)
-      a.homeAt = this.now
       // Whoever would have driven has the car with them.
       const house = this.houses[a.house]!
       if (it.at !== a.home && house.car >= 0 && a.drives && !this.holder.has(house.car) && it.what === 'work') {

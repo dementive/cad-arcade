@@ -21,7 +21,7 @@ export const phaseTime = (sim: Cars, j: number, p: number) => {
 }
 
 /** The phase that lets a bus or an ambulance through, or -1: the lights see them coming. */
-export const special = (sim: Cars, j: number) => {
+const special = (sim: Cars, j: number) => {
   const { net } = sim
   let bus = -1
   const phases = net.map.junctions[j]!.phases
@@ -45,7 +45,7 @@ export const special = (sim: Cars, j: number) => {
   return bus
 }
 
-export const wanted = (sim: Cars, j: number, p: number) => {
+const wanted = (sim: Cars, j: number, p: number) => {
   const { net } = sim
   const ph = net.map.junctions[j]!.phases[p]!
   for (const w of sim.beside_[j]![p]!) {

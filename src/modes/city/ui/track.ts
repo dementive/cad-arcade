@@ -43,16 +43,12 @@ export class Track {
   private readonly raw: [Float64Array, Float64Array]
   /** Once round, in radians. */
   private readonly once: number
-  /** How many bits of the way are blocked all the same. */
-  blocked = 0
   readonly solid: Solid
-  readonly path: ReadonlyArray<readonly [number, number]>
   readonly z: number
   readonly far: number
   readonly lift: number
   constructor(solid: Solid, path: ReadonlyArray<readonly [number, number]>, z: number, far = 9.5, lift = 0.75) {
     this.solid = solid
-    this.path = path
     this.z = z
     this.far = far
     this.lift = lift
@@ -132,7 +128,6 @@ export class Track {
         ;[this.side, this.up, this.near] = was
       }
     }
-    this.blocked = least
   }
   /** What is wrong with every place at every bit of the way. */
   private *look(x: Float64Array, y: Float64Array, out: number): Steps<Float32Array> {

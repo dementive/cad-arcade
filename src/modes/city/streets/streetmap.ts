@@ -67,8 +67,6 @@ export interface WalkLink {
   /** Crossings only: the junction whose signals it obeys, or -1 for a zebra where cars give way. */
   junction: number
   lanes: Array<number>
-  /** Crossings only: painted. Without paint it is a dropped kerb on a quiet corner. */
-  marked?: boolean
   /** The footway through a road tunnel: inside the rock, out of sight. */
   tunnel?: boolean
   /** On brackets, along a cliff. */

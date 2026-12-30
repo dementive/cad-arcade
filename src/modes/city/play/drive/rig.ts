@@ -10,7 +10,7 @@ import type { Drive, Go } from './drive'
 import { M, clamp } from './eye'
 import { type Model, type Spec, type Kind, type Own, SPECS, manner, model } from './rides'
 import { sfx } from './sfx'
-import { isInstanced } from '../typed'
+import { isInstanced } from '../../world/drawn'
 import {
   type BufferGeometry,
   type InstancedMesh,
@@ -38,7 +38,6 @@ export interface Floor {
   z: number
   what: What | 'ramp' | 'box'
   wall: boolean
-  nz: number
 }
 export interface Ramp {
   x: number

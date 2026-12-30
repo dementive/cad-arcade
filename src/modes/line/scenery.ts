@@ -123,10 +123,8 @@ export class Landing extends Thing {
   private readonly swirl: ShaderMaterial
   private readonly swirlUniforms = { uOpen: { value: 0 }, uKick: { value: 0 } }
   private readonly lights: Mesh
-  readonly route: Route
   constructor(route: Route, partName: string) {
     super()
-    this.route = route
     const { u } = route
     this.root.position.copy(route.p[0]!)
     this.root.quaternion.copy(stand(route.n[0]!, route.t[0]!))
@@ -418,10 +416,8 @@ export class Van extends Thing {
   sulk = 0
   joy = 0
   readonly mouth = new Vector3()
-  readonly route: Route
   constructor(route: Route) {
     super()
-    this.route = route
     const { u, van } = route
     this.root.position.copy(van.p)
     this.root.quaternion.copy(stand(van.n, van.f))

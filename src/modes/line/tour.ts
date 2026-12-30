@@ -86,7 +86,7 @@ interface Piece {
   /** What it goes along, for telling maps apart. */ what: string
 }
 /** What was measured of a trip, for judging it and for telling people about it. */
-export interface Notes {
+interface Notes {
   length: number
   value: number
   plain: number

@@ -34,7 +34,6 @@ declare global {
   interface Window {
     /** The city's hooks for the scripts that drive it. */
     __city?: Record<string, unknown>
-    __dial?: { now: number }
     __three?: unknown
     __look?: unknown
     __game?: unknown
@@ -53,7 +52,6 @@ const TIME_ELAPSED = 0x88bf
 const FX = (q: string) => location.search.includes(q)
 /** How many pixels are drawn for one of the page's. The picture itself is always as sharp as the screen: see resolve.ts. */
 const DIAL = { now: FX('pin') ? Math.min(window.devicePixelRatio, 1.25) : sharpness('city', 1.25) }
-window.__dial = DIAL
 
 /** Which of them want nobody living here. */
 const BARE: Partial<Record<PlayId, boolean>> = { build: true }
@@ -199,10 +197,8 @@ const Scene = ({
         world,
         camera: perspective(camera),
         gl,
-        scene,
         el: gl.domElement,
         keys,
-        leave: () => told.current.leave(),
       })
       if (over()) {
         end()

@@ -36,7 +36,6 @@ import { type ArmId, LIVES } from './tables'
 const LIFT = 0.5
 
 interface Placed {
-  arm: Arm
   model: Model
   root: Group
   tier: number
@@ -143,7 +142,7 @@ export class World {
     this.van = made.van
     const { scene } = this
     this.seen = new Uint8Array(route.count).fill(1)
-    this.living = new Living(route, this.road, this.crowd)
+    this.living = new Living(route, this.road)
     this.living.seen = this.seen
     this.living.arc = (a, b, up, c) => this.fx.arc(a, b, up, c)
     scene.add(...this.road.meshes, this.living.root, this.fx.root, this.landing.root, this.base.root, this.van.root)
@@ -289,7 +288,6 @@ export class World {
     }
     this.scene.add(root)
     p = {
-      arm,
       model,
       root,
       tier: arm.tier,

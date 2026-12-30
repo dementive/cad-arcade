@@ -1,6 +1,5 @@
 // The chase camera (`Rig`) and the flyover shown while a part loads, driven by the sim's state.
 
-import { or } from '../../core/must'
 import { MathUtils, type PerspectiveCamera, Vector3 } from 'three'
 import type { Sim } from './sim'
 import { M } from './tune'
@@ -24,7 +23,6 @@ export class Rig {
   private veer = 0
   private readonly look = new Vector3()
   private fov = 62
-  private side = 1
   shake = 0
   private takeOff = 0
   /** A quick push in on something good. */
@@ -68,7 +66,7 @@ export class Rig {
     if (sim.mode === 'bail') {
       rate = 1.5
       pitch = -0.5
-    } else if (steep && k.classic === 0) {
+    } else if (steep) {
       const into = Math.atan2(-wall.y, -wall.x)
       const flatness = Math.hypot(v.x, v.y) / (speed + 1)
       // Along the wall more than up it: stay behind.
@@ -89,34 +87,9 @@ export class Rig {
         pitch = -k.camPitchDown * 0.75
         rate = k.camTurnDown
       }
-    } else if (steep) {
-      const into = Math.atan2(-wall.y, -wall.x)
-      const flatness = Math.hypot(v.x, v.y) / (speed + 1)
-      if (v.z > 2) {
-        yaw = into
-        // Carving along a wall rather than up it: stay behind.
-        if (flatness > 0.6) {
-          yaw = into + clamp(wrap(Math.atan2(v.y, v.x) - into), -1.1, 1.1)
-        }
-        pitch = lerp(-0.1, k.camPitchUp, clamp(v.z / 40, 0, 1))
-        this.side = or(Math.sign(wrap(this.yaw - into)), this.side)
-        rate = k.camTurnUp
-      } else {
-        // Coming down: off to the side it is already on, looking down the wall.
-        const drift = v.x * -wall.y + v.y * wall.x
-        if (Math.abs(drift) > 8) {
-          this.side = Math.sign(-drift)
-        }
-        yaw = into + this.side * -k.camSideDown
-        if (Math.abs(wrap(yaw - this.yaw)) > Math.abs(wrap(into + this.side * k.camSideDown - this.yaw))) {
-          yaw = into + this.side * k.camSideDown
-        }
-        pitch = -k.camPitchDown
-        rate = k.camTurnDown
-      }
     } else if (Math.hypot(v.x, v.y) > 5) {
       yaw = Math.atan2(v.y, v.x)
-      if (sim.mode === 'air' && k.classic === 0) {
+      if (sim.mode === 'air') {
         rate = k.camTurnAir
       }
       // Kicked off a wall, facing the other way: swing round, do not whip.
@@ -129,7 +102,7 @@ export class Rig {
           : -k.camPitch + clamp(v.z / 120, -0.2, 0.3)
       if (sim.mode === 'grind') {
         pitch = -k.camPitchGrind
-        yaw += k.camSideGrind * (this.side !== 0 ? this.side : 1)
+        yaw += k.camSideGrind
       }
     }
     if (!this.started) {
@@ -144,7 +117,7 @@ export class Rig {
 
     head.copy(sim.p).addScaledVector(sim.up, sim.mode === 'bail' ? 0.8 : 1.6)
     head.z += k.camHead
-    if (sim.mode === 'air' && !sim.vert && k.classic === 0) {
+    if (sim.mode === 'air' && !sim.vert) {
       // The view goes from take-off to landing and leaves the jump itself to the skater.
       const u = clamp(sim.modeTime / (sim.modeTime + sim.toLand), 0, 1)
       const level = lerp(
@@ -241,19 +214,17 @@ export class Rig {
     head.z += Math.sin(T * 1.3 + 2) * s
     camera.lookAt(head)
     // Never lose them: tip the view just enough to keep head and board in the picture.
-    if (k.classic === 0) {
-      const most = MathUtils.DEG2RAD * camera.fov * 0.5 * 0.72
-      camera.updateMatrixWorld()
-      const angle = (up: number) => {
-        eye.copy(sim.p).addScaledVector(sim.up, up)
-        camera.worldToLocal(eye)
-        return Math.atan2(eye.y, -eye.z)
-      }
-      const [a, b] = [angle(0), angle(2 * M)]
-      const [low, high] = [Math.min(a, b), Math.max(a, b)]
-      if (high - low < most * 2) {
-        camera.rotateX(high > most ? high - most : low < -most ? low + most : 0)
-      }
+    const most = MathUtils.DEG2RAD * camera.fov * 0.5 * 0.72
+    camera.updateMatrixWorld()
+    const angle = (up: number) => {
+      eye.copy(sim.p).addScaledVector(sim.up, up)
+      camera.worldToLocal(eye)
+      return Math.atan2(eye.y, -eye.z)
+    }
+    const [a, b] = [angle(0), angle(2 * M)]
+    const [low, high] = [Math.min(a, b), Math.max(a, b)]
+    if (high - low < most * 2) {
+      camera.rotateX(high > most ? high - most : low < -most ? low + most : 0)
     }
     // Lean a little into fast turns.
     camera.rotateZ(clamp(this.yawV * k.camRoll, -0.07, 0.07))

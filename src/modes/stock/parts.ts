@@ -259,7 +259,6 @@ export class Parts {
   readonly depth: number
   readonly shelf = new Group()
   private readonly stands: Array<{ raw: Mesh; done: Mesh; pop: number; base: Matrix4; at: Vector3 }> = []
-  readonly name: string
 
   readonly part: Part
   readonly world: World
@@ -268,7 +267,6 @@ export class Parts {
     this.part = part
     this.world = world
     this.lines = lines
-    this.name = nameOfPart(part)
     const behind = [new Plane(new Vector3(0, 0, -1), -DEEP)]
     const metal = look.lit(
       {
@@ -523,10 +521,8 @@ export class Live {
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 2)
   private frame = 0
 
-  readonly part: Part
   readonly world: World
   constructor(part: Part, look: Look, world: World, env: Texture, lines: BufferGeometry) {
-    this.part = part
     this.world = world
     const { scene, root } = this
     scene.environment = env

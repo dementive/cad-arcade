@@ -525,7 +525,7 @@ export const edt = (inside: Uint8Array, w: number, h: number) => {
   return g
 }
 
-export const blur = (a: Float32Array, w: number, h: number, passes = 1) => {
+const blur = (a: Float32Array, w: number, h: number, passes = 1) => {
   let src = a
   for (let p = 0; p < passes; p++) {
     const out = new Float32Array(src)

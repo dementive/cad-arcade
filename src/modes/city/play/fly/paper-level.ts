@@ -190,7 +190,7 @@ export const layLand = function* (game: Paperplane) {
   // Where to come down.
   const t = (s: P.Site | undefined, label: string, pay: number, from = -1) => {
     if (s) {
-      game.targets.push({ at: new Vector3(s.x, s.y, s.z), r: 1.7, name: label, pay, from, beaten: false })
+      game.targets.push({ at: new Vector3(s.x, s.y, s.z), r: 1.7, name: label, pay, from })
     }
   }
   const apart = (s: P.Site, d: number) =>

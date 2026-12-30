@@ -1,19 +1,6 @@
 import { flip } from './base'
 import { or } from '../../core/must'
-import {
-  cellAt,
-  contours,
-  distances,
-  even,
-  type Flat,
-  flats,
-  ground,
-  type Line,
-  mix,
-  NONE,
-  type Sheet,
-  solid,
-} from './terrain'
+import { cellAt, contours, distances, even, flats, ground, type Line, mix, NONE, type Sheet, solid } from './terrain'
 
 /*
  * What a road can be made of on one part. Curves follow what is there: the foot of a wall or post, the crest of a wall or
@@ -70,7 +57,6 @@ export interface Kit {
   /** Between samples of a curve. */
   h: number
   levels: Array<number>
-  flats: Array<Flat>
   of: Int32Array
   curves: Array<Curve>
   /** By oriented curve: id * 2 + (backwards ? 1 : 0). */
@@ -443,7 +429,7 @@ export const gather = (s: Sheet, u: number, r: () => number): Kit => {
       )
     }
   }
-  const kit: Kit = { s, u, h, levels, flats: list, of, curves, links: [] }
+  const kit: Kit = { s, u, h, levels, of, curves, links: [] }
   kit.links = connect(kit)
   return kit
 }

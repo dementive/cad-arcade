@@ -99,7 +99,7 @@ export interface SaveGame {
   deepest: number
   gary: 'down' | 'home'
   /** Which parts are clean. */
-  clean?: Array<number>
+  clean: Array<number>
   /** Where the machine was, if it was not at the shop: safe to close at any moment. */
   at?:
     | { x: number; y: number; fuel: number; hull: number; hold: Array<number>; warned: boolean; aboard: boolean }
@@ -171,23 +171,23 @@ export class Sim {
     this.world = world
     this.fuel = this.tank
     this.hull = this.armour
-    if (save) {
+    if (save && world.kept) {
       this.levels = { ...NEW, ...save.levels }
       this.cash = save.cash
       this.items = { ...this.items, ...save.items }
       this.finds = [...save.finds]
-      this.visited = world.kept ? [...save.visited] : []
+      this.visited = [...save.visited]
       this.told = [...save.told]
       this.stats = { trips: save.trips, towed: save.towed, time: save.time, earned: save.earned, deepest: save.deepest }
       this.gary = save.gary
-      this.clean = world.kept ? [...(save.clean ?? [])] : []
+      this.clean = [...save.clean]
       // The page was closed while the last of it was coming off.
       for (const c of this.clean) {
         this.peel.push(...world.rest(c))
       }
       this.fuel = this.tank
       this.hull = this.armour
-      if (save.at && world.kept) {
+      if (save.at) {
         Object.assign(this, {
           x: save.at.x,
           y: save.at.y,
@@ -202,20 +202,6 @@ export class Sim {
         this.weigh()
         this.trip.deepest = this.y
         this.trip.time = 1
-      } else if (save.at && world.carried) {
-        // The bar has changed round it. Where it stood if there is still room, or else home with everything on board.
-        this.hold = [...save.at.hold]
-        this.weigh()
-        if (
-          save.at.y > 1 &&
-          world.open(Math.floor(save.at.x), Math.floor(save.at.y)) &&
-          world.fits(save.at.x, save.at.y) &&
-          world.wayHome(save.at.x, save.at.y)
-        ) {
-          Object.assign(this, { x: save.at.x, y: save.at.y, hull: save.at.hull })
-        }
-        this.last = layerAt(this.stats.deepest)
-        return
       }
       this.last = layerAt(this.stats.deepest)
     } else {

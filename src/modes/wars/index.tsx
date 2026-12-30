@@ -175,7 +175,7 @@ const Game = ({ ready, load: loaded, shown }: { ready: Prepared; load: (done: nu
     }
     return { sim, teams, brains }
     // A new book in the middle of a battle changes nothing until the next one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, rival, run, title, book.level])
   link.battle = battle
   const { sim, teams } = battle

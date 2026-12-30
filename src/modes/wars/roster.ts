@@ -433,7 +433,6 @@ interface Special {
   name: string
   what: string
   icon: IconName
-  shout: string
 }
 export interface Age {
   name: string
@@ -459,7 +458,6 @@ export const AGES: Array<Age> = [
       name: 'Rain of broken taps',
       what: 'On the crowd nearest your shop',
       icon: 'cloud-rain',
-      shout: 'That is every tap we broke this year!',
     },
   },
   {
@@ -474,7 +472,6 @@ export const AGES: Array<Age> = [
       name: 'Flying chuck key',
       what: 'Down the whole lane. Everybody falls over',
       icon: 'wrench',
-      shout: 'Who left the key in the chuck?!',
     },
   },
   {
@@ -489,7 +486,6 @@ export const AGES: Array<Age> = [
       name: 'Rapid traverse',
       what: 'A spindle crosses the lane. It does not stop',
       icon: 'arrows-horizontal',
-      shout: 'G0. No clearance plane.',
     },
   },
   {
@@ -504,7 +500,6 @@ export const AGES: Array<Age> = [
       name: 'Simultaneous',
       what: 'All your people at double speed',
       icon: 'lightning',
-      shout: 'All five axes! At once! On purpose!',
     },
   },
   {
@@ -519,7 +514,6 @@ export const AGES: Array<Age> = [
       name: 'Lights out',
       what: 'Total darkness. Only robots can see',
       icon: 'moon-stars',
-      shout: 'Good night.',
     },
   },
 ]

@@ -301,7 +301,6 @@ export class Afloat implements Actor {
   /** Stands still when the city does. */
   private clock = 0
   private readonly world: Level['biomes']
-  readonly u: Uniforms
   readonly rng: Rng
   constructor(
     level: Level,
@@ -312,7 +311,6 @@ export class Afloat implements Actor {
     waders: ReadonlyArray<{ x: number; y: number; z: number }>,
     water: Sea,
   ) {
-    this.u = u
     this.rng = rng
     this.stir = water.stir
     this.world = level.biomes

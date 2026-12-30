@@ -17,7 +17,6 @@ export const rework = once(() => H.warship(1, 25, '#5b3a34', '#e0a33a'))
 export const flagship = once(() => H.warship(3, 34, '#3b2f3f', '#c4362c'))
 export const YARD = [freight, thief, rework, flagship]
 export type Script = Generator<void, boolean>
-export const Z = new Vector3(0, 0, 1)
 export const DOWN = new Vector3(0, 0, -1)
 
 export function* wait(p: Pirates, seconds: number): Generator<void, void> {

@@ -52,7 +52,7 @@ const Stage = ({ layer, onStep, onPlay }: StageProps) => {
       if (!made) {
         return
       }
-      play = new Play(gl, view, made, must(live.map, 'map'), must(live.board, 'board'), live.groups, layer)
+      play = new Play(gl, view, made, must(live.map, 'map'), must(live.board, 'board'), layer)
       play.begin(null, saved().crowd)
       await breathe()
       if (gone()) {
@@ -368,7 +368,7 @@ export default function Fit({ part }: ModeProps) {
         play.lend()
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [play])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

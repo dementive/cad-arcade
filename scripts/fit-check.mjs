@@ -138,7 +138,6 @@ for (const name of names(dir)) {
       board,
       sides,
       startsFor(board, sides, random),
-      random,
       cast.map((s, i) => (i === YOU ? 1 : LEVELS[LEVEL].vigor[s.grade])),
     )
     const bots = cast.map((s, i) => new Bot(s, i, i === YOU ? you : LEVELS[LEVEL], random))

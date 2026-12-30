@@ -585,7 +585,6 @@ export class Build extends Game {
       localStorage.setItem(
         this.slot(this.scored ? 'round' : 'free'),
         JSON.stringify({
-          v: 1,
           items,
           ways,
           round: this.scored ? this.round : undefined,

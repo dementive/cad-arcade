@@ -85,7 +85,6 @@ export interface Climate {
 export const KEYS = ['warm', 'wet', 'up', 'shut', 'steps', 'pits', 'drains', 'slots', 'shallow', 'main', 'mid'] as const
 
 export interface Country extends Zone {
-  climate: Climate
   share: number
   /** The biomes it touches, over open ground or over a wall. */ next: Array<{
     zone: number

@@ -361,7 +361,7 @@ export function* courier(p: Pirates): Script {
 // ---------------------------------------------------------------- 10
 
 /** Guns, then engines, then right through it. */
-export function* ship(
+function* ship(
   p: Pirates,
   s: Airship,
   name: string,
@@ -442,7 +442,6 @@ export function* blow(p: Pirates, s: Airship): Generator<void, void> {
 }
 export function* cruiser(p: Pirates): Script {
   const s = new Airship(p.air, rework(), true)
-  s.name = 'The Rework'
   s.put(sky(p, 5.2, 0.95, 12, 7), 2)
   s.path = [sky(p, 1.8, 0.5, 13, 7), sky(p, 0.2, 0.7, 12, 7)]
   s.speed = 1.6
@@ -559,7 +558,6 @@ export function* claims(p: Pirates): Script {
 
 export function* stack(p: Pirates): Script {
   const s = new Airship(p.air, flagship(), true)
-  s.name = 'Tolerance Stack'
   s.put(sky(p, 3.6, 1.15, 14, 8), 0.4)
   s.path = [sky(p, 3.2, 0.5, 15, 8), sky(p, 0.3, 0.45, 15, 8)]
   s.speed = 1.5

@@ -111,12 +111,9 @@ export class Doll {
   private readonly tips = [new Vector3(), new Vector3(), new Vector3()]
   /** How much of them there is to see: less for whoever has the camera at the back of their head. */
   readonly sheer = { value: 1 }
-  /** `set` 1: for the street. `whole`: not to be seen before all of it is there in the best quality. */
-  like: Look
   readonly set: number
   readonly whole: boolean
   constructor(like: Look, set = 0, whole = false) {
-    this.like = like
     this.set = set
     this.whole = whole
     this.mat = matter(
@@ -134,7 +131,6 @@ export class Doll {
   private shape = ''
   /** Puts on something else. */
   dress(k: Look) {
-    this.like = k
     const w = (this.who = person(k))
     this.tall = w.tall
     this.group.scale.setScalar(this.tall)
@@ -221,10 +217,6 @@ export class Doll {
       this.far = far
       this.pick()
     }
-  }
-  /** All there, and to be seen. */
-  get here() {
-    return this.body.geometry !== NONE
   }
   /** Goes on by `dt`: walks if `speed`, does what its pose says otherwise. */
   step(dt: number) {

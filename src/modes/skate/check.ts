@@ -4,9 +4,8 @@ import { must } from '../../core/must'
 import { Vector3 } from 'three'
 import { Bot } from './bot'
 import { Clock, STEP, Tape, Timeline } from './clock'
-import { makeSim } from './make'
 import type { Park, Rail } from './park'
-import { type Input, METER, noInput, type Sim } from './sim'
+import { type Input, METER, noInput, Sim } from './sim'
 import { SPECIAL_TIME } from './tricks'
 import { type Feel, HZ, M } from './tune'
 
@@ -28,7 +27,7 @@ class Run {
   readonly sim: Sim
   t = 0
   constructor(park: Park, k: Feel, station: string, speed: number, seed = 1) {
-    this.sim = makeSim(park, undefined, k)
+    this.sim = new Sim(park, undefined, k)
     this.sim.reset(seed)
     const at = must(must(park.stations, 'stations').find((s) => s.name === station))
     this.sim.place(at.p, at.direction)
@@ -887,7 +886,7 @@ const where = (s: Sim) => [...s.p.toArray(), ...s.v.toArray(), ...s.nose.toArray
 /** Does the same input give the same ride: played twice, and played at different frame rates? */
 export const sameEveryTime = (park: Park, k: Feel) => {
   const start = (seed: number) => {
-    const sim = makeSim(park, undefined, k)
+    const sim = new Sim(park, undefined, k)
     sim.reset(seed)
     return sim
   }

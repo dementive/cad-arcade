@@ -1,4 +1,4 @@
-import { must } from '../../core/must'
+import { isRecord, must } from '../../core/must'
 import { type KindId, KINDS, type LevelId, type PerkId, PERKS, type Upgrades } from './roster'
 
 /** What is kept between visits. Anything that does not read back as expected is started again. */
@@ -24,18 +24,17 @@ const fresh = (): Saved => ({
 const num = (v: unknown, most = 1e7) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0
 
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isLevel = (v: unknown): v is LevelId => v === 'easy' || v === 'normal' || v === 'hard'
 
 export const load = (): Saved => {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (!isRec(raw)) {
+    if (!isRecord(raw)) {
       return fresh()
     }
-    const up: Record<string, unknown> = isRec(raw.up) ? raw.up : {}
+    const up: Record<string, unknown> = isRecord(raw.up) ? raw.up : {}
     const rungs: Record<string, number> = {}
-    if (isRec(raw.rungs)) {
+    if (isRecord(raw.rungs)) {
       for (const [k, v] of Object.entries(raw.rungs)) {
         rungs[k] = num(v, 999)
       }

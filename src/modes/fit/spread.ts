@@ -18,7 +18,7 @@ export interface Graph {
   area: Float32Array
 }
 
-export const DOWN = new Vector3(0, 0, 1)
+const DOWN = new Vector3(0, 0, 1)
 
 /** A tree of triangles. The installed typings leave out its `indirect` option. */
 export const indirect = (more: MeshBVHOptions = {}): MeshBVHOptions & { indirect: boolean } => ({

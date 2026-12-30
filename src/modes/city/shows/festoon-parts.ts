@@ -406,7 +406,6 @@ export const ANIMALS = {
     return { L, paper: '#fff6dc', accent: '#ffe27a' }
   },
 }
-export type AnimalName = keyof typeof ANIMALS
 export const yieldEvery = (i: number, n: number) => i % n === 0
 
 type P3 = [number, number, number]

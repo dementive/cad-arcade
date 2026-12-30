@@ -268,7 +268,6 @@ export const anchor = (level: Level, x: number, y: number, z: number, r: number,
   }
 }
 export const ASPHALT = '#56534f'
-export const PAVE = '#c2bbad'
 export const GRASS = '#7f9f4c'
 export const PLAZA = '#d2c19f'
 /** Round things standing up out of a plateau. Round holes do not count. */

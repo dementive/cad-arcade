@@ -149,14 +149,10 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     if (view.intro < 1) {
       a.saw()
     }
-    if (sim.world.carried) {
-      once('carried', NOTES.carried)
-    }
     return () => {
       a.dispose()
       sound.current = null
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- says it once when play starts, not when `once` is made anew
   }, [playing, ready, view, keys])
   // Closing the page at any moment loses nothing.
   useEffect(() => {
@@ -918,7 +914,7 @@ export default ({ part }: ModeProps) => {
     )
   }
   const { sim, mm } = game
-  const old = sim.stats.trips > 0 || sim.world.kept || sim.world.carried
+  const old = sim.stats.trips > 0 || sim.world.kept
   return (
     <div className="stock">
       <Canvas

@@ -137,7 +137,7 @@ const strip = (c: Course, lift: number, from = 0, to = c.p.length - 1) => {
 }
 
 /** What is worth pointing at, in the order it comes: one of each kind, the best ones. */
-export const highlights = (trip: Trip) => {
+const highlights = (trip: Trip) => {
   const best = new Map<Feat, Trip['pieces'][number]>()
   for (const p of trip.pieces) {
     if (p.value >= 3 && !((best.get(p.type)?.value ?? NaN) >= p.value)) {
@@ -150,7 +150,7 @@ export const highlights = (trip: Trip) => {
     .sort((a, b) => a.from + a.to - b.from - b.to)
     .map((p, i) => ({ p, n: i + 1 }))
 }
-export interface Look {
+interface Look {
   W: number
   H: number
   dir: Vector3

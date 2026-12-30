@@ -201,7 +201,6 @@ export const window_ = () =>
 /** Warm air, to be seen: faint streaks that climb. One mesh for all of them. */
 export class Columns {
   readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>
-  readonly u: Uniforms
   readonly list: Array<{ x: number; y: number; z: number; r: number; high: number }>
   constructor(
     u: Uniforms,
@@ -209,7 +208,6 @@ export class Columns {
     color: [number, number, number] = [1, 0.86, 0.6],
     far = 1,
   ) {
-    this.u = u
     this.list = list
     const g = new CylinderGeometry(1, 1, 1, 28, 10, true).rotateX(Math.PI / 2).translate(0, 0, 0.5)
     const m = quick(

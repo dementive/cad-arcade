@@ -384,9 +384,6 @@ export class Nature {
     }
     return false
   }
-  gone(n: number) {
-    return this.things[n]!.held > 0
-  }
   /** One more, or one less, that stands on it. Says whether anything changed. */
   hold(n: number, by: 1 | -1, quiet = false) {
     const t = this.things[n]!

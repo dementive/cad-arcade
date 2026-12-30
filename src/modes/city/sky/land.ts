@@ -203,8 +203,6 @@ vec4 landView(vec3 eye, vec3 d, inout float t, float fp, vec3 L, float shadow, v
 
 /** A part of the far world that is worked out once, before the curtain goes up. */
 export class Land {
-  /** Where the places are, for whoever wants to look at them. */
-  spots: Array<{ x: number; y: number; big: boolean }> = []
   readonly uniforms = {
     uLandNear: { value: null as Texture | null },
     uLandWide: { value: null as Texture | null },
@@ -233,8 +231,7 @@ export class Land {
     if (!seen.look) {
       return
     }
-    const { data, spots } = drawTowns(seen.look, c, seed)
-    this.spots = spots
+    const { data } = drawTowns(seen.look, c, seed)
     const tex = new DataTexture(data, TOWN_SIZE, TOWN_SIZE, RGFormat, UnsignedByteType)
     tex.minFilter = LinearMipmapLinearFilter
     tex.magFilter = LinearFilter

@@ -454,7 +454,6 @@ export const lapels = (
 export interface Shoe {
   upper: Cloth
   sole: Cloth
-  extra?: Cloth | undefined
 }
 export type ShoeKind = 'sneaker' | 'shoe' | 'boot' | 'flat'
 const paces = (f: Frame, s: number) => {

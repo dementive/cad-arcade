@@ -120,7 +120,7 @@ type Set3 = {
 /** The code of each kind in `POSE`. */
 const CODE: Partial<Record<AlienId, number>> = { grey: 0, marine: 1, blob: 2, bit: 2, saucer: 3, cloak: 4 }
 /** How wide a step has to be, in radians at the hip, for the foot to move as fast as the body: 0.21 / (hip height * size). */
-export const STRIDE: Partial<Record<AlienId, number>> = { grey: 0.89, marine: 0.67, cloak: 0.71 }
+const STRIDE: Partial<Record<AlienId, number>> = { grey: 0.89, marine: 0.67, cloak: 0.71 }
 /** How long they take to die, in seconds. */
 const DYING: Partial<Record<AlienId, number>> = {
   grey: 0.8,
@@ -194,7 +194,7 @@ const WALKERS: Array<Walker> = ['grey', 'marine', 'blob', 'saucer', 'cloak']
 /** Two hundred of them, three times over: shared corners, and a coarser cut for shapes seen through metal and for ghosts. */
 const CUTS = [0.66, 0.36, 0.45, 0.6]
 const knitted = new Map<string, BufferGeometry>()
-export const knit = (what: Walker | number, cut: number) => {
+const knit = (what: Walker | number, cut: number) => {
   const key = `${what}${cut}`
   let g = knitted.get(key)
   if (!g) {
@@ -632,7 +632,6 @@ export class Crowd {
       t: 0,
     })
   }
-  bossAt = (id: number) => this.bosses.get(id)
 
   dispose() {
     this.scene.remove(this.root)

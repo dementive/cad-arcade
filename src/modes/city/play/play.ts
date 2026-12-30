@@ -1,5 +1,5 @@
 import { type FC, useSyncExternalStore } from 'react'
-import { Group, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three'
+import { Group, type PerspectiveCamera, Vector3, type WebGLRenderer } from 'three'
 import type { Keys } from '../../../core/input'
 import { Talk } from '../ui/talk'
 import type { World } from '../world/world'
@@ -16,12 +16,9 @@ export interface Stage {
   world: World
   camera: PerspectiveCamera
   gl: WebGLRenderer
-  scene: Scene
   /** The canvas: for the pointer. */
   el: HTMLCanvasElement
   keys: Keys
-  /** Back to looking at the city. */
-  leave: () => void
 }
 
 export abstract class Game {

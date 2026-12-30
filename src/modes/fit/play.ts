@@ -1,13 +1,12 @@
 // Plays a round from the player's side: phases, orders, the camera and clicks.
 import { MOUSE, type PerspectiveCamera, Raycaster, Spherical, Vector2, Vector3, type WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { Group } from './board'
 import { Bot, LEVELS, rivalsFor } from './bots'
 import { count, Labels } from './labels'
 import type { FitMap } from './map'
 import type { World } from './scene'
 import { castFor, paintCast, type Side } from './sides'
-import { type Board, dice, Game, type Happening, NOBODY, type Push, startsFor, YOU } from './sim'
+import { type Board, dice, Game, type Happening, NOBODY, startsFor, YOU } from './sim'
 
 export type Phase = 'title' | 'pick' | 'play' | 'over'
 /** What the keys 1 to 5 send. */
@@ -79,14 +78,12 @@ export class Play {
   readonly world: World
   readonly map: FitMap
   readonly board: Board
-  readonly groups: Array<Group>
   constructor(
     gl: WebGLRenderer,
     camera: PerspectiveCamera,
     world: World,
     map: FitMap,
     board: Board,
-    groups: Array<Group>,
     layer: HTMLElement,
   ) {
     this.gl = gl
@@ -94,7 +91,6 @@ export class Play {
     this.world = world
     this.map = map
     this.board = board
-    this.groups = groups
     const el = gl.domElement
     this.controls = new OrbitControls(camera, el)
     Object.assign(this.controls, {
@@ -177,7 +173,6 @@ export class Play {
       this.board,
       sides,
       starts,
-      random,
       cast.map((s, i) => (i === YOU ? 1 : l.vigor[s.grade])),
     )
     this.bots = cast.slice(level === null ? 0 : 1).map((s, i) => new Bot(s, level === null ? i : i + 1, l, random))
@@ -432,10 +427,6 @@ export class Play {
     this.share = Math.max(0, Math.min(SHARES.length - 1, k))
     this.look = 0
     this.onSound('share', this.share)
-  }
-  /** The player's pushes, newest last. */
-  mine(): Array<Push> {
-    return this.game.pushes.filter((p) => p.who === YOU)
   }
 
   /** Where somebody's people stand at your border: what they are taking, or else the place nearest to them. */

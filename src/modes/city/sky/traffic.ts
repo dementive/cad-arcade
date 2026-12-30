@@ -162,7 +162,6 @@ export class Traffic {
   private readonly l = lie()
   private readonly l2 = lie()
   readonly material: Material
-  readonly min: Vector3
   readonly max: Vector3
   readonly top: Top
   constructor(
@@ -177,7 +176,6 @@ export class Traffic {
     seed: number,
   ) {
     this.material = material
-    this.min = min
     this.max = max
     this.top = top
     const size = max.clone().sub(min)
@@ -512,35 +510,6 @@ export class Traffic {
     return l.find(([, q]) => (k -= q) < 0)?.[0]
   }
 
-  /** One in particular, now. Null if this part has no place for it. */
-  call(id: string): Flyer | null {
-    const here = this.up.find((f) => f.id === id)
-    if (here) {
-      return here
-    }
-    if (id.startsWith('runway')) {
-      this.land(true, id.split(':')[1])
-      return this.up.find((f) => f.id.startsWith('runway')) ?? null
-    }
-    const e = ERRANDS.find((q) => q.id === id)
-    if (!e) {
-      return null
-    }
-    for (let i = 0; i < 8; i++) {
-      this.way.lift = i * 7
-      this.using = []
-      const go = e.plan(this.way)
-      let r = go.next()
-      while (!r.done) {
-        r = go.next()
-      }
-      if (r.value && this.free(r.value, this.now)) {
-        return this.launch(id, r.value, this.using)
-      }
-    }
-    return null
-  }
-
   private land(force = false, model?: string) {
     const { line } = this
     if (!line) {
@@ -707,11 +676,6 @@ export class Traffic {
     this.job = { e, go: e.plan(w), tries: 0 }
   }
 
-  /** Where one of them is, for a camera or a finger. */
-  at(f: Flyer, out: Vector3) {
-    f.lead(Math.min(this.now - f.born, f.life), this.l)
-    return out.set(this.l.x, this.l.y, this.l.z)
-  }
   follow(f: Flyer) {
     const [p, dir] = [new Vector3(), new Vector3(1, 0, 0)]
     const l = lie()

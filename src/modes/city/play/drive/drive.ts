@@ -58,9 +58,6 @@ export class Run {
     this.what = what
     this.stand = stand
   }
-  get left() {
-    return this.stops.length - this.i
-  }
   /** 0 to 1: on par is 0.72. */
   get score() {
     return clamp(1.18 - (this.t / this.par) * 0.46, 0.12, 1) * (this.i / this.stops.length)
@@ -110,7 +107,7 @@ export class Drive {
   onScare: () => void = () => {}
   onHit: (v: number) => void = () => {}
   onBack: (why: 'wet' | 'gone' | 'stuck') => void = () => {}
-  private readonly f: Floor = { z: 0, what: 'street', wall: false, nz: 1 }
+  private readonly f: Floor = { z: 0, what: 'street', wall: false }
   readonly world: World
   readonly solid: Solid
   readonly says: Bubbles
@@ -145,11 +142,9 @@ export class Drive {
     if (g) {
       f.z = g.z
       f.what = g.what
-      f.nz = g.nz
     } else {
       f.z = -1e9
       f.what = 'country'
-      f.nz = 1
     }
     f.wall = false
     for (const q of this.ramps) {

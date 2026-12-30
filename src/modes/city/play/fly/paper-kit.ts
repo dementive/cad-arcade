@@ -228,7 +228,6 @@ export interface Target {
   name: string
   pay: number
   from: number
-  beaten: boolean
 }
 export interface Lost {
   at: Vector3

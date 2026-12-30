@@ -99,7 +99,6 @@ export const HAZARDS: Record<'coolant' | 'hot' | 'rubble' | 'tap', string> = {
 export const NOTES = {
   part: 'Drill the stock off the part',
   bare: 'Clear the rest of its stock',
-  carried: 'Your gear came with you',
   tough: 'Needs a better drill',
   full: 'Hold full: head home',
   find: 'Odd finds take no room',

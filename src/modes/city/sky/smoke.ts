@@ -120,10 +120,6 @@ export class Smoke {
     this.from = -1
     this.count = 0
   }
-  /** Somebody behind the glass who cannot wait for it to blow away. */
-  clear() {
-    this.free = 0
-  }
   at(p: Vector3, color: ColorRepresentation, size: number, life: number) {
     this.puff(p.x, p.y, p.z, color, size, life)
   }

@@ -201,7 +201,6 @@ export class Pirates implements Sub, Skies {
     // Home hangs over the edge of the middle, above everything.
     const top = this.spots.reduce((m, s) => Math.max(m, s.z), part.max.z)
     this.home = new Airship(air, H.goodEnough(), false)
-    this.home.name = 'Good Enough'
     const side = Math.min(part.size.x, part.size.y) * 0.22
     this.home.put(new Vector3(part.center.x - part.size.x * 0.2, part.center.y - side, top + 11), 0.35)
     this.ships.push(this.home)

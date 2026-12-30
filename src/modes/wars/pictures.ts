@@ -186,7 +186,7 @@ export const closeStudio = () => {
 }
 const known = new Map<string, string>()
 /** One worker. Quick, once the studio is open. */
-export const portrait = (id: KindId, colors: [string, string], size: number) => {
+const portrait = (id: KindId, colors: [string, string], size: number) => {
   const key = `${id}${colors.join()}${size}`
   let face = known.get(key)
   if (!face) {
@@ -218,16 +218,3 @@ export const everybody = async (colors: [string, string], pause: () => Promise<v
   }
   return out
 }
-/** For looking at them in every pose. */
-export const portraits = (
-  colors: [string, string],
-  size: number,
-  kinds: Array<KindId>,
-  as: Array<Posed> = ['stand'],
-  view = 0.62,
-) =>
-  Object.fromEntries(
-    kinds.flatMap((id) =>
-      as.map((pose) => [as.length > 1 ? `${id}-${pose}` : id, open().worker(id, colors, size, pose, view)] as const),
-    ),
-  )

@@ -73,7 +73,6 @@ export class Feet {
   soft = new Map<number, Array<Walker>>()
   wait: Int16Array
   time = 0
-  panic = 0
   /** How far up each lift is, 0 to 1. */
   lifts = new Map<number, (time: number) => number>()
   private readonly grid = new Map<number, Array<Walker>>()

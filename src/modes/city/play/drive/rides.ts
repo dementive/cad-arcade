@@ -6,7 +6,7 @@ import type { World } from '../../world/world'
 import { Bag } from './bits'
 import { Doll } from './doll'
 import type { Look } from '../../people/look'
-import type { IconName, Tone } from '../../../../core/icons'
+import type { IconName } from '../../../../core/icons'
 
 /*
  * What you can sit on, stand on or steer, built to be looked at from right behind. Metres, x forward, wheels on z = 0.
@@ -38,7 +38,6 @@ export const kindOf = (kind: Kind | 'boat' | 'train', own?: Own): Kind =>
 export interface Spec {
   name: string
   icon: IconName
-  tone?: Tone
   len: number
   wid: number
   /** City units a second, and a second squared. */
