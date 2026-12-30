@@ -25,7 +25,8 @@ import {
 import type { Steps } from '../plan/pace'
 import { must } from '../../../core/must'
 import { Pass } from './pass'
-import { AIRY, type Form, HEAPS, LID, MOST, ROUGH, rough, type Rough, SHEETS } from './heaps'
+import { AIRY, type Form, HEAPS, LID, MOST, ROUGH, type Rough, SHEETS } from './heaps'
+import { FIRST, heaped } from './heaped'
 
 /*
  * Clouds are worked out once: noise eats the rough heaps of heaps.ts into real ones, and how the sun gets through each is kept
@@ -43,8 +44,6 @@ const NOISE = 96
 export const HEAP_PLAN = { n: 128, high: 96, side: 2, tall: 6 }
 export const SHEET_PLAN = { n: 160, high: 48, side: 1, tall: 4 }
 type Plan = typeof HEAP_PLAN
-/** So many are there from the start: the ones that stand about on any day. */
-const FIRST = 7
 
 const HASH = /* glsl */ `
 uvec3 pcg(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return v; }
@@ -329,17 +328,15 @@ export class Bakery {
     gl.render(this.quad, this.eye)
   }
   compile(gl: WebGLRenderer) {
-    return (
-      [
-        [this.mCells, this.cells],
-        [this.mField, this.heaps.field],
-        [this.heaps.mLight, this.heaps.next],
-        [this.sheets.mLight, this.sheets.next],
-      ] satisfies Array<[ShaderMaterial, WebGL3DRenderTarget]>
-    ).map(([m, to]) => {
+    for (const [m, to] of [
+      [this.mCells, this.cells],
+      [this.mField, this.heaps.field],
+      [this.heaps.mLight, this.heaps.next],
+      [this.sheets.mLight, this.sheets.next],
+    ] satisfies Array<[ShaderMaterial, WebGL3DRenderTarget]>) {
       gl.setRenderTarget(to)
-      return gl.compileAsync(new Mesh(this.quad.geometry, m), this.eye)
-    })
+      gl.compile(new Mesh(this.quad.geometry, m), this.eye)
+    }
   }
   /** Everything, before the first picture. */
   *bake(gl: WebGLRenderer): Steps {
@@ -366,7 +363,7 @@ export class Bakery {
   }
   private *make(gl: WebGLRenderer, b: Block, i: number): Steps {
     const form = b.forms[i]!
-    const made = yield* rough(form)
+    const made = yield* heaped(form)
     yield
     if (b === this.heaps) {
       const q = this.out.uHeapBox.value
@@ -411,8 +408,13 @@ export class Bakery {
         }
         this.work = this.make(gl, ...next)
       }
-      if (this.work.next().done) {
+      const { done, value } = this.work.next()
+      if (done) {
         this.work = null
+      }
+      // Still being heaped up.
+      if (value instanceof Promise) {
+        return
       }
     }
   }

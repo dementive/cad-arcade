@@ -1,7 +1,8 @@
 // Runs the park build in a worker, so the page stays responsive, and hands the finished park back.
 
 import type { Part } from '../../core/part'
-import { packPart, type Ready, unpackPark } from './crossing'
+import { packPart } from '../../core/parcel'
+import { type Ready, unpackPark } from './crossing'
 import type { Order, Poured } from './pour.worker'
 
 type Progress = (t: number, label: string) => void

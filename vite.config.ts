@@ -7,6 +7,7 @@ import babel from '@rolldown/plugin-babel'
 import { reactCompilerGuard, reactCompilerOptions } from '@toolpath/dev-config/react-compiler'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { type Plugin, defineConfig, loadEnv } from 'vite'
+import { headStart, sharedWorkers, sums, shortShaders } from './server/bundle.ts'
 import { toolpath } from './server/toolpath.ts'
 
 /** Lets the page list and read the CAD files in one local folder. Dev server only, on 127.0.0.1. */
@@ -65,9 +66,13 @@ export default defineConfig(({ mode }) => {
   const port = (at === -1 ? undefined : arg(at + 1)) ?? process.env.PORT ?? '5330'
   return {
     plugins: [
+      sums(),
+      sharedWorkers(),
       react(),
       babel({ presets: [reactCompilerPreset(reactCompilerOptions())] }),
       reactCompilerGuard(),
+      shortShaders(),
+      headStart(),
       localParts(resolve(folder)),
       toolpath({ key: read('TOOLPATH_API_KEY')?.trim() ?? '', root: process.cwd() }),
     ],
@@ -81,6 +86,31 @@ export default defineConfig(({ mode }) => {
     worker: { format: 'es' },
     // Relative links, so a build works in any folder of a site. The licenses of the bundled libraries go beside it.
     base: './',
-    build: { license: { fileName: 'licenses.md' } },
+    json: { stringify: true },
+    build: {
+      license: { fileName: 'licenses.md' },
+      target: 'esnext',
+      rolldownOptions: {
+        // Code of libraries that runs when it loads although no game uses what it makes: the camera of @toolpath/viewer.
+        treeshake: {
+          manualPureFunctions: ['CameraControls.install', 'createContext', 'Vector3', 'Matrix4', 'Object.freeze'],
+        },
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'three-core', test: /three\/build\/three\.core/, priority: 9 },
+              { name: 'three', test: /three\/build\//, priority: 8 },
+              { name: 'bvh', test: /node_modules\/three-mesh-bvh\//, priority: 8 },
+              { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\//, priority: 8 },
+              {
+                name: 'fiber',
+                test: /node_modules\/(@react-three\/fiber|zustand|its-fine|suspend-react|use-sync-external-store|react-use-measure)\//,
+                priority: 8,
+              },
+            ],
+          },
+        },
+      },
+    },
   }
 })

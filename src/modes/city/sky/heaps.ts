@@ -1,5 +1,3 @@
-import type { Steps } from '../plan/pace'
-
 /*
  * What a cloud is before the noise gets at it: a heap of ellipsoids that run into each other, as a rough block of distances.
  * After Cloud Lab by Lovis Odin (MIT, see cloud-lab-license.txt); here z is up, and the sheets fit onto themselves.
@@ -558,13 +556,8 @@ export interface Rough {
 /** Cells across and up in `far`, and how many kilometers 255 is. */
 export const AIRY = [ROUGH[0] / 2, ROUGH[1] / 2] as const
 export const MOST = 3
-/** Kept, since every part has the same clouds over it. */
-const kept = new Map<Form, Rough>()
-export function* rough(form: Form): Steps<Rough> {
-  const old = kept.get(form)
-  if (old) {
-    return old
-  }
+/** A tenth of a second of work for each, so it is done by a worker: see heaped.ts. */
+export const rough = (form: Form): Rough => {
   const [n, nz] = ROUGH
   const data = new Uint8Array(n * n * nz)
   const rand = dice(form.seed)
@@ -582,9 +575,6 @@ export function* rough(form: Form): Steps<Rough> {
   const [s, sz] = [n / form.wide, nz / form.high]
   const gain = 127.5 / 0.84
   for (let q = 0; q < list.length; q += 7) {
-    if (q % 42 === 35) {
-      yield
-    }
     const [x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, k = 0] = list.slice(q, q + 7)
     const r = Math.min(rx, ry, rz)
     const far = 1 + Math.min(0.86, 0.49 / r)
@@ -630,13 +620,10 @@ export function* rough(form: Form): Steps<Rough> {
       }
     }
   }
-  yield
-  const made = { data, off, ...(yield* around(form, data, spare)) }
-  kept.set(form, made)
-  return made
+  return { data, off, ...around(form, data, spare) }
 }
 /** How far it is from every place to the nearest that may hold cloud. */
-const around = function* (form: Form, data: Uint8Array, spare: Array<number>): Steps<Pick<Rough, 'far' | 'box'>> {
+const around = (form: Form, data: Uint8Array, spare: Array<number>): Pick<Rough, 'far' | 'box'> => {
   const [n] = ROUGH
   const [m, mz] = AIRY
   const round = !!form.round
@@ -646,9 +633,6 @@ const around = function* (form: Form, data: Uint8Array, spare: Array<number>): S
   for (let l = 0; l < mz; l++) {
     for (let j = 0; j < m; j++) {
       for (let i = 0; i < m; i++) {
-        if (i + j === 0) {
-          yield
-        }
         let most = 0
         for (let q = 0; q < 8; q++) {
           most = Math.max(most, data[((l * 2 + (q >> 2)) * n + j * 2 + ((q >> 1) & 1)) * n + i * 2 + (q & 1)]!)
@@ -702,9 +686,6 @@ const around = function* (form: Form, data: Uint8Array, spare: Array<number>): S
   for (let pass = 0; pass < (round ? 4 : 2); pass++) {
     const back = (pass & 1) !== 0 ? -1 : 1
     for (let c = 0; c < d.length; c++) {
-      if (c % 6000 === 0) {
-        yield
-      }
       const at = back > 0 ? c : d.length - 1 - c
       if (d[at] === 0) {
         continue

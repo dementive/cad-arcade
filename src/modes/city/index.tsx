@@ -4,9 +4,18 @@ import { useKeys } from '../../core/input'
 import { type Game, type PlayId, PLAYS } from './play/play'
 import { fit } from './plan/fit'
 import { OrbitControls } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { type ComponentRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type Camera, Color, PerspectiveCamera, Raycaster, type Scene as ThreeScene, Vector2, Vector3 } from 'three'
+import { Canvas, type RootState, useFrame, useThree } from '@react-three/fiber'
+import { type ComponentRef, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  type Camera,
+  Color,
+  PerspectiveCamera,
+  Raycaster,
+  type Scene as ThreeScene,
+  Vector2,
+  Vector3,
+  type WebGLRenderer,
+} from 'three'
 import type { ModeProps } from '..'
 import { Loading } from '../../core/Loading'
 import { sharpness, Steady } from '../../core/Steady'
@@ -56,8 +65,26 @@ const DIAL = { now: FX('pin') ? Math.min(window.devicePixelRatio, 1.25) : sharpn
 /** Which of them want nobody living here. */
 const BARE: Partial<Record<PlayId, boolean>> = { build: true }
 
+const lookOf = (gl: WebGLRenderer, world: World) =>
+  Object.assign(new Look(gl, world.sky.volume, true), {
+    before: (...q: [PerspectiveCamera, number, number]) => world.sky.paint(gl, ...q),
+    after: (...q: Parameters<typeof world.sea.see>) => {
+      world.sea.see(...q)
+      world.motes.see(q[2].texture)
+    },
+  })
+
+/** Hands out the graphics chip before there is anything to see. */
+type Chip = Pick<RootState, 'gl' | 'scene' | 'camera'>
+const Early = ({ take }: { take: (chip: Chip) => void }) => {
+  const get = useThree((s) => s.get)
+  useEffect(() => take(get()), [get, take])
+  return null
+}
+
 const Scene = ({
   world,
+  look,
   director,
   onPick,
   onDrag,
@@ -73,6 +100,7 @@ const Scene = ({
   onGame: (g: Game | null) => void
   leave: () => void
   world: World
+  look: Look
   director: Director
   onPick: (c: Picked | null) => void
   onDrag: () => void
@@ -90,20 +118,8 @@ const Scene = ({
     }
   }, [get])
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
-  const look = useMemo(
-    () =>
-      Object.assign(new Look(gl, world.sky.volume, true), {
-        before: (...q: [PerspectiveCamera, number, number]) => world.sky.paint(gl, ...q),
-        after: (...q: Parameters<typeof world.sea.see>) => {
-          world.sea.see(...q)
-          world.motes.see(q[2].texture)
-        },
-      }),
-    [gl, world],
-  )
   useEffect(() => {
     window.__look = look
-    return () => look.dispose()
   }, [look])
   /** Everything goes to the graphics chip before anybody sees it, a little at a time. */
   const ready = useRef(false)
@@ -116,6 +132,8 @@ const Scene = ({
   }, [world, size.height])
   useEffect(() => {
     let gone = false
+    camera.position.copy(director.start.eye)
+    camera.lookAt(0, 0, 0)
     scene.add(world.root)
     ready.current = false
     void pace(
@@ -500,6 +518,7 @@ const see = (director: Director, id: Disaster, at: { target: Vector3; distance: 
 export default function City({ part }: ModeProps) {
   'use no memo' // reads the live world and director while drawing
   const [world, setWorld] = useState<World | null>(null)
+  const [lens, setLens] = useState<{ look: Look; chip: unknown } | null>(null)
   /** No flat ground anywhere. */
   const [refused, setRefused] = useState(false)
   const [card, setCard] = useState<Picked['card'] | null>(null)
@@ -528,6 +547,8 @@ export default function City({ part }: ModeProps) {
   /** Escape in a game. */
   const [paused, setPaused] = useState(false)
   const bare = !!play && !!BARE[play]
+  /** The graphics chip, as soon as the page has it: a new canvas for every town, so that nothing of the last one stays. */
+  const chip = useMemo(() => ({ of: `${part.id} ${String(bare)}`, ...Promise.withResolvers<Chip>() }), [part.id, bare])
   /** The one notice of looking: what the city has to say, now and then. Never over a card or a menu, and not while a game runs. */
   const talk = useMemo(() => new Talk(), [])
   const gate = useRef({ play, card, menu })
@@ -586,6 +607,7 @@ export default function City({ part }: ModeProps) {
   // Built after the first paint, so the loading line shows; and thrown away on leaving.
   useEffect(() => {
     let made: World | null = null
+    let look: Look | null = null
     let gone = false
     let fitted = part
     // oxlint-disable-next-line react/set-state-in-effect -- a new part starts afresh
@@ -605,7 +627,22 @@ export default function City({ part }: ModeProps) {
       if (FX('frozen')) {
         made.sea.frost.colder = 1.4
       }
-      await pace(raiseTown(made), say, () => gone)
+      const { gl, scene, camera } = await chip.promise
+      // The chip makes its shaders while the town goes up.
+      look = lookOf(gl, made)
+      made.early(gl, look)
+      const [town, eye] = [made, look]
+      let ahead: Promise<unknown> = Promise.resolve()
+      const over = () => gone
+      await pace(
+        raiseTown(town),
+        (t) => {
+          say(t)
+          ahead = ahead.then(() => pace(town.shaders(gl, scene, perspective(camera), eye), () => {}, over))
+        },
+        over,
+      )
+      await ahead
       if (gone) {
         return
       }
@@ -618,6 +655,7 @@ export default function City({ part }: ModeProps) {
       hello.current = made.stories.hello
       made.shows.onBegin = (e) => begun.current(e.id, e.label)
       setHour(made.hour)
+      setLens({ look, chip })
       setWorld(made)
     }
     const id = setTimeout(() => {
@@ -632,13 +670,14 @@ export default function City({ part }: ModeProps) {
       gone = true
       clearTimeout(id)
       made?.dispose()
+      look?.dispose()
       if (fitted !== part) {
         fitted.geometry.dispose()
       }
       delete window.__arcade
       delete window.__city
     }
-  }, [part, bare])
+  }, [part, bare, chip])
 
   const director = useMemo(() => (views.length !== 0 ? new Director(views[0]!) : null), [views])
   useEffect(() => {
@@ -828,8 +867,33 @@ export default function City({ part }: ModeProps) {
   const loading = !ready && (
     <Loading title="Tiny City" icon="buildings" color="#c084fc" line={busy.line} done={busy.done} />
   )
-  if (!world || !director) {
-    return loading
+  // There from the start and empty at first: a town takes a while, and so do shaders.
+  const view = (scene: ReactNode) => (
+    <div className="city-view">
+      <Canvas
+        key={chip.of}
+        flat
+        frameloop={world ? 'always' : 'never'}
+        dpr={Math.min(
+          window.devicePixelRatio,
+          2,
+          Math.max(1, Math.sqrt(5.4e6 / (window.innerWidth * window.innerHeight))),
+        )}
+        gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+        camera={{ fov: 34, near: 2, far: 4200, up: [0, 0, 1] }}
+      >
+        <Early take={chip.resolve} />
+        {scene}
+      </Canvas>
+    </div>
+  )
+  if (!world || !director || lens?.chip !== chip) {
+    return (
+      <div className="city">
+        {loading}
+        {view(null)}
+      </div>
+    )
   }
 
   const toggle = (m: Menu) => setMenu(menu === m ? null : m)
@@ -1035,20 +1099,12 @@ export default function City({ part }: ModeProps) {
   return (
     <div className="city">
       {loading}
-      <div className="city-view">
-        <Canvas
-          flat
-          dpr={Math.min(
-            window.devicePixelRatio,
-            2,
-            Math.max(1, Math.sqrt(5.4e6 / (window.innerWidth * window.innerHeight))),
-          )}
-          gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-          camera={{ fov: 34, near: 2, far: 4200, position: director.start.eye.toArray(), up: [0, 0, 1] }}
-        >
+      {view(
+        <>
           {!FX('pin') && ready && <Steady game="city" most={1.25} dial={DIAL} />}
           <Scene
             world={world}
+            look={lens.look}
             director={director}
             focus={focus}
             onReady={() => setReady(true)}
@@ -1065,8 +1121,8 @@ export default function City({ part }: ModeProps) {
               }
             }}
           />
-        </Canvas>
-      </div>
+        </>,
+      )}
       {told && <p className="bare-says">U brings it back</p>}
       {ready && (
         <Modes

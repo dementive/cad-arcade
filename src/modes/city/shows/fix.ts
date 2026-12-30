@@ -16,7 +16,6 @@ import {
   MeshStandardMaterial,
   CatmullRomCurve3,
   PlaneGeometry,
-  Raycaster,
   Quaternion,
   TubeGeometry,
   RepeatWrapping,
@@ -30,6 +29,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { relight } from '../render/shade'
+import { topUnder } from '../render/under'
 import type { Here } from './here'
 
 /*
@@ -38,9 +38,6 @@ import type { Here } from './here'
  */
 export type V3 = [number, number, number]
 const c_ = new Color()
-const o_ = new Vector3()
-const rc_ = new Raycaster()
-const d_ = new Vector3(0, 0, -1)
 
 /** Paints a shape: `metal` 0 to 1, `rough` 0 to 1, `glow` above 0 shines at night, 2 or more always. Always without index, as `fuse` wants it. */
 export const skin = (g: BufferGeometry, color: string, metal = 0, rough = 0.55, glow = 0, uv = false) => {
@@ -317,17 +314,10 @@ export function* settle(
       }
     }
     // What is drawn can lie a little over the ground the data knows (a paved plaza): look down at the middle and the edge for the highest flat thing within reach.
-    rc_.far = 3
     for (let i = 0; i < 9; i++) {
       const [px, py] =
         i !== 0 ? [q.x + Math.cos(i * 0.785) * r * k * 0.9, q.y + Math.sin(i * 0.785) * r * k * 0.9] : [q.x, q.y]
-      rc_.set(o_.set(px, py, z + 2.5), d_)
-      for (const hit of rc_.intersectObjects(h.w.root.children, true)) {
-        if (hit.point.z > z - 0.1 && hit.point.z < z + 0.7 && (hit.face?.normal.z ?? 0) > 0.8) {
-          z = Math.max(z, hit.point.z)
-          break
-        }
-      }
+      z = Math.max(z, topUnder(h.w.root.children, px, py, z + 0.7, z - 0.1, 0.8) ?? z)
     }
     z += 0.05
     h.hold({ ...q, z, r: r * k })

@@ -104,7 +104,7 @@ export class Glow {
   }
   compile(gl: WebGLRenderer) {
     gl.setRenderTarget(this.map)
-    return gl.compileAsync(this.quad, this.eye)
+    gl.compile(this.quad, this.eye)
   }
   update(gl: WebGLRenderer) {
     gl.setRenderTarget(this.map)

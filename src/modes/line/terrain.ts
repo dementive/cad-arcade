@@ -1,5 +1,6 @@
 import { must } from '../../core/must'
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
+import { allHits } from '../../core/rays'
 import type { Body } from './base'
 
 /*
@@ -54,7 +55,7 @@ const fill = (part: Body, s: Omit<Sheet, 'from' | 'hi' | 'lo' | 'top' | 'flat'>,
       const [x, y] = [x0 + (i + 0.5013) * g, y0 + (j + 0.4989) * g]
       s.at(x, y, high, ray.origin)
       s.up(x, y, ray.direction).negate()
-      const hits = part.bvh.raycast(ray, DoubleSide, 0, high - deep)
+      const hits = allHits(part.bvh, ray, 0, high - deep)
       if (hits.length === 0) {
         continue
       }
@@ -62,7 +63,7 @@ const fill = (part: Body, s: Omit<Sheet, 'from' | 'hi' | 'lo' | 'top' | 'flat'>,
       let inside = false
       for (const h of hits) {
         const z = high - h.distance
-        const v = -n.copy(must(h.face, 'face').normal).dot(ray.direction)
+        const v = -n.copy(h.normal).dot(ray.direction)
         if (v > 0 && !inside) {
           // A crack thinner than a hair is no crack.
           if (hi.length > from[k] && lo[lo.length - 1]! - z < 1e-3) {

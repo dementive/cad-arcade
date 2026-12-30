@@ -13,7 +13,8 @@ export interface Order {
   rough: number
 }
 const known = new Map<string, Array<Piece>>()
-const text = Object.values(
+/** Changes with any of these files. */
+const sum = Object.values(
   import.meta.glob<string>(
     [
       './clay.ts',
@@ -27,13 +28,9 @@ const text = Object.values(
       './figure.ts',
       './rig.ts',
     ],
-    { query: '?raw', import: 'default', eager: true },
+    { query: '?sum', import: 'default', eager: true },
   ),
 ).join()
-let sum = 5381
-for (let i = 0; i < text.length; i++) {
-  sum = (Math.imul(sum, 33) ^ text.charCodeAt(i)) >>> 0
-}
 /** The chest things are kept in, or null where there is none (a private window, say). */
 const chest = new Promise<IDBDatabase | null>((done) => {
   try {

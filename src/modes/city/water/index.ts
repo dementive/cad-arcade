@@ -42,11 +42,11 @@ export class Sea {
   compile(gl: WebGLRenderer) {
     const mesh = new Mesh(new PlaneGeometry())
     const eye = new OrthographicCamera()
-    return [this.waves.material, this.mirror.material, ...this.floor.materials, ...this.stir.materials].map((m) => {
+    for (const m of [this.waves.material, this.mirror.material, ...this.floor.materials, ...this.stir.materials]) {
       mesh.material = m
       gl.setRenderTarget(this.waves.to)
-      return gl.compileAsync(mesh, eye)
-    })
+      gl.compile(mesh, eye)
+    }
   }
 
   /** Say so when any of it is drawn. */

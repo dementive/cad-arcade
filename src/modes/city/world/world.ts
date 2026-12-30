@@ -8,9 +8,8 @@ import {
   Color,
   Group,
   InstancedMesh,
-  Light,
   type Object3D,
-  type PerspectiveCamera,
+  PerspectiveCamera,
   type Ray,
   Scene,
   Vector2,
@@ -40,7 +39,7 @@ import type { Motes } from '../motes/motes'
 import { atOnce, type Steps } from '../plan/pace'
 import type { Plan } from '../plan/plan'
 import { type Lens as Clear, perspective, spring } from '../ui/lens'
-import { type Look as Lens, reached } from '../render/post'
+import { linked, type Look as Lens, reached } from '../render/post'
 import { type Track, trackOf } from '../ui/track'
 import { Shades } from '../render/shadows'
 import { Sky } from '../render/sky'
@@ -132,6 +131,16 @@ const withoutSize = (what: string) => {
   }
   return what
 }
+
+/** Whatever has the same of these has the same shader. */
+const shaderOf = (o: Mesh) =>
+  `${[o.material]
+    .flat()
+    .map((m) => m.uuid)
+    .join()} ${Number(o instanceof InstancedMesh)} ${Number(o instanceof InstancedMesh && o.instanceColor !== null)} ${Object.keys(o.geometry.attributes).join()}`
+
+/** Shaders do not care where it looks from. */
+const EYE = new PerspectiveCamera()
 
 export class World {
   /** How many pixels high it is drawn; the canvas can be higher. */
@@ -252,6 +261,7 @@ export class World {
     this.part = plan.part
     this.top = plan.levels[0]!
     this.sky = new Sky(this.u)
+    this.sky.begin(this.top.biomes, this.part.min, this.part.max, plan.seed)
     this.shades = new Shades(this.u, this.part.center, this.part.size)
   }
 
@@ -1088,29 +1098,88 @@ export class World {
   }
 
   /** Shapes, shaders and shadows go to the graphics chip before the curtain goes up, a few at a time, so that none of it happens while you play. */
-  *warm(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, lens: Lens): Steps {
-    yield 'Turning on the lights…'
+  /** The maps for the shadows, and the shaders that do not depend on what stands in the town: made while it goes up. */
+  early(gl: WebGLRenderer, lens: Lens) {
     // Asked now, while the graphics chip has nothing to do: Firefox answers only when all it was told before is done.
     gl.capabilities.getMaxAnisotropy()
-    camera.updateMatrixWorld()
-    scene.updateMatrixWorld(true)
+    this.shades.begin(gl)
+    lens.compile()
+    this.sky.volume.compile(gl)
+    this.sea.compile(gl)
+    this.sky.compile(gl, EYE)
+  }
+  /** Things are drawn here one by one before anybody sees them, under the lights of the town: other lights make other shaders. */
+  private readonly stage = new Scene()
+  /** Which shaders have been asked for, and which have drawn something. */
+  private readonly asked = new Set<string>()
+  private readonly used = new Set<string>()
+  private light(gl: WebGLRenderer, scene: Scene) {
     this.sky.set(this.hour)
     this.sky.updateEnv(gl, scene)
-    yield
-    this.shades.begin(gl)
-    yield* this.forest.bake(gl)
-    yield* this.sky.bake(gl)
-    const stage = new Scene()
-    stage.matrixWorldAutoUpdate = false
-    stage.environment = scene.environment
-    // Under the same lights: a shader made for another number of them is another shader.
-    const lights: Array<Object3D> = []
-    scene.traverse((o) => {
-      if (o instanceof Light) {
-        lights.push(o)
+    this.stage.matrixWorldAutoUpdate = false
+    this.stage.environment = scene.environment
+  }
+  /** Asks for the shaders of all that stands by now and has none, so that the graphics chip works on them while the town goes up. */
+  *shaders(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, lens: Lens): Steps {
+    const fresh: Array<Mesh> = []
+    this.root.traverse((o) => {
+      if (hasGeometry(o) && !this.asked.has(shaderOf(o))) {
+        this.asked.add(shaderOf(o))
+        fresh.push(o)
       }
     })
-    stage.children = lights
+    if (fresh.length === 0) {
+      return
+    }
+    this.light(gl, scene)
+    for (const o of fresh) {
+      gl.setRenderTarget(lens.first)
+      this.stage.children = this.sky.lamps
+      gl.compile(o, camera, this.stage)
+      yield
+    }
+    yield linked(gl)
+    for (const o of fresh) {
+      this.used.add(shaderOf(o))
+      this.draw(gl, camera, lens, [{ o, g: o.geometry }])
+      yield reached(gl)
+    }
+  }
+  /** The first thing a shader draws takes longest. One of a kind will do: all of its places go along with it. */
+  private draw(gl: WebGLRenderer, camera: PerspectiveCamera, lens: Lens, lot: Array<{ o: Mesh; g: BufferGeometry }>) {
+    const was = lot.map(({ o }) => ({
+      visible: o.visible,
+      frustumCulled: o.frustumCulled,
+      geometry: o.geometry,
+      children: o.children,
+      count: o instanceof InstancedMesh ? o.count : 0,
+    }))
+    for (const { o, g } of lot) {
+      Object.assign(o, { visible: true, frustumCulled: false, geometry: g, children: [] })
+      if (o instanceof InstancedMesh) {
+        o.count = Math.min(1, o.count)
+      }
+    }
+    this.stage.children = [...this.sky.lamps, ...lot.map((q) => q.o)]
+    gl.setRenderTarget(lens.first)
+    gl.render(this.stage, camera)
+    lot.forEach(({ o }, k) => {
+      const { count, ...rest } = was[k]!
+      Object.assign(o, rest)
+      if (o instanceof InstancedMesh) {
+        o.count = count
+      }
+    })
+    this.stage.children = []
+  }
+  *warm(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, lens: Lens): Steps {
+    yield 'Turning on the lights…'
+    camera.updateMatrixWorld()
+    scene.updateMatrixWorld(true)
+    this.light(gl, scene)
+    yield
+    yield* this.forest.bake(gl)
+    yield* this.sky.bake(gl)
     const steps = new Map(this.lods.list.map((l) => [l.mesh as Object3D, l.steps.map((s) => s.g)]))
     const all: Array<Mesh> = []
     this.root.traverse((o) => {
@@ -1119,37 +1188,16 @@ export class World {
       }
     })
     // All shaders at once, so that the graphics chip can work on several, and then wait: asking after one that is not ready stops everything.
-    gl.setRenderTarget(lens.first)
-    const busy: Array<Promise<unknown>> = []
-    const known = new Set<string>()
-    /** Whatever has the same of these has the same shader. */
-    const shader = (o: Mesh) =>
-      `${[o.material]
-        .flat()
-        .map((m) => m.uuid)
-        .join()} ${Number(o instanceof InstancedMesh)} ${Number(o instanceof InstancedMesh && o.instanceColor !== null)} ${Object.keys(o.geometry.attributes).join()}`
-    for (const o of all) {
-      if (known.has(shader(o))) {
-        continue
-      }
-      known.add(shader(o))
-      busy.push(gl.compileAsync(o, camera, stage))
-      yield
-    }
-    busy.push(this.sky.compile(gl, camera))
+    yield* this.shaders(gl, scene, camera, lens)
     for (const m of Array.from(this.shades.materials())) {
       gl.setRenderTarget(this.shades.first)
-      busy.push(gl.compileAsync(m, camera, this.shades.scene))
+      gl.compile(m, camera, this.shades.scene)
       yield
     }
-    busy.push(...lens.compile(), ...this.sky.volume.compile(gl), ...this.sea.compile(gl))
-    yield
-    // The fence first: it also sends the last of them on their way.
-    yield reached(gl)
-    yield Promise.race([Promise.all(busy), new Promise((go) => setTimeout(go, 9000))])
+    yield linked(gl)
     yield
     // Every shape once, sixteen at a time, or one if its shader has not been used yet: that takes longest. One of a kind will do: all of its places go along with it.
-    known.clear()
+    const { used } = this
     const jobs = all
       .flatMap((o) => (steps.get(o) ?? [o.geometry]).map((g, step) => ({ o, g, step })))
       .sort((p, q) => p.step - q.step)
@@ -1158,39 +1206,16 @@ export class World {
       const lot: typeof jobs = []
       let fresh = false
       while (i < jobs.length && lot.length < 16 && jobs[i]!.step === step && !fresh) {
-        fresh = !known.has(shader(jobs[i]!.o))
+        fresh = !used.has(shaderOf(jobs[i]!.o))
         if (fresh && lot.length !== 0) {
           break
         }
-        known.add(shader(jobs[i]!.o))
+        used.add(shaderOf(jobs[i]!.o))
         lot.push(jobs[i++]!)
       }
-      const was = lot.map(({ o }) => ({
-        visible: o.visible,
-        frustumCulled: o.frustumCulled,
-        geometry: o.geometry,
-        children: o.children,
-        count: o instanceof InstancedMesh ? o.count : 0,
-      }))
-      for (const { o, g } of lot) {
-        Object.assign(o, { visible: true, frustumCulled: false, geometry: g, children: [] })
-        if (o instanceof InstancedMesh) {
-          o.count = Math.min(1, o.count)
-        }
-      }
-      stage.children = [...lights, ...lot.map((q) => q.o)]
-      gl.setRenderTarget(lens.first)
-      gl.render(stage, camera)
-      lot.forEach(({ o }, k) => {
-        const { count, ...rest } = was[k]!
-        Object.assign(o, rest)
-        if (o instanceof InstancedMesh) {
-          o.count = count
-        }
-      })
+      this.draw(gl, camera, lens, lot)
       yield fresh ? reached(gl) : undefined
     }
-    stage.children = []
     yield
     yield* this.sky.volume.warm(gl)
     yield* lens.warm()

@@ -4,7 +4,6 @@ import { type PartModel, buildRegionIndex } from '@toolpath/viewer'
 import { normalizePartReport, parsePartGeometry } from '@toolpath/viewer/engine'
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { type Part, finishPart } from './part'
 import type { RawMesh, WorkerReply } from './step.worker'
 import type { SavedAnalysis, SavedPlan } from './saved'
@@ -25,8 +24,13 @@ interface Faces {
   ends: Array<number>
 }
 
+let waiting: Worker | null = null
+/** Gets a reader for CAD files going: three megabytes, so ask for it as soon as somebody looks for a file. */
+export const cadReader = () =>
+  (waiting ??= new Worker(new URL('./step.worker.ts', import.meta.url), { type: 'module' }))
 const readCad = async (bytes: ArrayBuffer, kind: 'step' | 'iges' | 'brep'): Promise<Array<RawMesh>> => {
-  const worker = new Worker(new URL('./step.worker.ts', import.meta.url), { type: 'module' })
+  const worker = cadReader()
+  waiting = null
   try {
     return await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<WorkerReply>) =>
@@ -55,6 +59,7 @@ const readMesh = async (bytes: ArrayBuffer, stl: boolean): Promise<Array<RawMesh
     })
   }
   if (stl) {
+    const { STLLoader } = await import('three/addons/loaders/STLLoader.js')
     add(new STLLoader().parse(bytes))
   } else {
     const { scene } = await new GLTFLoader().parseAsync(bytes, '')

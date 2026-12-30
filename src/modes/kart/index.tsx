@@ -13,13 +13,14 @@ import { type Notice, useHint, useNotice } from '../../core/notice'
 import { sharpness, Steady } from '../../core/Steady'
 import { factsOf, pick as any, type Talk } from '../../core/shoptalk'
 import { KartAudio } from './audio'
-import { type CoursePlan, firstSeed, handMade } from './courses'
+import { type CoursePlan, benchOf, firstSeed, handMade } from './courses'
 import { Game } from './game'
 import { CLASSES, type Controls, type Kart, RACERS } from './state'
 import { type Banner, bannerFor, clock, noticeFor, Pause, RaceHud } from './hud'
 import './kart.css'
 import { portraits, preview } from './pictures'
-import { breather, prepare } from './prepare'
+import { makePlan } from './planner'
+import { measureLight, prepare } from './prepare'
 import { INTRO, KartScene, type Ready } from './scene'
 import { BIOS, countFor, RECORDS, type Remark, remark, report, stage } from './words'
 
@@ -433,8 +434,10 @@ export default ({ part }: ModeProps) => {
     async (seed: number) => {
       setBusy('Looking for a way round')
       try {
-        const { makePlan } = await import('./generate')
-        const plan = await makePlan(part, seed, breather(), (text) => setBusy(text))
+        const looking = makePlan(part, seed, (text) => setBusy(text))
+        // Meanwhile there is time here for what does not depend on the course.
+        void measureLight(part, benchOf(part)).catch(() => {})
+        const plan = await looking
         if (!alive.current) {
           return
         }
@@ -451,7 +454,6 @@ export default ({ part }: ModeProps) => {
 
   useEffect(() => {
     alive.current = true
-    setFaces(portraits())
     const hand = handMade(part)
     setPlans(hand)
     if (url.has('seed') || hand.length === 0) {
@@ -459,6 +461,8 @@ export default ({ part }: ModeProps) => {
     } else {
       void load(hand.find((p) => p.id === url.get('course')) ?? hand[0]!)
     }
+    // After the planners are off, which work while this does.
+    setFaces(portraits())
     const timer = window.setInterval(() => setBeat((b) => b + 1), 66)
     return () => {
       alive.current = false

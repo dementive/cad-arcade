@@ -1,10 +1,8 @@
 // The models of the items and the banana, for the road and for their pictures.
-import { isMesh } from '../../core/surface'
 import { must } from '../../core/must'
-import { BANANA_MODEL_URL } from '@toolpath/viewer'
+import { banana } from '../../core/banana'
 import {
   BufferAttribute,
-  type BufferGeometry,
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
@@ -21,25 +19,13 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { ItemId } from './state'
 import { fluted, goldMaterial, hexNut, lump, metal, paint, weld } from './models'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-/** The viewer's own banana, 1 long and lying down. The file is bare geometry, so it gets its skin here. */
+/** 1 long and lying down. The file is bare geometry, so it gets its skin here. */
 export const loadBanana = async () => {
-  const gltf = await new GLTFLoader().loadAsync(BANANA_MODEL_URL)
-  const found: Array<BufferGeometry> = []
-  gltf.scene.traverse((o) => {
-    if (isMesh(o)) {
-      found.push(o.geometry)
-    }
-  })
-  const raw = found[0]
-  if (raw === undefined) {
-    throw new Error('no banana')
-  }
-  const g = raw.clone()
+  const g = await banana()
   g.computeVertexNormals()
   g.center()
   g.computeBoundingBox()

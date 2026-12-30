@@ -16,6 +16,8 @@ export type WorkerReply = { meshes: Array<RawMesh> } | { error: string }
 
 let occtReader: Promise<OcctReader> | null = null
 const occt = () => (occtReader ??= occtimportjs({ locateFile: () => wasmUrl }))
+// A file comes soon.
+occt().catch(() => {})
 
 self.onmessage = async ({ data }: MessageEvent<{ bytes: ArrayBuffer; kind: 'step' | 'iges' | 'brep' }>) => {
   try {

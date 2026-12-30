@@ -22,6 +22,12 @@ export interface HazardPlan {
   /** On a fork instead of the main road, `at` mm along it. */
   fork?: number
 }
+/** How many stops the loop round the part makes, for each try at making up a course. */
+export const STOPS = [10, 8, 12, 7, 5, 6]
+
+/** How high the bench top is under a part whose course is made up. */
+export const benchOf = (part: Part) => part.min.z - 34
+
 export interface CoursePlan {
   id: string
   name: string

@@ -1,30 +1,25 @@
 // The page around every game: the part list and game menu, dropped files, and the chosen game on the chosen part.
 import { must } from './core/must'
 import { escapePauses } from './core/Pause'
-import { type DragEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import {
-  BUILT_IN,
-  DEFAULT_PART,
-  analyzePart,
-  baseId,
-  canAnalyze,
-  canTurn,
-  listLocal,
-  openDropped,
-  openHanded,
-  openLocal,
-  partLabel,
-  turnPart,
-} from './core/library'
+import { type ComponentType, type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { BUILT_IN, DEFAULT_PART, baseId, listLocal, partLabel } from './core/names'
 import { asset } from './core/asset'
 import { type Handed, closeArcade, hosted, onHanded } from './core/host'
 import type { Part } from './core/part'
 import { isMuted, setMuted } from './core/sound'
 import { Icon } from './core/icons'
 import { Loading } from './core/Loading'
-import { MODES } from './modes'
-import { Preview } from './Preview'
+import { MODES, type ModeProps } from './modes'
 import { toolpathKeyIsSet } from './core/toolpath'
+
+/** Everything 3D comes after the page itself is up. */
+const getLibrary = () => import('./core/library')
+type Library = Awaited<ReturnType<typeof getLibrary>>
+const getPreview = () => import('./Preview').then((m) => m.Preview)
+/** The reader for CAD files is large: on its way as soon as somebody looks for one. */
+const getReader = () => import('./core/import').then((m) => m.cadReader())
+/** What is wanted next, asked for before it is: a failure shows when it is opened. */
+const early = (job: Promise<unknown>) => void job.catch(() => {})
 
 const param = (name: string) => new URLSearchParams(location.search).get(name)
 
@@ -51,6 +46,9 @@ const go = (changes: Record<string, string | null>) => {
 
 export const App = () => {
   const [part, setPart] = useState<Part | null>(null)
+  const [game, setGame] = useState<{ id: string; Play: ComponentType<ModeProps> } | null>(null)
+  const [Preview, setPreview] = useState<ComponentType<ModeProps> | null>(null)
+  const [lib, setLib] = useState<Library | null>(null)
   const [file, setFile] = useState(() => param('part'))
   const [library, setLibrary] = useState<{ folder: string; files: Array<string> }>({ folder: '', files: [] })
   const [busy, setBusy] = useState<string | null>('part')
@@ -75,14 +73,16 @@ export const App = () => {
   /** The analysis with Toolpath that is running: what it is doing, and how to stop it. */
   const [analysis, setAnalysis] = useState<{ id: string; step: string; stop: AbortController } | null>(null)
 
-  const load = useCallback(async (name: string, open: () => Promise<Part>) => {
+  const load = useCallback(async (name: string, open: (from: Library) => Promise<Part>) => {
     turn.current += 1
     const mine = turn.current
     setBusy(name)
     setError(null)
     try {
-      const next = await open()
+      const from = await getLibrary()
+      const next = await open(from)
       if (mine === turn.current) {
+        setLib(from)
         setPart(next)
       }
     } catch (cause) {
@@ -98,7 +98,7 @@ export const App = () => {
   const choose = (next: string | null) => {
     go({ part: next })
     setFile(next)
-    void load(partLabel(next), () => openLocal(next))
+    void load(partLabel(next), (from) => from.openLocal(next))
   }
 
   const analyze = async (target: Part) => {
@@ -106,7 +106,9 @@ export const App = () => {
     const id = baseId(target)
     setAnalysis({ id, step: 'Starting', stop })
     try {
-      const next = await analyzePart(target, (step) => setAnalysis({ id, step, stop }), stop.signal)
+      const next = await (
+        await getLibrary()
+      ).analyzePart(target, (step) => setAnalysis({ id, step, stop }), stop.signal)
       setPart((now) => (now && baseId(now) === id ? next : now))
     } catch (cause) {
       if (!stop.signal.aborted) {
@@ -144,7 +146,7 @@ export const App = () => {
     }
     go({ part: null })
     setFile('')
-    void load(files[0]!.name, () => openDropped(files))
+    void load(files[0]!.name, (from) => from.openDropped(files))
   }
 
   useEffect(() => {
@@ -153,14 +155,14 @@ export const App = () => {
     const first = param('part')
     if (!hosted) {
       // oxlint-disable-next-line react/set-state-in-effect -- opens the first part when the page opens
-      void load(partLabel(first), () => openLocal(first))
+      void load(partLabel(first), (from) => from.openLocal(first))
     }
     const onPop = () => {
       setModeId(param('mode'))
       setFile((now) => {
         const next = param('part')
         if (next !== now) {
-          void load(partLabel(next), () => openLocal(next))
+          void load(partLabel(next), (from) => from.openLocal(next))
         }
         return next
       })
@@ -205,7 +207,7 @@ export const App = () => {
       return
     }
     // A page that puts the arcade in a frame and hands over nothing gets the arcade as it is.
-    const alone = setTimeout(() => void load(partLabel(null), () => openLocal(null)), 5000)
+    const alone = setTimeout(() => void load(partLabel(null), (from) => from.openLocal(null)), 5000)
     let latest = 0
     const hand = async (given: Handed) => {
       clearTimeout(alone)
@@ -213,14 +215,14 @@ export const App = () => {
       const mine = latest
       if (mine === 1) {
         setFile('')
-        await load(given.name, async () => {
-          const next = await openHanded(given)
+        await load(given.name, async (from) => {
+          const next = await from.openHanded(given)
           setHanded(next)
           return next
         })
         return
       }
-      const next = await openHanded(given).catch((cause: unknown) => {
+      const next = await (await getLibrary()).openHanded(given).catch((cause: unknown) => {
         console.warn('This result does not open.', cause)
         return null
       })
@@ -249,6 +251,23 @@ export const App = () => {
   }, [load, takeNews])
 
   const mode = MODES.find((m) => m.id === modeId)
+  // Not with `lazy`: React holds back what comes after a loading screen for 0.3 s.
+  useEffect(() => {
+    let on = true
+    const failed = (cause: unknown) => {
+      if (on) {
+        setError(cause instanceof Error ? cause.message : String(cause))
+      }
+    }
+    if (mode) {
+      mode.open().then((Play) => on && setGame({ id: mode.id, Play }), failed)
+    } else {
+      getPreview().then((It) => on && setPreview(() => It), failed)
+    }
+    return () => {
+      on = false
+    }
+  }, [mode])
   const folders = Object.entries(
     Object.groupBy(library.files, (f) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : 'parts')),
   )
@@ -256,6 +275,7 @@ export const App = () => {
     <div
       className="app"
       onDragOver={(e) => e.preventDefault()}
+      onDragEnter={() => early(getReader())}
       onDrop={(e: DragEvent) => {
         e.preventDefault()
         openFiles([...e.dataTransfer.files])
@@ -276,18 +296,18 @@ export const App = () => {
           {error}
         </div>
       )}
-      {busy &&
-        (!part || mode) &&
-        (mode ? (
-          <Loading title={mode.title} icon={mode.icon} move={mode.move} color={mode.color} line={`Loading ${busy}…`} />
+      {mode &&
+        (part && !busy && game?.id === mode.id ? (
+          <game.Play key={`${part.id}/${round}`} part={part} />
         ) : (
-          <p className="loading">Loading {busy}…</p>
+          <Loading
+            title={mode.title}
+            icon={mode.icon}
+            move={mode.move}
+            color={mode.color}
+            line={busy !== null ? `Loading ${busy}…` : undefined}
+          />
         ))}
-      {part && !busy && mode && (
-        <Suspense fallback={<Loading title={mode.title} icon={mode.icon} move={mode.move} color={mode.color} />}>
-          <mode.Component key={`${part.id}/${round}`} part={part} />
-        </Suspense>
-      )}
       {mode && (
         <button
           type="button"
@@ -331,11 +351,9 @@ export const App = () => {
           Back to Quoting
         </button>
       )}
-      {part && !mode && (
+      {!mode && (
         <main className="menu">
-          <div className="preview">
-            <Preview part={part} />
-          </div>
+          <div className="preview">{part && Preview && <Preview part={part} />}</div>
           <h1>CAD ARCADE</h1>
           <div className="cards">
             {MODES.filter((m) => !m.soon).map((m) => (
@@ -343,7 +361,9 @@ export const App = () => {
                 type="button"
                 key={m.id}
                 className="card"
-                disabled={!!busy}
+                disabled={!!busy && !!part}
+                onPointerEnter={() => early(m.open())}
+                onFocus={() => early(m.open())}
                 style={{ '--c': m.color }}
                 onClick={() => openMode(m.id)}
               >
@@ -361,7 +381,13 @@ export const App = () => {
           <aside className="parts">
             <header>
               <b>Parts</b>
-              <button type="button" onClick={() => must(picker.current, 'current').click()}>
+              <button
+                type="button"
+                onClick={() => {
+                  must(picker.current, 'current').click()
+                  early(getReader())
+                }}
+              >
                 <Icon n="folder-open" tone="gold" size={20} />
                 Open file…
               </button>
@@ -380,7 +406,7 @@ export const App = () => {
               {handed && (
                 <button
                   type="button"
-                  aria-pressed={baseId(part) === baseId(handed)}
+                  aria-pressed={!!part && baseId(part) === baseId(handed)}
                   onClick={() => {
                     setFile('')
                     setPart(handed)
@@ -412,21 +438,23 @@ export const App = () => {
             </div>
           </aside>
           <footer className="now">
-            <b>{busy ? `Loading ${must(busy.split('/').pop())}…` : part.name}</b>
-            <small>
-              {part.size
-                .toArray()
-                .map((v) => +(v / part.scale).toFixed(v / part.scale < 10 ? 1 : 0))
-                .join(' × ')}{' '}
-              mm
-            </small>
-            {part.shop && (
+            <b>{busy ? `Loading ${must(busy.split('/').pop())}…` : part?.name}</b>
+            {part && (
+              <small>
+                {part.size
+                  .toArray()
+                  .map((v) => +(v / part.scale).toFixed(v / part.scale < 10 ? 1 : 0))
+                  .join(' × ')}{' '}
+                mm
+              </small>
+            )}
+            {part?.shop && (
               <small className="saved" title="This part has a Toolpath API result: its features and machining plan.">
                 <Icon n="cloud-check" tone="steel" size={16} />
                 Toolpath result
               </small>
             )}
-            {hasKey && canAnalyze(part) && !busy && (!analysis || analysis.id === baseId(part)) && (
+            {hasKey && part && lib?.canAnalyze(part) && !busy && (!analysis || analysis.id === baseId(part)) && (
               <span className="analyze" data-running={!!analysis}>
                 {analysis ? (
                   <>
@@ -447,14 +475,14 @@ export const App = () => {
                 )}
               </span>
             )}
-            {canTurn(part) && !busy && (
+            {part && lib?.canTurn(part) === true && !busy && (
               <span>
                 Wrong way up?
-                <button type="button" onClick={() => setPart(turnPart(part, 'x'))}>
+                <button type="button" onClick={() => setPart(lib.turnPart(part, 'x'))}>
                   <Icon n="arrow-clockwise" tone="sky" move="turn" size={18} />
                   Tip
                 </button>
-                <button type="button" onClick={() => setPart(turnPart(part, 'y'))}>
+                <button type="button" onClick={() => setPart(lib.turnPart(part, 'y'))}>
                   <Icon n="arrow-bend-right-down" tone="sky" size={18} />
                   Roll
                 </button>

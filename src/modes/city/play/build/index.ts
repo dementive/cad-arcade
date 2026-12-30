@@ -2,7 +2,7 @@ import { isRecord } from '../../../../core/must'
 /** The Build game: put houses, paths and walls down on the bare part and watch a town live in them. */
 
 import { Group, Mesh } from 'three'
-import { listLocal } from '../../../../core/library'
+import { listLocal } from '../../../../core/names'
 import type { Biome } from '../../biomes/biome'
 import { Game, type Play, type Stage } from '../play'
 import { Eye } from './eye'

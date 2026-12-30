@@ -1,5 +1,5 @@
 // The list of games, with the title, picture and colors each has on the menu.
-import { type ComponentType, lazy } from 'react'
+import type { ComponentType } from 'react'
 import type { IconName, Move } from '../core/icons'
 import type { Part } from '../core/part'
 
@@ -16,8 +16,16 @@ export interface Mode {
   color: `#${string}`
   /** Not on the menu yet; `?mode=` still opens it. */
   soon?: boolean
-  Component: ComponentType<ModeProps>
+  /** Gets the game, once: ask for it early and it is there when it is opened. */
+  open: () => Promise<ComponentType<ModeProps>>
 }
+
+const game = (load: () => Promise<{ default: ComponentType<ModeProps> }>) => ({
+  open: async () => {
+    const [it] = await Promise.all([load(), import('../core/icons/games')])
+    return it.default
+  },
+})
 
 /** The picture of each on the menu is `public/cards/<id>.webp`, taken by `scripts/cards.mjs`. */
 export const MODES: Array<Mode> = [
@@ -27,7 +35,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Race around, over and under the part.',
     icon: 'race-car',
     color: '#f43f5e',
-    Component: lazy(() => import('./kart')),
+    ...game(() => import('./kart')),
   },
   {
     id: 'skate',
@@ -35,7 +43,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Fillets are ramps. Edges are rails.',
     icon: 'skateboard',
     color: '#a3e635',
-    Component: lazy(() => import('./skate')),
+    ...game(() => import('./skate')),
   },
   {
     id: 'city',
@@ -43,7 +51,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Somebody lives on your part.',
     icon: 'buildings',
     color: '#c084fc',
-    Component: lazy(() => import('./city')),
+    ...game(() => import('./city')),
   },
   {
     id: 'fit',
@@ -51,7 +59,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Take over the part, one face at a time.',
     icon: 'flag-banner',
     color: '#38bdf8',
-    Component: lazy(() => import('./fit')),
+    ...game(() => import('./fit')),
   },
   {
     id: 'wars',
@@ -59,7 +67,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Two shops. One part. No refunds.',
     icon: 'hammer',
     color: '#f97316',
-    Component: lazy(() => import('./wars')),
+    ...game(() => import('./wars')),
   },
   {
     id: 'stock',
@@ -67,7 +75,7 @@ export const MODES: Array<Mode> = [
     blurb: 'Dig deep. Get home before the fuel is out.',
     icon: 'drill-bit',
     color: '#eab308',
-    Component: lazy(() => import('./stock')),
+    ...game(() => import('./stock')),
   },
   {
     id: 'line',
@@ -76,6 +84,6 @@ export const MODES: Array<Mode> = [
     icon: 'alien',
     move: 'hop',
     color: '#22d3ee',
-    Component: lazy(() => import('./line')),
+    ...game(() => import('./line')),
   },
 ]

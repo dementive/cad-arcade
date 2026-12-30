@@ -1,5 +1,6 @@
-import { must, or } from '../../core/must'
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { or } from '../../core/must'
+import { Ray, Vector3 } from 'three'
+import { allHits } from '../../core/rays'
 import type { Part } from '../../core/part'
 import { PAD, RING, type Survey } from './survey'
 
@@ -472,12 +473,12 @@ export const buildField = async (
         continue
       }
       ray.origin.set(X, Y, part.min.z - 1)
-      const hits = part.bvh.raycast(ray, DoubleSide).sort((a, b) => a.distance - b.distance)
+      const hits = allHits(part.bvh, ray).sort((a, b) => a.distance - b.distance)
       let depth = 0
       let from = 0
       for (const hit of hits) {
         const z = (hit.distance + part.min.z - 1) * k
-        if (must(hit.face, 'face').normal.z < 0) {
+        if (hit.normal.z < 0) {
           if (depth++ === 0) {
             from = z
           }

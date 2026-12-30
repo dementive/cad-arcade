@@ -1,6 +1,7 @@
 // The first look at a part from above: decides whether it needs a bowl poured round it and where the furniture goes.
 
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
+import { firstHit } from '../../core/rays'
 import type { Part } from '../../core/part'
 import { cove, type Piece, RECIPES, wayUp } from './kit'
 import { seeded } from './random'
@@ -36,7 +37,7 @@ export const survey = (part: Part, k: number): Survey => {
         continue
       }
       ray.origin.set(X, Y, part.max.z + 1)
-      const hit = part.bvh.raycastFirst(ray, DoubleSide)
+      const hit = firstHit(part.bvh, ray)
       if (hit) {
         h[x + nx * y] = hit.point.z * k
       }

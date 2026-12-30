@@ -1,7 +1,7 @@
 // Worker that turns the poured field into concrete geometry and a texture, so the park build does not wait for it.
 
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { buffersOf, packGeometry, type PackedGeometry, transferable, unpackGeometry } from './crossing'
+import { buffersOf, packGeometry, type PackedGeometry, transferable, unpackGeometry } from '../../core/parcel'
 import { concreteGeometry, fieldTexture } from './concrete'
 import { Field } from './field'
 import { bakeNoise } from './noise'

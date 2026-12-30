@@ -1,7 +1,7 @@
 // Fills the part into a grid of cubes.
-import { must } from './must'
-import { DoubleSide, Ray, Vector3 } from 'three'
+import { Ray, Vector3 } from 'three'
 import type { Part } from './part'
+import { allHits } from './rays'
 
 /** The part as a grid of cubes. `solid[x + nx * (y + ny * z)]` is 1 inside the part. */
 export interface Voxels {
@@ -26,11 +26,11 @@ export const voxelize = (part: Part, cell: number, pad = 2): Voxels => {
     for (let x = 0; x < nx; x++) {
       // Off the exact centre, so a column never runs along a mesh edge.
       ray.origin.set(origin.x + (x + 0.5013) * cell, origin.y + (y + 0.4987) * cell, origin.z - 1)
-      const hits = part.bvh.raycast(ray, DoubleSide).sort((a, b) => a.distance - b.distance)
+      const hits = allHits(part.bvh, ray).sort((a, b) => a.distance - b.distance)
       let depth = 0
       let from = 0
       for (const hit of hits) {
-        const entering = must(hit.face, 'face').normal.z < 0
+        const entering = hit.normal.z < 0
         if (entering) {
           if (depth === 0) {
             from = hit.distance - 1

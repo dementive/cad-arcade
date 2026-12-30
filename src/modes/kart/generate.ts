@@ -3,7 +3,7 @@ import { must } from '../../core/must'
 import type { Vector3 } from 'three'
 import type { Part } from '../../core/part'
 import { raycast } from '../../core/surface'
-import { type CoursePlan, firstSeed } from './courses'
+import { type CoursePlan, STOPS, benchOf, firstSeed } from './courses'
 import { seeded } from '../../core/random'
 import { findRounds, type Round } from '../../core/rounds'
 import { factsOf } from '../../core/shoptalk'
@@ -50,7 +50,7 @@ const topAt = (part: Part, x: number, y: number) => {
   return top
 }
 
-interface Draft {
+export interface Draft {
   plan: CoursePlan
   score: number
   /** How many operations of the plan it passes, in order. */
@@ -94,7 +94,7 @@ const assemble = (
   }
 
   // Where to leave for the bench: calm, level, facing up, near the outside.
-  const bench = part.min.z - 34
+  const bench = benchOf(part)
   const gapMm = 40
   const gapN = Math.round(gapMm / DS)
   const { T } = frames(
@@ -403,61 +403,26 @@ const assemble = (
   }
 }
 
-const cache = new WeakMap<Part, { solid: Field; road: Field; graph: Graph; rounds: Array<Round> }>()
+/** What every try needs to know of the part. */
+export interface Ground {
+  solid: Field
+  road: Field
+  graph: Graph
+  rounds: Array<Round>
+}
+export const survey = async (part: Part, pause: Pause): Promise<Ground> => {
+  const fields = makeFields(part, BALL)
+  await pause()
+  return { ...fields, graph: await makeGraph(fields.road, fields.solid, pause), rounds: findRounds(part) }
+}
 
-/** Makes up a course for any part. */
-export const makePlan = async (
-  part: Part,
-  seed: number,
-  pause: Pause,
-  say: (text: string) => void,
-): Promise<CoursePlan> => {
-  const t0 = performance.now()
-  let known = cache.get(part)
-  if (!known) {
-    say('Probing the part')
-    await new Promise((done) => setTimeout(done, 20))
-    const fields = makeFields(part, BALL)
-    await pause()
-    known = { ...fields, graph: await makeGraph(fields.road, fields.solid, pause), rounds: findRounds(part) }
-    cache.set(part, known)
-  }
-  const { graph, solid, road, rounds } = known
-  const t1 = performance.now()
+/** Makes up a course for any part. Another try finds another one, and which is best shows when they are compared. */
+export const attempt = async (part: Part, ground: Ground, seed: number, k: number, pause: Pause) => {
   // Every part has its own courses.
   const own = Math.round(
     part.size.x * 31 + part.size.y * 57 + part.size.z * 91 + part.geometry.getAttribute('position').count,
   )
-  let best: Draft | null = null
-  const tried: Array<string> = []
-  for (let k = 0; k < 6; k++) {
-    say(`Programming the toolpath, attempt ${k + 1}`)
-    const random = seeded(seed * 7919 + k * 101 + own)
-    const stops = [10, 8, 12, 7, 5, 6][k]!
-    const dots = await loopOver(graph, road, stops, random, pause)
-    if (!dots) {
-      tried.push('no loop')
-      continue
-    }
-    const draft = assemble(part, solid, rounds, { ...toLine(road, dots) }, seed, random)
-    await pause()
-    tried.push(draft ? `${Math.round(dots.length * DS)}+: ${draft.score.toFixed(0)}` : 'none')
-    // Of two that drive alike, the one that tells more of the plan.
-    if (draft && (!best || draft.score - draft.ops * 3 < best.score - best.ops * 3)) {
-      best = draft
-    }
-    if (best && best.score < 18) {
-      break
-    }
-    if (performance.now() - t0 > 4600 && best) {
-      break
-    }
-  }
-  Object.assign(window, {
-    __made: `probe ${Math.round(t1 - t0)} plan ${Math.round(performance.now() - t1)} nodes ${graph.n} bodies ${graph.bodies} tries ${tried.join('; ')}`,
-  })
-  if (!best) {
-    throw new Error('There is no way round this part.')
-  }
-  return best.plan
+  const random = seeded(seed * 7919 + k * 101 + own)
+  const dots = await loopOver(ground.graph, ground.road, STOPS[k]!, random, pause)
+  return dots && assemble(part, ground.solid, ground.rounds, { ...toLine(ground.road, dots) }, seed, random)
 }

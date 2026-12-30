@@ -3,16 +3,14 @@ import {
   type BufferGeometry,
   CanvasTexture,
   Group,
-  InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  Raycaster,
-  SkinnedMesh,
   SRGBColorSpace,
   Vector3,
 } from 'three'
 import { Rng } from '../streets/grid'
+import { topUnder } from '../render/under'
 import { atlas, type Folk, join, type Made, type Piece, type Scene, Spot, type Tick } from './scenes-kit'
 import { COUNTRY, HARSH, SCENES } from './scenes-list'
 import type { Biome } from '../biomes/biome'
@@ -122,23 +120,16 @@ export const scenes: Fixture = {
     }
     // Where the surface really is: lawns, pavements and plazas lie a little above the part. One ray down for each, against whatever is drawn as ground.
     const floor = new Map<Clearing, number | null>()
-    const ray = new Raycaster()
-    const [from, down] = [new Vector3(), new Vector3(0, 0, -1)]
-    const floors = () => h.w.root.children.filter((c) => c !== group)
-    const surface = (x: number, y: number, z: number) => {
-      ray.set(from.set(x, y, z + 1.0), down)
-      ray.far = 1.6
-      const hit = ray
-        .intersectObjects(floors(), true)
-        .find(
-          (o) =>
-            !(o.object instanceof InstancedMesh) &&
-            !(o.object instanceof SkinnedMesh) &&
-            o.face &&
-            o.face.normal.z > 0.4,
-        )
-      return hit ? hit.point.z : null
-    }
+    const surface = (x: number, y: number, z: number) =>
+      topUnder(
+        h.w.root.children.filter((c) => c !== group),
+        x,
+        y,
+        z + 1,
+        z - 0.6,
+        0.4,
+        true,
+      )
     for (const q of spots) {
       const z = surface(q.x, q.y, q.z)
       floor.set(q, z)

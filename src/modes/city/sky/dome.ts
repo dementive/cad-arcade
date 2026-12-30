@@ -116,7 +116,7 @@ export class SkyPicture {
   }
   compile(gl: WebGLRenderer) {
     gl.setRenderTarget(this.target)
-    return gl.compileAsync(this.quad, this.eye)
+    gl.compile(this.quad, this.eye)
   }
   dispose() {
     this.target.dispose()

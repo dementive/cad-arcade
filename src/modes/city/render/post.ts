@@ -484,11 +484,11 @@ export class Look {
   compile() {
     const mesh = new Mesh(new PlaneGeometry())
     const eye = new OrthographicCamera()
-    return [...this.passes(), ...(this.resolve?.materials ?? [])].map((m) => {
+    for (const m of [...this.passes(), ...(this.resolve?.materials ?? [])]) {
       mesh.material = m
       this.gl.setRenderTarget(m === this.mOut ? null : this.half)
-      return this.gl.compileAsync(mesh, eye)
-    })
+      this.gl.compile(mesh, eye)
+    }
   }
   /** Every pass once, into next to nothing. */
   *warm(): Steps {
@@ -802,4 +802,14 @@ export const reached = async (gl: WebGLRenderer) => {
     await new Promise((go) => setTimeout(go, i < 6 ? 1 : 12))
   }
   c.deleteSync(mark)
+}
+
+/** Until every shader asked for is there. Firefox answers no question before all that it was told is done, so the fence comes first. */
+export const linked = async (gl: WebGLRenderer) => {
+  await reached(gl)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `isReady` is missing from three's types
+  const programs = (gl.info.programs ?? []) as unknown as Array<{ isReady: () => boolean }>
+  for (let i = 0; i < 900 && !programs.every((p) => p.isReady()); i++) {
+    await new Promise((go) => setTimeout(go, 10))
+  }
 }

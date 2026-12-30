@@ -913,16 +913,14 @@ export class Volume {
       [this.mLead, this.lead],
       [this.mCopy, this.begun],
     ]
-    return [
-      ...this.bakery.compile(gl),
-      this.ceiling.compile(gl),
-      this.picture.compile(gl),
-      this.glow.compile(gl),
-      ...jobs.map(([m, to]) => {
-        gl.setRenderTarget(to)
-        return gl.compileAsync(new Mesh(this.quad.geometry, m), this.eye)
-      }),
-    ]
+    this.bakery.compile(gl)
+    this.ceiling.compile(gl)
+    this.picture.compile(gl)
+    this.glow.compile(gl)
+    for (const [m, to] of jobs) {
+      gl.setRenderTarget(to)
+      gl.compile(new Mesh(this.quad.geometry, m), this.eye)
+    }
   }
   /** Everything that is only made once, slice by slice. */
   *warm(gl: WebGLRenderer): Steps {

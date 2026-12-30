@@ -24,8 +24,17 @@ export const breather = (slice = 24) => {
 }
 const now = () => new Promise((done) => setTimeout(done, 20))
 
-const opens = new WeakMap<Part, Map<number, Open>>()
 const labels = new WeakMap<Part, Array<Label>>()
+
+const opens = new WeakMap<Part, Map<number, Promise<Open>>>()
+/** The light around the part, once for each height of the bench. */
+export const measureLight = (part: Part, bench: number) => {
+  const known = opens.get(part) ?? new Map<number, Promise<Open>>()
+  opens.set(part, known)
+  const open = known.get(bench) ?? makeOpen(part, bench, breather())
+  known.set(bench, open)
+  return open
+}
 
 export const prepare = async (part: Part, plan: CoursePlan, say: (text: string) => void): Promise<Ready> => {
   const pause = breather()
@@ -38,10 +47,7 @@ export const prepare = async (part: Part, plan: CoursePlan, say: (text: string) 
   mark('track')
   say('Measuring the light')
   await now()
-  const known = opens.get(part) ?? new Map<number, Open>()
-  opens.set(part, known)
-  const open = known.get(plan.bench) ?? (await makeOpen(part, plan.bench, pause))
-  known.set(plan.bench, open)
+  const open = await measureLight(part, plan.bench)
   if (!labels.has(part)) {
     labels.set(part, makeLabels(part, findRounds(part)))
   }

@@ -281,6 +281,7 @@ export class Sky {
   /** For the few things that are not the city's own. */
   sun = new DirectionalLight('#fff', 3)
   hemi = new HemisphereLight('#fff', '#888', 1)
+  readonly lamps = [this.sun, this.hemi]
   dir = new Vector3()
   haze = new Color()
   /** 0 in the streets, 1 when the whole part is in view: the shade is deeper then, or everything goes pale. */
@@ -426,25 +427,23 @@ export class Sky {
     this.group.add(this.hemi)
   }
 
-  /** Clouds, weather and all that falls, for the air over one part. */
-  *open(
-    biomes: Pick<World, 'zones' | 'shares'>,
-    top: (x: number, y: number) => number,
-    min: Vector3,
-    max: Vector3,
-    seed: number,
-  ): Steps {
-    const { u } = this
-    const weather = new Weather(min, max, biomes, top, seed)
-    this.weatherOf = weather
+  /** How high the town is at a place: known when it stands. */
+  private top = (_x: number, _y: number) => -Infinity
+  /** The air over one part: enough of it for its shaders to be made while the town goes up. */
+  begin(biomes: Pick<World, 'zones' | 'shares'>, min: Vector3, max: Vector3, seed: number) {
+    this.weatherOf = new Weather(min, max, biomes, (x, y) => this.top(x, y), seed)
+    this.volumeOf = new Volume(this.u, this.weatherOf, min, max)
     this.seed = seed
+  }
+  /** Clouds, weather and all that falls. */
+  *open(top: (x: number, y: number) => number): Steps {
+    const { u, seed, weather, volume } = this
+    const { min, max } = volume
+    this.top = top
     const far = this.own.uFar.value
     far.set(min.z - 2400, min.z - 650, 54, far.w)
     this.own.uFarB.value.set(0.5, 21000, ((seed * 7919) % 5000) - 2500, ((seed * 104729) % 5000) - 2500)
     yield* weather.settle()
-    yield
-    const volume = new Volume(u, weather, min, max)
-    this.volumeOf = volume
     yield
     yield* volume.survey(top)
     yield
@@ -785,7 +784,7 @@ export class Sky {
   }
   compile(gl: WebGLRenderer, camera: PerspectiveCamera) {
     gl.setRenderTarget(this.picture)
-    return gl.compileAsync(this.farScene, camera)
+    gl.compile(this.farScene, camera)
   }
 
   /** Reflections of the current sky, redone when the light has changed enough. */

@@ -142,7 +142,7 @@ export class Ceiling {
   }
   compile(gl: WebGLRenderer) {
     gl.setRenderTarget(this.map)
-    return gl.compileAsync(this.quad, this.eye)
+    gl.compile(this.quad, this.eye)
   }
   *draw(gl: WebGLRenderer): Steps {
     const { map } = this

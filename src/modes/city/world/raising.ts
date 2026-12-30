@@ -17,9 +17,8 @@ import {
   Vector3,
 } from 'three'
 import { point } from '../sim/geom'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BANANA_MODEL_URL } from '@toolpath/viewer'
+import { banana } from '../../../core/banana'
 import type { Level } from '../plan/build'
 import { contours, resample, Rng, smoothLoop } from '../streets/grid'
 import { Fleet } from '../render/fleet'
@@ -55,7 +54,6 @@ import { Sim } from '../sim/sim'
 import { factsOf } from '../../../core/shoptalk'
 import { Signs } from '../ui/signs'
 import { Stories } from '../ui/stories'
-import { Shows } from '../shows'
 import { Here } from '../shows/here'
 import { NEWS } from '../ui/words'
 import type { World } from './world'
@@ -94,6 +92,9 @@ export const disposeTree = (root: Object3D, keep?: BufferGeometry) =>
   })
 
 /** Puts everything up, a piece at a time. */
+/** On their way while the town is planned: it does not wait for them. */
+const shows = import('../shows')
+
 export function* raiseTown(sim: World): Steps {
   const { plan, part, u, root } = sim
   const { seed, levels } = plan
@@ -349,7 +350,7 @@ export function* raiseTown(sim: World): Steps {
   root.add(sim.flood, sim.duck)
 
   yield* sim.sound.open()
-  yield* sim.sky.open(sim.top.biomes, top, part.min, part.max, seed)
+  yield* sim.sky.open(top)
   sim.motes = new Motes(u, sim.air)
   yield* sim.motes.open()
   root.add(sim.motes.group)
@@ -395,7 +396,11 @@ export function* raiseTown(sim: World): Steps {
   if (sim.lively) {
     yield* here.survey()
   }
-  sim.shows = new Shows(here, sim)
+  let made: Awaited<typeof shows> | undefined
+  yield shows.then((m) => {
+    made = m
+  })
+  sim.shows = new (must(made, 'shows').Shows)(here, sim)
   if (sim.lively) {
     yield* sim.shows.raise()
   }
@@ -467,15 +472,16 @@ export function* raiseTown(sim: World): Steps {
   sim.bits.mesh.material = chunk
   root.add(sim.bits.mesh)
 
-  new GLTFLoader().load(BANANA_MODEL_URL, (g) => {
-    const box3 = new Box3().setFromObject(g.scene)
+  void banana().then((g) => {
+    const shape = new Mesh(g)
+    const box3 = new Box3().setFromObject(shape)
     const size = box3.getSize(new Vector3())
     const mid = box3.getCenter(new Vector3())
     const s = 23 / Math.max(size.x, size.y, size.z)
     const holder = new Group()
-    g.scene.position.sub(mid)
+    shape.position.sub(mid)
     const inner = new Group()
-    inner.add(g.scene)
+    inner.add(shape)
     inner.scale.setScalar(s)
     // Lay it down on its longest side.
     if (size.z >= size.x && size.z >= size.y) {

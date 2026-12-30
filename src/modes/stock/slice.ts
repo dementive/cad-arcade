@@ -1,6 +1,7 @@
 // Cuts the part into flat slices, each a grid of distances, that the block of the game is made from.
 import { must } from '../../core/must'
-import { DoubleSide, Matrix4, Ray, Vector3 } from 'three'
+import { allHits, firstHit } from '../../core/rays'
+import { Matrix4, Ray, Vector3 } from 'three'
 import { findRounds } from '../../core/rounds'
 import { factOf, isHole, isPocket, nameOf, placeOf } from '../../core/shopfacts'
 import type { Part } from '../../core/part'
@@ -67,7 +68,6 @@ export const hollowness = (solid: (x: number, y: number) => boolean, w: number, 
 }
 
 /** The BVH answers null for a ray that hits nothing; its typings do not say so. */
-const missed = (hit: unknown) => hit === null
 
 const AXES = ['x', 'y', 'z'] as const
 /** In-plane right and up for each way of looking. */
@@ -372,11 +372,11 @@ const sliceAt = (
   const ray = new Ray(new Vector3(), right.clone())
   for (let j = 0; j < gh; j++) {
     ray.origin.set(-1, h - (j + 0.5) / N, 0).applyMatrix4(back)
-    const hits = part.bvh.raycast(ray, DoubleSide).sort((a, b) => a.distance - b.distance)
+    const hits = allHits(part.bvh, ray).sort((a, b) => a.distance - b.distance)
     let depth = 0
     let from = 0
     for (const hit of hits) {
-      if (must(hit.face, 'face').normal.dot(right) < 0) {
+      if (hit.normal.dot(right) < 0) {
         if (depth++ === 0) {
           from = hit.distance
         }
@@ -396,7 +396,7 @@ const sliceAt = (
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       ray.origin.set(x + 0.5, h - y - 0.5, -0.05).applyMatrix4(back)
-      tiles.push(missed(part.bvh.raycastFirst(ray, DoubleSide)) ? 0 : 1)
+      tiles.push(firstHit(part.bvh, ray) ? 1 : 0)
     }
   }
   const labels: Slice['labels'] = []

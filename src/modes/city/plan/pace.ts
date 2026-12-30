@@ -22,12 +22,15 @@ const breath = () =>
     port2.postMessage(0)
   })
 
-/** Runs it a few milliseconds at a time, so the page can draw and answer in between. Null when told to stop. */
+/**
+ * Runs it a few milliseconds at a time, so the page can draw and answer in between. Null when told to stop.
+ * A long `slice` is for when there is only the loading line to look at: every wait for a frame costs half of one.
+ */
 export const pace = async <T>(
   work: Steps<T>,
   say: (text: string) => void,
   stopped: () => boolean,
-  slice = 14,
+  slice = 20,
 ): Promise<T | null> => {
   let from = performance.now()
   let drawn = from
@@ -45,7 +48,7 @@ export const pace = async <T>(
         continue
       }
       // Messages alone would crowd out the drawing in Firefox.
-      if (performance.now() - drawn > 40) {
+      if (performance.now() - drawn > slice * 6) {
         await new Promise((go) => requestAnimationFrame(() => setTimeout(go, 0)))
         drawn = performance.now()
       } else {

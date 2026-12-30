@@ -1,7 +1,8 @@
 // Worker side of `pour.ts`: reads the packed part, builds its park and sends progress and the result back.
 
 import { Matrix4 } from 'three'
-import { type PackedPark, type PackedPart, packPark, unpackGeometry, unpackPart } from './crossing'
+import { type PackedPart, unpackGeometry, unpackPart } from '../../core/parcel'
+import { type PackedPark, packPark } from './crossing'
 import { drawPark } from './drawn'
 import type { Field } from './field'
 import { buildPark } from './park'
