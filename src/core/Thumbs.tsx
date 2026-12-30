@@ -1,10 +1,10 @@
 // Playing by thumb: a stick on the left and buttons on the right that press the keys a game already knows. Only on touch screens.
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { Icon, type IconName, type IconProps } from './icons'
+import { TOUCH } from './phone'
 import './thumbs.css'
 
-/** A phone or a tablet: fingers, no mouse. */
-export const TOUCH = matchMedia('(pointer: coarse)').matches
+export { TOUCH }
 
 const held = new Map<string, number>()
 /** Holds a key down, as if on a keyboard. Two fingers may hold the same one. */

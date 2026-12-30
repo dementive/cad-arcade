@@ -1,9 +1,10 @@
+import { TOUCH } from '../../../core/phone'
 import { must } from '../../../core/must'
 import type { Vector2 } from 'three'
 import { NEAR, PROBE_SIZE } from './land-bake'
 
 /** How many pixels the town map has across, and how many places one pixel of the small look at the land stands for. */
-export const TOWN_SIZE = 2048
+export const TOWN_SIZE = TOUCH ? 1024 : 2048
 const N = PROBE_SIZE
 const CELL = NEAR.span / N
 const K = TOWN_SIZE / NEAR.span

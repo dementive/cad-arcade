@@ -1,3 +1,4 @@
+import { TOUCH } from '../../../core/phone'
 import { linked } from '../../../core/chip'
 import {
   ClampToEdgeWrapping,
@@ -26,7 +27,7 @@ import { must } from '../../../core/must'
 import { Pass } from './pass'
 
 /** How wide the sharp map and the wide map are, in units (one is five meters), and how many pixels each has. */
-export const NEAR = { span: 7000, size: 2048, octaves: 6 }
+export const NEAR = { span: 7000, size: TOUCH ? 1024 : 2048, octaves: 6 }
 export const WIDE = { span: 28000, size: 1024, octaves: 4 }
 /** The bound map: how high the land can be near each place, in cells of the same width as four pixels of the wide map. */
 const BOUND = 256
