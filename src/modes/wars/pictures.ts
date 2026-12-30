@@ -1,3 +1,4 @@
+import { linked } from '../../core/chip'
 import { must } from '../../core/must'
 import {
   Color,
@@ -64,7 +65,8 @@ class Studio {
     lit()
     await pause()
     scene.add(...models.flatMap((m) => m.root))
-    await gl.compileAsync(scene, camera)
+    gl.compile(scene, camera)
+    await linked(gl)
     scene.remove(...models.flatMap((m) => m.root))
     room.dispose()
   }

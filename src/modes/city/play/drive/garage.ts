@@ -1,7 +1,8 @@
 import { Box3, OrthographicCamera, Vector3, type WebGLRenderer } from 'three'
+import { lull } from '../../../../core/spare'
 import { anybody } from '../../people/look'
 import type { World } from '../../world/world'
-import { shoot, tight } from '../fly/art'
+import { shootQuietly, tight } from '../fly/art'
 import { drop, indoors } from './bits'
 import { type Kind, model } from './rides'
 
@@ -17,12 +18,23 @@ const COLORS: Partial<Record<Kind, string>> = {
   bike: '#e07a3f',
 }
 export const pictures = new Map<Kind, string>()
-/** One that is not there yet. True when there was one to take. */
-export const develop = (gl: WebGLRenderer, world: World, kinds: Array<Kind>) => {
-  const kind = kinds.find((k) => !pictures.has(k))
-  if (!kind) {
-    return false
+/** Those that are not there yet, one after the other, without holding up a frame. */
+export const develop = async (
+  gl: WebGLRenderer,
+  world: World,
+  kinds: Array<Kind>,
+  tell: () => void,
+  over: () => boolean,
+) => {
+  for (const kind of kinds) {
+    for (let i = 0; i < 3 && !pictures.has(kind) && !over(); i++) {
+      await lull(7)
+      await take(gl, world, kind)
+      tell()
+    }
   }
+}
+const take = async (gl: WebGLRenderer, world: World, kind: Kind) => {
   const m = model(kind, anybody(7), world, COLORS[kind])
   m.doll?.group.removeFromParent()
   indoors(m.group)
@@ -48,11 +60,11 @@ export const develop = (gl: WebGLRenderer, world: World, kinds: Array<Kind>) => 
   const k = Math.max(x / W, y / H) * 1.1
   Object.assign(cam, { left: -W * k, right: W * k, top: H * k, bottom: -H * k })
   cam.updateProjectionMatrix()
-  const c = tight(shoot(gl, m.group, cam, '#fff0dc', '#cfe0ff', W, H), W / 2, H / 2)
+  const c = tight(await shootQuietly(gl, m.group, cam, '#fff0dc', '#cfe0ff', W, H), W / 2, H / 2)
   if (!c.dataset.blank) {
+    await lull(7)
     pictures.set(kind, c.toDataURL())
   }
   drop(m.group)
   m.end()
-  return true
 }

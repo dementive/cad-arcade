@@ -1,3 +1,4 @@
+import { spare } from '../../../../core/spare'
 import { keysOf, must, or } from '../../../../core/must'
 import { Icon } from '../../../../core/icons'
 import { type Sub, Herd, type Air } from './air'
@@ -1540,7 +1541,7 @@ export class Pirates implements Sub, Skies {
     const { air, me, kept } = this
     const { keys } = air.stage
     if (!this.built) {
-      for (const t = performance.now(); performance.now() - t < (this.ready ? 4 : 14);) {
+      for (const t = performance.now(); performance.now() - t < (this.ready ? spare(4) : 14);) {
         if (this.setup.next().done) {
           this.built = true
           break

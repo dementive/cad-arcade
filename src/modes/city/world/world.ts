@@ -39,7 +39,9 @@ import type { Motes } from '../motes/motes'
 import { atOnce, type Steps } from '../plan/pace'
 import type { Plan } from '../plan/plan'
 import { type Lens as Clear, perspective, spring } from '../ui/lens'
-import { linked, type Look as Lens, reached } from '../render/post'
+import { linked, reached } from '../../../core/chip'
+import { spare } from '../../../core/spare'
+import type { Look as Lens } from '../render/post'
 import { type Track, trackOf } from '../ui/track'
 import { Shades } from '../render/shadows'
 import { Sky } from '../render/sky'
@@ -370,7 +372,7 @@ export class World {
       }
     } else if (this.moving) {
       // A little each frame: nobody notices a third of a second, everybody notices a frozen picture.
-      const until = performance.now() + 6
+      const until = performance.now() + spare(6, 2)
       while (this.moving && performance.now() < until) {
         if (this.moving.next().done) {
           this.moving = null
@@ -1120,9 +1122,9 @@ export class World {
     this.stage.environment = scene.environment
   }
   /** Asks for the shaders of all that stands by now and has none, so that the graphics chip works on them while the town goes up. */
-  *shaders(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, lens: Lens): Steps {
+  *shaders(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, lens: Lens, of: Object3D = this.root): Steps {
     const fresh: Array<Mesh> = []
-    this.root.traverse((o) => {
+    of.traverse((o) => {
       if (hasGeometry(o) && !this.asked.has(shaderOf(o))) {
         this.asked.add(shaderOf(o))
         fresh.push(o)

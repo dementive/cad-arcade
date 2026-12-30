@@ -508,17 +508,22 @@ export class Sky {
   /** The clear sky for this sun, fitted to the colors of the hour: deep at the top, bright and hazy at the horizon. */
   private air(el: number, top: Color, low: Color, glow: Color) {
     const { atmRaw: raw, atmKey: k } = this
-    if (Math.abs(el - this.atmEl) < 0.0012 && k.top.equals(top) && k.low.equals(low) && k.glow.equals(glow)) {
+    const turned = Math.abs(el - this.atmEl) >= 0.0012
+    // A five-hundredth is less than anybody sees.
+    const same = (a: Color, b: Color) => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) < 0.002
+    if (!turned && same(k.top, top) && same(k.low, low) && same(k.glow, glow)) {
       return
     }
-    this.atmEl = el
     k.top.copy(top)
     k.low.copy(low)
     k.glow.copy(glow)
     if (el < -0.14) {
       return
     }
-    scatter(el, raw)
+    if (turned) {
+      this.atmEl = el
+      scatter(el, raw)
+    }
     const lum = (r: number, g: number, b: number) => r * 0.3 + g * 0.6 + b * 0.1
     const zen = (ROWS - 1) * COLS * 3
     const gain = Math.min(40, lum(top.r, top.g, top.b) / Math.max(1e-9, lum(raw[zen]!, raw[zen + 1]!, raw[zen + 2]!)))

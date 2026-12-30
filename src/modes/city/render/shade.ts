@@ -305,6 +305,9 @@ export const relight = (s: Shader, u: object, at = '', o: { most?: number; metal
     vec4 bent = vec4(transformed, 1.);
     #ifdef USE_INSTANCING
     bent = instanceMatrix * bent;
+    #endif
+    #ifdef USE_BATCHING
+    bent = batchingMatrix * bent;
     #endif`
   s.vertexShader = s.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')

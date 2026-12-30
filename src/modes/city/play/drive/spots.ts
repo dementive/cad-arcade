@@ -1,5 +1,6 @@
 /** Where things can go on the part: finding level ground for cars, parcels and lights, and laying them out along the roads. */
 
+import type { Steps } from '../../plan/pace'
 import { must } from '../../../../core/must'
 import { type Kind, SPECS } from './rides'
 import { Vector3 } from 'three'
@@ -205,7 +206,7 @@ export const findSpots = (
 }
 
 /** Wooden wedges where there is a run up and somewhere to come down. */
-export const layOut = (game: Drive, mids: Array<Vector3>, n = 9) => {
+export function* layOut(game: Drive, mids: Array<Vector3>, n = 9): Steps {
   let seed = 11
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const far = mids.length > 1 ? 26 : Math.min(70, game.world.part.size.length() * 0.4)
@@ -223,6 +224,7 @@ export const layOut = (game: Drive, mids: Array<Vector3>, n = 9) => {
     if (!g || !['grass', 'soil', 'country', 'metal', 'paving'].includes(g.what) || g.nz < 0.98) {
       continue
     }
+    yield
     const z = g.z
     const [c, s] = [Math.cos(h), Math.sin(h)]
     let ok = true
@@ -296,6 +298,7 @@ export const layOut = (game: Drive, mids: Array<Vector3>, n = 9) => {
       })
     }
   }
+  yield
   if (game.ramps.length !== 0) {
     game.root.add(b.done(true, 1))
   }

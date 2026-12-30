@@ -1,3 +1,4 @@
+import { spare } from '../../../../core/spare'
 import {
   type Quaternion,
   Color,
@@ -186,8 +187,8 @@ export class Air {
   }
   /** Nothing moves fast just now: more time for the map. */
   eager = false
-  after(ms = this.eager ? 10 : 5) {
-    this.draw(ms)
+  after(most = this.eager ? 10 : 5) {
+    this.draw(spare(most, most / 5))
     this.board.update()
     const { u } = this.world
     this.light.copy(u.uSunCol.value).multiplyScalar(0.36).add(u.uAmbUp.value)

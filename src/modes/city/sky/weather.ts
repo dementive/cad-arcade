@@ -605,10 +605,10 @@ export class Weather {
         this.publish()
       }
     }
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 4; k++) {
       this.settleRow(this.line + k, this.dt)
     }
-    this.line += 8
+    this.line += 4
     if (this.line >= G) {
       this.line = 0
       this.dt = 0
@@ -765,9 +765,13 @@ export class Weather {
       const u = Math.min(N - 1.001, Math.max(0, (ground.x + (i + 0.5) / G / ground.z - box.x) * box.z * N - 0.5))
       const a = Math.floor(u)
       const o = (a + N * b) * F
+      const [p, r] = [u - a, v - b]
+      const k11 = p * r
+      const k10 = p - k11
+      const k01 = r - k11
+      const k00 = 1 - p - k01
       const read = (q: number) =>
-        (cells[o + q]! * (1 - u + a) + cells[o + F + q]! * (u - a)) * (1 - v + b) +
-        (cells[o + N * F + q]! * (1 - u + a) + cells[o + N * F + F + q]! * (u - a)) * (v - b)
+        cells[o + q]! * k00 + cells[o + F + q]! * k10 + cells[o + N * F + q]! * k01 + cells[o + N * F + F + q]! * k11
       const s = (i + G * j) * C
       const warm = soil[s]! + temp
       const [hail, chips, dust] = [read(HAIL), read(CHIPS), read(DUST)]

@@ -1,5 +1,6 @@
 /** What an event or a fixture is, and what the city offers to one that wants to be put in it. */
 
+import { linked } from '../../../core/chip'
 import { or } from '../../../core/must'
 import {
   type BufferGeometry,
@@ -140,9 +141,9 @@ export class Here {
     this.tiny ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType })
     const was = s.gl.getRenderTarget()
     s.gl.setRenderTarget(this.tiny)
-    const done = s.gl.compileAsync(o, s.camera, s.scene)
+    s.gl.compile(o, s.camera, s.scene)
     s.gl.setRenderTarget(was)
-    yield done
+    yield linked(s.gl)
   }
   any<T>(l: ReadonlyArray<T>): T {
     return l[Math.floor(this.rng.next() * l.length) % l.length]!

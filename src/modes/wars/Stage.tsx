@@ -1,3 +1,4 @@
+import { reached } from '../../core/chip'
 import { must, or } from '../../core/must'
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -6,7 +7,7 @@ import { PerspectiveCamera } from 'three'
 import type { Keys } from '../../core/input'
 import type { WarAudio } from './audio'
 import { breathe } from '../../core/Loading'
-import { Lens, settled } from './lens'
+import { Lens } from './lens'
 import type { Brain } from './rivals'
 import { heading, PAD, place } from './route'
 import { inPieces, type Ready, type Team, WarScene } from './scene'
@@ -134,7 +135,7 @@ export const Stage = ({ link, keys, title, run }: { link: Link; keys: Keys; titl
       // Once with everything, and the lens.
       await breathe()
       look.render(mine.scene, camera, 0.016)
-      await settled(gl)
+      await reached(gl)
       if (gone()) {
         return
       }

@@ -62,7 +62,7 @@ export const gather = function* (solid: Solid, world: World): Steps {
         s.pos[c + 2]!,
         no('country'),
       )
-      if (i % 12000 === 0) {
+      if (i % 4000 === 0) {
         yield
       }
     }
@@ -125,7 +125,7 @@ export const gather = function* (solid: Solid, world: World): Steps {
       } else {
         solid.block(k.planes, m_, k.lo, k.hi, what)
       }
-      if (++n % 900 === 0) {
+      if (++n % 300 === 0) {
         yield
       }
     }
@@ -168,7 +168,7 @@ export const gather = function* (solid: Solid, world: World): Steps {
     )
     const e = m_.elements
     const [w, h] = [Math.hypot(e[0], e[1]), e[10]]
-    if (++n % 900 === 0) {
+    if (++n % 300 === 0) {
       yield
     }
     if (h < 0.5 || w < 0.2) {
@@ -303,8 +303,11 @@ export const build = function* (solid: Solid): Steps {
   const n = solid.at.length
   const box = solid.box.a
   solid.ref = Int32Array.from(solid.at)
+  yield
   solid.cnt = Uint8Array.from(solid.many)
+  yield
   solid.kind = Uint8Array.from(solid.is)
+  yield
   solid.wide = Float32Array.from(solid.thin)
   solid.at = solid.many = solid.is = solid.thin = []
   yield
@@ -334,6 +337,9 @@ export const build = function* (solid: Solid): Steps {
     node[o + 3] = node[o + 4] = node[o + 5] = -Infinity
     let [cx0, cy0, cz0, cx1, cy1, cz1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
     for (let i = from; i < to; i++) {
+      if ((i - from) % 8000 === 7999) {
+        yield
+      }
       const b = order[i]! * 6
       for (let k = 0; k < 3; k++) {
         if (box[b + k]! < node[o + k]!) {
@@ -387,6 +393,9 @@ export const build = function* (solid: Solid): Steps {
       }
       const k = (BINS * 0.9999) / wide
       for (let i = from; i < to; i++) {
+        if ((i - from) % 8000 === 7999) {
+          yield
+        }
         const b = order[i]! * 6
         const q = Math.floor((box[b + axis]! + box[b + 3 + axis]! - lo) * k)
         count[q]!++

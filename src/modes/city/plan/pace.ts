@@ -1,3 +1,5 @@
+import { idle } from '../../../core/spare'
+
 /** Long work in small pieces: a step that may stop here, says what comes next, or waits for something. */
 export type Steps<T = void> = Generator<string | Promise<unknown> | undefined, T, void>
 
@@ -59,5 +61,36 @@ export const pace = async <T>(
       return null
     }
     from = performance.now()
+  }
+}
+
+/**
+ * Runs it behind a picture that must not stop: only in what the browser has left between two frames. `urgent`: somebody
+ * waits for it now, so it gets some of every frame. Null when told to stop.
+ */
+export const quietly = async <T>(work: Steps<T>, stopped = () => false, urgent = () => false): Promise<T | null> => {
+  let last = performance.now()
+  for (;;) {
+    const free = await idle(urgent() ? 9 : 1)
+    // Where frames take long there is never a free moment: then it gets its share of the time, or it would never be done.
+    let left = Math.max(free, (performance.now() - last) * (urgent() ? 0.5 : 0.1))
+    while (left > 0.5) {
+      const t = performance.now()
+      const { done, value } = work.next()
+      if (done) {
+        return value
+      }
+      if (value instanceof Promise) {
+        await value
+        break
+      }
+      const took = performance.now() - t
+      // Another one like the last has to fit too.
+      left -= took + Math.max(0, took - 1)
+    }
+    last = performance.now()
+    if (stopped()) {
+      return null
+    }
   }
 }

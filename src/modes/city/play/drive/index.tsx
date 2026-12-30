@@ -1,3 +1,5 @@
+import { lull } from '../../../../core/spare'
+import { quietly } from '../../plan/pace'
 import { isMesh } from '../../../../core/surface'
 import { must } from '../../../../core/must'
 import { type FC, useEffect, useRef, useState } from 'react'
@@ -136,7 +138,7 @@ const useBubbles = (says: Bubbles) => {
 class Free extends Game {
   drive: Drive
   eye: Eye
-  says = new Bubbles()
+  says: Bubbles
   best = load()
   nuts: Nuts
   private readonly dared: Dares | undefined
@@ -167,45 +169,25 @@ class Free extends Game {
   /** Until it looks again who else is here. */
   private ask = 0
   readonly solid: Solid
-  constructor(stage: Stage, solid: Solid) {
+  constructor(stage: Stage, drive: Drive, mid: Vector3, says: Bubbles) {
     super(stage)
+    const { solid } = drive
     this.solid = solid
+    this.says = says
     const { world, camera, el } = stage
     outdoors(world.u)
     this.look = anybody(Math.floor(Math.random() * 900))
-    this.drive = new Drive(world, solid, this.says)
+    this.drive = drive
     world.root.add(this.drive.root)
     this.eye = new Eye(camera, solid)
     this.part = `${world.part.size.x.toFixed(1)}-${world.part.size.y.toFixed(1)}-${world.part.size.z.toFixed(1)}`
     const from = world.wheel
-    const sim = [...world.towns].sort((a, b) => b.sim.map.buildings.length - a.sim.map.buildings.length)[0]!.sim
-    const mid = new Vector3()
-    // In front of a shop, one with a road to it.
-    const doors = sim.map.buildings.filter((q) => ['shop', 'cafe', 'office', 'civic'].includes(q.use))
-    let near = Infinity
-    for (const b of doors.length !== 0 ? doors.slice(0, 60) : sim.map.buildings.slice(0, 60)) {
-      const q = new Vector3(b.door.x, b.door.y, b.door.z)
-      const d = this.drive.lane(q)?.d ?? 1e6
-      if (d < near) {
-        near = d
-        mid.copy(q)
-      }
-      if (d < 6) {
-        break
-      }
-    }
-    if (near === Infinity) {
-      mid.copy(world.part.center).setZ(world.part.max.z)
-    }
-    if (from) {
-      mid.copy(from.p)
-    }
-    this.drive.build([mid], 12)
     this.nuts = new Nuts(this.drive, mid, this.best.nuts[this.part] ?? [])
     this.drive.root.add(this.nuts.group)
     this.can = ALL.filter((k) => k !== 'train' || this.drive.rail !== null).filter(
       (k) => k !== 'boat' || this.drive.place('boat', mid) !== null,
     )
+    void develop(stage.gl, world, this.can, this.tell, () => this.over)
     this.drive.onBack = (why) =>
       this.say(
         {
@@ -512,9 +494,6 @@ class Free extends Game {
   }
   frame(dt: number) {
     const { keys, camera, el, world } = this.stage
-    if (develop(this.stage.gl, world, this.can)) {
-      this.tell()
-    }
     const d = this.drive
     const r = must(d.rig, 'rig')
     const heli = this.kind === 'heli'
@@ -893,7 +872,9 @@ class Free extends Game {
       },
     }
   }
+  private over = false
   override end() {
+    this.over = true
     this.chase?.end()
     this.thumb.stop()
     this.save()
@@ -921,10 +902,47 @@ const HELD = [
   'You are free to go. Slowly',
   'They kept the pen',
 ]
+/** Where it begins. */
+const middle = (drive: Drive) => {
+  const { world } = drive
+  const sim = [...world.towns].sort((a, b) => b.sim.map.buildings.length - a.sim.map.buildings.length)[0]!.sim
+  const mid = new Vector3()
+  // In front of a shop, one with a road to it.
+  const doors = sim.map.buildings.filter((q) => ['shop', 'cafe', 'office', 'civic'].includes(q.use))
+  let near = Infinity
+  for (const b of doors.length !== 0 ? doors.slice(0, 60) : sim.map.buildings.slice(0, 60)) {
+    const q = new Vector3(b.door.x, b.door.y, b.door.z)
+    const d = drive.lane(q)?.d ?? 1e6
+    if (d < near) {
+      near = d
+      mid.copy(q)
+    }
+    if (d < 6) {
+      break
+    }
+  }
+  if (near === Infinity) {
+    mid.copy(world.part.center).setZ(world.part.max.z)
+  }
+  if (world.wheel) {
+    mid.copy(world.wheel.p)
+  }
+  return mid
+}
 export const play: Play = {
   start: async (stage) => {
     const solid = await solidOf(stage.world)
     void layTrack(solid, stage.world)
-    return new Free(stage, solid)
+    // What takes long comes first, a little at a time, while the city goes on.
+    const says = new Bubbles()
+    const drive = new Drive(stage.world, solid, says)
+    const mid = middle(drive)
+    await quietly(
+      drive.build([mid], 12),
+      () => false,
+      () => true,
+    )
+    await lull(8)
+    return new Free(stage, drive, mid, says)
   },
 }

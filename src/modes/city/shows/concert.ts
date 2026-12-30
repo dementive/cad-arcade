@@ -24,7 +24,7 @@ import { TAU } from './strokes'
 import { Pass } from '../sky/pass'
 import { paint } from '../render/kit'
 import { box, faces, slab } from '../render/models'
-import { carved } from '../people/still'
+import { blocked, carved } from '../people/still'
 import { S } from '../people/rig'
 import type { Look } from '../people/look'
 import { faded, glowing, join, Mesher, NOISE, type V3, smooth } from './bits'
@@ -889,6 +889,8 @@ export const concert: Event = {
         shoes: '#15171a',
       },
     ]
+    // Cut while everything else goes on.
+    yield Promise.all(looks.map((l) => blocked(l)))
     const guitar = (cx: number, cy: number, cz: number, d: V3, len: number, body: string, trim: string) => {
       const dn = new Vector3(...d).normalize()
       const m = new Mesher()
@@ -950,6 +952,7 @@ export const concert: Event = {
         teddy([0.18, -0.2, 0], [0.34, 0, 0.04], 0.01, '#15171a'),
       ],
     )
+    yield
     const gtr = build(
       1,
       'stand',
@@ -960,6 +963,7 @@ export const concert: Event = {
       },
       [guitar(0.27, -0.12, 0.86, [0.42, 0.88, 0.2], 0.62, '#c45a1a', '#15171a')],
     )
+    yield
     const bass = build(
       2,
       'stand',
@@ -970,6 +974,7 @@ export const concert: Event = {
       },
       [guitar(0.25, -0.12, 0.74, [0.5, 0.82, 0.22], 0.82, '#1f3f7a', '#e8e4da')],
     )
+    yield
     const keys = build(
       3,
       'stand',
@@ -987,6 +992,7 @@ export const concert: Event = {
         box(0.62, 0, 1.0, 0.1, 0.84, 0.02, '#26292e'),
       ],
     )
+    yield
     const drummer = build(
       4,
       'sit',
@@ -1000,6 +1006,7 @@ export const concert: Event = {
         teddy([0, 0, 0.4], [0, 0, 0], 0.012, '#6a6f77'),
       ],
     )
+    yield
     // `carved` stands on the spot facing +x; the band faces +y. `where`: local x, y, z of the feet.
     const crew = [singer, gtr, bass, keys, drummer].map((g, i) => {
       const m = h.thing(g)

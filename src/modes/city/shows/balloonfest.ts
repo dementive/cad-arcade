@@ -559,6 +559,7 @@ export const balloonfest: Event = {
     const glows: Array<ShaderMaterial> = []
     for (let k = 0; k < COUNT; k++) {
       const b: Build = k < 4 ? specials[k]!(h, k) : teardrop(h, k - 4)
+      yield
       const thing = h.thing(merge([b.env, ...b.carry]))
       const skin = glowMaterial(h)
       glows.push(skin)

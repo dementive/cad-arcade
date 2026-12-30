@@ -1,3 +1,4 @@
+import { fused } from '../../../core/fused'
 import { must, or } from '../../../core/must'
 import {
   BufferAttribute,
@@ -12,7 +13,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Level } from '../plan/build'
 import { moverMaterial, paint, type Uniforms } from '../render/kit'
 import { Wheels } from '../world/living'
@@ -65,7 +66,7 @@ const sock = () =>
 
 /** Cloth on poles, all of it in one mesh: it hangs when it is calm, and stands and beats when it blows. `rest`: along the cloth and across it. */
 const flagCloth = (colors: Array<string>) => {
-  const all = colors.map((c) => mergeVertices(paint(new PlaneGeometry(1.1, 0.7, 12, 3), c)))
+  const all = colors.map((c) => fused([paint(new PlaneGeometry(1.1, 0.7, 12, 3), c)]))
   const at = all[0]!.getAttribute('position')
   return { g: mergeGeometries(all), rest: Float32Array.from(at.array), n: at.count }
 }

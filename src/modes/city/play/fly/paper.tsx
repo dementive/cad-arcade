@@ -1,3 +1,4 @@
+import { spare } from '../../../../core/spare'
 import { must, or } from '../../../../core/must'
 import { Icon } from '../../../../core/icons'
 import type { Feature } from '../../plan/features'
@@ -494,7 +495,7 @@ export class Paperplane implements Sub {
     const { keys } = air.stage
     const { world } = air
     if (this.state === 'load' || !this.setupDone) {
-      for (const t = performance.now(); performance.now() - t < (this.state === 'load' ? 14 : 4);) {
+      for (const t = performance.now(); performance.now() - t < (this.state === 'load' ? 14 : spare(4));) {
         if (this.setup.next().done) {
           this.setupDone = true
           break

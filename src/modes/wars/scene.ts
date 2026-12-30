@@ -1,3 +1,4 @@
+import { reached } from '../../core/chip'
 import { must } from '../../core/must'
 import {
   type Vector3,
@@ -44,7 +45,7 @@ import { GOING } from './crowd'
 import { Doll } from './doll'
 import { edgesOf } from './edges'
 import { buildGround, drawFloor } from './ground'
-import { compiled, settled } from './lens'
+import { compiled } from './lens'
 import { deckOf, HOOK, modelOf, SPOT, type Stance } from './guns'
 import { BONES, Kit, Puppet, solve } from './puppet'
 import { KINDS } from './roster'
@@ -1838,7 +1839,7 @@ export class WarScene {
       if (performance.now() - last < 7) {
         continue
       }
-      await settled(this.gl)
+      await reached(this.gl)
       await breathe()
       last = performance.now()
     }

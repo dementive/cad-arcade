@@ -1,3 +1,4 @@
+import { spare } from '../../../core/spare'
 import { isMesh } from '../../../core/surface'
 import { type Vector3, Group, InstancedMesh, type Ray } from 'three'
 import type { Picked, World } from '../world/world'
@@ -156,7 +157,7 @@ export class Shows {
     if (c?.stop) {
       /* Its shaders are being made. */
     } else if (c) {
-      const until = performance.now() + (c.asked ? 9 : 2.5)
+      const until = performance.now() + (c.asked ? spare(9, 3) : spare(2.5))
       let r = c.go.next()
       while (!r.done && !r.value && performance.now() < until) {
         r = c.go.next()

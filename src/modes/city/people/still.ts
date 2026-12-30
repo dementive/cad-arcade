@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Color } from 'three'
 import type { Look } from './look'
 import { hash } from '../sim/geom'
 import { lite } from './bake'
-import { join, pieces } from './closet'
+import { join, pieces, order } from './closet'
 import { person } from './dress'
 import { SLOTS } from './figure'
 import { FRAMES, type Sort } from './frame'
@@ -168,6 +168,14 @@ export const standing = (shirt = '#ffffff', fine = 2) => {
   )
 }
 
+/** How rough each piece is. A mustache is small, a cap is not. */
+const finish = (face: number, not?: RegExp) => (k: string) =>
+  not?.test(k) ? -1 : /\|beard/.test(k) ? face - 1 : /\|(head|eyes|brows|hair)/.test(k) ? face : 2
+/** Has all that somebody is made of cut elsewhere, so that `carved` need not. */
+export const blocked = (look: Look, face = 2, not?: RegExp) =>
+  new Promise<void>((done) => {
+    order(person(look).shape, finish(face, not), 2, done)
+  })
 const carvings = new Map<string, BufferGeometry>()
 /**
  * Somebody cut from the clay like the people in the street, for whom one sees from near by all the time: a face, a hat, cloth with folds. A meter is `size`, the feet are at 0.
@@ -189,12 +197,7 @@ export const carved = (
     return g
   }
   const { shape, palette, way } = person(look)
-  // A mustache is small, a cap is not.
-  const m = join(
-    pieces(shape, (k) =>
-      not?.test(k) ? -1 : /\|beard/.test(k) ? face - 1 : /\|(head|eyes|brows|hair)/.test(k) ? face : 2,
-    ),
-  )
+  const m = join(pieces(shape, finish(face, not)))
   const rig = rigOf(shape.sort)
   const s = rig.rest()
   pose(rig, s, what, { t: 1.3, way, build: PLAIN, since: 9, says: false, rolled: 0 })

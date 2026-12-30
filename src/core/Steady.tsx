@@ -1,9 +1,13 @@
 // Keeps a game smooth by drawing less sharply when frames come late, and remembers the setting for next time.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { Vector2, type WebGLRenderer } from 'three'
+import { type Scene, Vector2, type WebGLRenderer } from 'three'
+import { softly } from './chip'
 
 const KEY = 'arcade.sharpness.'
+/** So many frames are looked at together, and so many of them count. */
+const WINDOW = 75
+const KEPT = 67
 // What is set and what is saved must be the same number: otherwise the next re-render of the canvas resizes the picture.
 const round = (x: number) => Math.round(x * 100) / 100
 /** The sharpness this game last ran smoothly at, for the canvas's first `dpr`. */
@@ -59,6 +63,27 @@ const guard = (gl: WebGLRenderer) => {
   }
 }
 
+/** Once the first pictures of `scene` are there, nothing new in it holds up a frame: see `softly`. For a scene that others draw. */
+export const Soft = ({ scene }: { scene: Scene }) => {
+  'use no memo' // changes how the live renderer draws
+  const gl = useThree((s) => s.gl)
+  useLayoutEffect(() => {
+    const render = gl.render.bind(gl)
+    let first = 40
+    gl.render = (what, camera) => {
+      if (what !== scene || --first > 0) {
+        render(what, camera)
+      } else {
+        softly(gl, () => render(what, camera))
+      }
+    }
+    return () => {
+      gl.render = render
+    }
+  }, [gl, scene])
+  return null
+}
+
 /**
  * Keeps a game smooth on any screen: draws a little less sharply when frames come late, and sharper again when there
  * is room. Gives up when fewer pixels do not help, because then the graphics chip is not what is slow.
@@ -96,25 +121,41 @@ export const Steady = ({
     },
     [dial, setCanvas],
   )
-  const m = useRef({ n: 0, sum: 0, rest: 90, good: 0, failed: 9, before: 0, from: 0, off: false })
+  const m = useRef({
+    all: new Float32Array(WINDOW),
+    n: 0,
+    rest: 90,
+    good: 0,
+    failed: 9,
+    before: 0,
+    from: 0,
+    off: false,
+  })
   useEffect(() => setDpr(sharpness(game, most)), [game, most, setDpr])
   useFrame((_, delta) => {
     const s = m.current
     // Loading, another tab, a hitch: none of these says anything about sharpness.
     if (delta > 0.1 || document.hidden) {
-      s.n = s.sum = 0
+      s.n = 0
       s.rest = Math.max(s.rest, 30)
       return
     }
     if (s.off || s.rest-- > 0) {
       return
     }
-    s.sum += delta
-    if (++s.n < 75) {
+    s.all[s.n++] = delta
+    if (s.n < WINDOW) {
       return
     }
-    const ms = (s.sum / s.n) * 1000
-    s.n = s.sum = 0
+    s.n = 0
+    // Without the few latest: a thing that is made now and then holds up a frame however few pixels there are.
+    const ms =
+      (s.all
+        .sort()
+        .subarray(0, KEPT)
+        .reduce((sum, d) => sum + d, 0) /
+        KEPT) *
+      1000
     const now = dial?.now ?? gl.getPixelRatio()
     const set = (want: number) => {
       const to = round(want)

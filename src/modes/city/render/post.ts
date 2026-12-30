@@ -28,6 +28,7 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three'
+import { Peek, reached, softly, together } from '../../../core/chip'
 import type { Steps } from '../plan/pace'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { AIR_IN, AIR_OUT, AIR_PARS, type Volume } from '../sky/volume'
@@ -129,7 +130,7 @@ export class Look {
   private wantDeep = 1
   private wantFront = 1
   private readonly seen: Array<number> = []
-  private reading = false
+  private readonly peek: Peek
   private wait = 0
   private amount = 0
   private readonly last = { p: new Vector3(), d: new Vector3(), ready: false }
@@ -168,6 +169,8 @@ export class Look {
   readonly air: Volume | undefined
   constructor(gl: WebGLRenderer, air?: Volume, sharp = false) {
     this.gl = gl
+    together(gl)
+    this.peek = new Peek(gl, 16 * 12, (out) => this.saw(out))
     this.air = air
     if (sharp) {
       this.resolve = new Resolve()
@@ -530,73 +533,66 @@ export class Look {
 
   /** Read what is under the middle of the picture, now and then, without waiting for it. */
   private look(aspect: number) {
-    if (this.reading) {
+    if (this.peek.busy) {
       return
     }
-    this.reading = true
     this.mProbe.uniforms.uAspect.value = aspect
     this.draw(this.mProbe, this.probe)
-    const out = new Float32Array(16 * 12 * 4)
-    this.gl.readRenderTargetPixelsAsync(this.probe, 0, 0, 16, 12, out).then(
-      () => {
-        this.reading = false
-        // Everything in the middle third, the centre counting a little more, sorted by distance.
-        const all: Array<[number, number]> = []
-        let total = 0
-        for (let i = 0; i < 192; i++) {
-          const [x, y] = [((i % 16) - 7.5) / 8, (Math.floor(i / 16) - 5.5) / 6]
-          const w = Math.exp(-(x * x + y * y) * 0.8)
-          total += w
-          if (out[i * 4]! > 0 && out[i * 4]! < this.range.value.y * 0.5) {
-            all.push([out[i * 4]!, w])
-          }
+    this.peek.ask(this.probe)
+  }
+  private saw(out: Float32Array) {
+    // Everything in the middle third, the centre counting a little more, sorted by distance.
+    const all: Array<[number, number]> = []
+    let total = 0
+    for (let i = 0; i < 192; i++) {
+      const [x, y] = [((i % 16) - 7.5) / 8, (Math.floor(i / 16) - 5.5) / 6]
+      const w = Math.exp(-(x * x + y * y) * 0.8)
+      total += w
+      if (out[i * 4]! > 0 && out[i * 4]! < this.range.value.y * 0.5) {
+        all.push([out[i * 4]!, w])
+      }
+    }
+    all.sort((a, b) => a[0] - b[0])
+    const weigh = (a: number, b: number) => all.reduce((n, [z, w]) => n + (z >= a && z <= b ? w : 0), 0)
+    // The subject is whatever fills most of it at about one distance, the nearer of two equals.
+    let best = 0
+    let at = this.fallback
+    let deep = 1
+    if (weigh(0, Infinity) > total * 0.2) {
+      for (const [z] of all) {
+        const w = weigh(z, z * 1.3) * (1 + 0.25 / (1 + z / all[0]![0]))
+        if (w > best) {
+          best = w
+          at = z * 1.12
         }
-        all.sort((a, b) => a[0] - b[0])
-        const weigh = (a: number, b: number) => all.reduce((n, [z, w]) => n + (z >= a && z <= b ? w : 0), 0)
-        // The subject is whatever fills most of it at about one distance, the nearer of two equals.
-        let best = 0
-        let at = this.fallback
-        let deep = 1
-        if (weigh(0, Infinity) > total * 0.2) {
-          for (const [z] of all) {
-            const w = weigh(z, z * 1.3) * (1 + 0.25 / (1 + z / all[0]![0]))
-            if (w > best) {
-              best = w
-              at = z * 1.12
-            }
-          }
-        }
-        // Whatever else is large there and not far behind or in front stays sharp with it.
-        for (const [z] of all) {
-          if (z > at && z < at * 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
-            deep = Math.max(deep, z / at)
-          }
-        }
-        let front = 1
-        for (const [z] of all) {
-          if (z < at && z > at / 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
-            front = Math.max(front, at / z)
-          }
-        }
-        this.wantDeep = deep
-        this.wantFront = front
-        this.seen.push(at)
-        if (this.seen.length > 7) {
-          this.seen.shift()
-        }
-        const mid = (l: Array<number>) => [...l].sort((a, b) => a - b)[l.length >> 1]!
-        // A big jump, such as passing the edge of a tower, is taken up quickly; a wheel turning in the middle is not.
-        const now = mid(this.seen.slice(-3))
-        const m = Math.abs(Math.log(now / (this.want !== 0 ? this.want : now))) > 0.5 ? now : mid(this.seen)
-        // Stay put for small changes: hunting is worse than being a little off, and the sharp zone is wide.
-        if (this.want === 0 || Math.abs(Math.log(m / this.want)) > 0.18) {
-          this.want = m
-        }
-      },
-      () => {
-        this.reading = false
-      },
-    )
+      }
+    }
+    // Whatever else is large there and not far behind or in front stays sharp with it.
+    for (const [z] of all) {
+      if (z > at && z < at * 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
+        deep = Math.max(deep, z / at)
+      }
+    }
+    let front = 1
+    for (const [z] of all) {
+      if (z < at && z > at / 2 && weigh(z * 0.93, z * 1.07) > total * 0.06) {
+        front = Math.max(front, at / z)
+      }
+    }
+    this.wantDeep = deep
+    this.wantFront = front
+    this.seen.push(at)
+    if (this.seen.length > 7) {
+      this.seen.shift()
+    }
+    const mid = (l: Array<number>) => [...l].sort((a, b) => a - b)[l.length >> 1]!
+    // A big jump, such as passing the edge of a tower, is taken up quickly; a wheel turning in the middle is not.
+    const now = mid(this.seen.slice(-3))
+    const m = Math.abs(Math.log(now / (this.want !== 0 ? this.want : now))) > 0.5 ? now : mid(this.seen)
+    // Stay put for small changes: hunting is worse than being a little off, and the sharp zone is wide.
+    if (this.want === 0 || Math.abs(Math.log(m / this.want)) > 0.18) {
+      this.want = m
+    }
   }
 
   render(scene: Scene, camera: PerspectiveCamera, dt: number) {
@@ -610,7 +606,7 @@ export class Look {
     this.before?.(camera, this.w, this.h)
     gl.setRenderTarget(this.main)
     gl.clear()
-    gl.render(scene, camera)
+    softly(gl, () => gl.render(scene, camera))
 
     // Focus: the thing you picked or follow, else what is under the middle, eased by ratio so near and far feel alike.
     const dir = camera.getWorldDirection(new Vector3())
@@ -787,29 +783,6 @@ export class Look {
       m.dispose()
     }
     this.quad.dispose()
-  }
-}
-
-/** When the graphics chip has got as far as this. */
-export const reached = async (gl: WebGLRenderer) => {
-  const c = gl.getContext()
-  if (!(c instanceof WebGL2RenderingContext)) {
-    return
-  }
-  const mark = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  c.flush()
-  for (let i = 0; mark && i < 600 && c.getSyncParameter(mark, c.SYNC_STATUS) !== c.SIGNALED; i++) {
-    await new Promise((go) => setTimeout(go, i < 6 ? 1 : 12))
-  }
-  c.deleteSync(mark)
-}
-
-/** Until every shader asked for is there. Firefox answers no question before all that it was told is done, so the fence comes first. */
-export const linked = async (gl: WebGLRenderer) => {
-  await reached(gl)
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `isReady` is missing from three's types
-  const programs = (gl.info.programs ?? []) as unknown as Array<{ isReady: () => boolean }>
-  for (let i = 0; i < 900 && !programs.every((p) => p.isReady()); i++) {
-    await new Promise((go) => setTimeout(go, 10))
+    this.peek.dispose()
   }
 }

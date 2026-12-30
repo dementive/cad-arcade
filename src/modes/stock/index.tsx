@@ -6,13 +6,15 @@ import { type Camera, PerspectiveCamera } from 'three'
 import type { ModeProps } from '..'
 import { useKeys } from '../../core/input'
 import { breathe, Loading } from '../../core/Loading'
-import { sharpness } from '../../core/Steady'
+import { thumbs } from '../../core/thumbs'
+import { sharpness, Soft } from '../../core/Steady'
 import { factsOf, fill, fits, pick, type Talk } from '../../core/shoptalk'
 import { StockAudio } from './audio'
 import { Bot } from './bot'
 import { FINDS } from './finds'
 import { HudState, LIVE, money, offers, type Sold, shopOrder } from './hud'
 import { nameOfPart } from './parts'
+import { PICTURES } from './pictures'
 import { COOLANT, GOODS, HOT, LAYERS, layerAt, RUBBLE, TAP, UPGRADES, W } from './rules'
 import { forgetGame, readGame, writeGame } from './save'
 import { sawBar } from './saw'
@@ -129,8 +131,7 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
   }, [view])
   useEffect(() => {
     if (built) {
-      void view
-        .warm(composer.current?.passes ?? [])
+      void Promise.all([view.warm(composer.current?.passes ?? []), thumbs('stock', PICTURES).catch(() => {})])
         .then(() => {
           if (!view.gone()) {
             setReady(true)
@@ -804,11 +805,14 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
     return null
   }
   return (
-    <EffectComposer ref={composer} scene={view.scene} multisampling={2} enabled={ready}>
-      <Bloom mipmapBlur levels={5} intensity={0.7} luminanceThreshold={1.05} luminanceSmoothing={0.3} radius={0.7} />
-      <ToneMapping mode={8} />
-      <Vignette offset={0.3} darkness={0.5} />
-    </EffectComposer>
+    <>
+      {ready && playing && <Soft scene={view.scene} />}
+      <EffectComposer ref={composer} scene={view.scene} multisampling={2} enabled={ready}>
+        <Bloom mipmapBlur levels={5} intensity={0.7} luminanceThreshold={1.05} luminanceSmoothing={0.3} radius={0.7} />
+        <ToneMapping mode={8} />
+        <Vignette offset={0.3} darkness={0.5} />
+      </EffectComposer>
+    </>
   )
 }
 declare global {

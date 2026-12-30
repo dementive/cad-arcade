@@ -1,4 +1,5 @@
 /** The city's building blocks: the palette of surfaces and the kit that collects every little box of the town and draws each shape in one call. Shaders and materials are in shaders.ts, the shapes in shapes.ts and the detail that fades with distance in lods.ts. */
+import { fused } from '../../../core/fused'
 import { keysOf, mapRecord, must } from '../../../core/must'
 import type { Steps } from '../plan/pace'
 import {
@@ -15,7 +16,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type Shades, STILL } from './shadows'
 import { type KindName, KINDS, NAMES } from '../trees/kinds'
 import { type ShapeName, SHAPES, LEAFY, FAR, DOTS, SIZES, TILE, SWAP } from './shapes'
@@ -386,7 +387,7 @@ export class Kit {
       // Corners that are the same are worked out once.
       const lean = (g: BufferGeometry) => {
         g.deleteAttribute('uv')
-        return g.index ? g : mergeVertices(g, 1e-4)
+        return g.index ? g : fused([g])
       }
       const shape = lean(SHAPES[name]())
       const [poor, dot] = [FAR, DOTS].map((l) => l[name] && lean(l[name]()))

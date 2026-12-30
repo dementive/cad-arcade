@@ -29,7 +29,7 @@ import { Talk } from './ui/talk'
 import { Lens, perspective } from './ui/lens'
 import { solidOf } from './play/solid'
 import { layTrack } from './ui/track'
-import { pace } from './plan/pace'
+import { pace, quietly } from './plan/pace'
 import { planCity } from './plan/plan'
 import { type Focus, Look } from './render/post'
 import { siteNote } from './ui/gazette'
@@ -147,7 +147,11 @@ const Scene = ({
       ready.current = true
       // What is solid, for the camera: put together beside the opening shot. A game asks for it itself.
       if (!world.plan.bare) {
-        void solidOf(world, 4).then((solid) => {
+        director.hurry = () => void solidOf(world)
+        if (director.waits) {
+          director.hurry()
+        }
+        void solidOf(world, true).then((solid) => {
           if (!gone) {
             director.lens = new Lens(world, solid)
             void layTrack(solid, world)
@@ -218,6 +222,8 @@ const Scene = ({
         el: gl.domElement,
         keys,
       })
+      // All it is made of is ready before it is seen.
+      await quietly(world.shaders(gl, scene, perspective(camera), look, made.group), over, () => true)
       if (over()) {
         end()
         return
@@ -236,7 +242,7 @@ const Scene = ({
       end()
       told.current.onGame(null)
     }
-  }, [play, world, camera, gl, scene, keys, director])
+  }, [play, world, camera, gl, scene, keys, director, look])
   /** What was clicked, and from where: the lens holds it until you go somewhere else. */
   const nodded = useRef(0)
   const held = useRef<{ at: Vector3; from: Vector3 } | null>(null)

@@ -1,3 +1,4 @@
+import { linked, softly } from '../../core/chip'
 import {
   BackSide,
   Camera,
@@ -27,8 +28,6 @@ import {
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three'
-import { breathe } from '../../core/Loading'
-import { must } from '../../core/must'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 /*
@@ -96,13 +95,6 @@ const secret = <T>(of: object, name: string, is: (v: unknown) => v is T): T | un
 const isSizer = (v: unknown): v is (n: number) => void => typeof v === 'function'
 const isAllocator = (v: unknown): v is () => WebGLRenderTarget => typeof v === 'function'
 const isShader = (v: unknown): v is ShaderMaterial => v instanceof ShaderMaterial
-/** Not every browser says when they are done, so it also waits its turn behind them. */
-const linked = async (gl: WebGLRenderer) => {
-  for (let i = 0; i < 400 && known(gl).some((p) => !p.isReady()); i++) {
-    await new Promise((r) => setTimeout(r, 12))
-  }
-  await settled(gl)
-}
 /**
  * Gets every shader ready that it takes to light a scene with a room, without holding the page up. Call what comes back
  * once the room has been used.
@@ -131,21 +123,6 @@ export const compiled = async (gl: WebGLRenderer, room: Scene) => {
     to.dispose()
     own.dispose()
   }
-}
-
-/** Waits until the graphics chip has done all it was given. */
-export const settled = async (gl: WebGLRenderer) => {
-  const context = gl.getContext()
-  const c = must(context instanceof WebGL2RenderingContext ? context : null, 'WebGL 2 context')
-  const fence = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  if (!fence) {
-    return
-  }
-  c.flush()
-  for (let i = 0; i < 90 && c.clientWaitSync(fence, 0, 0) === c.TIMEOUT_EXPIRED; i++) {
-    await breathe()
-  }
-  c.deleteSync(fence)
 }
 
 type Drawn = Mesh | Line | Points
@@ -429,7 +406,7 @@ export class Lens {
   }
   render(scene: Scene, camera: PerspectiveCamera, dt: number) {
     const { was, dir } = this
-    this.plain(scene, camera)
+    softly(this.gl, () => this.plain(scene, camera))
 
     // A camera in a hurry, far away or straight above has no use for a soft background.
     camera.getWorldDirection(dir)

@@ -1,3 +1,4 @@
+import { spare } from '../../../core/spare'
 import { must } from '../../../core/must'
 import { Group, type Material, type Mesh, Vector3 } from 'three'
 import type { IconName } from '../../../core/icons'
@@ -625,7 +626,7 @@ export class Traffic {
     }
     // ---- everybody else, a little work at a time
     if (this.job) {
-      const until = performance.now() + 1.2
+      const until = performance.now() + spare(1.2)
       while (this.job && performance.now() < until) {
         const r = this.job.go.next()
         if (!r.done) {

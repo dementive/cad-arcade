@@ -190,7 +190,7 @@ class Body {
 }
 
 /** The whole humpback, in body lengths. */
-const build = () => {
+function* build(): Generator<undefined, Body> {
   const B = new Body()
   const c3 = new Color()
   // The body.
@@ -198,6 +198,9 @@ const build = () => {
   const colors: Array<Array<Color>> = []
   const skins: Array<Array<[number, number]>> = []
   for (let i = 0; i < RINGS; i++) {
+    if (i % 16 === 15) {
+      yield
+    }
     const u = i * DU
     const [w, hu0, hl] = [spline(CTRL.w, u), spline(CTRL.hu, u), spline(CTRL.hl, u)]
     // The dorsal hump, and a bump at the blowhole.
@@ -248,6 +251,7 @@ const build = () => {
   }
   B.loft(rings, colors, [], skins)
 
+  yield
   // Knobs on the head, in rows.
   const knob = new Color('#344252')
   for (let i = 0; i < 14; i++) {
@@ -263,6 +267,7 @@ const build = () => {
       B.ball(U0 - u, yy, z, 0.0042, 0.0042, 0.0034, knob, 5)
     }
   }
+  yield
   // The eye, behind the corner of the mouth.
   for (const s of [1, -1]) {
     const u = 0.285
@@ -286,6 +291,7 @@ const build = () => {
   for (let i = 0; i < 9; i++) {
     chin(0.03 + hash(i, 7, 8) * 0.1, Math.PI + (i % 2 !== 0 ? -1 : 1) * (0.3 + hash(i, 9, 1) * 0.4), 0.0026, 6)
   }
+  yield
   // The dorsal fin: a small hook on the hump.
   {
     const secs: Array<Array<number>> = []
@@ -308,6 +314,7 @@ const build = () => {
 
   // Flippers: long, tapering, curved back and up at the tip, scalloped on the front edge, white beneath.
   for (const side of [1, -1]) {
+    yield
     const root = new Vector3(U0 - 0.3, side * spline(CTRL.w, 0.3) * 0.78, -0.034)
     const axis = new Vector3(-0.5, side * 0.8, -0.34).normalize()
     const nrm = new Vector3().crossVectors(axis, new Vector3(1, 0, 0)).normalize()
@@ -378,6 +385,7 @@ const build = () => {
     }
   }
 
+  yield
   // Flukes: one broad blade that grows out of the tail stock, swept back, with a shallow notch behind, serrated, white beneath with a dark edge.
   {
     const secs: Array<Array<number>> = []
@@ -439,12 +447,15 @@ const build = () => {
 }
 
 /** The body in its rest pose, which never changes: the vertex shader bends it. `aFin`: how far out along a flipper a vertex is (signed by side), 0 elsewhere. */
-export const rest = () => {
-  const B = build()
+export function* rest(): Generator<undefined, { geo: BufferGeometry }> {
+  const B = yield* build()
+  yield
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(new Float32Array(B.pos), 3))
   geo.setIndex(B.idx)
+  yield
   geo.computeVertexNormals()
+  yield
   const n = B.pos.length / 3
   const paintA = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) {

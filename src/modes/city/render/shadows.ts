@@ -4,6 +4,7 @@
  * There are two such pairs, a sharp one round what you look at and one for the whole part. What moves has a map of its own,
  * drawn every frame, so nobody walks ahead of their shadow.
  */
+import { softly } from '../../../core/chip'
 import { isMesh } from '../../../core/surface'
 import { must } from '../../../core/must'
 import type { Steps } from '../plan/pace'
@@ -211,6 +212,8 @@ class Pair {
 
 /** Shadows that anybody casts who is not in the city's own bins and does not move either. */
 export const STILL = 'still'
+/** The layer of what is only there for its shadow: something else draws it. */
+export const SHADE = 1
 
 /** Corners a frame may draw into the maps of what stands still. */
 const BUDGET = 240000
@@ -250,6 +253,7 @@ export class Shades {
     this.scene.matrixWorldAutoUpdate = this.moving.matrixWorldAutoUpdate = this.apart.matrixWorldAutoUpdate = false
     this.moving.overrideMaterial = this.open
     this.apart.children = this.owned
+    this.live.camera.layers.enable(SHADE)
   }
   /** One of everything there is to draw in them, and where to. */
   *materials() {
@@ -481,14 +485,14 @@ export class Shades {
       gl.setRenderTarget(live.target)
       gl.clear()
       if (cast.length !== 0) {
-        gl.render(this.moving, live.camera)
+        softly(gl, () => gl.render(this.moving, live.camera))
       }
       if (own.length !== 0) {
         const worn = own.map((o) => o.material)
         for (const o of own) {
           o.material = must(o.customDepthMaterial, 'customDepthMaterial')
         }
-        gl.render(this.apart, live.camera)
+        softly(gl, () => gl.render(this.apart, live.camera))
         own.forEach((o, i) => {
           o.material = worn[i]!
         })

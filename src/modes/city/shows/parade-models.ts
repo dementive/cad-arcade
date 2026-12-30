@@ -298,28 +298,31 @@ const undersides = (g: BufferGeometry, n: number): Array<V3> => {
   }
   return out
 }
-const finish = (parts: Array<BufferGeometry>, scale: number, ties = 9): Floater => {
-  const g = merge(parts)
-  g.computeBoundingBox()
-  const bb = must(g.boundingBox, 'boundingBox')
-  const mid = [(bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2]
-  g.translate(-mid[0]!, 0, -mid[2]!)
-  g.scale(scale, scale, scale)
-  g.computeBoundingBox()
-  g.computeBoundingSphere()
-  return {
-    geo: g,
-    length: (bb.max.x - bb.min.x) * scale,
-    low: -must(g.boundingBox, 'boundingBox').min.z,
-    tie: undersides(g, ties),
+/** In three steps, so that no picture waits for all of it. */
+const finish =
+  (parts: Array<BufferGeometry>, scale: number, ties = 9) =>
+  (): (() => Floater) => {
+    const g = merge(parts)
+    g.computeBoundingBox()
+    const bb = must(g.boundingBox, 'boundingBox')
+    const mid = [(bb.min.x + bb.max.x) / 2, 0, (bb.min.z + bb.max.z) / 2]
+    g.translate(-mid[0]!, 0, -mid[2]!)
+    g.scale(scale, scale, scale)
+    g.computeBoundingBox()
+    g.computeBoundingSphere()
+    return () => ({
+      geo: g,
+      length: (bb.max.x - bb.min.x) * scale,
+      low: -must(g.boundingBox, 'boundingBox').min.z,
+      tie: undersides(g, ties),
+    })
   }
-}
 
 // ---------------------------------------------------------------- the balloons
 
 const STEEL = '#c5ced8'
 /** A ball-nose end mill, smiling: steel shank, gold flutes. */
-const endMill = (): Floater => {
+const endMill = () => {
   const R = 0.66
   const neck = 0.43
   const profile = (u: number) => {
@@ -372,7 +375,7 @@ const endMill = (): Floater => {
 }
 
 /** A rubber duck in a hard hat. */
-const duck = (): Floater => {
+const duck = () => {
   const Y = '#ffd21e'
   const Y2 = '#f5b800'
   const O = '#ff7a1a'
@@ -403,7 +406,7 @@ const duck = (): Floater => {
 }
 
 /** A dachshund: one long smooth body with soft lobes between pinched seams, like a spring that has been blown up. */
-const dachshund = (): Floater => {
+const dachshund = () => {
   const BR = '#b0592b'
   const TAN = '#e2a766'
   const [x0, x1, lobes] = [-1.95, 1.0, 6]
@@ -472,7 +475,7 @@ const dachshund = (): Floater => {
 }
 
 /** A vernier caliper with eyes and a long nose of a beam, holding a gauge pin in its jaws. */
-const caliper = (): Floater => {
+const caliper = () => {
   const S = '#d3dae3'
   const RED = '#e8392f'
   const beam = puff([2.6, 0.23, 0.34], [-0.1, 0, 0], S, { n: 30, box: 6 })
@@ -517,7 +520,7 @@ const caliper = (): Floater => {
 }
 
 /** A friendly robot arm, blown up: fat seamed segments, a round hand with a face, a flower on its antenna. */
-const robot = (): Floater => {
+const robot = () => {
   const O = '#ff7f1f'
   const D = '#3d4b66'
   const L = '#d9dde3'
@@ -574,7 +577,7 @@ const robot = (): Floater => {
 }
 
 /** A hex nut with a face: the hole is its mouth. */
-const nut = (): Floater => {
+const nut = () => {
   const T = 1.55
   const R = 1.62
   const hole = 0.66

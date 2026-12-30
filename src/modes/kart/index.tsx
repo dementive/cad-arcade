@@ -10,7 +10,7 @@ import { Icon } from '../../core/icons'
 import { Loading } from '../../core/Loading'
 import { useKeys } from '../../core/input'
 import { type Notice, useHint, useNotice } from '../../core/notice'
-import { sharpness, Steady } from '../../core/Steady'
+import { sharpness, Soft, Steady } from '../../core/Steady'
 import { factsOf, pick as any, type Talk } from '../../core/shoptalk'
 import { KartAudio } from './audio'
 import { type CoursePlan, benchOf, firstSeed, handMade } from './courses'
@@ -288,11 +288,14 @@ const Stage = ({
     }
   }, 2)
   return (
-    <EffectComposer scene={view.scene} multisampling={2}>
-      <Bloom mipmapBlur intensity={0.6} luminanceThreshold={1.15} luminanceSmoothing={0.25} radius={0.7} />
-      <ToneMapping mode={8} />
-      <Vignette offset={0.32} darkness={0.42} />
-    </EffectComposer>
+    <>
+      <Soft scene={view.scene} />
+      <EffectComposer scene={view.scene} multisampling={2}>
+        <Bloom mipmapBlur intensity={0.6} luminanceThreshold={1.15} luminanceSmoothing={0.25} radius={0.7} />
+        <ToneMapping mode={8} />
+        <Vignette offset={0.32} darkness={0.42} />
+      </EffectComposer>
+    </>
   )
 }
 

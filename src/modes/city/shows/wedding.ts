@@ -237,6 +237,7 @@ export const wedding: Event = {
     // A small place gets fewer rows and a nearer table.
     const small = q.r < 2.6
     const rows = small ? 4 : 6
+    yield
     const free = h.hold(q)
     // The arch stands towards the church, so that the church is behind them in the picture.
     const turn = church ? atan2(church.y - q.y, church.x - q.x) : h.rng.next() * 2 * PI
@@ -316,6 +317,7 @@ export const wedding: Event = {
         }),
       ),
     )
+    yield
     const petals = Array.from({ length: 150 }, () => {
       const on = h.rng.next() < 0.7
       const [a, b] = [
@@ -339,10 +341,12 @@ export const wedding: Event = {
     for (const row of [0, 2, 4]) {
       if (row < rows) {
         for (const side of [-1, 1]) {
+          yield
           stand(put(bunch(-0.05 - row * 0.27 + 0.02, side * 0.155, h)), -0.05 - row * 0.27 + 0.02, side * 0.155)
         }
       }
     }
+    yield
     stand(put(bunch(X - 0.05, -0.43, h)), X - 0.05, -0.43)
     stand(put(bunch(X - 0.05, 0.43, h)), X - 0.05, 0.43)
     yield
@@ -552,6 +556,7 @@ export const wedding: Event = {
       ink: { top: '#fbe1e8', legs: '#fbe1e8' },
       tall: 0.95,
     })
+    yield
     const { list: people, home } = world.march(
       list.map((p) => ({
         x: at(p.x, p.y).x,
@@ -599,7 +604,9 @@ export const wedding: Event = {
         }
       }
     }
+    yield
     const wheels = street ? car() : null
+    yield
     const rear = new Mesh()
     const auto = wheels ? h.thing(wheels) : null
     const tag = wheels

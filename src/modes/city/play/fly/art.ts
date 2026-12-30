@@ -1,3 +1,5 @@
+import { linked } from '../../../../core/chip'
+import { lull } from '../../../../core/spare'
 import { isMesh } from '../../../../core/surface'
 import { must } from '../../../../core/must'
 import {
@@ -80,23 +82,8 @@ const room = (cam: PerspectiveCamera, box: Box3, mid: Vector3, dir: Vector3, at:
   }
 }
 
-/** What the models look like from here, as a picture with nothing behind it. */
-export const shoot = (
-  gl: WebGLRenderer,
-  thing: Object3D,
-  cam: Camera,
-  warm: string,
-  sky: string,
-  W = WIDE,
-  HIGH = TALL,
-) => {
-  const scene = new Scene()
-  const sun = new DirectionalLight(warm, 3.6)
-  sun.position.set(2, -3, 5)
-  const back = new DirectionalLight('#ffffff', 1.6)
-  back.position.set(-4, 4, 2)
-  scene.add(thing, sun, back, new HemisphereLight(sky, '#8a6a58', 1.9))
-  const rt = new WebGLRenderTarget(W, HIGH, { samples: 4, type: HalfFloatType })
+/** What the models look like from here, drawn into `rt` with nothing behind it. */
+const expose = (gl: WebGLRenderer, scene: Scene, cam: Camera, rt: WebGLRenderTarget) => {
   const before = gl.getRenderTarget()
   const clear = gl.getClearColor(new Color())
   const alpha = gl.getClearAlpha()
@@ -106,12 +93,20 @@ export const shoot = (
   gl.setRenderTarget(rt)
   gl.clear()
   gl.render(scene, cam)
-  const raw = new Uint16Array(W * HIGH * 4)
-  gl.readRenderTargetPixels(rt, 0, 0, W, HIGH, raw)
   gl.setRenderTarget(before)
   gl.setClearColor(clear, alpha)
   gl.autoClear = auto
-  rt.dispose()
+}
+const lit = (thing: Object3D, warm: string, sky: string) => {
+  const scene = new Scene()
+  const sun = new DirectionalLight(warm, 3.6)
+  sun.position.set(2, -3, 5)
+  const back = new DirectionalLight('#ffffff', 1.6)
+  back.position.set(-4, 4, 2)
+  return scene.add(thing, sun, back, new HemisphereLight(sky, '#8a6a58', 1.9))
+}
+const film = (W: number, HIGH: number) => new WebGLRenderTarget(W, HIGH, { samples: 4, type: HalfFloatType })
+const print = (raw: Uint16Array, W: number, HIGH: number) => {
   const out = new ImageData(W, HIGH)
   for (let y = 0; y < HIGH; y++) {
     for (let x = 0; x < W; x++) {
@@ -136,6 +131,48 @@ export const shoot = (
     c.dataset.blank = '1'
   }
   return c
+}
+/** What the models look like from here, as a picture with nothing behind it. */
+export const shoot = (
+  gl: WebGLRenderer,
+  thing: Object3D,
+  cam: Camera,
+  warm: string,
+  sky: string,
+  W = WIDE,
+  HIGH = TALL,
+) => {
+  const rt = film(W, HIGH)
+  expose(gl, lit(thing, warm, sky), cam, rt)
+  const raw = new Uint16Array(W * HIGH * 4)
+  gl.readRenderTargetPixels(rt, 0, 0, W, HIGH, raw)
+  rt.dispose()
+  return print(raw, W, HIGH)
+}
+/** The same while a game goes on: a little between two frames, again and again. */
+export const shootQuietly = async (
+  gl: WebGLRenderer,
+  thing: Object3D,
+  cam: Camera,
+  warm: string,
+  sky: string,
+  W: number,
+  HIGH: number,
+) => {
+  const rt = film(W, HIGH)
+  const scene = lit(thing, warm, sky)
+  const before = gl.getRenderTarget()
+  gl.setRenderTarget(rt)
+  gl.compile(scene, cam)
+  gl.setRenderTarget(before)
+  await linked(gl)
+  await lull()
+  expose(gl, scene, cam, rt)
+  const raw = new Uint16Array(W * HIGH * 4)
+  await gl.readRenderTargetPixelsAsync(rt, 0, 0, W, HIGH, raw)
+  rt.dispose()
+  await lull(7)
+  return print(raw, W, HIGH)
 }
 
 const coat = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 })

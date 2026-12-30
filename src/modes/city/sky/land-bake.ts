@@ -1,3 +1,4 @@
+import { linked } from '../../../core/chip'
 import {
   ClampToEdgeWrapping,
   FloatType,
@@ -367,7 +368,8 @@ export class Terrain {
     }
     this.quad.material = this.mFill
     gl.setRenderTarget(wide)
-    yield gl.compileAsync(this.quad, this.eye)
+    gl.compile(this.quad, this.eye)
+    yield linked(gl)
     yield* this.level(gl, wide, WIDE, c, seed, feat)
     this.mBound.uniforms.uWide.value = wide.texture
     this.draw(gl, this.mBound, bound)

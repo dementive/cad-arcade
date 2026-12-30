@@ -9,7 +9,7 @@ import type { ModeProps } from '..'
 import { Loading } from '../../core/Loading'
 import { Particles, useParticles } from '../../core/Particles'
 import { factsOf } from '../../core/shoptalk'
-import { sharpness, Steady } from '../../core/Steady'
+import { sharpness, Soft, Steady } from '../../core/Steady'
 import { SkateAudio } from './audio'
 import { Bot } from './bot'
 import { flyover, Rig } from './camera'
@@ -940,6 +940,7 @@ const Game = ({
         <circleGeometry args={[1.2, 24]} />
         <meshBasicMaterial color="#12071a" transparent opacity={0.45} depthWrite={false} />
       </mesh>
+      {open && <Soft scene={scene} />}
       {!open && <Curtain composer={composer} progress={onProgress} done={onOpen} />}
     </>
   )

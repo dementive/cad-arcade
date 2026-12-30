@@ -1,3 +1,4 @@
+import { spare } from '../../../core/spare'
 import { must, or } from '../../../core/must'
 import {
   DataTexture,
@@ -1079,7 +1080,7 @@ export class Volume {
     if (!this.made) {
       return
     }
-    this.bakery.more(gl, now ? 1 : 2.5)
+    this.bakery.more(gl, spare(now ? 1 : 2.5))
     this.bakery.keep([...layers.flatMap((l) => l.slots), ...this.stage.slots], [LID.deck, LID.sea, LID[this.sag]])
     this.bakery.light(gl, sun, now, this.done > 0)
     // Shadows of clouds are soft and slow: an eighth of them each frame will do.

@@ -1,3 +1,4 @@
+import { spare } from '../../../../core/spare'
 import { must } from '../../../../core/must'
 import { Group, Mesh, type MeshStandardMaterial, Sphere, Vector3 } from 'three'
 import type { Biome } from '../../biomes/biome'
@@ -780,7 +781,7 @@ export class Town {
       for (const id of this.dirty) {
         this.dirty.delete(id)
         if (this.items.has(id) || this.ways.has(id)) this.make(id)
-        if (performance.now() - start > (this.loading ? 24 : 5)) break
+        if (performance.now() - start > (this.loading ? 24 : spare(5, 2))) break
       }
     const calm = new Map<number, Array<Part>>()
     let one = -1

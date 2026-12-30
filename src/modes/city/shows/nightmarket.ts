@@ -110,9 +110,7 @@ export const nightmarket: Event = {
             .translate(x, row.y, 0),
         )
         n++
-        if (n % 3 === 0) {
-          yield
-        }
+        yield
       }
     }
     yield
@@ -192,21 +190,25 @@ export const nightmarket: Event = {
       )
     }
     for (const ly of lanes) {
+      yield
       string([-xEnd, ly, poleTop], [xEnd, ly, poleTop], 0.1)
       string([-xEnd, ly + 0.14, poleTop - 0.05], [xEnd, ly + 0.14, poleTop - 0.05], 0.09, 0.09)
     }
     // Across the first lane from each stall's front post to the other side, and a long string from the poles over the stalls.
     const [la, lb] = [y1 + DEPTH / 2 + 0.035, y2 - DEPTH / 2 - 0.035]
     for (let i = 0; i <= per; i++) {
+      yield
       const x = (i - per / 2) * pitch
       string([x, la, 0.495], [x, lb, 0.495], 0.06, 0.08)
     }
     for (const px of [-xEnd, xEnd]) {
+      yield
       string([px, lanes[0]!, poleTop], [px - Math.sign(px) * 0.3, la, 0.495], 0.04)
       string([px, lanes[0]!, poleTop], [px - Math.sign(px) * 0.3, lb, 0.495], 0.04)
     }
     if (rows > 2) {
       for (let i = 0; i <= per; i++) {
+        yield
         const x = (i - per / 2) * pitch
         string([x, y3 + DEPTH / 2 + 0.035, 0.495], [x, lanes[1]! + 0.2, 0.62], 0.04, 0.09)
       }
@@ -220,7 +222,10 @@ export const nightmarket: Event = {
     for (const [px, py] of poles) {
       hang.push([px, py + (py > 0 ? -0.04 : 0.04), poleTop - 0.06])
     }
-    parts.push(pm.build(), wire.build(), join(bulbs), join(flags))
+    yield
+    parts.push(pm.build(), wire.build())
+    yield
+    parts.push(join(bulbs), join(flags))
     yield
     // A table with stools, and the cooking fire at the end of the last lane.
     const fx = rows > 2 ? 0.95 : 0.9
@@ -358,6 +363,7 @@ export const nightmarket: Event = {
     const DZ = (q.z - q.low + 0.1) / s
     parts.push(box(0, (yMin + yMax) / 2, -DZ, 2 * xEnd + 0.2, yMax - yMin, DZ + 0.006, '#6e675d'))
     const [bake, G] = [(g: BufferGeometry) => g.applyMatrix4(M), join(parts)]
+    yield
     const piece = faded(h, bake(G))
     group.add(piece.mesh)
     yield

@@ -11,7 +11,7 @@ import { breathe, Loading } from '../../core/Loading'
 import { useHint, useNotice } from '../../core/notice'
 import type { Part } from '../../core/part'
 import { factsOf, sayName } from '../../core/shoptalk'
-import { sharpness, Steady } from '../../core/Steady'
+import { sharpness, Soft, Steady } from '../../core/Steady'
 import { Sounds } from './audio'
 import { LEVELS, neighbors, rivalsFor } from './bots'
 import './fit.css'
@@ -117,11 +117,14 @@ const Stage = ({ layer, onStep, onPlay }: StageProps) => {
   }, 2)
   return (
     world && (
-      <EffectComposer scene={world.scene} multisampling={2}>
-        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={1} luminanceSmoothing={0.3} radius={0.65} />
-        <ToneMapping mode={8} />
-        <Vignette offset={0.3} darkness={0.5} />
-      </EffectComposer>
+      <>
+        <Soft scene={world.scene} />
+        <EffectComposer scene={world.scene} multisampling={2}>
+          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={1} luminanceSmoothing={0.3} radius={0.65} />
+          <ToneMapping mode={8} />
+          <Vignette offset={0.3} darkness={0.5} />
+        </EffectComposer>
+      </>
     )
   )
 }

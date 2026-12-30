@@ -1,3 +1,4 @@
+import { fused } from '../../core/fused'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -11,7 +12,6 @@ import {
   Vector3,
 } from 'three'
 import { or } from '../../core/must'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ball, box, clamp, cone, detail, hoop, lump, rod, TAU, weld, type XYZ } from './kit'
 import { type Blob, skin } from './sdf'
 
@@ -488,7 +488,7 @@ const cloak = () => {
   ].map(([r, z]) => new Vector2(r, z))
   const raw = new LatheGeometry(profile, Math.max(16, Math.round(44 * detail.k))).rotateX(Math.PI / 2)
   raw.deleteAttribute('uv')
-  const rob = mergeVertices(raw, 1e-4)
+  const rob = fused([raw])
   const pos = rob.getAttribute('position')
   for (let i = 0; i < pos.count; i++) {
     const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)]

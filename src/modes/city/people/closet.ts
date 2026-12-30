@@ -71,7 +71,7 @@ const named = (key: string, rough: number) => `${rough}|${key}`
 /** Is all of it there? */
 export const ready = (s: Shape, rough = 0) => keys(s).every((k) => store.has(named(k, rough)))
 /** Has it made, `soon` before what is less urgent, and says when all of it is there. */
-export const order = (shape: Shape, rough = 0, soon = 1, then?: () => void) => {
+export const order = (shape: Shape, rough: number | ((key: string) => number) = 0, soon = 1, then?: () => void) => {
   let left = 1
   const done = () => {
     if (--left === 0) {
@@ -79,8 +79,9 @@ export const order = (shape: Shape, rough = 0, soon = 1, then?: () => void) => {
     }
   }
   for (const key of keys(shape)) {
-    const name = named(key, rough)
-    if (store.has(name)) {
+    const r = typeof rough === 'number' ? rough : rough(key)
+    const name = named(key, r)
+    if (r < 0 || store.has(name)) {
       continue
     }
     left++
@@ -94,7 +95,7 @@ export const order = (shape: Shape, rough = 0, soon = 1, then?: () => void) => {
       continue
     }
     waits.set(name, [done])
-    jobs.push({ name, soon, order: { id: n++, shape, key, rough } })
+    jobs.push({ name, soon, order: { id: n++, shape, key, rough: r } })
   }
   next()
   done()

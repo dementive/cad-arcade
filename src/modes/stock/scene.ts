@@ -1,4 +1,5 @@
 // Everything there is to see in Bar Stock. The simulation knows nothing about it.
+import { linked, reached } from '../../core/chip'
 import { isMesh } from '../../core/surface'
 import {
   BoxGeometry,
@@ -40,7 +41,7 @@ import { boundsOf, etch, fitBox, Live, nameOfPart, Parts } from './parts'
 import { GOODS, H, LAYERS, layerAt, OPEN, TAP, W } from './rules'
 import type { Sim, SimEvent } from './sim'
 import { BOX, FIND, JAW, PAD, PAD_HALF } from './world'
-import { makeEnv, backdrop, facing, settled } from './backdrop'
+import { makeEnv, backdrop, facing } from './backdrop'
 
 const LANE = -0.56
 const CHIP = ['#3fae93', '#dfe6ee', '#f0bd4a', '#8f9db8', '#b99ad0']
@@ -159,12 +160,11 @@ export class StockScene {
       }
     })
     gl.setRenderTarget(target)
-    const compiled = gl.compileAsync(scene, camera)
+    gl.compile(scene, camera)
     gl.setRenderTarget(null)
-    const small = this.live.compile(gl)
+    this.live.compile(gl)
     say(0.62)
-    await Promise.race([Promise.all([compiled, small]), new Promise((go) => setTimeout(go, 12_000))])
-    await settled(gl)
+    await linked(gl)
     if (this.gone()) {
       return
     }
@@ -264,7 +264,7 @@ export class StockScene {
           return
         }
       }
-      await settled(gl)
+      await reached(gl)
     }
     quad.geometry.dispose()
     target.dispose()

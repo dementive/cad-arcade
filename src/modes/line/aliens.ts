@@ -1,3 +1,4 @@
+import { fused } from '../../core/fused'
 import { must } from '../../core/must'
 import type { Color, Object3D } from 'three'
 import {
@@ -19,7 +20,6 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Alien, Sim } from './sim'
 import { along, type Road, Spot } from './ground'
 import { clamp, clock, ease, SPECTRUM, stand, detail } from './kit'
@@ -205,7 +205,7 @@ const knit = (what: Walker | number, cut: number) => {
       whole.deleteAttribute('color')
     }
     whole.deleteAttribute('uv')
-    knitted.set(key, (g = mergeVertices(whole, 1e-4)))
+    knitted.set(key, (g = fused([whole])))
   }
   // Every world hangs its own numbers on it, so it gets its own, with the same corners.
   const own = new BufferGeometry()

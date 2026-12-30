@@ -1,5 +1,4 @@
 // The shop around the bar: the room the metal reflects, the out-of-focus backdrop, the machined-face texture and a wait for the graphics card.
-import { must } from '../../core/must'
 import {
   BackSide,
   BoxGeometry,
@@ -12,7 +11,6 @@ import {
   SphereGeometry,
   type WebGLRenderer,
 } from 'three'
-import { breathe } from '../../core/Loading'
 import { canvas } from './models'
 
 /** A dark room with a few lamps, rendered once into the reflections the metal shines with. */
@@ -108,19 +106,4 @@ export const facing = () => {
   })
   t.wrapS = t.wrapT = RepeatWrapping
   return t
-}
-
-/** Until the graphics card has done all it was asked so far. The page is free meanwhile. */
-export const settled = async (gl: WebGLRenderer) => {
-  const context = gl.getContext()
-  const c = must(context instanceof WebGL2RenderingContext ? context : null, 'WebGL 2 context')
-  const done = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  c.flush()
-  for (const end = performance.now() + 12_000; done && performance.now() < end;) {
-    await breathe()
-    if (c.clientWaitSync(done, 0, 0) !== c.TIMEOUT_EXPIRED) {
-      break
-    }
-  }
-  c.deleteSync(done)
 }

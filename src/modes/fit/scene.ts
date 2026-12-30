@@ -1,4 +1,5 @@
 // Everything there is to see in a round. The rules are in `sim.ts`; this only shows what they say.
+import { linked } from '../../core/chip'
 import { must } from '../../core/must'
 import {
   type Ray,
@@ -555,11 +556,9 @@ export class World {
     const was = gl.getRenderTarget()
     // As they are drawn later: into a picture, without the last step for the screen.
     gl.setRenderTarget(this.far)
-    const ready = gl.compileAsync(this.scene, camera)
+    gl.compile(this.scene, camera)
     gl.setRenderTarget(was)
-    gl.getContext().flush()
-    await ready
-    await new Promise((go) => setTimeout(go, 250))
+    await linked(gl)
   }
   /** Draws everything once where nobody sees it, a few things at a time, so that nothing is made for the first time during play. */
   private warm(step: number) {

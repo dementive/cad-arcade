@@ -182,8 +182,9 @@ interface Truck {
 }
 
 /** The street in the middle, in small even steps: where the parade goes. */
-export const route = (h: Here, reach = REACH) => {
+export function* route(h: Here, reach = REACH) {
   const raw = h.streets(1)[0]
+  yield
   if (!raw || raw.length < 4) {
     return null
   }
@@ -205,6 +206,7 @@ export const route = (h: Here, reach = REACH) => {
     const [a, b] = [pts[i - 1]!, pts[i + 1]!]
     const l = or(Math.hypot(b[0] - a[0], b[1] - a[1]), 1)
     const [dx, dy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+    yield
     for (const lane of lanes) {
       const q = lane.lane.path.pts
       for (let k = 1; k < q.length; k++) {
@@ -241,6 +243,7 @@ export const route = (h: Here, reach = REACH) => {
   // The longest stretch that does not come round to meet itself (a roundabout sends a street back the way it came), cropped to its middle.
   let [a0, a1, best] = [0, mid.length - 1, 0]
   for (let i0 = 0; i0 < mid.length - 1; i0 += 5) {
+    yield
     let j = i0 + 1
     for (; j < mid.length; j++) {
       let hit = false
@@ -281,7 +284,7 @@ export const parade: Event = {
   weight: 1,
   can: (h) => h.w.sim.net.lanes.length > 6,
   *open(h, group: Group) {
-    const r = route(h)
+    const r = yield* route(h)
     if (!r || r.length < 14) {
       return null
     }
@@ -424,7 +427,11 @@ export const parade: Event = {
     group.add(ropes)
     const HOVER = [3.1, 3.6, 2.9, 3.8, 3.3, 3.9]
     for (let i = 0; i < balloonAt.length; i++) {
-      const fl = M.BALLOONS[i]!()
+      const shape = M.BALLOONS[i]!()
+      yield
+      const joined = shape()
+      yield
+      const fl = joined()
       yield
       const mesh = new Mesh(fl.geo, mat)
       mesh.castShadow = mesh.receiveShadow = true
@@ -468,19 +475,27 @@ export const parade: Event = {
       board(['MISS CLEARANCE 0.2'], 1024, 160, '#f7c8d8', '#7a1d3d', '#c2185b', '700 #px Georgia, serif'),
       false,
     )
+    yield
     const cakeBoard = cloth(
       h,
       board(['TOLERANCE CAKE', '+0.05 / -0.00'], 1024, 200, '#fff3d6', '#b3262e', '#e2b13c', '700 #px Georgia, serif'),
       false,
     )
+    yield
     const flagBoard = cloth(
       h,
       board(['TOLERANCE DAY'], 1536, 256, '#f6f1e4', '#1c3f8f', '#c8302a', '800 #px Georgia, serif'),
       true,
     )
+    const models: Array<ReturnType<typeof M.cakeFloat>> = []
+    for (let k = 0; k < floatAt.length; k++) {
+      yield
+      models.push(k % 2 === 1 ? M.cakeFloat() : M.queenFloat())
+    }
+    yield
     const trucks: Array<Truck> = floatAt.map((f, k) => {
       const cake = k % 2 === 1
-      const model = cake ? M.cakeFloat() : M.queenFloat()
+      const model = models[k]!
       const mesh = h.thing(model.geo)
       mesh.scale.setScalar(0)
       group.add(mesh)
@@ -571,11 +586,17 @@ export const parade: Event = {
       group.add(m)
       return m
     }
+    const shako = mk(M.shako(1), band.length, '#8c1d2c')
+    yield
+    const tuba = mk(M.tuba(), tubas.length, '#ffffff')
+    yield
+    const trumpet = mk(M.trumpet(), trumpets.length, '#ffffff')
+    yield
     const props = {
-      shako: mk(M.shako(1), band.length, '#8c1d2c'),
+      shako,
       tall: mk(M.shako(1.4), 1, '#f2f0e8'),
-      trumpet: mk(M.trumpet(), trumpets.length, '#ffffff'),
-      tuba: mk(M.tuba(), tubas.length, '#ffffff'),
+      trumpet,
+      tuba,
       snare: mk(M.snare(), snares.length, '#ffffff'),
       bass: mk(M.bass(), basses.length, '#ffffff'),
       mace: mk(M.mace(), 1, '#ffffff'),

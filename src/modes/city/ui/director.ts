@@ -22,6 +22,8 @@ export class Director {
   fly: Fly | null = null
   follow: Followed | null = null
   lens: Lens | null = null
+  /** Somebody wants to go somewhere and there is no lens yet. */
+  hurry: () => void = () => {}
   /** Shutting its eye for a moment: 0 to 1. */
   get dark() {
     return this.fly?.dark ?? 0
@@ -72,6 +74,9 @@ export class Director {
   }
 
   /** Off to `eye`, or to the best place like it from which one sees `target`. `keen` is how much it matters from which side; `shun` is one to stay clear of. */
+  get waits() {
+    return this.ask !== null
+  }
   goto(eye: Vector3, target: Vector3, time = 1.2, keen = 1, shun?: number) {
     this.follow = null
     this.before = null
@@ -95,6 +100,9 @@ export class Director {
       return
     }
     this.ask = { eye: eye.clone(), target: target.clone(), time, keen, shun }
+    if (!this.lens) {
+      this.hurry()
+    }
   }
   /** Something happens at `target`: looked at from an open place `far` off, from the side one is on already if that will do. `or`: just as well there, if it is hidden here. */
   show(target: Vector3, far: number, lift: number, shun?: number, or?: Array<Vector3>, turn?: number) {

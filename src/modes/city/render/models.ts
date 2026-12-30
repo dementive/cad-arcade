@@ -2,6 +2,7 @@
  * Everything that moves, as geometry with its own paint (see `moverMaterial`). x is forward, z is up, wheels at z = 0.
  * White paint takes the instance's colour, GLASS shines like glass, and CABIN is glass with a light on behind it at night.
  */
+import { fused } from '../../../core/fused'
 import { must } from '../../../core/must'
 import { standing } from '../people/still'
 import {
@@ -15,7 +16,6 @@ import {
   Vector2,
   Vector3,
 } from 'three'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GEAR } from '../world/flight'
 import { paint } from './kit'
 const Z = new Vector3(0, 0, 1)
@@ -26,16 +26,12 @@ const CABIN = 0.5
 const RUBBER = '#17181b'
 const STEEL = '#8f969b'
 
-export const merge = (l: Array<BufferGeometry>) =>
-  mergeVertices(
-    mergeGeometries(
-      l.map((g) => {
-        g.deleteAttribute('uv')
-        return g.index ? g.toNonIndexed() : g
-      }),
-    ),
-    1e-4,
-  )
+export const merge = (l: Array<BufferGeometry>) => {
+  for (const g of l) {
+    g.deleteAttribute('uv')
+  }
+  return fused(l)
+}
 export const faces = (
   v: Array<[number, number, number]>,
   f: Array<Array<number>>,

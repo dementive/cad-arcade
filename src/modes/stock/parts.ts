@@ -629,9 +629,9 @@ export class Live {
   /** Shaders for both: the picture, and the sheet it is shown on. */
   compile(gl: WebGLRenderer) {
     gl.setRenderTarget(this.shot)
-    const picture = gl.compileAsync(this.scene, this.camera)
+    gl.compile(this.scene, this.camera)
     gl.setRenderTarget(null)
-    return Promise.all([picture, gl.compileAsync(this.sheet, this.flat)])
+    gl.compile(this.sheet, this.flat)
   }
   private show(c: number) {
     if (this.at === c) {

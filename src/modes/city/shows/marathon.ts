@@ -180,14 +180,16 @@ export const marathon: Event = {
   weight: 1,
   can: (h) => h.w.sim.net.lanes.length > 6,
   *open(h, group: Group) {
-    const r = route(h, REACH)
+    const r = yield* route(h, REACH)
     if (!r || r.length < 24) {
       return null
     }
     const { track, length: L, lane } = r
     const town = h.w.towns[0]!
     const rng = h.rng
+    yield
     const road = closeStreet(h, track)
+    yield
     // Half the street, kerb to middle; the barriers stand there.
     const edge = Math.max(0.75, Math.min(1.1, lane + 0.12))
     const startS = Math.min(3.8, L * 0.1)
@@ -208,6 +210,7 @@ export const marathon: Event = {
       return atan2(p_.dy, p_.dx)
     }
     const archGeo = arch(edge, 1.5)
+    yield
     const startArch = h.thing(archGeo.clone())
     const finishArch = h.thing(archGeo.clone())
     for (const [m, s] of [
@@ -224,11 +227,13 @@ export const marathon: Event = {
       board(['START', '0.01 K'], 1024, 320, '#fbfbf6', '#d62d20', '#2f7be8', '700 #px Arial, sans-serif'),
       false,
     )
+    yield
     const flagFinish = cloth(
       h,
       board(['FINISH', '0.01 K'], 1024, 320, '#fbfbf6', '#1e8a3a', '#2f7be8', '700 #px Arial, sans-serif'),
       false,
     )
+    yield
     const clock = clockFace()
     clock.show(0)
     const clockMat = new MeshStandardMaterial({

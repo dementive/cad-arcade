@@ -1,16 +1,14 @@
-import type { Camera, Object3D, Scene, WebGLRenderer, WebGLRenderTarget } from 'three'
+import { type Camera, type Object3D, Scene, type WebGLRenderer, type WebGLRenderTarget } from 'three'
+import { linked } from '../../core/chip'
 import { breathe } from '../../core/Loading'
 
-/**
- * Makes the shaders of a scene without stopping the page, for the first picture of it on `target`. Chromium makes them
- * all at once on the side. Firefox cannot say when one is ready and stops for each, so there they come one by one.
- * `within` is the scene it will hang in, if it does not yet.
- */
 /** Whether something is drawn with a material: meshes, lines, points. */
 export const isDrawn = (o: Object3D) => 'material' in o && o.material !== undefined && o.material !== null
-const hasProgram = (x: unknown): x is { currentProgram?: { getUniforms: () => void } } =>
-  typeof x === 'object' && x !== null
 
+/**
+ * Makes the shaders of a scene without stopping the page, for the first picture of it on `target`. All are ordered, a
+ * few at a time, and the graphics chip makes them on the side. `within` is the scene it will hang in, if it does not yet.
+ */
 export const makeShaders = async (
   gl: WebGLRenderer,
   scene: Object3D,
@@ -20,39 +18,22 @@ export const makeShaders = async (
   stop = () => false,
   within?: Scene,
 ) => {
-  // How they are made depends on what they are for.
-  const aimed = <T>(f: () => T) => {
-    gl.setRenderTarget(target)
-    const x = f()
-    gl.setRenderTarget(null)
-    return x
-  }
-  if (gl.extensions.has('KHR_parallel_shader_compile')) {
-    await aimed(() => gl.compileAsync(scene, camera, within))
-    return
-  }
   const all: Array<Object3D> = []
   scene.traverseVisible((o) => {
     if (isDrawn(o)) {
       all.push(o)
     }
   })
-  // Reading every shader for warnings takes as long as making it.
-  gl.debug.checkShaderErrors = false
   let last = performance.now()
   for (const [k, o] of all.entries()) {
-    // Without its children: only this one.
+    // Without its children: only this one. How it is made depends on what it is for.
     const { children } = o
     o.children = []
-    const made = aimed(() => gl.compile(o, camera, within))
+    gl.setRenderTarget(target)
+    gl.compile(o, camera, within ?? (scene instanceof Scene ? scene : undefined))
+    gl.setRenderTarget(null)
     o.children = children
-    for (const m of made) {
-      const properties: unknown = gl.properties.get(m)
-      if (hasProgram(properties)) {
-        properties.currentProgram?.getUniforms()
-      }
-    }
-    if (performance.now() - last < 10) {
+    if (performance.now() - last < 6) {
       continue
     }
     tell(k / all.length)
@@ -62,4 +43,5 @@ export const makeShaders = async (
     }
     last = performance.now()
   }
+  await linked(gl)
 }

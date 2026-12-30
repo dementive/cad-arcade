@@ -6,7 +6,7 @@
 import { must } from '../../../core/must'
 import { Vector3 } from 'three'
 import { THIN, turned } from './lens'
-import { atOnce, pace, type Steps } from '../plan/pace'
+import { atOnce, quietly, type Steps } from '../plan/pace'
 import type { Solid } from '../play/solid'
 import type { World } from '../world/world'
 import { clamp } from '../sim/geom'
@@ -291,12 +291,7 @@ export const layTrack = async (solid: Solid, { top, trains }: World) => {
     return
   }
   const t = new Track(solid, top.rail, top.railZ)
-  await pace(
-    t.lay(),
-    () => {},
-    () => known.has(solid),
-    4,
-  )
+  await quietly(t.lay(), () => known.has(solid))
   if (!known.has(solid)) {
     known.set(solid, t)
   }

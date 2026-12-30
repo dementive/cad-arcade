@@ -19,9 +19,10 @@ export const whale: Event = {
     const { part } = h
     const L = 46 + h.rng.next() * 12
     const calfL = L / 3
-    const built = rest()
+    const built = yield* rest()
     yield
-    const calf = rest()
+    // The same animal, of which only its own attribute differs.
+    const calf = { geo: built.geo.clone() }
     yield
     // Its own material for each, since each is bent by its own spine. It casts no shadow: that would be the unbent one.
     const mesh = (g: BufferGeometry, size: number) => {

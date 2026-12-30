@@ -1,3 +1,4 @@
+import { reached, softly } from '../../core/chip'
 import { breathe } from '../../core/Loading'
 import { isDrawn, makeShaders } from './shaders'
 import {
@@ -193,29 +194,11 @@ export class Look {
     for (const o of all) {
       o.visible = true
     }
-    await this.idle(stop)
+    await reached(this.gl)
     if (!stop()) {
       this.render(scene, camera)
     }
   }
-  /** When the graphics chip has done all it was asked. It is asked now and then, never waited for. */
-  private async idle(stop: () => boolean) {
-    const gl = this.gl.getContext()
-    if (!(gl instanceof WebGL2RenderingContext)) {
-      return
-    }
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    if (!sync) {
-      return
-    }
-    gl.flush()
-    const t = performance.now()
-    do {
-      await new Promise((go) => setTimeout(go, 8))
-    } while (!stop() && performance.now() - t < 3000 && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED)
-    gl.deleteSync(sync)
-  }
-
   /** The shaders of something that is about to go into the scene. */
   ready(root: Object3D, scene: Scene, camera: PerspectiveCamera, stop: () => boolean) {
     return makeShaders(this.gl, root, camera, this.main, undefined, stop, scene)
@@ -224,7 +207,7 @@ export class Look {
   render(scene: Scene, camera: PerspectiveCamera) {
     const { gl } = this
     gl.setRenderTarget(this.main)
-    gl.render(scene, camera)
+    softly(gl, () => gl.render(scene, camera))
     const pass = (m: ShaderMaterial, to: WebGLRenderTarget | null) => {
       this.quad.material = m
       gl.setRenderTarget(to)

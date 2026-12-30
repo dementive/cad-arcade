@@ -1,7 +1,10 @@
 import { must } from '../../../core/must'
 import {
+  BatchedMesh,
+  BufferAttribute,
   type BufferGeometry,
   CanvasTexture,
+  DynamicDrawUsage,
   Group,
   Matrix4,
   Mesh,
@@ -10,6 +13,7 @@ import {
   Vector3,
 } from 'three'
 import { Rng } from '../streets/grid'
+import { SHADE } from '../render/shadows'
 import { topUnder } from '../render/under'
 import { atlas, type Folk, join, type Made, type Piece, type Scene, Spot, type Tick } from './scenes-kit'
 import { COUNTRY, HARSH, SCENES } from './scenes-list'
@@ -19,7 +23,7 @@ import { near } from './near'
 
 /*
  * Life one finds by zooming in: small scenes (0.8 to 2 units across) in the clearings and parks of the town. All that stands still is one mesh for the whole city, what
- * moves has a mesh of its own and moves only while the eye is every frame when the eye is within 24 units, every third frame within 100, and not at all beyond, and scenes with an hour of their own are put up and taken down when nobody is looking.
+ * moves is drawn with one more, and moves every frame when the eye is within 24 units, every third frame within 100, and not at all beyond, and scenes with an hour of their own are put up and taken down when nobody is looking.
  */
 /** Every frame within NEAR units; every third frame (staggered) within FAR; frozen but still seen beyond. */
 const NEAR = 24
@@ -33,7 +37,8 @@ interface Live {
   made: Made
   spot: Spot
   group: Group
-  pieces: Array<{ mesh: Mesh; run: Piece['run'] }>
+  /** `id`: its number in the mesh that draws them all, and whether it is seen there. */
+  pieces: Array<{ mesh: Mesh; run: Piece['run']; id?: number; shown?: boolean }>
   /** Only for scenes with hours: the mesh that grows and shrinks. */
   body: Mesh | null
   /** 0 not there, 1 there. */
@@ -51,6 +56,16 @@ interface Live {
   biome: string
 }
 
+/** The same with a number for every corner, as those that are drawn together need it. */
+const numbered = (g: BufferGeometry) =>
+  g.index
+    ? g
+    : g.clone().setIndex(
+        new BufferAttribute(
+          Uint32Array.from({ length: g.getAttribute('position').count }, (_, i) => i),
+          1,
+        ),
+      )
 export const scenes: Fixture = {
   id: 'scenes',
   *raise(h: Here, group: Group) {
@@ -241,6 +256,68 @@ export const scenes: Fixture = {
         g.dispose()
       }
     }
+    // Everything small that moves goes to the graphics chip in one go. The things themselves are still there for their shadows.
+    const small = lives.flatMap((q) => q.pieces)
+    const alike = (g: BufferGeometry) => {
+      const at = g.getAttribute('position')
+      return (
+        Object.keys(g.attributes).sort().join() === 'normal,paint,position' &&
+        // Cloth and cords move their own points.
+        at instanceof BufferAttribute &&
+        at.usage !== DynamicDrawUsage
+      )
+    }
+    const rigid = small.filter((p) => alike(p.mesh.geometry))
+    const shapes = [...new Set(rigid.map((p) => p.mesh.geometry))]
+    const corners = (f: (g: BufferGeometry) => number) => shapes.reduce((n, g) => n + f(g), 0)
+    const crowd = new BatchedMesh(
+      Math.max(1, rigid.length),
+      Math.max(
+        3,
+        corners((g) => g.getAttribute('position').count),
+      ),
+      Math.max(
+        3,
+        corners((g) => (g.index ?? g.getAttribute('position')).count),
+      ),
+      h.mover,
+    )
+    crowd.receiveShadow = true
+    crowd.frustumCulled = crowd.sortObjects = false
+    crowd.visible = rigid.length !== 0
+    const ids = new Map(shapes.map((g) => [g, crowd.addGeometry(numbered(g))]))
+    for (const p of rigid) {
+      p.id = crowd.addInstance(must(ids.get(p.mesh.geometry), 'shape'))
+      p.mesh.layers.set(SHADE)
+      crowd.setVisibleAt(p.id, false)
+    }
+    group.add(crowd)
+    /** Where it is now, for the one mesh that draws them all. */
+    const put = (p: Live['pieces'][number]) => {
+      if (p.id === undefined) {
+        return
+      }
+      const { mesh } = p
+      const id = ids.get(mesh.geometry)
+      if (id === undefined) {
+        // It has got another shape: from now on it is drawn by itself.
+        crowd.setVisibleAt(p.id, false)
+        mesh.layers.set(0)
+        delete p.id
+        return
+      }
+      if (crowd.getGeometryIdAt(p.id) !== id) {
+        crowd.setGeometryIdAt(p.id, id)
+      }
+      if (mesh.visible !== p.shown) {
+        p.shown = mesh.visible
+        crowd.setVisibleAt(p.id, mesh.visible)
+      }
+      if (mesh.visible) {
+        mesh.updateWorldMatrix(true, false)
+        crowd.setMatrixAt(p.id, mesh.matrixWorld)
+      }
+    }
     window.__scenes = lives.map((q) => ({
       id: q.sc.id,
       x: q.spot.x,
@@ -347,6 +424,9 @@ export const scenes: Fixture = {
           }
           for (const p of q.pieces) {
             p.mesh.visible = q.k > 0
+            if (q.k < 1 || !p.shown) {
+              put(p)
+            }
           }
           if (q.k < 1) {
             continue
@@ -365,6 +445,7 @@ export const scenes: Fixture = {
           tick.wy = -air.dx * q.spot.s + air.dy * q.spot.c
           for (const p of q.pieces) {
             p.run(p.mesh, tick)
+            put(p)
           }
           q.made.update?.(tick)
           if (q.made.walk && q.home) {
@@ -399,6 +480,7 @@ export const scenes: Fixture = {
         tex.dispose()
         plain.dispose()
         lit.dispose()
+        crowd.dispose()
         for (const m of lettering) {
           m.geometry.dispose()
         }

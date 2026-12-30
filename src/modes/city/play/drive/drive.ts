@@ -341,7 +341,7 @@ export class Drive {
 
   /** Wooden wedges where there is a run up and somewhere to come down. */
   build(mids: Array<Vector3>, n = 9) {
-    layOut(this, mids, n)
+    return layOut(this, mids, n)
   }
 
   // -------------------------------------------------------------- everybody else

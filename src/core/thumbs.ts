@@ -92,6 +92,24 @@ const take = async (models: Models, from: [number, number, number]) => {
   return out
 }
 
+/** Takes them before anybody sees the game, so that no frame of it has to. */
+export const thumbs = (game: string, models: Models, from: [number, number, number] = [-3, 3.2, 6]) => {
+  const had = kept.get(game)
+  if (had) {
+    return had
+  }
+  const job = take(models, from).then((r) => {
+    ready.set(game, r)
+    return r
+  })
+  kept.set(game, job)
+  job.catch((e: unknown) => {
+    kept.delete(game)
+    console.warn('No pictures', e)
+  })
+  return job
+}
+
 export const useThumbs = <K extends string>(
   game: string,
   models: Record<K, () => Object3D | Promise<Object3D>>,
@@ -103,22 +121,9 @@ export const useThumbs = <K extends string>(
       return
     }
     let on = true
-    let job = kept.get(game)
-    if (!job) {
-      kept.set(
-        game,
-        (job = take(models, from).then((r) => {
-          ready.set(game, r)
-          return r
-        })),
-      )
-    }
-    job.then(
+    thumbs(game, models, from).then(
       () => on && seen(true),
-      (e: unknown) => {
-        kept.delete(game)
-        console.warn('No pictures', e)
-      },
+      () => {},
     )
     return () => {
       on = false

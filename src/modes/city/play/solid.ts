@@ -1,5 +1,5 @@
 import { or } from '../../../core/must'
-import type { Steps } from '../plan/pace'
+import { quietly, type Steps } from '../plan/pace'
 import type { World } from '../world/world'
 import { gather, bake, fill, build } from './solid-build'
 import { Pile, no, LEAVES, NAMES } from './solid-kit'
@@ -616,32 +616,28 @@ export class Solid {
 }
 const DOWN = new Vector3(0, 0, -1)
 
-const made = new WeakMap<World, Promise<Solid>>()
-/** What is solid in this city. Worked out once, beside the picture: a few milliseconds a frame. */
-export const solidOf = (world: World, slice = 5): Promise<Solid> => {
-  let p = made.get(world)
-  if (!p) {
-    p = (async () => {
-      const s = new Solid()
-      const from = performance.now()
-      const work = (function* (): Steps {
-        yield* s.gather(world)
-        yield* s.build()
-      })()
-      for (let t = performance.now(); ;) {
-        const { done } = work.next()
-        if (done) {
-          break
-        }
-        if (performance.now() - t > slice) {
-          await new Promise((go) => setTimeout(go, 0))
-          t = performance.now()
-        }
-      }
+const made = new WeakMap<World, { asked: boolean; solid: Promise<Solid> }>()
+/** What is solid in this city. Worked out once, beside the picture; `later`: nobody waits for it yet. */
+export const solidOf = (world: World, later = false): Promise<Solid> => {
+  let m = made.get(world)
+  if (!m) {
+    const s = new Solid()
+    const from = performance.now()
+    const work = (function* (): Steps {
+      yield* s.gather(world)
+      yield* s.build()
+    })()
+    const one = { asked: false, solid: Promise.resolve(s) }
+    one.solid = quietly(
+      work,
+      () => false,
+      () => one.asked,
+    ).then(() => {
       s.stats.ms = Math.round(performance.now() - from)
       return s
-    })()
-    made.set(world, p)
+    })
+    made.set(world, (m = one))
   }
-  return p
+  m.asked ||= !later
+  return m.solid
 }

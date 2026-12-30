@@ -14,9 +14,10 @@ class Fly extends Game {
   readonly air: Air
   sub: Sub | null = null
   private turn = 0
-  private art: { paper: string; pirates: string } | null = null
+  private readonly art: ReturnType<typeof portraits>
   constructor(stage: Stage, solid: Solid) {
     super(stage)
+    this.art = portraits(stage.gl, stage.world)
     this.air = new Air(this, stage, solid)
     this.group.add(this.air.group)
     const want = new URLSearchParams(location.search).get('fly')
@@ -42,10 +43,6 @@ class Fly extends Game {
       this.sub.frame(dt)
       air.after()
       return
-    }
-    if (!this.art) {
-      this.art = portraits(stage.gl, stage.world)
-      this.tell()
     }
     // Slowly round the city while you choose.
     this.turn += dt * 0.05
@@ -115,9 +112,6 @@ class Fly extends Game {
     )
   }
   private desk_() {
-    if (!this.art) {
-      return null
-    }
     return (
       <div className="fly-desk">
         <button type="button" className="play-card" onClick={() => this.choose('paper')}>
