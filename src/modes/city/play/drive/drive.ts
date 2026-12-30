@@ -597,10 +597,28 @@ export class Drive {
   }
 
   // -------------------------------------------------------------- what counts
-  trick(text: string, pts: number) {
+  /** The same kind of trick again within one chain pays less each time. */
+  private repeats: Record<string, number> = {}
+  trick(text: string, base: number, chained = true) {
     const c = this.chain
+    if (!chained) {
+      this.score += base
+      this.fuel = Math.min(1, this.fuel + base / 480)
+      this.pops.push({ text, pts: base, n: this.pn++ })
+      if (this.pops.length > 4) {
+        this.pops.shift()
+      }
+      sfx.perfect(1)
+      return
+    }
+    if (c.pts === 0) {
+      this.repeats = {}
+    }
+    const kind = text.split(' ')[0]!
+    const pts = Math.round(base * 0.7 ** (this.repeats[kind] ?? 0))
+    this.repeats[kind] = (this.repeats[kind] ?? 0) + 1
     c.pts += pts
-    c.mult = Math.min(12, c.mult + 1)
+    c.mult = Math.min(6, c.mult + 1)
     c.t = 2.4
     this.fuel = Math.min(1, this.fuel + pts / 480)
     this.pops.push({ text, pts, n: this.pn++ })
@@ -678,7 +696,7 @@ export class Drive {
       return
     }
     if (g.z < -1e8 || Math.abs(g.z - r.p.z) > 0.6) {
-      this.trick('Nothing there. Not even ground', 5)
+      this.trick('Nothing there. Not even ground', 5, false)
       return
     }
     if (this.dug.some((q) => q.distanceToSquared(c_.set(x, y, g.z)) < 0.16)) {
@@ -727,13 +745,13 @@ export class Drive {
         this.fx.spray(x, y, g.z + 0.05, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, 1)
       }
     }
-    if (pts >= 120) {
+    if (pts >= 60) {
       this.finds++
     }
-    if (pts >= 200) {
+    if (pts >= 100) {
       this.fx.burst(x, y, g.z + 0.3, 22)
     }
-    this.trick(text, pts)
+    this.trick(text, pts, false)
   }
   private hurt = -1
   shake = 0
@@ -928,20 +946,20 @@ export class Drive {
 const c_ = new Vector3()
 /** What lies under a town of machinists. The first is the one everybody is looking for. */
 const FINDS: Array<[text: string, pts: number, wet?: boolean]> = [
-  ['The 10 mm socket!', 500],
-  ['A pipe. It was in use', 200, true],
-  ['Half an end mill', 60],
-  ['Somebody’s calipers', 150],
-  ['A drawing, revision A', 120],
-  ['A shim. Load-bearing, probably', 80],
-  ['Very old chips', 40],
-  ['A lamp. Still on', 90],
-  ['The set screw!', 130],
-  ['An apprentice’s first part', 110],
-  ['More ground', 20],
-  ['A lunch box. Do not open', 70],
-  ['A left-handed tap', 100],
-  ['Datum B', 160],
+  ['The 10 mm socket!', 250],
+  ['A pipe. It was in use', 100, true],
+  ['Half an end mill', 30],
+  ['Somebody’s calipers', 75],
+  ['A drawing, revision A', 60],
+  ['A shim. Load-bearing, probably', 40],
+  ['Very old chips', 20],
+  ['A lamp. Still on', 45],
+  ['The set screw!', 65],
+  ['An apprentice’s first part', 55],
+  ['More ground', 10],
+  ['A lunch box. Do not open', 35],
+  ['A left-handed tap', 50],
+  ['Datum B', 80],
 ]
 const YELPS = [
   'Oi!',

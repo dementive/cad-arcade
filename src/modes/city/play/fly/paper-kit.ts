@@ -8,8 +8,8 @@ import type { Mesh } from 'three'
 import { Vector3 } from 'three'
 
 export const LENS: Lens = { back: 2.7, high: 0.62, ahead: 3.4, fov: 58, rush: 16, lean: 0.3, tight: 5 }
-export const SETS = [4, 5, 5]
-export const SHEETS = 14
+export const SETS = [5, 6, 7]
+export const SHEETS = 18
 export const Z = new Vector3(0, 0, 1)
 export const DOWN = new Vector3(0, 0, -1)
 export const X = new Vector3(1, 0, 0)
@@ -68,7 +68,7 @@ export const SHOP: Array<Line> = [
       ['Longer glide', 140],
       ['Wider wings', 520],
       ['Winglets', 1700],
-      ['The Albatross', 4600],
+      ['Albatross, starts at ×1.5', 4600],
     ],
   },
   {
@@ -98,7 +98,7 @@ export const SHOP: Array<Line> = [
     icon: 'paperclip',
     steps: [
       ['On the nose', 100],
-      ['Two of them', 450],
+      ['Two of them', 250],
       ['Tungsten', 1900],
     ],
   },
@@ -239,14 +239,14 @@ export interface Lost {
 }
 
 /** One throw. */
-export const flightOf = () => ({
+export const flightOf = (mult = 1) => ({
   far: 0,
   time: 0,
   nuts: 0,
   gaps: 0,
   tight: 0,
   lifts: 0,
-  mult: 1,
+  mult,
   pay: 0,
   bonus: 0,
   sheets: 0,

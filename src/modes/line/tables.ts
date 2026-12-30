@@ -50,12 +50,12 @@ export const STATS: Record<ArmId, Array<Stat>> = {
     { cost: 1500, range: 3.6, reload: 0.25, dmg: 14, slow: 0.42, slowFor: 0.4, aura: true },
   ],
   tuesday: [
-    { cost: 200, range: 3.4, reload: 2.3, dmg: 3, many: 1, hold: 0.8, slow: 0.5, slowFor: 2.3 },
-    { cost: 180, range: 3.4, reload: 2.3, dmg: 6, many: 2, hold: 0.8, slow: 0.5, slowFor: 2.5 },
-    { cost: 340, range: 3.9, reload: 2.3, dmg: 10, many: 3, hold: 0.8, slow: 0.5, slowFor: 2.8 },
-    { cost: 620, range: 3.9, reload: 1.8, dmg: 10, many: 5, hold: 1, slow: 0.4, slowFor: 3 },
-    { cost: 1500, range: 4.4, reload: 1.6, dmg: 24, many: 4, hold: 0.9, slow: 0.5, slowFor: 2.5, push: 18 },
-    { cost: 1500, range: 4.2, reload: 0.25, dmg: 3, slow: 0.38, slowFor: 0.5, aura: true },
+    { cost: 200, range: 3.4, reload: 2.3, dmg: 6, many: 1, hold: 1, slow: 0.5, slowFor: 2.3 },
+    { cost: 180, range: 3.4, reload: 2.3, dmg: 11, many: 2, hold: 1, slow: 0.5, slowFor: 2.5 },
+    { cost: 340, range: 3.9, reload: 2.3, dmg: 18, many: 3, hold: 1, slow: 0.5, slowFor: 2.8 },
+    { cost: 620, range: 3.9, reload: 1.8, dmg: 22, many: 5, hold: 1.2, slow: 0.4, slowFor: 3 },
+    { cost: 1500, range: 4.4, reload: 1.6, dmg: 44, many: 4, hold: 1.1, slow: 0.5, slowFor: 2.5, push: 18 },
+    { cost: 1500, range: 4.2, reload: 0.25, dmg: 7, slow: 0.38, slowFor: 0.5, aura: true },
   ],
   shy: [
     { cost: 320, range: 3, reload: 8, dmg: 9, area: 1.7, many: 1, hold: 2.2 },

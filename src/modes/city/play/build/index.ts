@@ -104,7 +104,7 @@ export class Build extends Game {
     this.icons = new Icons(stage.gl, this.tell)
     this.life = new Life(this)
     world.root.add(this.life.group)
-    this.fits = fitting(this.land)
+    this.fits = fitting(this.land, this.town)
     world.sound.calm = true
     this.scored = localStorage.getItem(this.slot('mode')) !== 'free'
     // It begins on a fair morning, in the sun, and comes down to it from above.

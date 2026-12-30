@@ -164,6 +164,8 @@ class Free extends Game {
   private aside = 0
   /** How much the town has had of you, and how long since the last time. */
   private rude = 0
+  /** What was done last that the town minded. */
+  private fault = ''
   private calm = 20
   private freeze = 0
   /** Until it looks again who else is here. */
@@ -204,7 +206,7 @@ class Free extends Game {
         if (first) {
           this.best.lap[this.part] = Math.round(r.t * 10) / 10
         }
-        this.drive.score += Math.round(r.score * 1500)
+        this.drive.score += Math.round(r.score * Math.max(1500, r.par * 15))
         this.done = {
           text: first && had !== 0 ? 'Track record' : `${r.t.toFixed(1)} s around`,
           sub: first
@@ -282,10 +284,12 @@ class Free extends Game {
       }
       if (v > 1.4) {
         this.rude += 0.8
+        this.fault = 'Something was hit'
       }
     }
     this.drive.onScare = () => {
       this.rude += 1
+      this.fault = 'People jumped'
     }
     let held: { x: number; y: number } | null = null
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => {
@@ -647,7 +651,11 @@ class Free extends Game {
       if (Chase.can(d)) {
         this.chase = new Chase(d)
         this.rude = 0
-        this.say('Inspection is after you')
+        this.say(
+          this.dares.now.id === 'lose'
+            ? 'Inspection is after you. You asked'
+            : `Inspection is after you. ${this.fault}`,
+        )
       } else {
         this.calm = 17
       }

@@ -56,7 +56,7 @@ export const RULES: Record<string, Rule> = {
     says: 'Likes fields',
   },
   field: {
-    base: 1,
+    base: 2,
     reach: 6,
     with: { field: 1, farm: 3, mill: 3, homes: -1 },
     site: { water: 2 },
@@ -64,7 +64,7 @@ export const RULES: Record<string, Rule> = {
     says: 'Likes a farm and flat land',
   },
   orchard: {
-    base: 1,
+    base: 2,
     reach: 6,
     with: { orchard: 2, farm: 3, brewery: 2, tannery: -4 },
     lands: ['blossom', 'autumn', 'highland'],
@@ -147,7 +147,7 @@ export const RULES: Record<string, Rule> = {
     says: 'Likes gardens, looks down',
   },
   garden: {
-    base: 1,
+    base: 2,
     reach: 6,
     with: { homes: 1, manor: 3, hall: 3, garden: 1, bath: 3, chapel: 3, works: -2 },
     says: 'Everybody likes it',
@@ -197,7 +197,7 @@ export const RULES: Record<string, Rule> = {
     site: { edge: 4, high: 5, thread: 5, hole: 3 },
     says: 'Inspects bores and edges',
   },
-  hanging: { base: 3, reach: 5, with: { hanging: 3, tannery: -4 }, site: { cliff: 6 }, says: 'Wants a bare wall' },
+  hanging: { base: 2, reach: 5, with: { hanging: 2, tannery: -4 }, site: { cliff: 5 }, says: 'Wants a bare wall' },
   bath: {
     base: 3,
     reach: 7,
@@ -483,7 +483,7 @@ export const PACKS: Array<Pack> = [
     icon: 'manor',
     gives: [
       ['manor', 2],
-      ['garden', 2],
+      ['garden', 3],
     ],
     from: 3,
   },
@@ -516,7 +516,7 @@ export const PACKS: Array<Pack> = [
     icon: 'bath',
     gives: [
       ['bath', 1],
-      ['garden', 2],
+      ['garden', 3],
       ['inn', 1],
     ],
     from: 4,
@@ -584,7 +584,7 @@ export const rankOf = (packs: number) => Math.min(RANKS.length - 1, Math.floor(p
 /** Two packs in and one is somewhere; this many and the part has passed. */
 export const PASS = 15
 /** Points from one pack to the next. */
-const stepOf = (n: number) => Math.round(8 + 3.5 * n + 0.07 * n * n)
+const stepOf = (n: number) => Math.round((8 + 3.5 * n + 0.07 * n * n) * (1 + 0.036 * n))
 
 export interface Round {
   deck: Array<[string, number]>
@@ -611,7 +611,7 @@ export const fresh = (dice: number): Round => ({
   dice,
 })
 /** Which packs this part has room for. */
-export const fitting = (land: Ground) => {
+export const fitting = (land: Ground, town: Town) => {
   const has = { shore: false, cliff: false, slope: true, boss: true, pocket: true }
   const f = land.world.top.field
   for (let i = 0; i < f.nx * f.ny; i += 7) {
@@ -619,6 +619,10 @@ export const fitting = (land: Ground) => {
     if (land.wall[i]! > 0 && land.wall[i]! < 0.6) has.cliff = true
   }
   if (!has.cliff) has.cliff = land.max.z - land.min.z > 6
+  // Water that nothing can stand at is no shore.
+  let q = 7
+  const roll = () => (q = (q * 16807) % 2147483647) / 2147483647
+  if (has.shore && !['fisher', 'harbor'].every((k) => seek(town, k, 1500, roll, false))) has.shore = false
   return PACKS.filter((p) => !p.needs || has[p.needs])
 }
 export const offerTwo = (r: Round, list: Array<Pack>, last: Array<string>): [Array<string>, number] => {

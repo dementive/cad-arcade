@@ -236,7 +236,7 @@ export interface Side {
 }
 
 const side = (up: Upgrades): Side => {
-  const walls = AGES[0]!.walls * (1 + up.walls * 0.1)
+  const walls = AGES[0]!.walls * (1 + up.walls * 0.14)
   return {
     money: 100 + up.start * 25,
     xp: 0,
@@ -423,7 +423,7 @@ export class Sim {
     x.money -= cost
     x.spent += cost
     const share = x.walls / x.wallsMax
-    x.wallsMax = a.walls * (1 + x.up.walls * 0.1)
+    x.wallsMax = a.walls * (1 + x.up.walls * 0.14)
     x.walls = x.wallsMax * Math.min(1, share + 0.12)
     x.cool = [0, 0, 0]
     // Whoever is still out there has seniority now: patched up and a quarter better.
@@ -571,7 +571,7 @@ export class Sim {
     let edge = false
     if (by) {
       if (beats(by.k.role, v.k.role)) {
-        dmg *= EDGE
+        dmg *= EDGE[by.k.role]
         edge = true
       }
       if (by.k.robot && this.sides[by.team].dark > 0) {
@@ -778,7 +778,7 @@ export class Sim {
       return
     }
     let { dmg } = u
-    const spin = u.twist && k.id === 'handwheel' && u.blows % 4 === 0
+    const spin = u.twist && k.id === 'handwheel' && u.blows % 3 === 0
     const [s, t] = k.round || spin ? [u.s, u.t] : v ? [v.s, v.t] : [u.s + d * k.reach, u.t]
     if (
       k.id === 'cobot' &&

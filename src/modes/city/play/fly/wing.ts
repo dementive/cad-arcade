@@ -36,7 +36,7 @@ export const KINDS: Record<PlaneId, Kind> = {
   },
   fillet: {
     name: 'Fillet',
-    engine: { cruise: 15.5, top: 26, slow: 8, turn: 2.35, pull: 2.8 },
+    engine: { cruise: 15.5, top: 26, slow: 8, turn: 2.6, pull: 3 },
     hp: 90,
     guns: 1.1,
     sound: 'light',
@@ -47,7 +47,7 @@ export const KINDS: Record<PlaneId, Kind> = {
   },
   chamfer: {
     name: 'Chamfer',
-    engine: { cruise: 18.5, top: 32, slow: 10.5, turn: 1.8, pull: 3 },
+    engine: { cruise: 19, top: 34, slow: 10.5, turn: 1.8, pull: 3 },
     hp: 95,
     guns: 1.35,
     sound: 'light',
@@ -69,7 +69,7 @@ export const KINDS: Record<PlaneId, Kind> = {
   },
   sink: {
     name: 'Countersink',
-    engine: { cruise: 18, top: 31, slow: 9, turn: 2.2, pull: 3.2 },
+    engine: { cruise: 17.5, top: 29, slow: 9, turn: 2.2, pull: 3.2 },
     hp: 120,
     guns: 1.7,
     sound: 'heavy',

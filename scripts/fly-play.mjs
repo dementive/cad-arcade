@@ -79,6 +79,7 @@ for (const name of list) {
         return {
           cam: `camera: plane hidden ${((100 * cam.hidden) / cam.n).toFixed(2)} % (longest ${cam.longest} s), in a wall ${((100 * cam.wall) / cam.n).toFixed(2)} %, out of the picture ${((100 * cam.out) / cam.n).toFixed(2)} %`,
           log: bot.log,
+          buys: bot.buys,
           secs: bot.secs,
           more:
             game === 'paper'
@@ -108,12 +109,13 @@ for (const name of list) {
           `   ${l.length} throws in ${Math.round(r.secs / 60)} min, ${(r.secs / l.length).toFixed(0)} s each | far ${Math.round(sum('far') / l.length)} | sheets ${l.at(-1).sheets} | earned ${sum('total')} | gaps ${(sum('gaps') / l.length).toFixed(1)} nuts ${(sum('nuts') / l.length).toFixed(0)} orders ${l.at(-1).orders}`,
         )
       }
+      console.log('    buys', r.buys.join(' | '))
       if (process.env.LOG) {
         for (const x of l.slice(0, +process.env.LOG)) {
           console.log(
             '     ',
             x.throws,
-            `${x.secs}s far ${x.far} $${x.total} x${x.mult} gaps ${x.gaps} nuts ${x.nuts} ${x.land} sheets ${x.sheets}`,
+            `${x.secs}s t${x.time} far ${x.far} $${x.total} pay ${x.pay} bonus ${x.bonus} x${x.mult} gaps ${x.gaps} nuts ${x.nuts} lifts ${x.lifts} ${x.land} sheets ${x.sheets}`,
           )
         }
       }

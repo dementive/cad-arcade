@@ -33,8 +33,8 @@ export const RACERS: Array<Racer> = [
 ]
 
 export const CLASSES = [
-  { name: '1 000 RPM', note: 'Easy', speed: 40, skill: 0.865, assist: 0.62, band: 0.2 },
-  { name: '8 000 RPM', note: 'Medium', speed: 47, skill: 0.95, assist: 0.45, band: 0.16 },
+  { name: '1 000 RPM', note: 'Easy', speed: 40, skill: 0.91, assist: 0.62, band: 0.2 },
+  { name: '8 000 RPM', note: 'Medium', speed: 47, skill: 0.975, assist: 0.45, band: 0.16 },
   { name: '24 000 RPM', note: 'Hard', speed: 54, skill: 0.995, assist: 0.3, band: 0.11 },
 ]
 

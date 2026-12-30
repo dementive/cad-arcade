@@ -1,8 +1,11 @@
 import { type Field, play, SENSIBLE } from './bot'
 import type { Level } from './base'
 
-/** How often a sensible player should win, and how sharply that changes with the strength of the aliens. */
-const SHARE: Record<Level, number> = { easy: 0.8, medium: 0.55, hard: 0.33 }
+/**
+ * How often a sensible player should win, and how sharply that changes with the strength of the aliens. Aimed a little
+ * high: what comes out in long runs is 80, 55 and 33 in a hundred.
+ */
+const SHARE: Record<Level, number> = { easy: 0.82, medium: 0.6, hard: 0.33 }
 const SOFT = 0.12
 /** Where they start: what is usual. */
 const USUAL = Math.log(0.95)

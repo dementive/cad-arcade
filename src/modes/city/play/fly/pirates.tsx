@@ -1120,7 +1120,7 @@ export class Pirates implements Sub, Skies {
       let from = me.p.clone()
       for (const t of foes.filter((q) => q.p.distanceTo(me.p) < 26).slice(0, 4)) {
         this.arc(from, t.p)
-        this.damage(t, 13 * (1 + 0.28 * kept.tune.carbide))
+        this.damage(t, 20 * (1 + 0.28 * kept.tune.carbide))
         if (t instanceof Wing) {
           t.lost = 3
         }

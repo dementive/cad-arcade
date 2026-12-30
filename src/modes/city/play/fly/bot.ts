@@ -51,7 +51,12 @@ export class PaperBot {
     nuts: number
     mult: number
     orders: number
+    pay: number
+    bonus: number
+    time: number
+    lifts: number
   }> = []
+  buys: Array<string> = []
   secs = 0
   private held = 0
   private failed = 0
@@ -72,7 +77,7 @@ export class PaperBot {
   goal() {
     const { g } = this
     // Every other throw it goes for the narrow places and what lies in them.
-    if (this.log.length % 2 === 1 && g.air.chart.gaps.length !== 0 && !(g.window && !g.kept.done)) {
+    if (this.skill > 0.6 && this.log.length % 2 === 1 && g.air.chart.gaps.length !== 0 && !(g.window && !g.kept.done)) {
       const { p } = g.plane
       const t = this.tour
       if (t && g.state === 'fly') {
@@ -177,14 +182,23 @@ export class PaperBot {
           nuts: f.nuts,
           mult: f.mult,
           orders: kept.filled,
+          pay: Math.round(f.pay),
+          bonus: Math.round(f.bonus),
+          time: Math.round(f.time),
+          lifts: f.lifts,
         })
         for (;;) {
           const l = SHOP.filter((s) => s.steps[kept[s.id]]).sort(
             (a, b) => a.steps[kept[a.id]]![1] - b.steps[kept[b.id]]![1],
           )[0]
-          if (!l || kept.cash < l.steps[kept[l.id]]![1] || !g.buy(l.id)) {
+          if (!l) {
             break
           }
+          const [label, price] = l.steps[kept[l.id]]!
+          if (kept.cash < price || !g.buy(l.id)) {
+            break
+          }
+          this.buys.push(`${kept.throws}:${label}`)
         }
       }
       this.held += dt
@@ -203,7 +217,7 @@ export class PaperBot {
     const glide = plane.fold.glide * 0.62
     const need = to ? to.z + Math.hypot(to.x - p.x, to.y - p.y) / glide + 1 : 0
     // Too low for it: up in the nearest warm air first.
-    if (to && this.skill > 0 && (this.climbing ? p.z < need + 5 : p.z < need - 1)) {
+    if (to && this.skill > 0.55 && (this.climbing ? p.z < need + 5 : p.z < need - 1)) {
       if (!this.climbing || !this.lift) {
         this.climbing = true
         this.up = 0
@@ -247,9 +261,14 @@ export class PaperBot {
     if (low && p.distanceTo(to) > 5) {
       s.rise = Math.max(s.rise, low.d < 1.4 ? 0.1 : -0.12)
     }
+    const sloppy = 1 - this.skill
     air.pilot.bot = {
-      x: s.x,
-      y: clamp(s.rise > -0.05 ? (s.rise + 0.1) * 1.4 : (s.rise + 0.1) / 1.1, -1, plane.v > 7.5 ? 1 : 0.3),
+      x: clamp(s.x + Math.sin(this.secs * 1.7) * sloppy * 0.9 + Math.sin(this.secs * 0.6 + 1) * sloppy * 0.5, -1, 1),
+      y: clamp(
+        (s.rise > -0.05 ? (s.rise + 0.1) * 1.4 : (s.rise + 0.1) / 1.1) + Math.sin(this.secs * 1.1) * sloppy * 0.6,
+        -1,
+        plane.v > 7.5 ? 1 : 0.3,
+      ),
     }
   }
 }

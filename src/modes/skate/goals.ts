@@ -41,6 +41,10 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
     text: `Land the ${g.name}`,
     done: (s) => s.tally.gaps.has(g.id),
   })
+  // What a good run is worth grows with the places there are to jump between.
+  const worth = 180000 + 2000 * Math.min(25, park.gaps.length)
+  const round = (n: number) => Math.round(n / 5000) * 5000
+  const edges = park.rails.some((r) => park.part.shop === undefined || reachable(park, r))
   const score = (id: string, tier: Goal['tier'], n: number): Goal => ({
     id,
     tier,
@@ -54,7 +58,7 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
     done: (s) => s.tally.combo >= n,
   })
   const list: Array<Goal> = [
-    score('s0', 0, 25000),
+    score('s0', 0, 40000),
     {
       id: 'flip',
       tier: 0,
@@ -68,17 +72,23 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
       text: 'Skate through four chip piles',
       done: (s) => s.tally.chips >= Math.min(4, park.spots.chips.length),
     },
-    {
-      id: 'grind',
-      tier: 0,
-      text: `Grind ${park.mm(Math.min(45, longest * 0.8))} mm of edge in one go`,
-      done: (s) => s.tally.grind >= Math.min(45, longest * 0.8),
-    },
+    ...(edges
+      ? [
+          {
+            id: 'grind',
+            tier: 0 as const,
+            text: `Grind ${park.mm(Math.min(45, longest * 0.8))} mm of edge in one go`,
+            done: (s: Sim) => s.tally.grind >= Math.min(45, longest * 0.8),
+          },
+        ]
+      : []),
 
-    score('s1', 1, 150000),
-    combo('c1', 1, 30000),
+    score('s1', 1, round(worth * 1.2)),
+    combo('c1', 1, round(worth * 0.2)),
     { id: 'word', tier: 1, text: 'Collect S-P-I-N-D-L-E', done: (s) => s.letters.every(Boolean) },
-    { id: 'stall', tier: 1, text: 'Hold a lip stall for a second', done: (s) => s.tally.stall >= 1 },
+    ...(edges
+      ? [{ id: 'stall', tier: 1 as const, text: 'Hold a lip stall for a second', done: (s: Sim) => s.tally.stall >= 1 }]
+      : []),
     ...(gaps.length > 2 ? [gap('g1', 1, gaps[gaps.length >> 1]!)] : []),
     {
       id: 'revert',
@@ -90,8 +100,8 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
       ? [{ id: 'jet', tier: 1 as const, text: 'Get launched by the coolant', done: (s: Sim) => s.tally.jets > 0 }]
       : []),
 
-    score('s2', 2, 500000),
-    combo('c2', 2, 150000),
+    score('s2', 2, round(worth * 2)),
+    combo('c2', 2, round(worth * 0.6)),
     { id: 'special', tier: 2, text: 'Land two different specials', done: (s) => s.tally.specials.size >= 2 },
     { id: 'body', tier: 2, text: 'SPECIAL lit: land a McTool or a Rodeo', done: (s) => has(s, /McTool|Rodeo/) },
     ...(gaps.length > 1 ? [gap('g2', 2, gaps[gaps.length - 1]!)] : []),
@@ -99,7 +109,7 @@ export const goalsFor = (park: Park, orders?: Orders): Array<Goal> => {
     ...(park.spots.mill
       ? [{ id: 'mill', tier: 2 as const, text: 'Grind the travelling end mill', done: (s: Sim) => s.tally.mill > 0 }]
       : []),
-    { id: 'clean', tier: 2, text: 'Five perfect landings in a run', done: (s) => s.tally.perfects >= 5 },
+    { id: 'clean', tier: 2, text: 'Twenty perfect landings in a run', done: (s) => s.tally.perfects >= 20 },
   ]
   return list
 }
@@ -171,7 +181,7 @@ const shopGoals = (park: Park, orders: Orders): Array<Goal> => {
           {
             id: 'plan',
             tier: 2 as const,
-            text: `Skate the whole plan in one run: ${numbers(stops).split(', ').length} ops, 2 setups`,
+            text: `Skate the whole plan in one run: ${numbers(stops).split(', ').length} ops, ${new Set(stops.map((s) => s.ops[0]?.setup)).size} setups`,
             done: (_: Sim, o?: Orders) => !!o && o.next >= stops.length,
           },
         ]

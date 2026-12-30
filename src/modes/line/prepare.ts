@@ -48,7 +48,7 @@ const made = new WeakMap<Part, Making>()
 
 /** The roads found on parts that came with none, and how strong the bots found the aliens to be there. Forgotten when the rules of the game change. */
 const KEY = 'arcade.line.roads'
-const RULES = 1
+const RULES = 2
 /** What this game wrote under the key, as far as it can be told. */
 const isRoads = (x: unknown): x is Record<string, Array<Saved>> => typeof x === 'object' && x !== null
 const recall = (): Record<string, Array<Saved>> => {

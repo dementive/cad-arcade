@@ -875,8 +875,8 @@ export const measureTargets = (park: Park, k: Feel, entry: Record<string, number
       out['wallride.max_angle_from_wall'] = a
     }
   }
-  // Our tricks are worth three times theirs.
-  out['special.fill'] = METER / 3
+  // Our combos are worth about five times theirs.
+  out['special.fill'] = METER / 5
   out['special.duration'] = flat().sim.hotFor
   return out
 }

@@ -52,7 +52,7 @@ const DARES: Array<Dare> = [
   {
     id: 'find',
     only: SLOW,
-    text: 'Dig up something worth 120',
+    text: 'Dig up something worth 60',
     need: 1,
     pts: 400,
     at: (w) => {
@@ -74,8 +74,8 @@ const DARES: Array<Dare> = [
   {
     id: 'drift',
     not: [...HEAVY, ...OFF, ...SLOW, 'bike'],
-    text: 'Drift for 1.2 s in one go',
-    need: 1.2,
+    text: 'Drift for 1 s in one go',
+    need: 1,
     unit: 's',
     pts: 300,
     at: ({ d, m }) => (m.best = Math.max(m.best ?? 0, d.slide)),
@@ -87,7 +87,7 @@ const DARES: Array<Dare> = [
     text: 'Make this thing slide for 0.7 s',
     need: 0.7,
     unit: 's',
-    pts: 600,
+    pts: 350,
     at: ({ d, m }) => (m.best = Math.max(m.best ?? 0, d.slide)),
     done: ['Forty seats, all of them sideways', 'The load has shifted. Everything has'],
   },
@@ -140,8 +140,8 @@ const DARES: Array<Dare> = [
   {
     id: 'fast',
     not: ['heli'],
-    text: 'Flat out for 3 s',
-    need: 3,
+    text: 'Flat out for 6 s',
+    need: 6,
     unit: 's',
     pts: 250,
     at: (w) => run(w, w.r.speed > w.r.spec.top * 0.82),
@@ -180,8 +180,8 @@ const DARES: Array<Dare> = [
   {
     id: 'back',
     not: [...OFF, ...SLOW],
-    text: 'Drive backwards for 4 s',
-    need: 4,
+    text: 'Drive backwards for 7 s',
+    need: 7,
     unit: 's',
     pts: 300,
     at: (w) => run(w, w.r.f < -0.7),

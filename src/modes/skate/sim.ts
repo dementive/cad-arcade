@@ -149,8 +149,8 @@ const freshTally = () => ({
 })
 export type Tally = ReturnType<typeof freshTally>
 
-/** Points that fill the special meter: ten or so plain tricks. */
-export const METER = 9000
+/** Points that fill the special meter: a couple of good combos. */
+export const METER = 15000
 
 const q = new Quaternion()
 const a = new Vector3()
@@ -486,7 +486,9 @@ export class Sim {
     return this.tricks.reduce((t, x) => t + x.base, 0)
   }
   get comboMult() {
-    return Math.max(1, Math.round(this.tricks.reduce((t, x) => t + x.mult, 0) * 2) / 2)
+    const sum = this.tricks.reduce((t, x) => t + x.mult, 0)
+    // Past a dozen, every trick adds half as much: a long combo is still worth the risk, but not the whole run.
+    return Math.max(1, Math.round((sum <= 12 ? sum : 12 + (sum - 12) / 2) * 2) / 2)
   }
   /** The combo as words, without the filler. */
   get comboNames() {
@@ -871,7 +873,7 @@ export class Sim {
       this.manualTime += dt
       this.manualLength += speed * dt
       if (this.live) {
-        this.live.base += 200 * dt
+        this.live.base += 110 * dt
       }
       this.bankIn = k.comboWait
       this.tally.manual = Math.max(this.tally.manual, this.manualLength)
@@ -881,7 +883,7 @@ export class Sim {
         this.manualStyle = hot ? 5 : (this.manualStyle + 1) % 5
         this.live = hot
           ? this.throwSpecial('facemill', SPECIAL_TIME.facemill)
-          : this.add(MANUALS[this.manualStyle]!.name, MANUALS[this.manualStyle]!.base)
+          : this.add(MANUALS[this.manualStyle]!.name, MANUALS[this.manualStyle]!.base, 0.25)
         this.balance *= k.switchCalm
         this.balanceV = 0
         this.hop = 0.24
@@ -2406,7 +2408,7 @@ export class Sim {
           next = tour[(tour.indexOf(next) + 1) % tour.length]!
         }
         this.grindStyle = next
-        this.live = this.add(GRINDS[next]!.name, GRINDS[next]!.base)
+        this.live = this.add(GRINDS[next]!.name, GRINDS[next]!.base, 0.5)
       }
       this.hop = 0.24
       this.balance *= k.switchCalm

@@ -29,7 +29,7 @@ const v_ = new Vector3()
 
 export function* gunner(p: Pirates): Script {
   const { home } = p
-  home.hp = home.max = 140
+  home.hp = home.max = 170
   // They come for the gun: that is where you sit.
   const f = friendOf({ p: home.hulk.outside(new Vector3(9.4, 0, 1.2), new Vector3()) }, 1.9, 140)
   const live: Friend = {

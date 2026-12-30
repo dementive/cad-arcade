@@ -90,7 +90,7 @@ const LIST: Array<Base> = [
     r: 2.1,
     mass: 1,
     cool: 1.3,
-    twist: { name: 'Sent back for a sky hook', what: 'Every Apprentice gets up again once.', cost: 90 },
+    twist: { name: 'Sent back for a sky hook', what: 'Every Apprentice gets up again once.', cost: 120 },
   },
   {
     id: 'punch',
@@ -100,8 +100,8 @@ const LIST: Array<Base> = [
     use: 'Throws center punches',
     bio: 'Automatic center punches. The throwing is manual.',
     cost: 42,
-    hp: 38,
-    dmg: 10.5,
+    hp: 51,
+    dmg: 12.6,
     reach: 42,
     wind: 0.5,
     rest: 1.05,
@@ -110,7 +110,7 @@ const LIST: Array<Base> = [
     mass: 1,
     cool: 2.4,
     shot: 78,
-    twist: { name: 'Ricochet', what: 'Every punch bounces on to a second target.', cost: 100 },
+    twist: { name: 'Ricochet', what: 'Every punch bounces on to a second target.', cost: 110 },
   },
   {
     id: 'oldhand',
@@ -155,7 +155,7 @@ const LIST: Array<Base> = [
     r: 2.1,
     mass: 1.1,
     cool: 1.4,
-    twist: { name: 'Backlash', what: 'Every fourth swing goes all the way round and hits everybody near.', cost: 130 },
+    twist: { name: 'Backlash', what: 'Every third swing goes all the way round and hits everybody near.', cost: 110 },
   },
   {
     id: 'oilcan',
@@ -179,7 +179,7 @@ const LIST: Array<Base> = [
     twist: {
       name: 'Leaves a puddle',
       what: 'Shots leave oil on the floor. Walking on it is slow and undignified.',
-      cost: 130,
+      cost: 120,
     },
   },
   {
@@ -201,7 +201,7 @@ const LIST: Array<Base> = [
     cool: 7,
     splash: 5.5,
     shove: 10,
-    twist: { name: 'Lock the knee', what: 'Below half health it locks everything and takes half damage.', cost: 150 },
+    twist: { name: 'Lock the knee', what: 'Below half health it locks everything and takes half damage.', cost: 140 },
   },
 
   {
@@ -221,7 +221,7 @@ const LIST: Array<Base> = [
     r: 2.1,
     mass: 1,
     cool: 1.3,
-    twist: { name: 'Override to 150%', what: 'Speeds up with every hit, until something stops him.', cost: 170 },
+    twist: { name: 'Override to 150%', what: 'Speeds up with every hit, until something stops him.', cost: 160 },
   },
   {
     id: 'coolant',
@@ -231,8 +231,8 @@ const LIST: Array<Base> = [
     use: 'A jet that pushes back',
     bio: '70 bar through the spindle. The spindle was optional.',
     cost: 44,
-    hp: 44,
-    dmg: 4.4,
+    hp: 66,
+    dmg: 5.7,
     reach: 40,
     wind: 0.24,
     rest: 0.42,
@@ -245,7 +245,7 @@ const LIST: Array<Base> = [
     twist: {
       name: 'Through-spindle',
       what: 'The jet goes through the first in line and hits the next two.',
-      cost: 180,
+      cost: 150,
     },
   },
   {
@@ -270,7 +270,7 @@ const LIST: Array<Base> = [
     twist: {
       name: 'Door interlock',
       what: 'The door stays shut: a third of the damage from anything thrown or sprayed.',
-      cost: 200,
+      cost: 170,
     },
   },
 
@@ -293,7 +293,7 @@ const LIST: Array<Base> = [
     cool: 1.6,
     splash: 5.5,
     shove: 14,
-    twist: { name: 'M99', what: 'The programme loops: every run is followed by a second one at once.', cost: 230 },
+    twist: { name: 'M99', what: 'The programme loops: every run is followed by a second one at once.', cost: 190 },
   },
   {
     id: 'probe',
@@ -303,8 +303,8 @@ const LIST: Array<Base> = [
     use: 'Longest reach there is',
     bio: 'Repeats within one micron. So do the complaints.',
     cost: 50,
-    hp: 38,
-    dmg: 21,
+    hp: 57,
+    dmg: 25,
     reach: 58,
     wind: 1.05,
     rest: 1.35,
@@ -313,7 +313,7 @@ const LIST: Array<Base> = [
     mass: 1,
     cool: 3,
     shot: 260,
-    twist: { name: 'Touch off', what: 'Three times the damage to anybody who has not been hit yet.', cost: 240 },
+    twist: { name: 'Touch off', what: 'Three times the damage to anybody who has not been hit yet.', cost: 190 },
   },
   {
     id: 'trunnion',
@@ -323,7 +323,7 @@ const LIST: Array<Base> = [
     use: 'Hits everybody around it',
     bio: 'Reaches five sides in one setup. You are on one of them.',
     cost: 105,
-    hp: 530,
+    hp: 460,
     dmg: 34,
     reach: 10.5,
     wind: 0.7,
@@ -335,7 +335,7 @@ const LIST: Array<Base> = [
     splash: 12,
     round: true,
     shove: 10,
-    twist: { name: 'Work holding', what: 'Every spin drags in whoever was trying to stay away.', cost: 260 },
+    twist: { name: 'Work holding', what: 'Every spin drags in whoever was trying to stay away.', cost: 200 },
   },
 
   {
@@ -356,7 +356,7 @@ const LIST: Array<Base> = [
     mass: 1.4,
     cool: 1.4,
     robot: true,
-    twist: { name: 'Hand guiding', what: 'Cobots side by side work half as fast again.', cost: 300 },
+    twist: { name: 'Hand guiding', what: 'Cobots side by side work half as fast again.', cost: 230 },
   },
   {
     id: 'drone',
@@ -367,7 +367,7 @@ const LIST: Array<Base> = [
     bio: 'Delivers pallets. Has not been told where.',
     cost: 52,
     hp: 38,
-    dmg: 10.5,
+    dmg: 7.9,
     reach: 34,
     wind: 0.5,
     rest: 1.25,
@@ -383,7 +383,7 @@ const LIST: Array<Base> = [
     twist: {
       name: 'Return to sender',
       what: 'A Drone that is shot down lands its whole pallet on somebody.',
-      cost: 310,
+      cost: 220,
     },
   },
   {
@@ -409,7 +409,7 @@ const LIST: Array<Base> = [
     twist: {
       name: 'Self-replicating',
       what: 'Builds a Cobot every twelve seconds. Free. Nobody signed for it.',
-      cost: 350,
+      cost: 250,
     },
   },
 ]
@@ -422,8 +422,8 @@ export const CREWS: Array<[Kind, Kind, Kind]> = [0, 1, 2, 3, 4].map((a) => {
   return [must(cheap), must(ranged), must(heavy)]
 })
 
-/** Who has the better of whom. */
-export const EDGE = 1.6
+/** Who has the better of whom, and by how much. */
+export const EDGE: Record<Role, number> = { cheap: 1.6, ranged: 2.6, heavy: 1.5 }
 export const beats = (a: Role, b: Role) =>
   (a === 'cheap' && b === 'ranged') || (a === 'ranged' && b === 'heavy') || (a === 'heavy' && b === 'cheap')
 
@@ -543,8 +543,8 @@ export const PERKS: Array<{
     id: 'walls',
     name: 'Thicker walls',
     icon: 'wall',
-    what: (n) => `Your shop takes ${n * 10}% more`,
-    costs: [40, 80, 130, 200, 290],
+    what: (n) => `Your shop takes ${n * 14}% more`,
+    costs: [40, 70, 110, 170, 250],
   },
   {
     id: 'start',

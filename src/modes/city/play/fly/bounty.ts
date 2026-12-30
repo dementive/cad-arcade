@@ -82,7 +82,7 @@ const asked = (p: Pirates, b: Bounty) => {
 
 /** What the poster says, and what happens then. */
 export const bountyOf = (p: Pirates, b: Bounty): Job => {
-  const pay = (n: number) => Math.round((n * (1 + b.heat * 0.14)) / 10) * 10
+  const pay = (n: number) => Math.round((n * (1 + Math.min(b.heat, 8) * 0.14)) / 10) * 10
   const z = p.zones.length !== 0 ? zoneOf(p, b) : null
   const who = NAMES[b.seed % NAMES.length]![0]
   const posters: Record<Sort, [string, IconName, string, number, (p: Pirates) => Script]> = {

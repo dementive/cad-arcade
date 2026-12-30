@@ -319,6 +319,9 @@ export class Game {
     if (k.chips > 0 && !k.human) {
       top *= 0.78
     }
+    if (k.slick > 0) {
+      top *= 0.8
+    }
     if (k.tow > 0.5) {
       top *= 1.07
     }
@@ -668,7 +671,7 @@ export class Game {
     if (k.drift !== 0) {
       k.charge += dt * (0.35 + 0.35 * Math.max(0, inward) + clamp(k.drift * p.bend[i]! * 12, 0, 0.6))
     }
-    k.level = k.drift !== 0 ? (k.charge > 1.45 ? 3 : k.charge > 0.8 ? 2 : k.charge > 0.36 ? 1 : 0) : 0
+    k.level = k.drift !== 0 ? (k.charge > 1 ? 3 : k.charge > 0.6 ? 2 : k.charge > 0.32 ? 1 : 0) : 0
     if (k.level > this.lastLevel) {
       this.emit({ type: 'driftLevel', kart: k, level: k.level })
     }
@@ -864,7 +867,7 @@ export class Game {
       top *=
         gap > 0
           ? 1 - Math.min(this.level.band, Math.max(0, gap - 14) / 620)
-          : 1 + Math.min(0.15, Math.max(0, -gap - 20) / 700)
+          : 1 + Math.min(0.12, Math.max(0, -gap - 30) / 800)
     }
     if (k.boost <= 0) {
       top *= 1 - clamp((Math.abs(bend) - 0.035) * 1.6, 0, 0.1)
@@ -1030,7 +1033,7 @@ export class Game {
       }
       if (thing.kind === 'coolant') {
         if (k.alt < 0.5 && k.slick <= 0 && k.gold <= 0 && near(thing, 2.4, 2.2) && k.spin <= 0) {
-          k.slick = 1
+          k.slick = 2
           k.knock = (this.random() < 0.5 ? -1 : 1) * 8
           this.emit({ type: 'slip', kart: k })
         }
@@ -1067,7 +1070,7 @@ export class Game {
     const table: Array<[ItemId, number]> = [
       ['banana', 5 - 4 * back],
       ['coolant', 3.5 - 2.5 * back],
-      ['nut', k.place === 1 ? 0.3 : 3.2],
+      ['nut', k.place === 1 ? 0 : 2.4],
       ['feed', 1.5 + 2 * back],
       ['feed3', 2.6 * back],
       ['chips', k.place < 3 ? 0 : 0.7],

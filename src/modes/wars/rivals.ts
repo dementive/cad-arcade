@@ -23,7 +23,7 @@ export interface Style {
   special: number
   /** Buys nothing in this window of every period: on break. */
   breaks?: [number, number] | undefined
-  /** At least this long between two hires, on the normal level: they have to be found first. */
+  /** At least this long between two hires, on the normal level: the first rivals leave a beginner time to think. */
   gap?: number | undefined
   /** Waits for somebody else to have the next age first, until this second. */
   after?: number | undefined
@@ -60,7 +60,7 @@ export const RIVALS: Array<Rival> = [
     habit: 'One guy at a time. Buys every age second-hand, after you.',
     motto: '“Cash price. No receipts.”',
     tip: 'He sends singles. Two at once beats one, twice.',
-    style: { ...TASTE, mix: [5, 1, 0.5], save: 0.42, counter: 0, special: 7, gap: 2.7, after: 270 },
+    style: { ...TASTE, mix: [5, 1, 0.5], save: 0.42, counter: 0, special: 7, gap: 5, after: 270 },
     up: {},
     shouts: [
       'Hold it with your hand, it is fine!',
@@ -80,7 +80,7 @@ export const RIVALS: Array<Rival> = [
     habit: 'Crowds of the cheapest. Always.',
     motto: '“Beat any quote by 1%.”',
     tip: 'A crowd of cheap people is what a big hammer is for.',
-    style: { ...TASTE, mix: [9, 0.7, 0.3], save: 0.45, wave: 5, counter: 0, special: 5 },
+    style: { ...TASTE, mix: [9, 0.7, 0.3], save: 0.45, wave: 5, counter: 0, special: 5, gap: 3.2 },
     up: { income: 1 },
     shouts: [
       'More people! Cheaper ones!',
@@ -109,6 +109,7 @@ export const RIVALS: Array<Rival> = [
       retreat: 0.35,
       special: 6,
       breaks: [46, 13],
+      gap: 3.8,
     },
     up: { walls: 1 },
     shouts: ['Tools down! ... Tools up!', 'That is not in my job description!', 'All out!', 'Kettle is on!'],
@@ -133,6 +134,7 @@ export const RIVALS: Array<Rival> = [
       counter: 0.1,
       retreat: 0.4,
       special: 5,
+      gap: 3,
     },
     up: { walls: 1, twists: ['oilcan'] },
     shouts: ['More stickout!', 'Do not get close to it!', 'It is supposed to sing!', 'Tap it, it will stop!'],
@@ -163,7 +165,7 @@ export const RIVALS: Array<Rival> = [
       camp: 105,
       special: 5,
     },
-    up: { income: 2, walls: 1, start: 2, twists: ['oldhand', 'oilcan'] },
+    up: { income: 1, walls: 1, start: 1, twists: ['oldhand', 'oilcan'] },
     shouts: ['Is that calibrated?', 'Where is your traveler?', 'Sign here before the attack!', 'That is a finding!'],
     won: ['Major nonconformance: you.'],
     lost: ['Certificate withdrawn. The frame was nice.'],
@@ -177,8 +179,8 @@ export const RIVALS: Array<Rival> = [
     habit: 'Saves up for the biggest thing going.',
     motto: '“If it smokes, it is cutting.”',
     tip: 'Heavy, slow, and nobody can duck. Throw things.',
-    style: { ...TASTE, mix: [1.1, 0.4, 6], save: 0.55, guns: [['splash', 90]], counter: 0.05, special: 4 },
-    up: { income: 2, walls: 2, twists: ['oldhand', 'kneemill'] },
+    style: { ...TASTE, mix: [2.2, 0.8, 5], save: 0.55, wave: 6, guns: [['splash', 90]], counter: 0.15, special: 4 },
+    up: { income: 3, walls: 2, start: 2, twists: ['oldhand', 'kneemill', 'vmc'] },
     shouts: ['DEEPER!', 'Who said finishing pass?', 'Lean on it!', 'That noise is NORMAL!'],
     won: ['They took it all off in one pass. Including you.'],
     lost: ['Spindle load 180%. Then silence.'],
@@ -195,7 +197,8 @@ export const RIVALS: Array<Rival> = [
     style: {
       ...TASTE,
       mix: [2, 1.6, 1],
-      save: 1,
+      save: 0.8,
+      wave: 4,
       counter: 0.4,
       retreat: 0.3,
       guns: [
@@ -204,7 +207,7 @@ export const RIVALS: Array<Rival> = [
       ],
       special: 4,
     },
-    up: { income: 3, start: 2, twists: ['programmer', 'vmc'] },
+    up: { income: 4, walls: 1, start: 3, twists: ['button', 'programmer', 'vmc'] },
     shouts: ['Phase two!', 'It simulated beautifully!', 'We pivot at dawn!', 'Titanium! Everything titanium!'],
     won: ['You have been disrupted.'],
     lost: ['Out of runway. Lovely slides.'],
@@ -232,7 +235,7 @@ export const RIVALS: Array<Rival> = [
       retreat: 0.55,
       special: 6,
     },
-    up: { income: 3, walls: 2, start: 2, twists: ['apprentice', 'coolant', 'trunnion', 'cobot', 'cell'] },
+    up: { income: 4, walls: 2, start: 3, twists: ['apprentice', 'handwheel', 'coolant', 'trunnion', 'cobot', 'cell'] },
     shouts: ['Your password has expired.', 'Please re-submit in PDF/A.', 'We need it 5% cheaper.', 'Ticket closed.'],
     won: ['Your quote has been declined. No reason was given.'],
     lost: ['The portal is down for maintenance. For good.'],

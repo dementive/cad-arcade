@@ -209,7 +209,7 @@ export class Chase {
       (d < 14 &&
         !this.drive.solid.ray(a_.set(r.p.x, r.p.y, r.p.z + 0.3), b_.set(dx, dy, me.p.z - r.p.z).normalize(), d, 0.02))
     this.lost = clamp(this.lost + (seen ? -dt / 2.4 : dt / 3.3), 0, 1)
-    this.got = clamp(this.got + (d < 1.6 && me.speed < 1.1 && !away && this.t > 4.5 ? dt / 1.5 : -dt / 1.6), 0, 1)
+    this.got = clamp(this.got + (d < 1.6 && me.speed < 1.1 && !away && this.t > 4.5 ? dt / 2.2 : -dt / 1.6), 0, 1)
     if (this.lost >= 1 || this.t > 60) {
       this.over = 'lost'
     } else if (this.got >= 1) {

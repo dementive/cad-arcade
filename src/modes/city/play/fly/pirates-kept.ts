@@ -30,9 +30,9 @@ export const SPECIALS: Record<
 }
 export type Tune = 'primer' | 'carbide' | 'coolant'
 export const TUNES: Record<Tune, { icon: IconName; tone: Tone; name: string; note: string; price: Array<number> }> = {
-  primer: { icon: 'paint-bucket', tone: 'orange', name: 'Primer', note: 'Thicker paint', price: [500, 1400, 3200] },
-  carbide: { icon: 'diamond', tone: 'violet', name: 'Carbide', note: 'Harder rounds', price: [600, 1700, 3800] },
-  coolant: { icon: 'drop', tone: 'sky', name: 'Coolant', note: 'Longer boost', price: [400, 1200, 2800] },
+  primer: { icon: 'paint-bucket', tone: 'orange', name: 'Primer', note: 'Thicker paint', price: [500, 1200, 2400] },
+  carbide: { icon: 'diamond', tone: 'violet', name: 'Carbide', note: 'Harder rounds', price: [600, 1400, 2800] },
+  coolant: { icon: 'drop', tone: 'sky', name: 'Coolant', note: 'Longer boost', price: [400, 1000, 2000] },
 }
 export interface Kept {
   cash: number

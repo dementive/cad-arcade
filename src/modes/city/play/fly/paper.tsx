@@ -133,8 +133,8 @@ export class Paperplane implements Sub {
   private fold(): Fold {
     const k = this.kept
     return {
-      glide: [6.4, 7.8, 9.4, 11.2, 13][k.fold]! + k.stock * 0.4,
-      speed: 6.4 + [0, 0.4, 0.5, 1.3][k.stock]!,
+      glide: [6.4, 7.8, 9.4, 11.2, 13][k.fold]! + [0, 0.4, 1.2, 2][k.stock]!,
+      speed: 6.4 + [0, 0.2, 0.2, 0.3][k.stock]!,
       turn: 1.75 + k.trim * 0.24,
       keep: 0.72 + k.clip * 0.065,
       tough: 0.25 + k.stock * 0.22,
@@ -405,7 +405,7 @@ export class Paperplane implements Sub {
     const { air, plane, model, kept } = this
     const p = this.places[kept.from]!
     this.state = 'aim'
-    this.flight = flightOf()
+    this.flight = flightOf(kept.fold > 3 ? 1.5 : 1)
     this.charge = this.power = this.over = this.crush = 0
     this.bursts = kept.band
     plane.skips = 2
@@ -719,7 +719,7 @@ export class Paperplane implements Sub {
     l.mesh.visible = false
     kept.sheets.push(i)
     f.sheets++
-    const pay = Math.round((90 + kept.sheets.length * 30) * (1 + kept.rev * 0.6))
+    const pay = Math.round((90 + kept.sheets.length * 24) * (1 + kept.rev * 0.6))
     f.bonus += pay
     air.board.pop(
       `${this.rev}Sheet ${kept.sheets.length} of ${Math.max(this.lost.length, this.setupDone ? 0 : SHEETS)}`,
