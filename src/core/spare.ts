@@ -39,3 +39,10 @@ export const lull = async (room = 5) => {
     await new Promise((go) => setTimeout(go, 5))
   }
 }
+
+/** A promise and the way to keep it. `Promise.withResolvers`, which phones older than two years do not have. */
+export const later = <T>() => {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((go) => (resolve = go))
+  return { promise, resolve }
+}

@@ -1,6 +1,7 @@
 /** The city mode: builds the town from the part, runs it, and wires up the camera, the controls and the screens. */
 import { must } from '../../core/must'
 import { useKeys } from '../../core/input'
+import { later } from '../../core/spare'
 import { type Game, type PlayId, PLAYS } from './play/play'
 import { fit } from './plan/fit'
 import { OrbitControls } from '@react-three/drei'
@@ -554,7 +555,7 @@ export default function City({ part }: ModeProps) {
   const [paused, setPaused] = useState(false)
   const bare = !!play && !!BARE[play]
   /** The graphics chip, as soon as the page has it: a new canvas for every town, so that nothing of the last one stays. */
-  const chip = useMemo(() => ({ of: `${part.id} ${String(bare)}`, ...Promise.withResolvers<Chip>() }), [part.id, bare])
+  const chip = useMemo(() => ({ of: `${part.id} ${String(bare)}`, ...later<Chip>() }), [part.id, bare])
   /** The one notice of looking: what the city has to say, now and then. Never over a card or a menu, and not while a game runs. */
   const talk = useMemo(() => new Talk(), [])
   const gate = useRef({ play, card, menu })

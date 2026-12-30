@@ -18,6 +18,19 @@ export const audio = () => {
   return { ctx: context, out: must(master, 'master') }
 }
 
+// A phone only lets a page be heard after a finger was lifted, and takes the sound away while something else has it.
+for (const lifted of ['touchend', 'click']) {
+  window.addEventListener(
+    lifted,
+    () => {
+      if (context && context.state !== 'running') {
+        void context.resume()
+      }
+    },
+    true,
+  )
+}
+
 export const isMuted = () => muted
 export const setMuted = (next: boolean) => {
   muted = next

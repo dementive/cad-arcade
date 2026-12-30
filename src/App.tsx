@@ -268,9 +268,12 @@ export const App = () => {
       on = false
     }
   }, [mode])
-  const folders = Object.entries(
-    Object.groupBy(library.files, (f) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : 'parts')),
-  )
+  const groups = new Map<string, Array<string>>()
+  for (const f of library.files) {
+    const folder = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : 'parts'
+    groups.set(folder, [...(groups.get(folder) ?? []), f])
+  }
+  const folders = [...groups]
   return (
     <div
       className="app"
@@ -428,7 +431,7 @@ export const App = () => {
               {folders.map(([folder, files]) => (
                 <section key={folder}>
                   <h2>{folder}</h2>
-                  {must(files, 'files').map((f) => (
+                  {files.map((f) => (
                     <button type="button" key={f} aria-pressed={file === f} onClick={() => choose(f)}>
                       {must(f.split('/').pop()).replace(/\.[^.]+$/, '')}
                     </button>

@@ -1,3 +1,4 @@
+import { later } from '../../../core/spare'
 import type { Steps } from '../plan/pace'
 import { type Form, HEAPS, LID, type Rough, SHEETS } from './heaps'
 
@@ -5,7 +6,7 @@ import { type Form, HEAPS, LID, type Rough, SHEETS } from './heaps'
 export const FIRST = 7
 /** Kept, since every part has the same clouds over it. */
 const kept = new Map<Form, Rough>()
-const waiting = new Map<Form, PromiseWithResolvers<Rough>>()
+const waiting = new Map<Form, ReturnType<typeof later<Rough>>>()
 let worker: Worker | null = null
 const ask = (form: Form) => {
   const known = waiting.get(form)
@@ -21,7 +22,7 @@ const ask = (form: Form) => {
       waiting.get(done)?.resolve(made)
     }
   }
-  const wait = Promise.withResolvers<Rough>()
+  const wait = later<Rough>()
   waiting.set(form, wait)
   const sheet = SHEETS.includes(form)
   worker.postMessage({ sheet, i: (sheet ? SHEETS : HEAPS).indexOf(form) })
