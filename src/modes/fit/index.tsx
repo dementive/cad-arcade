@@ -12,6 +12,7 @@ import { useHint, useNotice } from '../../core/notice'
 import type { Part } from '../../core/part'
 import { factsOf, sayName } from '../../core/shoptalk'
 import { sharpness, Soft, Steady } from '../../core/Steady'
+import { TOUCH } from '../../core/Touch'
 import { Sounds } from './audio'
 import { LEVELS, neighbors, rivalsFor } from './bots'
 import './fit.css'
@@ -29,6 +30,14 @@ const url = new URLSearchParams(location.search)
 const pinned = or(Number(url.get('dpr')), 0)
 /** The picture of the other side, in the corner. */
 const FAR = { w: 252, h: 180, edge: 14 }
+/** On a phone the corner button is the picture: where CSS put it, or none when the phone stands upright. */
+const farBox = (layer: HTMLElement, width: number, height: number) => {
+  if (!TOUCH) {
+    return { x: width - FAR.w - FAR.edge, y: FAR.edge, w: FAR.w, h: FAR.h }
+  }
+  const r = layer.parentElement?.querySelector('.far')?.getBoundingClientRect()
+  return r && r.width > 80 ? { x: r.left, y: height - r.bottom, w: r.width, h: r.height } : null
+}
 
 interface StageProps {
   layer: HTMLDivElement
@@ -39,7 +48,7 @@ interface StageProps {
 const Stage = ({ layer, onStep, onPlay }: StageProps) => {
   const { gl, camera, size } = useThree()
   const [world, setWorld] = useState<World | null>(null)
-  const ms = useRef({ cpu: 0, start: 0 })
+  const ms = useRef({ cpu: 0, start: 0, tick: 0, box: null as ReturnType<typeof farBox> })
   const eye = useMemo(() => [new Vector3(), new Vector3()], [])
   useEffect(() => {
     const life = new AbortController()
@@ -92,8 +101,15 @@ const Stage = ({ layer, onStep, onPlay }: StageProps) => {
       return
     }
     if (p.phase === 'pick' || p.phase === 'play') {
-      p.opposite(eye[0]!, eye[1]!)
-      world.drawFar({ x: size.width - FAR.w - FAR.edge, y: FAR.edge, w: FAR.w, h: FAR.h }, eye[0]!, eye[1]!)
+      // A phone puts the button where it likes: look again twice a second.
+      if (ms.current.tick++ % 30 === 0 || !TOUCH) {
+        ms.current.box = farBox(layer, size.width, size.height)
+      }
+      const { box } = ms.current
+      if (box) {
+        p.opposite(eye[0]!, eye[1]!)
+        world.drawFar(box, eye[0]!, eye[1]!)
+      }
     }
     const m = ms.current
     m.cpu += (performance.now() - m.start - m.cpu) * 0.05
@@ -498,12 +514,20 @@ export default function Fit({ part }: ModeProps) {
                   </footer>
                 </>
               )}
+              {phase === 'pick' && TOUCH && (
+                <footer className="bottom">
+                  <button type="button" className="go flag" onClick={() => play.start()}>
+                    <Icon n="flag" tone="glass" size={26} />
+                    Start at my flag
+                  </button>
+                </footer>
+              )}
               <button
                 type="button"
                 className="far"
                 aria-label="Other side"
                 title="Other side (F)"
-                style={{ width: FAR.w, height: FAR.h, right: FAR.edge, bottom: FAR.edge }}
+                style={TOUCH ? undefined : { width: FAR.w, height: FAR.h, right: FAR.edge, bottom: FAR.edge }}
                 onClick={() => play.flip()}
               >
                 <span>
@@ -511,6 +535,11 @@ export default function Fit({ part }: ModeProps) {
                   <kbd>F</kbd>
                 </span>
               </button>
+              {TOUCH && (
+                <button type="button" className="home" aria-label="Back to your land" onClick={() => play.home()}>
+                  <Icon n="house" tone="sky" size={24} />
+                </button>
+              )}
             </>
           )}
         </>
@@ -573,7 +602,16 @@ export default function Fit({ part }: ModeProps) {
             Press it in
           </button>
           <p className="how">
-            <b>Click</b> land to take it · <b>Drag</b> to turn · <b>1</b> to <b>5</b> how many go · <b>Space</b> pause
+            {TOUCH ? (
+              <>
+                <b>Tap</b> land to take it · <b>Drag</b> to turn · <b>Pinch</b> to zoom
+              </>
+            ) : (
+              <>
+                <b>Click</b> land to take it · <b>Drag</b> to turn · <b>1</b> to <b>5</b> how many go · <b>Space</b>{' '}
+                pause
+              </>
+            )}
           </p>
           {Object.keys(saved().parts).length > 0 && (
             <Forget

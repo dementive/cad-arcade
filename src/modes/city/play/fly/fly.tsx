@@ -3,6 +3,7 @@ import { Game, type Play, type Stage } from '../play'
 import { type Solid, solidOf } from '../solid'
 import { Air, type Sub } from './air'
 import { Messages } from '../../ui/talk'
+import { Sideways, TOUCH } from '../../../../core/Touch'
 import { portraits } from './art'
 import { Paperplane } from './paper'
 import { Pirates } from './pirates'
@@ -66,6 +67,10 @@ class Fly extends Game {
     air.after(10)
   }
   override get help(): Array<[string, string]> {
+    // A phone has the buttons, with their names on them.
+    if (TOUCH) {
+      return []
+    }
     if (!this.sub) {
       return [
         ['1', 'Paper plane'],
@@ -106,6 +111,7 @@ class Fly extends Game {
     this.use()
     return (
       <>
+        <Sideways />
         <Messages talk={this.talk} game="city-fly" />
         {this.sub ? <this.sub.Hud /> : this.desk_()}
       </>

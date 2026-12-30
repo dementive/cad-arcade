@@ -3,10 +3,11 @@ import { PauseButton } from '../../core/Pause'
 import { useEffect, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
 import type { Notice } from '../../core/notice'
+import { TOUCH } from '../../core/Touch'
 import { HUE } from './arms'
 import { alienPicture, armPicture } from './pictures'
 import { left, type Progress } from './save'
-import type { Arm, Perk, Sim, Stand } from './sim'
+import type { Aim, Arm, Perk, Sim, Stand } from './sim'
 import { type AlienId, ARMS, type ArmId, KINDS, STATS, type Tier, WAVES, waveOf } from './tables'
 import { ALIEN, CARDS, FINAL, JOB, PLAIN, SHORT, SPECS } from './words'
 import type { World } from './world'
@@ -49,6 +50,11 @@ interface HudProps {
   onFlip: () => void
   onSpeed: () => void
   onPause: () => void
+  /** With a weapon in hand and a spot chosen on a touch screen: put it down. */
+  onPlace: () => void
+  onCancel: () => void
+  onAim: (arm: Arm) => void
+  onRaise: (arm: Arm) => void
   onUpgrade: (arm: Arm, to?: Tier) => void
   onSell: (arm: Arm) => void
   onClose: () => void
@@ -61,6 +67,13 @@ interface HudProps {
   sheet: React.RefObject<HTMLElement | null>
 }
 
+const AIM_NAME: Record<Aim, string> = {
+  first: 'First in line',
+  strong: 'Toughest',
+  crowd: 'Biggest crowd',
+  last: 'Last in line',
+}
+
 /** A picked weapon: what the next step costs and adds, and selling it. */
 const Sheet = ({
   sim,
@@ -69,7 +82,12 @@ const Sheet = ({
   onUpgrade,
   onSell,
   onClose,
-}: { sim: Sim; arm: Arm; shell: HudProps['sheet'] } & Pick<HudProps, 'onUpgrade' | 'onSell' | 'onClose'>) => {
+  onAim,
+  onRaise,
+}: { sim: Sim; arm: Arm; shell: HudProps['sheet'] } & Pick<
+  HudProps,
+  'onUpgrade' | 'onSell' | 'onClose' | 'onAim' | 'onRaise'
+>) => {
   'use no memo' // reads the live game while drawing
   const { id, tier } = arm
   const next = sim.nextOf(arm)
@@ -111,6 +129,20 @@ const Sheet = ({
       ) : (
         <p className="maxed">Fully upgraded</p>
       )}
+      {TOUCH && (
+        <div className="more-arm">
+          <button type="button" onClick={() => onAim(arm)}>
+            <Icon n="crosshair" tone="sky" size={20} />
+            Aims at <b>{AIM_NAME[arm.aim]}</b>
+          </button>
+          {sim.blocks > 0 && !arm.raised && (
+            <button type="button" onClick={() => onRaise(arm)}>
+              <Icon n="stack" tone="sky" size={20} />
+              Raise
+            </button>
+          )}
+        </div>
+      )}
       <button type="button" className="sell" onClick={() => onSell(arm)}>
         Sell <b>{money(sim.refund(arm))}</b> <kbd>⌫</kbd>
       </button>
@@ -130,6 +162,8 @@ export const Hud = (p: HudProps) => {
   const bosses = sim.aliens.filter((a) => a.k.boss)
   const spot = world.hand && world.ghost && !world.ghost.why ? world.ghost : null
   const back = world.seen.includes(0)
+  // On a touch screen a weapon in hand waits for a chosen spot to be confirmed: the finger covers what it points at.
+  const placing = TOUCH && !!world.hand && world.pointer.on
   return (
     <div className="hud">
       <div className="top">
@@ -189,16 +223,38 @@ export const Hud = (p: HudProps) => {
           onUpgrade={p.onUpgrade}
           onSell={p.onSell}
           onClose={p.onClose}
+          onAim={p.onAim}
+          onRaise={p.onRaise}
         />
       )}
 
-      {p.hint && (
+      {p.hint && !placing && (
         <div className="hint" key={p.hint}>
           {p.hint}
         </div>
       )}
 
-      <div className="shop" data-pulse={p.glow === 'shop'}>
+      {placing && world.hand && (
+        <div className="place" style={{ '--c': HUE[world.hand] }}>
+          <button type="button" className="no" onClick={p.onCancel}>
+            <Icon n="x" tone="white" size={22} />
+            Cancel
+          </button>
+          <p>
+            <b>{SHORT[world.hand]}</b>
+            <small data-bad={!!world.ghost?.why || !world.ghost}>
+              {!world.ghost
+                ? 'Tap the metal near the road'
+                : (world.ghost.why ?? `Covers ${Math.round(cover(sim, world.hand, world.ghost))}% of the road`)}
+            </small>
+          </p>
+          <button type="button" className="yes" disabled={!spot} onClick={p.onPlace}>
+            <Icon n="check-fat" tone="white" size={24} />
+            Place
+          </button>
+        </div>
+      )}
+      <div className="shop" data-pulse={p.glow === 'shop'} data-hidden={placing}>
         {ARMS.map((id, i) => {
           const price = sim.priceOf(id)
           const gift = sim.gifts.includes(id)
@@ -470,41 +526,57 @@ export const Shelf = ({ progress, onBuy }: { progress: Progress; onBuy: (id: Per
   )
 }
 
-/** The keys: four for the first minute, or every one of them. */
-export const Keys = ({ all = false }: { all?: boolean }) => (
-  <div className="keys" data-all={all}>
-    {(all
-      ? [
-          ['1 – 6', 'Pick a weapon'],
-          ['Click', 'Put it down, or pick one you own'],
-          ['Shift click', 'Put down several'],
-          ['Esc', 'Put it back, or pause'],
-          ['E', 'Upgrade; Shift E for the other form'],
-          ['C', 'Who it aims at first'],
-          ['G', 'Platform under it, if you have one'],
-          ['⌫', 'Sell'],
-          ['Space', 'Start the next wave, or call it early'],
-          ['Q', 'Speed'],
-          ['F', 'Other side'],
-          ['T', 'Time reversal, if you have it'],
-          ['W A S D', 'Turn the view'],
-          ['H', 'Reset the view'],
-          ['R', 'Start over'],
-        ]
-      : [
-          ['Click', 'put a weapon down'],
-          ['1 – 6', 'pick a weapon'],
-          ['Space', 'next wave'],
-          ['F', 'other side'],
-        ]
-    ).map(([k, t]) => (
-      <span key={k}>
-        <kbd>{k}</kbd>
-        {t}
-      </span>
-    ))}
-  </div>
-)
+/** The keys: four for the first minute, or every one of them. On a phone, the fingers. */
+export const Keys = ({ all = false }: { all?: boolean }) => {
+  const K = TOUCH ? 'b' : 'kbd'
+  return (
+    <div className="keys" data-all={all}>
+      {(TOUCH
+        ? all
+          ? [
+              ['Tap', 'A weapon below, then a spot, then Place'],
+              ['Tap one you own', 'Upgrade it, aim it, sell it'],
+              ['Drag', 'Turn the view'],
+              ['Pinch', 'Zoom'],
+            ]
+          : [
+              ['Tap', 'put a weapon down'],
+              ['Drag', 'turn the view'],
+              ['Pinch', 'zoom'],
+            ]
+        : all
+          ? [
+              ['1 – 6', 'Pick a weapon'],
+              ['Click', 'Put it down, or pick one you own'],
+              ['Shift click', 'Put down several'],
+              ['Esc', 'Put it back, or pause'],
+              ['E', 'Upgrade; Shift E for the other form'],
+              ['C', 'Who it aims at first'],
+              ['G', 'Platform under it, if you have one'],
+              ['⌫', 'Sell'],
+              ['Space', 'Start the next wave, or call it early'],
+              ['Q', 'Speed'],
+              ['F', 'Other side'],
+              ['T', 'Time reversal, if you have it'],
+              ['W A S D', 'Turn the view'],
+              ['H', 'Reset the view'],
+              ['R', 'Start over'],
+            ]
+          : [
+              ['Click', 'put a weapon down'],
+              ['1 – 6', 'pick a weapon'],
+              ['Space', 'next wave'],
+              ['F', 'other side'],
+            ]
+      ).map(([k, t]) => (
+        <span key={k}>
+          <K>{k}</K>
+          {t}
+        </span>
+      ))}
+    </div>
+  )
+}
 export const useTick = (ms: number) => {
   const [n, set] = useState(0)
   useEffect(() => {

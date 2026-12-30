@@ -204,3 +204,84 @@
 .sk-over { gap: 10px; }
 
 .sk-later { margin-top: 8px; font-size: 13px; opacity: 0.55; }
+
+/* A phone: fingers, no keys. */
+@media (pointer: coarse) {
+  .sk-keys, .sk-say { display: none; }
+  .sk-hud button, .sk-panel, .sk-body, .sk-pcol { touch-action: pan-y; }
+  .sk-goals { display: none; }
+}
+/* A phone on its side: 844 x 340 with a notch. The work orders, tricks and locker stay, beside the buttons. */
+@media (max-height: 500px) {
+  .sk-hud .sk-panel { display: flex; }
+  .sk-title { gap: 16px; padding: calc(8px + var(--in-t)) calc(12px + var(--in-r)) calc(8px + var(--in-b)) calc(12px + var(--in-l)); background: linear-gradient(90deg, #1b1430e0, #1b143080 56%, #1b143030); }
+  .sk-title.over { background: linear-gradient(90deg, #1b1430e8, #1b143090 60%, #1b143030); }
+  .sk-left { gap: 8px; padding-top: 40px; justify-content: center; }
+  .sk-title h1 { font-size: 46px; line-height: 1; text-shadow: 0 3px 0 var(--ink); }
+  .sk-title h1 br { display: none; }
+  .sk-title h1 em { margin-left: 0.22em; }
+  .sk-stripes { height: 9px; width: 300px; }
+  .sk-name { font-size: 17px; }
+  .sk-go { font-size: 18px !important; min-height: 44px; padding: 7px 14px 9px 11px; box-shadow: 0 4px 0 #a72a14; }
+  .sk-go.alt { box-shadow: 0 4px 0 #0a6f66; }
+  .sk-go.third { box-shadow: 0 4px 0 #b07c08; }
+  .sk-panel { width: min(400px, 46vw); align-self: flex-end; max-height: calc(100% - 46px); }
+  .sk-tabs button { padding: 9px 2px 7px; font-size: 15px; gap: 5px; min-height: 42px; }
+  .sk-body { padding: 10px 14px 14px; overscroll-behavior: contain; }
+  .sk-pick button { height: 56px; }
+  .sk-list { font-size: 14px; }
+  .sk-list li { padding: 5px 0 5px 21px; }
+  .sk-book, .sk-ctl { font-size: 14px; }
+
+  /* Playing: the score beside the corner buttons, the middle free, the thumbs at the sides. */
+  .sk-score { left: calc(112px + var(--in-l)); top: calc(6px + var(--in-t)); }
+  .sk-score > b { font-size: 36px; }
+  .sk-sub { margin-top: 4px; gap: 10px; }
+  .sk-special { width: 130px; height: 12px; }
+  .sk-special::before { background-size: 130px 100%; }
+  .sk-clock { min-width: 50px; font-size: 24px; }
+  .sk-task { left: calc(112px + var(--in-l)); top: calc(78px + var(--in-t)); max-width: 34vw; font-size: 13px; }
+  .sk-play > .sk-letters { left: calc(112px + var(--in-l)); top: calc(112px + var(--in-t)); }
+  .sk-letters i { width: 22px; height: 26px; font-size: 17px; }
+  .sk-notice { top: calc(8px + var(--in-t)) !important; }
+  .sk-notice b { max-width: 34vw; font-size: 16px; padding: 5px 12px 6px; }
+  .sk-hint { bottom: calc(14px + var(--in-b)); max-width: 40vw; font-size: 14px; padding: 5px 12px 6px; }
+  .sk-combo { bottom: calc(10px + var(--in-b)); }
+  .sk-combo .line { max-width: 38vw; font-size: 15px; }
+  .sk-combo .math { font-size: 32px; }
+  .sk-air { font-size: 14px; }
+  .sk-balance { width: 130px; height: 130px; margin: -100px 0 0 -65px; }
+  .sk-call { top: calc(56px + var(--in-t)); min-width: 0; width: 34vw; padding: 6px 12px 8px; }
+  .sk-call b { font-size: 20px; }
+  .sk-call .sk-lost i { width: 20px; height: 22px; font-size: 14px; }
+  .sk-intro { left: calc(60px + var(--in-l)); bottom: calc(30px + var(--in-b)); }
+  .sk-intro h2 { font-size: 34px; }
+  .sk-intro p { font-size: 15px; }
+  .sk-intro::before { width: 120px; height: 7px; margin-bottom: 7px; }
+
+  /* Pause */
+  .sk-pause { padding: calc(8px + var(--in-t)) calc(12px + var(--in-r)) calc(8px + var(--in-b)) calc(12px + var(--in-l)); }
+  .sk-pbox { gap: 8px; }
+  .sk-phead { gap: 12px; padding-left: 52px; }
+  .sk-phead h2 { font-size: 34px; }
+  .sk-pause .sk-go { font-size: 16px !important; min-height: 42px; padding: 6px 12px 8px; }
+  .sk-pcols { gap: 10px; min-height: 0; }
+  .sk-pcol { padding: 10px 14px 12px; max-height: calc(100vh - 100px - var(--in-b) - var(--in-t)); overscroll-behavior: contain; }
+  .sk-pcol h3 { font-size: 17px; }
+  .sk-opts button { min-height: 42px; }
+}
+@media (max-height: 500px) { .sk-tabs button { white-space: nowrap; font-size: 14px; } }
+@media (max-height: 500px) {
+  .sk-phead { padding-right: 56px; }
+  .sk-over { font-size: 17px; }
+  .sk-over .big { font-size: 64px; }
+  .sk-over .rank { font-size: 20px; }
+  .sk-over .text { font-size: 13px; max-height: 52px; max-width: 300px; }
+  .sk-aside { right: calc(12px + var(--in-r)); bottom: calc(8px + var(--in-b)); gap: 8px; max-width: calc(100% - 340px - var(--in-l) - var(--in-r)); }
+  .sk-paper { max-width: 100%; max-height: 124px; overflow-y: auto; touch-action: pan-y; font-size: 13px; line-height: 1.25; pointer-events: auto; transform: none; }
+  .sk-snaps { gap: 8px; }
+  .sk-snap { padding: 4px 4px 0; }
+  .sk-snap img { width: 100px; height: 68px; }
+  .sk-snap span { width: 100px; min-height: 30px; padding: 3px 0 4px; font-size: 13px; }
+  .sk-rec { right: calc(64px + var(--in-r)); top: calc(22px + var(--in-t)); font-size: 15px; }
+}

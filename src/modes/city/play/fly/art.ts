@@ -169,7 +169,8 @@ export const shootQuietly = async (
   await lull()
   expose(gl, scene, cam, rt)
   const raw = new Uint16Array(W * HIGH * 4)
-  await gl.readRenderTargetPixelsAsync(rt, 0, 0, W, HIGH, raw)
+  // Left in the middle of it: the picture stays blank.
+  await gl.readRenderTargetPixelsAsync(rt, 0, 0, W, HIGH, raw).catch(() => {})
   rt.dispose()
   await lull(7)
   return print(raw, W, HIGH)

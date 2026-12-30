@@ -41,3 +41,19 @@
 .drive:has(.run:not([style*='none'])) .points { display: none; }
 /* One matter at a time: who is after you, then the run. */
 .drive .jobs:has(.chase:not([style*='none'])) .run { display: none !important; }
+
+/* Phones: the stick and the buttons own the lower corners, so the dial and the vehicle button go to the top. */
+@media (pointer: coarse) {
+  .drive-cockpit .points { right: calc(116px + var(--in-r)); }
+  .drive-cockpit .dial { top: 62px; bottom: auto; right: calc(12px + var(--in-r)); width: 84px; height: 84px; }
+  .drive-cockpit .arc { inset: 5px; }
+  .drive-cockpit .v { font-size: 20px; }
+  .drive-cockpit .fuel { left: 22px; right: 22px; bottom: 12px; height: 7px; }
+  .drive-cockpit .chain { bottom: calc(24px + var(--in-b)); }
+  .drive-cockpit .chain b { font-size: 26px; }
+  .city .ride-pill { left: calc(12px + var(--in-l)); top: 62px; bottom: auto; height: 52px; min-width: 52px; border-radius: 26px; }
+  .city .ride-pill[data-open='true'] { background: var(--hot); }
+  .drive .dock { bottom: calc(8px + var(--in-b)); max-width: calc(100% - 24px - var(--in-l) - var(--in-r)); overflow-x: auto; touch-action: pan-x; }
+  .drive .tray { bottom: calc(92px + var(--in-b)); max-height: calc(100% - 92px - var(--in-b) - 62px); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; max-width: calc(100% - 24px - var(--in-l) - var(--in-r)); }
+  .drive-big { top: 34%; } .drive-big b { font-size: 36px; }
+}

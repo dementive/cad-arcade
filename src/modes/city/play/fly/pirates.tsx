@@ -3,7 +3,8 @@ import { keysOf, must, or } from '../../../../core/must'
 import { Icon } from '../../../../core/icons'
 import { type Sub, Herd, type Air } from './air'
 import { planePicture } from './art'
-import { money } from './board'
+import { how, money } from './board'
+import { type ThumbButton, Thumbs } from '../../../../core/Touch'
 import { bountyOf, freshBounty } from './bounty'
 import type { Gap } from './chart'
 import { Crowd } from './crowd'
@@ -531,7 +532,7 @@ export class Pirates implements Sub, Skies {
     } else {
       this.losses.set(job.id, (this.losses.get(job.id) ?? 0) + 1)
       air.board.pop(this.why || 'Scrapped', '', 'big bad')
-      air.board.hint('[R] tries again')
+      air.board.hint(how('[R] tries again', 'Tap Again to try again'))
       this.hintFor = 9
       air.tones.sad()
     }
@@ -572,7 +573,7 @@ export class Pirates implements Sub, Skies {
     } else {
       kept.heat = Math.max(0, kept.heat - 1)
       air.board.pop(this.why || 'Scrapped', '', 'big bad')
-      air.board.hint('[R] tries again')
+      air.board.hint(how('[R] tries again', 'Tap Again to try again'))
       this.hintFor = 9
       air.tones.sad()
     }
@@ -1944,7 +1945,7 @@ export class Pirates implements Sub, Skies {
     if (this.blind > 2.5 && this.kept.turned < 3 && this.hintFor <= 0 && this.told < 3 && this.air.time > this.toldAt) {
       this.told++
       this.toldAt = this.air.time + 25
-      this.hint('[Q] turns round', 4)
+      this.hint(how('[Q] turns round', 'Stunt turns round'), 4)
     }
   }
   private against = 0
@@ -2681,9 +2682,27 @@ export class Pirates implements Sub, Skies {
         </>
       )
     }
+    // On a phone, while flying: the guns, a boost, a stunt, the special and the way out or home.
+    const hands: Array<ThumbButton> = this.hang
+      ? []
+      : this.seat
+        ? [
+            { code: 'Space', icon: 'crosshair', label: 'Guns', big: true },
+            { code: 'KeyR', icon: 'arrow-counter-clockwise', label: 'Again' },
+          ]
+        : [
+            { code: 'Space', icon: 'crosshair', label: 'Guns', big: true },
+            { code: 'ShiftLeft', icon: 'rocket', label: 'Boost' },
+            { code: 'KeyQ', icon: 'arrows-clockwise', label: 'Stunt' },
+            { code: 'KeyE', icon: SPECIALS[kept.special].icon, tone: SPECIALS[kept.special].tone, label: 'Special' },
+            this.job
+              ? { code: 'KeyR', icon: 'arrow-counter-clockwise', label: 'Again' }
+              : { code: 'KeyH', icon: 'house-simple', label: 'Home' },
+          ]
     return (
       <>
         <div ref={this.air.board.mount} />
+        {hands.length > 0 && <Thumbs buttons={hands} />}
         {this.hang && this.first && <div className="fly-wait">Casting off</div>}
         {this.hang && !this.first && (
           <div className="play-card fly-book">

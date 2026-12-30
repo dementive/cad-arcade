@@ -225,9 +225,12 @@ export class Land {
     this.uniforms.uLandBound.value = must(this.terrain.bound, 'bound map').texture
     yield
     const seen: { look: Float32Array | null } = { look: null }
-    yield this.terrain.probe(gl).then((d) => {
-      seen.look = d
-    })
+    yield this.terrain.probe(gl).then(
+      (d) => {
+        seen.look = d
+      },
+      () => {}, // Left in the middle of it.
+    )
     if (!seen.look) {
       return
     }

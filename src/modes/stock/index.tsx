@@ -7,6 +7,7 @@ import type { ModeProps } from '..'
 import { useKeys } from '../../core/input'
 import { breathe, Loading } from '../../core/Loading'
 import { thumbs } from '../../core/thumbs'
+import { TOUCH } from '../../core/Touch'
 import { sharpness, Soft } from '../../core/Steady'
 import { factsOf, fill, fits, pick, type Talk } from '../../core/shoptalk'
 import { StockAudio } from './audio'
@@ -781,12 +782,17 @@ const Stage = ({ part, game, hud, playing, talk, onStep, onFail, act }: StagePro
   }, [sim, view, bot, hud])
   useFrame(({ clock }) => {
     if (ready && playing && !hud.away && !hud.shop && !hud.quiet && !hud.end) {
-      view.live.draw(gl, sim.world.whereIs(sim.x, sim.y).copy, sim.x, sim.y, clock.elapsedTime, {
-        x: size.width - LIVE.right - LIVE.w,
-        y: size.height - LIVE.top - LIVE.h - 4,
-        w: LIVE.w,
-        h: LIVE.h + 4,
-      })
+      // On a phone the picture goes where the style sheet put the hole.
+      const hole = TOUCH ? document.querySelector('.stock .where > i')?.getBoundingClientRect() : undefined
+      const box = hole
+        ? { x: hole.left - 3, y: size.height - hole.top - hole.height - 1, w: hole.width + 6, h: hole.height + 4 }
+        : {
+            x: size.width - LIVE.right - LIVE.w,
+            y: size.height - LIVE.top - LIVE.h - 4,
+            w: LIVE.w,
+            h: LIVE.h + 4,
+          }
+      view.live.draw(gl, sim.world.whereIs(sim.x, sim.y).copy, sim.x, sim.y, clock.elapsedTime, box)
     }
     window.__arcade = {
       x: +sim.x.toFixed(2),

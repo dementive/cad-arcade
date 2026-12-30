@@ -1,5 +1,6 @@
 import { keysOf, must } from '../../../../core/must'
 import { type PerspectiveCamera, Vector3 } from 'three'
+import { TOUCH } from '../../../../core/Touch'
 import { iconHtml } from '../../../../core/icons'
 import type { Talk } from '../../ui/talk'
 
@@ -21,6 +22,9 @@ interface Mark {
   out: boolean
   dim: boolean
 }
+
+/** What a hint says: on a phone there are buttons and a thumb, not keys. */
+export const how = (keys: string, phone: string) => (TOUCH ? phone : keys)
 
 const HOME = iconHtml('anchor', 'gold', 26)
 const make = (cls: string, to?: HTMLElement) => {
@@ -158,6 +162,10 @@ export class Board {
       if (aside !== 0 && w > 760) {
         const most = 1 - (2 * aside) / w
         x = Math.min(most, Math.max(-most, x))
+      }
+      // On a phone the thumb buttons sit in the lower right.
+      if (TOUCH && (h * (1 + y)) / 2 < 190) {
+        x = Math.min(x, 1 - 600 / w)
       }
     }
     out = out || false

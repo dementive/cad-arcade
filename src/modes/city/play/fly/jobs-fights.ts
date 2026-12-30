@@ -1,5 +1,6 @@
 /** The later jobs: gunners, escorts, duels, raids on ships and the last fight of all. */
 
+import { how } from './board'
 import { must } from '../../../../core/must'
 import { PLANES } from './hangar-planes'
 import {
@@ -45,7 +46,7 @@ export function* gunner(p: Pirates): Script {
   p.man(home, new Vector3(8.9, 0, 1.2))
   p.air.board.hint('')
   p.say('Cap’n Ream', 'You take the gun. I take the tea.')
-  p.hint('Point and hold [Space]', 5)
+  p.hint(how('Point and hold [Space]', 'Point and hold Guns'), 5)
   p.clock = 72
   let next = 1.2
   let n = 0
@@ -574,7 +575,7 @@ export function* stack(p: Pirates): Script {
   p.gas = 1
   p.air.tones.boost()
   p.air.board.pop('G00', fresh ? 'It was idling' : 'Rapid', 'big good')
-  p.hint('[Shift] rapid', 5)
+  p.hint(how('[Shift] rapid', 'Hold Boost for rapid fire'), 5)
   yield* blow(p, s)
   p.say('Admiral Plus-Minus', 'My stack! My beautiful stack! You will never catch me!')
   const from = p.air.chart.freeAt(v_.copy(p.me.p).addScaledVector(p.me.body.fwd, 34), 3, new Vector3())

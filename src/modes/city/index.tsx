@@ -1,6 +1,7 @@
 /** The city mode: builds the town from the part, runs it, and wires up the camera, the controls and the screens. */
 import { must } from '../../core/must'
 import { useKeys } from '../../core/input'
+import { TOUCH } from '../../core/Touch'
 import { later } from '../../core/spare'
 import { type Game, type PlayId, PLAYS } from './play/play'
 import { fit } from './plan/fit'
@@ -258,7 +259,15 @@ const Scene = ({
   useEffect(() => {
     // A click that was not a drag asks who lives there.
     const el = gl.domElement
+    // Fingers on the glass: a second one makes it a pinch, not a tap.
+    const fingers = new Set<number>()
+    let pinched = false
+    let lastTap: [number, number, number] | null = null
     const onDown = (e: PointerEvent) => {
+      fingers.add(e.pointerId)
+      if (fingers.size > 1) {
+        pinched = true
+      }
       if (game.current) {
         return
       }
@@ -275,14 +284,40 @@ const Scene = ({
       return world.pick(caster.ray)
     }
     const onUp = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
       const d = down.current
       down.current = null
-      if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) {
+      const was = pinched
+      // The tap that brings the bare picture back picks nothing.
+      const bare = e.pointerType !== 'mouse' && document.documentElement.dataset.bare !== undefined
+      if (fingers.size === 0) {
+        pinched = false
+      }
+      // A finger moves a little more than a mouse.
+      if (!d || was || bare || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > (e.pointerType === 'mouse' ? 6 : 12)) {
+        lastTap = null
         return
       }
       const hit = cast(e)
       held.current = hit ? { at: hit.at.clone(), from: camera.position.clone() } : null
       picked.current(hit)
+      // iOS sends no double click to a canvas that takes all touches, so two taps are counted here.
+      if (e.pointerType !== 'mouse') {
+        const l = lastTap
+        if (l && e.timeStamp - l[2] < 350 && Math.hypot(e.clientX - l[0], e.clientY - l[1]) < 30) {
+          lastTap = null
+          onDouble(e)
+        } else {
+          lastTap = [e.clientX, e.clientY, e.timeStamp]
+        }
+      }
+    }
+    const onCancel = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      down.current = null
+      if (fingers.size === 0) {
+        pinched = false
+      }
     }
     const onDouble = (e: MouseEvent) => {
       if (game.current) {
@@ -308,11 +343,13 @@ const Scene = ({
     el.addEventListener('pointerdown', onDown)
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointercancel', onCancel)
     el.addEventListener('dblclick', onDouble)
     return () => {
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointercancel', onCancel)
       el.removeEventListener('dblclick', onDouble)
     }
   }, [camera, gl, world, director])
@@ -857,11 +894,32 @@ export default function City({ part }: ModeProps) {
         root.dataset.idle = ''
       }, 2000)
     }
+    // A finger has no U: a tap on the bare picture brings everything back.
+    let tapped: [number, number, number] | null = null
+    const onTouchDown = (e: PointerEvent) => {
+      tapped = e.pointerType === 'mouse' || !e.isPrimary ? null : [e.clientX, e.clientY, e.timeStamp]
+    }
+    const onTouchUp = (e: PointerEvent) => {
+      const d = tapped
+      tapped = null
+      if (
+        d &&
+        root.dataset.bare !== undefined &&
+        e.timeStamp - d[2] < 400 &&
+        Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 12
+      ) {
+        hideAll.current()
+      }
+    }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerdown', onTouchDown)
+    window.addEventListener('pointerup', onTouchUp)
     return () => {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onTouchDown)
+      window.removeEventListener('pointerup', onTouchUp)
       clearTimeout(idle.current)
       delete root.dataset.bare
       delete root.dataset.idle
@@ -1130,7 +1188,7 @@ export default function City({ part }: ModeProps) {
           />
         </>,
       )}
-      {told && <p className="bare-says">U brings it back</p>}
+      {told && <p className="bare-says">{TOUCH ? 'Tap brings it back' : 'U brings it back'}</p>}
       {ready && (
         <Modes
           now={play}

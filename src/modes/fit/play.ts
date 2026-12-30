@@ -1,6 +1,7 @@
 // Plays a round from the player's side: phases, orders, the camera and clicks.
 import { MOUSE, type PerspectiveCamera, Raycaster, Spherical, Vector2, Vector3, type WebGLRenderer } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { TOUCH } from '../../core/Touch'
 import { Bot, LEVELS, rivalsFor } from './bots'
 import { count, Labels } from './labels'
 import type { FitMap } from './map'
@@ -23,6 +24,8 @@ export interface Aim {
 }
 /** From this far off the edge of the screen a held arrow turns the part. */
 const EDGE = 74
+/** A press that moves less than this is a tap: a finger shakes more than a mouse. */
+const STILL = TOUCH ? 14 : 7
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 const TURN: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -66,6 +69,9 @@ export class Play {
   /** The cell that a held arrow comes from. */
   private hand: { id: number; from: number } | null = null
   private pressed: Vector2 | null = null
+  /** Fingers on the glass, and whether a second one came down since the first: that is a pinch, never a tap. */
+  private readonly fingers = new Set<number>()
+  private pinched = false
   private readonly keys = new Set<string>()
   private readonly away: Array<() => void> = []
   private look = 0
@@ -125,13 +131,22 @@ export class Play {
     // Before the orbit controls hear of it: an arrow must never move the camera.
     onEl('pointerdown', (e) => this.down(e), true)
     onWin('pointermove', (e) => {
+      if (e.pointerType === 'touch') {
+        return
+      }
       this.mouse.set(e.clientX, e.clientY)
       if (this.look > 0.02) {
         this.look = 0.02
       }
     })
     onWin('pointerup', (e) => this.up(e))
-    onWin('pointercancel', () => this.drop())
+    onWin('pointercancel', () => {
+      this.fingers.clear()
+      this.pinched = false
+      this.pressed = null
+      this.mouse.set(-1, -1)
+      this.drop()
+    })
     onWin('blur', () => {
       this.drop()
       this.keys.clear()
@@ -343,6 +358,13 @@ export class Play {
     this.controls.enabled = true
     // Shift turns the part wherever you press. The controls slide with Shift, unless told the opposite.
     this.controls.mouseButtons.LEFT = e.shiftKey ? MOUSE.PAN : MOUSE.ROTATE
+    if (e.pointerType === 'touch') {
+      // A finger turns the part from anywhere, two pinch it: an arrow is pulled only with a mouse.
+      this.fingers.add(e.pointerId)
+      this.pinched ||= this.fingers.size > 1
+      this.pressed = this.pinched ? null : new Vector2(e.clientX, e.clientY)
+      return
+    }
     this.mouse.set(e.clientX, e.clientY)
     this.pressed = e.button === 0 && !e.shiftKey ? this.mouse.clone() : null
     if (this.phase !== 'play' || !this.pressed) {
@@ -358,13 +380,25 @@ export class Play {
     this.onSound('grab')
   }
   private up(e: PointerEvent) {
+    this.release(e)
+    this.lift()
+  }
+  private release(e: PointerEvent) {
     const { pressed, hand } = this
     this.pressed = null
     if (hand && e.pointerId !== hand.id) {
       return
     }
+    if (e.pointerType === 'touch') {
+      this.fingers.delete(e.pointerId)
+      if (this.pinched) {
+        this.pinched = this.fingers.size > 0
+        this.spun++
+        return
+      }
+    }
     this.mouse.set(e.clientX, e.clientY)
-    const still = pressed !== null && pressed.distanceTo(this.mouse) < 7
+    const still = pressed !== null && pressed.distanceTo(this.mouse) < STILL
     if (hand) {
       this.point()
       this.drop()
@@ -397,6 +431,14 @@ export class Play {
     }
     this.point()
     this.go()
+  }
+  /** A finger leaves nothing behind: no mark where it was, no preview under it. */
+  private lift() {
+    if (TOUCH) {
+      this.mouse.set(-1, -1)
+      this.over = -1
+      this.aim = null
+    }
   }
   /** Gives the order that the mouse is on. */
   private go() {

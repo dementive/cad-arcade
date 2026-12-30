@@ -3,6 +3,7 @@ import { PauseButton } from '../../core/Pause'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon, type IconName } from '../../core/icons'
 import type { Notice } from '../../core/notice'
+import { TOUCH } from '../../core/Touch'
 import { AGES, CREWS, type Kind, type Role } from './roster'
 import type { Team } from './scene'
 import { CROWD, LATE, type Sim, type Unit } from './sim'
@@ -234,7 +235,13 @@ const Picker = ({
       <header>
         <b>{WHERE[slot]}</b>
         <small>
-          {shown ? shown.bio : gun ? `${gun.k.name}. ${gun.k.bio}` : 'Pick one. Point at it to see how far it reaches.'}
+          {shown
+            ? shown.bio
+            : gun
+              ? `${gun.k.name}. ${gun.k.bio}`
+              : TOUCH
+                ? 'Tap one to see how far it reaches, again to buy.'
+                : 'Pick one. Point at it to see how far it reaches.'}
         </small>
       </header>
       <div>
@@ -247,14 +254,26 @@ const Picker = ({
               key={t.id}
               data-have={have}
               data-can={have || x.money >= cost}
-              onClick={() => act.gun(i)}
+              onClick={() => {
+                // A finger has no hover: the first tap shows the reach, the second buys.
+                if (TOUCH && on !== t.id) {
+                  setOn(t.id)
+                  act.wish(t.id)
+                } else {
+                  act.gun(i)
+                }
+              }}
               onPointerEnter={() => {
-                setOn(t.id)
-                act.wish(t.id)
+                if (!TOUCH) {
+                  setOn(t.id)
+                  act.wish(t.id)
+                }
               }}
               onPointerLeave={() => {
-                setOn(null)
-                act.wish(gun?.k.id ?? null)
+                if (!TOUCH) {
+                  setOn(null)
+                  act.wish(gun?.k.id ?? null)
+                }
               }}
             >
               <kbd>{'QWE'[i]}</kbd>

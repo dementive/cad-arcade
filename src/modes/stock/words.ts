@@ -1,5 +1,6 @@
 // What the radio says in Bar Stock, by who and when.
 import type { UpKey } from './rules'
+import { TOUCH } from '../../core/Touch'
 
 /** Who is on the radio, and what they say. Lines with a slot are only said about parts that have such a thing. */
 export type Who = 'Deb' | 'Ron' | 'QA' | 'Gary' | 'Sales' | '???'
@@ -104,13 +105,21 @@ export const NOTES = {
   find: 'Odd finds take no room',
 }
 /** The first minute, one action each: keys and words, shown once and gone when it is done. */
-export const TIPS: Record<string, { keys: Array<string>; text: string }> = {
-  drive: { keys: ['←', '→'], text: 'Drive off the pad' },
-  drill: { keys: ['↓'], text: 'Hold to drill down' },
-  fly: { keys: ['↑'], text: 'Hold to fly up' },
-  shop: { keys: ['Enter'], text: 'Sell and refuel' },
-  home: { keys: [], text: 'Go home' },
-}
+export const TIPS: Record<string, { keys: Array<string>; text: string }> = TOUCH
+  ? {
+      drive: { keys: [], text: 'Drag the stick sideways to drive off the pad' },
+      drill: { keys: [], text: 'Hold the stick down to drill down' },
+      fly: { keys: [], text: 'Hold the stick up to fly up' },
+      shop: { keys: [], text: 'Tap Shop to sell and refuel' },
+      home: { keys: [], text: 'Go home' },
+    }
+  : {
+      drive: { keys: ['←', '→'], text: 'Drive off the pad' },
+      drill: { keys: ['↓'], text: 'Hold to drill down' },
+      fly: { keys: ['↑'], text: 'Hold to fly up' },
+      shop: { keys: ['Enter'], text: 'Sell and refuel' },
+      home: { keys: [], text: 'Go home' },
+    }
 /** Said on the radio when the box comes up. */
 export const BOX: Line = ['Deb', 'A toolbox! Finders keepers. Unless it is Ron’s.']
 

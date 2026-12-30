@@ -6,6 +6,8 @@ import type { Keys } from '../../../../core/input'
  */
 const soft = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.05) ** 1.25 * 1.06
 const clamp = (v: number, a = -1, b = 1) => Math.min(b, Math.max(a, v))
+/** On a phone: how far a thumb drags for full stick, in dots. */
+const THUMB = 64
 
 export class Pilot {
   /** Right and up, -1 to 1: smoothed, as the plane feels it. */
@@ -35,6 +37,8 @@ export class Pilot {
   private keyFor = 0
   /** The button on the picture is down. */
   held = false
+  /** A thumb steers: where it landed counts as the middle, and a short drag is the whole way. */
+  private thumb: { id: number; x: number; y: number } | null = null
   private clicked = false
   /** Pulled out of the hands, by a bot. */
   bot: { x: number; y: number; /** Wants the help that people get. */ soft?: boolean } | null = null
@@ -50,7 +54,11 @@ export class Pilot {
       where.addEventListener(what, f)
       this.off.push(() => where.removeEventListener(what, f))
     }
-    const onPointer = (where: EventTarget, what: 'pointermove' | 'pointerdown', f: (e: PointerEvent) => void) => {
+    const onPointer = (
+      where: EventTarget,
+      what: 'pointermove' | 'pointerdown' | 'pointerup' | 'pointercancel',
+      f: (e: PointerEvent) => void,
+    ) => {
       const g = (e: Event) => {
         if (e instanceof PointerEvent) {
           f(e)
@@ -60,7 +68,18 @@ export class Pilot {
       this.off.push(() => where.removeEventListener(what, g))
     }
     onPointer(window, 'pointermove', (e) => {
-      const h = Math.min(window.innerWidth, window.innerHeight) * 0.4
+      if (e.pointerType === 'touch') {
+        const t = this.thumb
+        if (t?.id === e.pointerId) {
+          this.dx += e.clientX - t.x - this.px * THUMB
+          this.dy += t.y - e.clientY - this.py * THUMB
+          this.px = clamp((e.clientX - t.x) / THUMB)
+          this.py = clamp((t.y - e.clientY) / THUMB)
+          this.typed = false
+        }
+        return
+      }
+      const h = this.span
       if (this.locked) {
         this.px = clamp(this.px + e.movementX / h)
         this.py = clamp(this.py - e.movementY / h)
@@ -94,14 +113,23 @@ export class Pilot {
       }
     })
     onPointer(this.el, 'pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        if (!this.thumb) {
+          this.thumb = { id: e.pointerId, x: e.clientX, y: e.clientY }
+          this.px = this.py = this.zx = this.zy = 0
+        }
+        return
+      }
       if (e.button !== 0) {
         return
       }
       this.held = this.clicked = true
     })
-    on(window, 'pointerup', () => {
+    onPointer(window, 'pointerup', (e) => {
       this.held = false
+      this.letGo(e)
     })
+    onPointer(window, 'pointercancel', (e) => this.letGo(e))
     on(window, 'blur', () => {
       this.held = false
     })
@@ -109,6 +137,17 @@ export class Pilot {
       this.locked = document.pointerLockElement === this.el
       this.px = this.py = 0
     })
+  }
+  /** The thumb that steers is lifted: the plane levels out. */
+  private letGo(e: PointerEvent) {
+    if (this.thumb?.id === e.pointerId) {
+      this.thumb = null
+      this.px = this.py = 0
+    }
+  }
+  /** Dots of the pointer that are all of the stick. */
+  get span() {
+    return this.thumb ? THUMB : Math.min(window.innerWidth, window.innerHeight) * 0.4
   }
   /** From here on the hand is in the middle, wherever that is. */
   settle() {

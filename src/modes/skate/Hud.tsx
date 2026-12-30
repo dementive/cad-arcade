@@ -4,6 +4,7 @@ import { must } from '../../core/must'
 import { PauseButton } from '../../core/Pause'
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from '../../core/icons'
+import { TOUCH } from '../../core/Touch'
 import { type Notice, useHint, useNotice } from '../../core/notice'
 import { pick, pickFor, type Talk } from '../../core/shoptalk'
 import { type Controls, say } from './controls'
@@ -84,6 +85,17 @@ const KEYS: Array<[string, string]> = [
   ['Tab', 'work orders'],
 ]
 
+/** The same on a phone: the stick and the buttons. */
+const BUTTON_HELP: Array<[string, string]> = [
+  ['Stick', 'steer, spin in the air. Down: brake, or turn tighter. Up: push harder'],
+  ['Ollie', 'hold to go faster, let go to ollie. Let go at a lip: big air'],
+  ['Flip', 'in the air. Add a direction. Again for a double'],
+  ['Grab', 'in the air, hold it for more, let go in time'],
+  ['Grind', 'near any edge, Flip or Grab to switch. Slowly up to a lip: stall'],
+  ['Manual', 'after landing. As you land a wall air: revert'],
+  ['Ollie at a wall', 'head on, as you hit it: wallplant, a kick back off it'],
+]
+
 const Pick = ({
   title,
   items,
@@ -132,7 +144,7 @@ const Pick = ({
 
 const Keys = ({ keys }: { keys: (text: string) => string }) => (
   <dl className="sk-ctl sk-plain">
-    {KEYS.map(([k, t]) => [<dt key={k}>{keys(k)}</dt>, <dd key={`${k}t`}>{keys(t)}</dd>])}
+    {(TOUCH ? BUTTON_HELP : KEYS).map(([k, t]) => [<dt key={k}>{keys(k)}</dt>, <dd key={`${k}t`}>{keys(t)}</dd>])}
   </dl>
 )
 
@@ -541,7 +553,7 @@ export const Hud = ({
             </div>
             <div className="sk-pcols">
               <div className="sk-card sk-pcol">
-                <h3>Keys</h3>
+                <h3>{TOUCH ? 'Controls' : 'Keys'}</h3>
                 <Keys keys={keys} />
               </div>
               <div className="sk-card sk-pcol">

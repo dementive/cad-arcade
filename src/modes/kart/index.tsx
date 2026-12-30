@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PerspectiveCamera, type Vector3, Ray, DoubleSide, Vector3 as Vec } from 'three'
 import type { ModeProps } from '..'
 import { Icon } from '../../core/icons'
+import { Sideways, tap, Thumbs, TOUCH } from '../../core/Touch'
 import { Loading } from '../../core/Loading'
 import { useKeys } from '../../core/input'
 import { type Notice, useHint, useNotice } from '../../core/notice'
@@ -25,6 +26,8 @@ import { INTRO, KartScene, type Ready } from './scene'
 import { BIOS, countFor, RECORDS, type Remark, remark, report, stage } from './words'
 
 const url = new URLSearchParams(location.search)
+/** A short screen, a phone on its side: the map is small and sits at the top. */
+const SHORT = matchMedia('(max-height: 500px)')
 
 /** The first connected gamepad, read as the controls the game uses; null when there is none. */
 const readGamepad = () => {
@@ -183,8 +186,10 @@ const Stage = ({
       setDpr(Math.max(1, gl.getPixelRatio() - 0.25))
     }
     const p = readGamepad()
+    // On a phone the kart drives by itself, from just before the lights go out; the stick pulled down brakes.
+    const auto = keys.y() < 0 ? -1 : game.clock > -1 ? 1 : 0
     const input: Controls = {
-      gas: p?.gas ? 1 : p?.brake ? -1 : keys.y(),
+      gas: p?.gas ? 1 : p?.brake ? -1 : TOUCH ? auto : keys.y(),
       steer: p !== null && p.x !== 0 ? p.x : keys.x(),
       drift: keys.down('Space', 'ShiftLeft', 'ShiftRight') || !!p?.drift,
       item: false,
@@ -260,7 +265,12 @@ const Stage = ({
   })
   useFrame(() => {
     if (!title && !ended.current && game.clock > -4) {
-      view.drawMini({ x: size.width - 282, y: 10, w: 270, h: 186 })
+      const map = SHORT.matches ? document.querySelector('.kart .mini')?.getBoundingClientRect() : undefined
+      view.drawMini(
+        map
+          ? { x: map.left, y: size.height - map.bottom, w: map.width, h: map.height }
+          : { x: size.width - 282, y: 10, w: 270, h: 186 },
+      )
     }
     const m = ms.current
     const spent = performance.now() - m.start
@@ -608,12 +618,21 @@ export default ({ part }: ModeProps) => {
       {playing && paused && (
         <Pause game={game} music={musicOn} onResume={() => setPaused(false)} onRestart={start} onMusic={toggleMusic} />
       )}
+      {flying && !busy && TOUCH && (
+        <button type="button" className="skip-tap" aria-label="Skip" onClick={() => tap('Enter')} />
+      )}
       {flying && !busy && plan && (
         <div className="skip">
           <h2 className="ink">{plan.name}</h2>
           {plan.blurb}
           <br />
-          <kbd>Space</kbd> skip
+          {TOUCH ? (
+            'Tap to skip'
+          ) : (
+            <>
+              <kbd>Space</kbd> skip
+            </>
+          )}
         </div>
       )}
       {title && ready && plan && (
@@ -683,6 +702,18 @@ export default ({ part }: ModeProps) => {
           </div>
         </div>
       )}
+      {playing && !paused && (
+        <Thumbs
+          way={{ left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' }}
+          buttons={[
+            { code: 'Space', icon: 'tire', label: 'Drift', tone: 'sky', big: true },
+            ...(game.player.item
+              ? [{ code: 'KeyE', icon: 'gift' as const, label: 'Item', tone: 'gold' as const }]
+              : []),
+          ]}
+        />
+      )}
+      <Sideways />
       {over && !busy && <Results game={game} best={best} talk={talk} onAgain={start} onTitle={() => setTitle(true)} />}
       {failed && (
         <div className="loading-kart ink">

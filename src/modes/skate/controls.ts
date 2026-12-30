@@ -1,6 +1,7 @@
 // Keyboard and gamepad input: turns presses into the sim's `Input`, remembers which device was last used and names buttons for the HUD.
 
 import { keysOf, or } from '../../core/must'
+import { TOUCH } from '../../core/Touch'
 import { Timeline } from './clock'
 import { type Input, noInput } from './sim'
 import type { Feel } from './tune'
@@ -407,11 +408,29 @@ const GLYPHS: Record<Exclude<Device, 'keys'>, Record<string, string>> = {
     S: '↓',
   },
 }
+/** On a phone the keys are buttons on the screen. */
+const BUTTONS: Record<string, string> = {
+  Space: 'Ollie',
+  J: 'Flip',
+  K: 'Grab',
+  L: 'Grind',
+  Shift: 'Manual',
+  Q: '←',
+  E: '→',
+  Tab: 'Pause',
+  Esc: 'Pause',
+  A: '←',
+  D: '→',
+  W: '↑',
+  S: '↓',
+}
 /** Text that names keys, for the device in use. Keys are written as single capitals, Space, Shift, Tab and Esc. */
 export const say = (text: string, device: Device) =>
-  device === 'keys'
+  device === 'keys' && !TOUCH
     ? text
     : text.replace(/(?<![\w'])(Space|Shift|Tab|Esc|[JKLQEASDW])(?![\w'])/g, (key, _, at: number) =>
         // "A direction" is not about the A key.
-        key === 'A' && /^ (?!or |to |with )[a-z]/.test(text.slice(at + 1)) ? key : (GLYPHS[device][key] ?? key),
+        key === 'A' && /^ (?!or |to |with )[a-z]/.test(text.slice(at + 1))
+          ? key
+          : ((device === 'keys' ? BUTTONS : GLYPHS[device])[key] ?? key),
       )

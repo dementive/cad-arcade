@@ -2,7 +2,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { Icon, type IconName, type IconProps } from './icons'
 import { TOUCH } from './phone'
-import './thumbs.css'
+import './touch.css'
 
 export { TOUCH }
 

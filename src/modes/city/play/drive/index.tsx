@@ -9,6 +9,7 @@ import { type Play, Game, type Stage } from '../play'
 import { solidOf, type Solid } from '../solid'
 import { Bag, drop as dropAll, outdoors } from './bits'
 import { Icon } from '../../../../core/icons'
+import { Sideways, type ThumbButton, Thumbs, TOUCH } from '../../../../core/Touch'
 import { Dock, DockButton, Gap, Tile, Tray } from '../../ui/dock'
 import { Cockpit } from './cockpit'
 import { develop, pictures } from './garage'
@@ -43,7 +44,12 @@ const ALL: Array<Kind> = [
   'heli',
   'train',
 ]
+const WAY = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS' }
 const KEY = 'city-drive'
+const DRIVE = TOUCH ? 'Drag to drive' : '[W] [A] [S] [D] to drive'
+const RAPID = TOUCH ? 'Hold Boost for rapid' : '[Shift] rapid'
+const HORN = TOUCH ? 'Tap Horn' : '[H] horn'
+const STUCK = TOUCH ? 'Tap Reset if you are stuck' : '[R] if you are stuck'
 interface Best {
   /** The quickest way around, in seconds, on each part. */ lap: Record<string, number>
   score: number
@@ -449,32 +455,42 @@ class Free extends Game {
   /** The words for this ride's keys, one at a time, as it comes to them. */
   private get slide() {
     return this.kind === 'heli'
-      ? '[Space] up, [C] down'
+      ? TOUCH
+        ? 'Up and Down climb and sink'
+        : '[Space] up, [C] down'
       : this.kind === 'train'
-        ? '[Space] brake'
+        ? TOUCH
+          ? 'Brake slows the train'
+          : '[Space] brake'
         : (SPECS[this.kind].hop ?? 0) !== 0
-          ? '[Space] jump'
+          ? TOUCH
+            ? 'Hold Jump, then let go'
+            : '[Space] jump'
           : this.kind === 'digger'
-            ? '[Space] dig'
-            : '[Space] slide'
+            ? TOUCH
+              ? 'Tap Dig'
+              : '[Space] dig'
+            : TOUCH
+              ? 'Hold Handbrake to slide'
+              : '[Space] slide'
   }
   private tips(dt: number, driving: boolean, stuck: boolean) {
     const { keys } = this.stage
     const { talk } = this
     if (driving) {
-      talk.done('[W] [A] [S] [D] to drive')
+      talk.done(DRIVE)
     }
     if (keys.down('Space')) {
       talk.done(this.slide)
     }
     if (keys.down('ShiftLeft', 'ShiftRight')) {
-      talk.done('[Shift] rapid')
+      talk.done(RAPID)
     }
     if (keys.down('KeyH')) {
-      talk.done('[H] horn')
+      talk.done(HORN)
     }
     if (keys.down('KeyR')) {
-      talk.done('[R] if you are stuck')
+      talk.done(STUCK)
     }
     this.stuck = stuck ? this.stuck + dt : 0
     // Eight seconds is as long as one stays: the next comes after.
@@ -482,10 +498,10 @@ class Free extends Game {
       return
     }
     const list: Array<[number, string]> = [
-      [0, '[W] [A] [S] [D] to drive'],
+      [0, DRIVE],
       [10, this.slide],
-      [19, '[Shift] rapid'],
-      [28, '[H] horn'],
+      [19, RAPID],
+      [28, HORN],
     ]
     const next = list.find(([at]) => at >= this.tipAt && at <= this.drove)
     if (next) {
@@ -493,7 +509,7 @@ class Free extends Game {
       this.tipAt = next[0] + 9
     }
     if (this.stuck > 2.5) {
-      talk.ask('[R] if you are stuck')
+      talk.ask(STUCK)
     }
   }
   frame(dt: number) {
@@ -524,7 +540,7 @@ class Free extends Game {
         this.bar = this.garage = false
         this.tell()
       }
-    } else if (r.speed < 0.1 && !this.bar && (this.still += dt) > 3) {
+    } else if (r.speed < 0.1 && !this.bar && !TOUCH && (this.still += dt) > 3) {
       this.bar = true
       this.tell()
     } else if (r.speed >= 0.1) {
@@ -700,6 +716,27 @@ class Free extends Game {
     this.rude = 0
     this.tell()
   }
+  /** On a phone: the one for this ride's Space, then boost, horn and the way out of a ditch. */
+  private get hands(): Array<ThumbButton> {
+    const k = this.kind
+    const heli = k === 'heli'
+    const space: ThumbButton = heli
+      ? { code: 'Space', icon: 'arrow-fat-up', label: 'Up', big: true }
+      : k === 'train'
+        ? { code: 'Space', icon: 'stop', label: 'Brake', big: true }
+        : (SPECS[k].hop ?? 0) !== 0
+          ? { code: 'Space', icon: 'arrow-line-up', label: 'Jump', big: true }
+          : k === 'digger'
+            ? { code: 'Space', icon: 'crane', label: 'Dig', big: true }
+            : { code: 'Space', icon: 'hand-palm', label: 'Handbrake', big: true }
+    return [
+      space,
+      ...(heli ? [{ code: 'KeyC', icon: 'arrow-fat-line-down', label: 'Down' } satisfies ThumbButton] : []),
+      { code: 'ShiftLeft', icon: 'rocket', label: 'Boost' },
+      { code: 'KeyH', icon: 'bell', label: 'Horn' },
+      { code: 'KeyR', icon: 'arrow-counter-clockwise', label: 'Reset' },
+    ]
+  }
   Hud: FC = () => {
     // 'use no memo': reads the live game while drawing.
     'use no memo'
@@ -721,7 +758,9 @@ class Free extends Game {
     return (
       <div className="drive">
         <div className="drive-says" ref={ref} />
+        <Sideways />
         <Cockpit drive={this.drive} best={this.best.score} />
+        {!this.bar && <Thumbs way={WAY} buttons={this.hands} />}
         <Messages talk={this.talk} game="city-drive" />
         {this.bar && this.garage && (
           <Tray name="Garage" wide={Math.min(7, Math.ceil(this.can.length / 2))}>
@@ -733,6 +772,8 @@ class Free extends Game {
                 on={k === this.kind}
                 onClick={() => {
                   this.garage = false
+                  // A phone drives on at once: the thumb controls are not there while the bar is.
+                  this.bar = this.bar && !TOUCH
                   this.get(k, must(this.drive.rig, 'rig').p)
                   sfx.click()
                 }}
@@ -740,14 +781,16 @@ class Free extends Game {
             ))}
           </Tray>
         )}
-        {!this.bar && !running && (
+        {(TOUCH || (!this.bar && !running)) && (
           <button
             type="button"
             className="ride-pill"
             aria-label="Vehicles and runs"
             title="Vehicles and runs"
+            data-open={this.bar}
             onClick={() => {
-              this.bar = true
+              this.bar = !this.bar
+              this.garage = false
               sfx.click()
               this.tell()
             }}
@@ -804,7 +847,10 @@ class Free extends Game {
               }
               label={running ? 'Give up' : this.kind === 'train' ? 'Timetable' : 'Parcels'}
               hot="P"
-              onClick={() => this.parcels()}
+              onClick={() => {
+                this.parcels()
+                this.bar = this.bar && !TOUCH
+              }}
             />
             {!running && this.roads && (
               <DockButton
@@ -812,7 +858,21 @@ class Free extends Game {
                 label="Lap"
                 hot="L"
                 title={lap !== 0 ? `The record is ${lap} s` : 'Once around'}
-                onClick={() => this.lap()}
+                onClick={() => {
+                  this.lap()
+                  this.bar = this.bar && !TOUCH
+                }}
+              />
+            )}
+            {TOUCH && (
+              <DockButton
+                icon={<Icon n="target" tone="orange" size={28} />}
+                label="Dare"
+                onClick={() => {
+                  this.dares.next()
+                  sfx.click()
+                  this.tell()
+                }}
               />
             )}
             <span className="dock-b" title="Golden nuts found on this part">
@@ -841,6 +901,10 @@ class Free extends Game {
     return true
   }
   override get help(): Array<[string, string]> {
+    // A phone has the buttons, with their names on them.
+    if (TOUCH) {
+      return []
+    }
     const k = this.kind
     return [
       ['W A S D', 'Drive'],

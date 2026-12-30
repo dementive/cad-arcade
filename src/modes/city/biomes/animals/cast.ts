@@ -178,11 +178,11 @@ export class Cast {
         }
         g.setAttribute('aFade', at(1, FADE))
         const mesh = new InstancedMesh(g, material, 1)
-        // The interleaved views stand in for the instance attributes; three only reads their array, count and itemSize.
+        // The interleaved views stand in for the instance attributes; three only reads their array, count and itemSize, and frees them (the shared buffer is freed with the cast).
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- views of one shared buffer, not real instanced attributes
-        mesh.instanceMatrix = at(16, 0) as unknown as InstancedBufferAttribute
+        mesh.instanceMatrix = Object.assign(at(16, 0), { dispose: () => {} }) as unknown as InstancedBufferAttribute
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- same
-        mesh.instanceColor = at(3, COAT) as unknown as InstancedBufferAttribute
+        mesh.instanceColor = Object.assign(at(3, COAT), { dispose: () => {} }) as unknown as InstancedBufferAttribute
         mesh.name = name
         mesh.frustumCulled = false
         mesh.receiveShadow = true

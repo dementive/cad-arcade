@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Icon } from '../../core/icons'
 import type { Notice, useNotice } from '../../core/notice'
 import { useThumbs } from '../../core/thumbs'
+import { TOUCH, tap } from '../../core/Touch'
 import { FINDS } from './finds'
 import { GOODS, ITEMS, type ItemKey, LAYERS, layerAt, type Levels, UPGRADES, type UpKey } from './rules'
 import { type Picture, PICTURES } from './pictures'
@@ -116,7 +117,7 @@ export const offers = (levels: Levels, items: Record<ItemKey, number>): Array<Of
     key: i.key,
     title: i.name,
     now: i.note,
-    note: `Press ${i.cap} to use it.`,
+    note: TOUCH ? 'Tap its button to use it.' : `Press ${i.cap} to use it.`,
     price: items[i.key] >= i.most ? null : i.price(levels),
     level: items[i.key],
     steps: i.most,
@@ -285,8 +286,12 @@ export const Where = ({ sim }: { sim: Sim }) => {
   const share = done ? 1 : world.share(copy)
   const { gap, angle } = toward(sim, copy)
   return (
-    <div className={`where ${done ? 'done' : ''}`} style={{ right: LIVE.right, top: LIVE.top, width: LIVE.w }}>
-      <i style={{ height: LIVE.h }}>
+    // On a phone the style sheet places and sizes it, for the way the phone is held.
+    <div
+      className={`where ${done ? 'done' : ''}`}
+      style={TOUCH ? undefined : { right: LIVE.right, top: LIVE.top, width: LIVE.w }}
+    >
+      <i style={TOUCH ? undefined : { height: LIVE.h }}>
         <kbd>V</kbd>
       </i>
       <q>
@@ -414,7 +419,7 @@ export const Gauges = ({ hud, sim, mm }: { hud: HudState; sim: Sim; mm: number }
       <div className="items">
         {ITEMS.map((i) =>
           sim.items[i.key] !== 0 ? (
-            <div key={i.key} title={i.name}>
+            <div key={i.key} title={i.name} onPointerDown={TOUCH ? () => tap(i.code) : undefined}>
               <Thing of={i.key} />
               <kbd>{i.cap}</kbd>
               <b className="ink">{sim.items[i.key]}</b>

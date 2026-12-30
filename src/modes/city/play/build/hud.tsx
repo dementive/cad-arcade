@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import { Icon, Sky } from '../../../../core/icons'
+import { TOUCH } from '../../../../core/Touch'
 import { Choice, Tile } from '../../ui/dock'
 import { Messages } from '../../ui/talk'
 import { FORECAST } from '../../sky/forecast'
@@ -46,6 +47,7 @@ const LINES: Array<[string, string, string]> = [
   ['hedge', 'Hedge', ''],
 ]
 const _v = new Vector3()
+const touch = TOUCH
 
 export const Display = ({ g }: { g: Build }) => {
   // 'use no memo': reads the live game while drawing.
@@ -106,7 +108,7 @@ export const Display = ({ g }: { g: Build }) => {
         // Never behind the bar on top.
         const [x, y] = [
           Math.max(40, Math.min(window.innerWidth - 40, x0)),
-          Math.max(own.length ? 100 + own.length * 28 : 80, y0),
+          Math.max((own.length ? 100 + own.length * 28 : 80) + (touch ? (window.innerHeight < 500 ? 50 : 110) : 0), y0),
         ]
         for (const [i, p] of own.entries()) {
           const el = next(`bn ${p.v > 0 ? 'good' : 'bad'}`, `${p.v > 0 ? '+' : '−'}${Math.abs(p.v)} ${p.why}`)
@@ -181,7 +183,7 @@ export const Display = ({ g }: { g: Build }) => {
       const c = hands.chosen !== null ? g.town.items.get(hands.chosen) : null
       if (m && c) {
         const [x, y] = hands.screen(_v.set(c.x, c.y, c.z + 1.2 + c.h))
-        m.style.transform = `translate(${Math.max(170, Math.min(window.innerWidth - 170, x)).toFixed(0)}px, ${Math.max(70, Math.min(window.innerHeight - 190, y - 74)).toFixed(0)}px) translate(-50%, -50%)`
+        m.style.transform = `translate(${Math.max(170, Math.min(window.innerWidth - 170, x)).toFixed(0)}px, ${Math.max(touch ? (window.innerHeight < 500 ? 126 : 176) : 70, Math.min(window.innerHeight - 190, y - 74)).toFixed(0)}px) translate(-50%, -50%)`
       }
       // The bar counts up behind them.
       const r = g.round
@@ -211,6 +213,8 @@ export const Display = ({ g }: { g: Build }) => {
   }
   const about = hover ?? (RULES[tool] ? tool : null)
   const chosen = hands.chosen !== null ? g.town.items.get(hands.chosen) : undefined
+  /** Floors of what is in hand: now, most, fewest. */
+  const tall = ((k) => (k && k.h[1] < k.h[2] ? ([hands.floors || k.h[0], k.h[2], k.h[1]] as const) : null))(KINDS[tool])
   const cycle = <T extends string>(list: ReadonlyArray<T>, now: T) => list[(list.indexOf(now) + 1) % list.length]!
 
   /** Packs that are done with. */
@@ -220,11 +224,15 @@ export const Display = ({ g }: { g: Build }) => {
   const n = g.town.items.size
   const hint = !scored
     ? !knows('free') && (!tool || tool === 'house')
-      ? 'Press and pull: a house grows'
-      : !knows('floors')
+      ? touch
+        ? 'Drag to aim, lift to build'
+        : 'Press and pull: a house grows'
+      : !knows('floors') && !touch
         ? 'Floors: [↑] [↓] or the wheel, while you pull'
         : !knows('knob') && n > 1
-          ? 'Point at a house: the dots change it, the middle carries it'
+          ? touch
+            ? 'Tap a house: the dots change it'
+            : 'Point at a house: the dots change it, the middle carries it'
           : !knows('path') && n > 2
             ? 'Draw a path to a door, or right through a house'
             : null
@@ -236,9 +244,11 @@ export const Display = ({ g }: { g: Build }) => {
           ? 'The numbers say what a place is worth'
           : !knows('turn')
             ? n > 2
-              ? 'Turn: [Q] and [E], or the right button'
+              ? touch
+                ? 'Turn it with the turn button'
+                : 'Turn: [Q] and [E], or the right button'
               : null
-            : !knows('floors') && tool === 'house'
+            : !knows('floors') && tool === 'house' && !touch
               ? 'Pull for a longer house, [↑] [↓] for floors'
               : !knows('path') && round.packs > 1 && n > 6
                 ? 'Draw a path to a door: +1'
@@ -246,9 +256,10 @@ export const Display = ({ g }: { g: Build }) => {
   // One hint at a time, above the cards: asked for while it is the thing to learn, gone when it is not.
   const asked = useRef<string | null>(null)
   useEffect(() => {
-    if (asked.current && asked.current !== hint) g.talk.done(asked.current)
-    asked.current = hint
-    if (hint) g.talk.ask(hint)
+    const say = g.ended ? null : hint
+    if (asked.current && asked.current !== say) g.talk.done(asked.current)
+    asked.current = say
+    if (say) g.talk.ask(say)
   })
   // The cards are as high as they are: the hint stands right above them.
   useEffect(() => {
@@ -346,6 +357,18 @@ export const Display = ({ g }: { g: Build }) => {
             {sure ? 'Start over?' : <Icon n="arrows-clockwise" tone="white" size={24} />}
           </button>
         )}
+        <button className="round only-touch" aria-label="Turn it" onClick={() => g.hands.rotate(Math.PI / 6)}>
+          <Icon n="arrow-clockwise" tone="gold" size={24} />
+        </button>
+        {tall && (
+          <button
+            className="round only-touch"
+            aria-label="More floors"
+            onClick={() => g.hands.taller(tall[0] >= tall[1] ? tall[2] - tall[1] : 1)}
+          >
+            <Icon n="stack" tone="green" size={24} />
+          </button>
+        )}
         <button
           className="round"
           aria-label="The whole town (C)"
@@ -355,7 +378,7 @@ export const Display = ({ g }: { g: Build }) => {
           <Icon n="corners-out" tone="sky" size={24} />
         </button>
         <button
-          className="round"
+          className="round only-mouse"
           aria-label="Sun and weather"
           data-tip="Sun and weather"
           data-on={sky}
@@ -364,7 +387,7 @@ export const Display = ({ g }: { g: Build }) => {
           <Icon n="cloud-sun" tone="gold" size={24} />
         </button>
         <button
-          className="round"
+          className="round only-mouse"
           aria-label="Nothing but the town (H)"
           data-tip="Nothing but the town (H)"
           onClick={() => {
@@ -492,7 +515,7 @@ export const Display = ({ g }: { g: Build }) => {
                       data-on={tool === k}
                       aria-label={KINDS[k]!.name}
                       onClick={() => {
-                        if (tool !== k) g.pick(k)
+                        if (tool !== k || touch) g.pick(k)
                       }}
                       onPointerEnter={() => setHover(k)}
                       onPointerLeave={() => setHover(null)}
@@ -566,6 +589,7 @@ export const Display = ({ g }: { g: Build }) => {
             </button>
             <button onClick={() => g.keep()}>Keep building</button>
             <button
+              className="only-mouse"
               onClick={() => {
                 g.photo(true)
               }}

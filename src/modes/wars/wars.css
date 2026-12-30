@@ -247,3 +247,147 @@
 @media (max-width: 1100px) { .wars .hud footer { transform: scale(0.82); transform-origin: 50% 100%; } }
 @media (max-height: 800px) { .wars .office { zoom: 0.86; } .wars .office h1 { font-size: 60px; } }
 @media (max-height: 690px) { .wars .office { zoom: 0.74; } }
+
+/* A phone: no hover, so no tips; the bar is one row of thumb-sized cards. */
+@media (pointer: coarse) {
+  .wars .tip { display: none !important; }
+  .wars .tile:hover { transform: none; border-color: #ffffff40; }
+  .wars .go:hover { transform: none; box-shadow: 0 7px 0 #8f3e00; }
+  .wars .pause ul, .wars .keys { display: none; }
+  .wars .hud footer { transform: none; }
+}
+@media (pointer: coarse) and (max-height: 500px), (pointer: coarse) and (max-width: 500px) {
+  /* The strip at the top sits between the menu and the pause and sound buttons. */
+  .wars .top { top: calc(8px + var(--in-t)); left: calc(64px + var(--in-l)); right: calc(116px + var(--in-r)); width: auto; transform: none; border-radius: 16px; border-width: 2px; }
+  .wars .shop { padding: 5px 10px 5px; }
+  .wars .shop b { font-size: 14px; line-height: 16px; }
+  .wars .walls { height: 14px; margin-top: 2px; }
+  .wars .walls span { line-height: 14px; }
+  .wars .pips { margin-top: 4px; }
+  .wars .middle { flex: 0 0 190px; padding: 5px 8px 3px; }
+  .wars .strip { height: 28px; border-radius: 9px; overflow: visible; }
+  .wars .strip canvas { border-radius: 9px; }
+  .wars .strip::before { content: ''; position: absolute; inset: -6px 0; }
+  .wars .middle p { position: static; height: 20px; line-height: 20px; margin-top: 1px; }
+  .wars .middle p b { font-size: 16px; }
+  .wars .front { top: calc(100% + 8px); right: 0; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; box-shadow: 0 3px 10px #0007; }
+  .wars .front .ico { width: 26px; height: 26px; }
+  .wars .note { top: calc(70px + var(--in-t)); font-size: 15px; padding: 4px 14px 5px; }
+  .wars .hint { bottom: calc(96px + var(--in-b)); max-width: 460px; padding: 5px 14px 5px 6px; border-radius: 16px; }
+  .wars .hint p { font-size: 14px; }
+  .wars .hud:has(.picker) .hint { display: none; }
+
+  .wars .hud footer { left: var(--in-l); right: var(--in-r); bottom: calc(6px + var(--in-b)); }
+  .wars .bar { gap: 4px; padding: 5px; border-radius: 18px; border-width: 2px; }
+  .wars .workers, .wars .slots { gap: 4px; }
+  .wars .tile, .wars .orders { height: 62px; border-radius: 12px; border-width: 2px; }
+  .wars .orders { grid-template-rows: none; grid-template-columns: repeat(3, 40px); width: auto; gap: 0; padding: 2px; }
+  .wars .orders button { border-radius: 9px; }
+  .wars .till { width: 100px; padding: 0 8px; gap: 0; }
+  .wars .till > span { flex-direction: column; align-items: flex-start; gap: 0; }
+  .wars .till strong { font-size: 21px; -webkit-text-stroke-width: 0.12em; }
+  .wars .till small { font-size: 13px; }
+  .wars .till i { font-size: 13px; }
+  .wars .worker { width: 68px; }
+  .wars .worker img { top: -17px; left: 5px; width: 58px; height: 58px; }
+  .wars .worker > b { display: none; }
+  .wars .worker .beats { right: 2px; top: 2px; padding: 1px; }
+  .wars .worker .beats { width: 18px; height: 18px; }
+  .wars .tile em { margin-bottom: 4px; padding: 0 7px 1px; font-size: 14px; }
+  .wars .special, .wars .next { width: 54px; justify-content: center; }
+  .wars .ring { width: 40px; height: 40px; margin: auto 0; }
+  .wars .ring .ico { transform: scale(0.75); }
+  .wars .next .ring { margin: 4px 0 0; }
+  .wars .next em { margin: 0 0 3px; font-size: 12px; padding: 0 5px; }
+  .wars .slots .tile { width: 52px; }
+  .wars .slots img { width: 42px; height: 42px; }
+  .wars .slots .ico { transform: scale(0.8); }
+  .wars .slots u { right: -4px; top: -8px; }
+
+  /* The turret choices take the place of the bar, so the road and the reach of each turret stay in view. */
+  .wars .bar { position: relative; }
+  .wars .right { position: static; display: flex; gap: 4px; }
+  .wars .hud:has(.picker) .bar > :not(.right) { display: none; }
+  .wars .picker { display: contents; }
+  .wars .picker > div { display: contents; }
+  .wars .picker header { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: 100%; margin: 0; padding: 4px 14px 5px; border-radius: 14px; background: var(--glass); border: 2px solid #ffffff2b; }
+  .wars .picker header small { font-size: 13px; }
+  .wars .picker > div button { display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: 1fr auto 1fr; align-items: center; justify-items: start; gap: 1px 4px; width: 150px; height: 62px; padding: 3px 6px 3px 3px; text-align: left; border-width: 2px; border-radius: 12px; }
+  .wars .picker > div button:hover { transform: none; }
+  .wars .picker > div img { position: static; grid-row: 1 / 4; width: 46px; height: 46px; }
+  .wars .picker > div b { grid-row: 2; grid-column: 2; max-width: 100%; line-height: 1.05; font-size: 13px; }
+  .wars .picker > div small { display: none; }
+  .wars .picker > div em { grid-row: 3; grid-column: 2; align-self: start; padding: 0 8px 1px; font-size: 14px; }
+  .wars .picker .sell { width: 84px; height: 62px; margin: 0; padding: 0 6px; border-radius: 12px; line-height: 1.15; }
+
+  .wars .pause { gap: 8px; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); }
+  .wars .pause h2 { font-size: 44px; }
+  .wars .pause p { margin: 0; font-size: 16px; }
+  .wars .pause > div { flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+  .wars .pause .go { padding: 6px 26px; font-size: 20px; border-width: 4px; box-shadow: 0 5px 0 #8f3e00; }
+  .wars .pause button:not(.go), .wars .paper footer button:not(.go) { padding: 0 18px; height: 44px; }
+
+  .wars .paper { padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); }
+  .wars .paper > div { width: 600px; padding: 12px 20px 12px; }
+  .wars .paper h2 { font-size: 30px; margin: 0 0 4px; }
+  .wars .paper header { padding-bottom: 8px; }
+  .wars .paper header p { font-size: 14px; max-width: 440px; }
+  .wars .paper .stamp { width: 64px; height: 64px; right: 0; }
+  .wars .paper dl { margin-top: 10px; gap: 6px; }
+  .wars .paper dl div { padding: 4px 2px 3px; }
+  .wars .paper dd { font-size: 22px; }
+  .wars .paper footer { margin-top: 10px; }
+  .wars .paper footer .go { padding: 6px 22px; font-size: 20px; border-width: 4px; box-shadow: 0 5px 0 #8f3e00; }
+  .wars .paper footer .go .ico { width: 24px; height: 24px; }
+
+  /* The office: the rival, the level and the start on the left (the rest is a scroll away); the overtime to scroll on the right. */
+  .wars .office { align-items: flex-start; justify-content: flex-start; gap: 6px; padding: calc(8px + var(--in-t)) calc(14px + var(--in-r)) calc(8px + var(--in-b)) calc(14px + var(--in-l)); overflow: hidden auto; touch-action: pan-y; zoom: 1; }
+  .wars .office > * { width: 340px; max-width: 100%; }
+  .wars .office[data-first='true'] { align-items: center; }
+  .wars .office h1 { width: auto; height: 44px; display: flex; align-items: center; gap: 0.25em; font-size: 36px; line-height: 0.9; transform: rotate(-2deg); margin: 0 0 0 48px; }
+  .wars .office .line { display: none; }
+  .wars .desk { display: block; }
+  .wars .desk section { padding: 10px 14px 10px; border-width: 3px; border-radius: 18px; }
+  .wars .rival { width: 340px; }
+  .wars .rival img { right: -14px; top: -34px; width: 92px; }
+  .wars .rival h2 { font-size: 26px; margin: 2px 0 3px; max-width: 220px; }
+  .wars .rival .motto { display: none; }
+  .wars .rival p { margin: 0 0 6px; font-size: 14px; line-height: 1.25; }
+  .wars .rival nav { flex-wrap: nowrap; overflow: auto hidden; touch-action: pan-x; gap: 4px; padding: 2px 2px 4px; margin: 0 -4px; }
+  .wars .rival nav button { flex: none; width: 40px; height: 40px; font-size: 14px; }
+  .wars .overtime { position: fixed; right: calc(14px + var(--in-r)); top: calc(8px + var(--in-t)); bottom: calc(8px + var(--in-b)); width: calc(100% - 340px - 60px - var(--in-l) - var(--in-r)); overflow: hidden auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .wars .overtime header { position: sticky; top: -10px; z-index: 2; margin: -10px -14px 8px; padding: 10px 62px 6px 14px; background: #11142cf2; }
+  .wars .perks { grid-template-columns: repeat(2, 1fr); }
+  .wars .perks button { min-height: 72px; }
+  .wars .ages { overflow: auto hidden; touch-action: pan-x; }
+  .wars .ages button { flex: none; padding: 0 12px; height: 40px; }
+  .wars .twists button { min-height: 60px; }
+  .wars .levels { gap: 6px; }
+  .wars .levels button { height: 40px; padding: 0 14px; align-items: center; border-width: 2px; }
+  .wars .levels i { display: none; }
+  .wars .office .go { padding: 6px 30px; font-size: 22px; border-width: 4px; box-shadow: 0 5px 0 #8f3e00; }
+  .wars .office .wipe { height: 40px; padding: 0 6px; text-align: left; }
+}
+
+/* Upright, where the phone is not turned: the strip goes under the corner buttons, the bar wraps into rows, the office is one column to scroll. */
+@media (pointer: coarse) and (max-width: 500px) and (min-height: 501px) {
+  .wars .top { top: calc(62px + var(--in-t)); left: 8px; right: 8px; }
+  .wars .middle { flex: 0 0 120px; padding: 5px 6px 3px; }
+  .wars .note { top: calc(136px + var(--in-t)); }
+  .wars .hint { bottom: calc(210px + var(--in-b)); max-width: calc(100% - 24px); }
+  .wars .hud footer { justify-content: center; }
+  .wars .bar { flex-wrap: wrap; justify-content: center; max-width: calc(100% - 12px); }
+  .wars .right { width: 100%; justify-content: center; }
+  .wars .picker header { bottom: calc(100% + 6px); }
+  .wars .front { top: calc(100% + 6px); }
+  .wars .pause > div, .wars .paper footer { flex-wrap: wrap; justify-content: center; }
+  .wars .paper > div { width: calc(100% - 16px); }
+  .wars .paper h2 { max-width: 200px; }
+  .wars .paper header p { max-width: 220px; }
+  .wars .office { align-items: center; padding-top: calc(60px + var(--in-t)); }
+  .wars .office > * { width: 340px; }
+  .wars .office h1 { margin: 0; }
+  .wars .overtime { position: static; width: 340px; max-width: 100%; overflow: visible; }
+  .wars .overtime header { position: static; margin: 0 0 8px; padding: 0 0 6px; background: none; }
+  .wars .levels { flex-wrap: wrap; justify-content: center; }
+}
