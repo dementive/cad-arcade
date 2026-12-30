@@ -223,7 +223,7 @@ export class World {
     g.setAttribute('aWho', new BufferAttribute(who, 2))
     this.tris = map.tree
       ? MeshBVH.deserialize(map.tree, g, { setIndex: false })
-      : new MeshBVH(g, indirect({ maxLeafTris: 12 }))
+      : new MeshBVH(g, indirect({ targetLeafSize: 12 }))
     const body = new Mesh(g, this.own(this.metal()))
     body.castShadow = body.receiveShadow = true
     // Behind the cut one, so that no light ever shines through a seam.

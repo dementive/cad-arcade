@@ -96,7 +96,7 @@ const hint = (href, rel, more) => {
 }
 const now = (id) => {
   for (const f of needs[id] ?? []) hint(f, 'modulepreload')
-  for (const f of workers[id] ?? []) hint(f, ...(f.endsWith('.css') ? ['preload', { as: 'style' }] : ['prefetch']))
+  for (const f of workers[id] ?? []) hint(f, ...(f.endsWith('.css') ? ['preload', { as: 'style', crossOrigin: '' }] : ['prefetch']))
 }
 now('')
 now(mode)
@@ -195,6 +195,38 @@ export const headStart = (): Plugin => ({
         }
       }
       return out.replace('</title>', () => `</title>\n    <script>{${START(needs, workers)}}</script>`)
+    },
+  },
+})
+
+/**
+ * What the public page may do, in the page itself, since GitHub Pages sends no headers of ours: run and load only its own files,
+ * and talk to no other site. Its two inline scripts are named by their sums. Comes last, when the page is complete.
+ */
+export const policy = (): Plugin => ({
+  name: 'policy',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+        (m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`,
+      )
+      const rules = [
+        "default-src 'self'",
+        `script-src 'self' 'wasm-unsafe-eval' ${own.join(' ')}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "connect-src 'self' data: blob:",
+        "worker-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+      ]
+      return html.replace(
+        '<meta charset="utf-8" />',
+        (tag) => `${tag}\n    <meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}" />`,
+      )
     },
   },
 })

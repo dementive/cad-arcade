@@ -1,5 +1,5 @@
-import { createReadStream, existsSync, realpathSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { existsSync, realpathSync } from 'node:fs'
+import { readFile, readdir } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
@@ -7,8 +7,10 @@ import babel from '@rolldown/plugin-babel'
 import { reactCompilerGuard, reactCompilerOptions } from '@toolpath/dev-config/react-compiler'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { type Plugin, defineConfig, loadEnv } from 'vite'
-import { headStart, sharedWorkers, sums, shortShaders } from './server/bundle.ts'
+import { headStart, policy, sharedWorkers, sums, shortShaders } from './server/bundle.ts'
 import { toolpath } from './server/toolpath.ts'
+
+const CAD_FILE = /\.(step|stp|iges|igs|brep|stl|glb)$/i
 
 /** Lets the page list and read the CAD files in one local folder. Dev server only, on 127.0.0.1. */
 const localParts = (FOLDER: string): Plugin => {
@@ -28,7 +30,7 @@ const localParts = (FOLDER: string): Plugin => {
     if (file === null || file === '') {
       const entries = await readdir(root, { recursive: true, withFileTypes: true })
       const files = entries
-        .filter((e) => e.isFile() && /\.(step|stp|iges|igs|brep|stl|glb)$/i.test(e.name))
+        .filter((e) => e.isFile() && CAD_FILE.test(e.name))
         .map((e) => relative(root, join(e.parentPath, e.name)))
         .sort((a, b) => a.localeCompare(b))
       res.setHeader('content-type', 'application/json')
@@ -36,18 +38,29 @@ const localParts = (FOLDER: string): Plugin => {
       return
     }
     const path = join(root, file)
-    if (!existsSync(path) || !realpathSync(path).startsWith(root + sep)) {
+    const real = existsSync(path) ? realpathSync(path) : ''
+    if (!real.startsWith(root + sep) || !CAD_FILE.test(real)) {
       res.statusCode = 404
       res.end()
       return
     }
-    createReadStream(path).pipe(res)
+    res.end(await readFile(real))
   }
   return {
     name: 'local-parts',
     configureServer(server) {
       server.middlewares.use('/parts', (req, res, next) => {
-        void answer(req, res, next)
+        // A page on another site may not ask, and a request that fails must not stop the server.
+        const site = req.headers['sec-fetch-site']
+        if (site !== undefined && site !== 'same-origin' && site !== 'none') {
+          res.statusCode = 403
+          res.end()
+          return
+        }
+        answer(req, res, next).catch(() => {
+          res.statusCode = 404
+          res.end()
+        })
       })
     },
   }
@@ -73,6 +86,7 @@ export default defineConfig(({ mode }) => {
       reactCompilerGuard(),
       shortShaders(),
       headStart(),
+      policy(),
       localParts(resolve(folder)),
       toolpath({ key: read('TOOLPATH_API_KEY')?.trim() ?? '', root: process.cwd() }),
     ],

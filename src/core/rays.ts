@@ -12,7 +12,7 @@ export interface Hit {
   normal: Vector3
 }
 
-/** The library's tree as it lies in memory. A node is 32 bytes: its box, then where its children or triangles are. */
+/** The library's tree as it lies in memory. A node is 32 bytes: its box, then where its triangles are or how many nodes on its second child is. */
 interface Tree {
   roots: Array<{ f32: Float32Array; u32: Uint32Array; u16: Uint16Array }>
   /** The corners of the triangles in the order of the tree, nine numbers each. */
@@ -65,7 +65,7 @@ let bestT = 0
 /**
  * The first hit between `near` and `far` into `best` and `bestT`, or all of them into `all`. One long loop that calls nothing,
  * because that is what makes it quick. Boxes are tested as `intersectRay` of the library does it and triangles as
- * `Ray.intersectTriangle` of three does it, in the same order, so the answer is the same to the last digit.
+ * `Ray.intersectTriangle` of three did it before version 186, in the same order.
  */
 const cast = (tree: Tree, ray: Ray, near: number, far: number, all: Array<number> | null) => {
   const { x: ox, y: oy, z: oz } = ray.origin
@@ -147,7 +147,7 @@ const cast = (tree: Tree, ray: Ray, near: number, far: number, all: Array<number
         // The side the ray comes from first; for all hits, the library's order.
         const axis = u32[n + 7]!
         const straight = all !== null || (axis === 0 ? dx : axis === 1 ? dy : dz) >= 0
-        const right = u32[n + 6]!
+        const right = n + u32[n + 6]! * 8
         stack[top++] = straight ? right : n + 8
         stack[top++] = straight ? n + 8 : right
       }

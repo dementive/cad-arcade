@@ -1,6 +1,6 @@
 import type { Camera, Intersection, Side } from 'three'
 import { DoubleSide, PerspectiveCamera, Ray, Vector3 } from 'three'
-import type { MeshBVHOptions } from 'three-mesh-bvh'
+import type { BVHOptions } from 'three-mesh-bvh'
 import type { Part } from '../../core/part'
 
 /* What everything about roads agrees on. Lengths are in `u`, the size of things on a map, unless it says otherwise. */
@@ -52,7 +52,7 @@ export const hash = (s: string) => {
 }
 
 /** The BVH of a part keeps its triangles where they are, so that region ranges still match. */
-export const INDIRECT: MeshBVHOptions & { indirect: true } = { indirect: true }
+export const INDIRECT: BVHOptions & { indirect: true } = { indirect: true }
 /** What a geometry keeps its numbers in: floats, or the call fails by name. */
 export const floatsOf = (attribute: { array: ArrayLike<number> }): Float32Array => {
   if (!(attribute.array instanceof Float32Array)) {

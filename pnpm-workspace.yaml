@@ -1,0 +1,4 @@
+# @toolpath/dev-config asks for older versions of these, which use a minimatch with known security holes. Remove once it moves on.
+overrides:
+  typescript-eslint: ^8.79.0
+  eslint-plugin-import-x: ^4.20.5

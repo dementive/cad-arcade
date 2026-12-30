@@ -282,7 +282,8 @@ export const toolpath = ({ key, root }: ToolpathOptions): Plugin => {
           send(res, 403, { error: 'Not allowed.' })
           return
         }
-        handle(req, res, new URL(req.url ?? '/', 'http://localhost')).catch(() => {
+        const run = async () => handle(req, res, new URL(req.url ?? '/', 'http://localhost'))
+        run().catch(() => {
           if (!res.headersSent) {
             send(res, 500, { error: 'The dev server could not do that.' })
           } else {

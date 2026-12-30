@@ -171,8 +171,13 @@ export class Board {
     if (m.text !== html) {
       m.text = html
       m.el.className = `fly-mark ${kind}${out ? ' out' : ''}`
-      // oxlint-disable-next-line unicorn-js/no-unsafe-dom-html -- the game's own markup and icons, never typed in by anyone
-      m.el.innerHTML = kind === 'home' ? `<i>${HOME}</i>` : `<i></i>${text ? `<span>${text}</span>` : ''}`
+      // oxlint-disable-next-line unicorn-js/no-unsafe-dom-html -- one fixed icon of the game's own
+      m.el.innerHTML = kind === 'home' ? `<i>${HOME}</i>` : '<i></i>'
+      if (kind !== 'home' && text) {
+        const name = document.createElement('span')
+        name.textContent = text
+        m.el.append(name)
+      }
     }
     m.el.style.transform = `translate3d(${(((x + 1) / 2) * window.innerWidth).toFixed(1)}px, ${(((1 - y) / 2) * window.innerHeight).toFixed(1)}px, 0)`
     // Two names on one spot: one below the other.

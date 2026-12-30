@@ -1,7 +1,7 @@
 // The tools makeMap cuts a part up with: refining the mesh, spreading distances from seeds, settling the borders and measuring how open a place is.
 import { must, or } from '../../core/must'
 import { DoubleSide, type Intersection, Ray, Vector3 } from 'three'
-import type { MeshBVH, MeshBVHOptions } from 'three-mesh-bvh'
+import type { MeshBVH, BVHOptions } from 'three-mesh-bvh'
 import type { Shape } from './map'
 
 /** Corners of the fine mesh, one per CAD face they are on, and what they touch. */
@@ -21,7 +21,7 @@ export interface Graph {
 const DOWN = new Vector3(0, 0, 1)
 
 /** A tree of triangles. The installed typings leave out its `indirect` option. */
-export const indirect = (more: MeshBVHOptions = {}): MeshBVHOptions & { indirect: boolean } => ({
+export const indirect = (more: BVHOptions = {}): BVHOptions & { indirect: boolean } => ({
   ...more,
   indirect: true,
 })

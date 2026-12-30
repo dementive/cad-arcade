@@ -1,6 +1,6 @@
 // Cuts the part and fills the bar, away from the page.
 import { Box3, BufferAttribute, BufferGeometry, Vector3 } from 'three'
-import { MeshBVH, type MeshBVHOptions } from 'three-mesh-bvh'
+import { MeshBVH, type BVHOptions } from 'three-mesh-bvh'
 import type { Part } from '../../core/part'
 import type { ShopFeature } from '../../core/shop'
 import { cutsOf } from './slice'
@@ -68,7 +68,7 @@ const featureOf = (f: SawFeature): ShopFeature => ({
 })
 
 /** The BVH must not reorder triangles, or region ranges stop matching. */
-const options: MeshBVHOptions & { indirect: boolean } = { indirect: true }
+const options: BVHOptions & { indirect: boolean } = { indirect: true }
 
 /** Cuts the part, lays it in the bar and fills the bar, away from the page, which stays quick meanwhile. */
 self.onmessage = ({

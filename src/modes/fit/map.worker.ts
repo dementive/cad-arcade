@@ -35,7 +35,7 @@ self.onmessage = ({ data }: MessageEvent<Order>) => {
     const map = makeMap(shape, (step, done) => say({ step, done }))
     const cut = new BufferGeometry()
     cut.setAttribute('position', new BufferAttribute(map.position, 3))
-    const tree = MeshBVH.serialize(new MeshBVH(cut, indirect({ maxLeafTris: 12 })), {
+    const tree = MeshBVH.serialize(new MeshBVH(cut, indirect({ targetLeafSize: 12 })), {
       cloneBuffers: false,
     })
     say(

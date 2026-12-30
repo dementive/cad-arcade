@@ -13,35 +13,35 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@react-three/drei": "10.7.8",
-    "@react-three/fiber": "9.7.0",
-    "@react-three/postprocessing": "^3.2.2",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "^3.2.3",
     "@toolpath/api": "^0.31.1",
     "@toolpath/viewer": "3.18.0",
     "occt-import-js": "0.0.23",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "three": "0.185.1",
-    "three-mesh-bvh": "^0.8.3"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@babel/core": "^7.29.21",
     "@rolldown/plugin-babel": "^0.3.2",
     "@toolpath/dev-config": "^0.3.1",
-    "@types/node": "^24.19.5",
-    "@types/react": "19",
-    "@types/react-dom": "19",
-    "@types/three": "0.185.0",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "^6.4.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "eslint": "^10.17.0",
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
-    "playwright": "^1.64.1",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
-  "packageManager": "pnpm@12.18.0"
+  "packageManager": "pnpm@12.31.0"
 }
